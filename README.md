@@ -23,6 +23,17 @@ Linkpoint-Apple is the iOS app; this repo is the macOS desktop app
 [linkpoint-design](https://github.com/Kaleaon/linkpoint-design) — all
 design lands there first.
 
+## Stack — the fastest native tools macOS has
+
+- **Language/UI:** Swift + SwiftUI, built with Xcode. Swift compiles to
+  native machine code and SwiftUI is Apple's own UI framework — no
+  cross-platform UI layer, no web view, no JIT.
+- **3D rendering:** Filament on Metal, the same renderer as the other
+  platforms, on Apple's native graphics API.
+- **Core:** linkpoint-base frameworks (`macosArm64`, `macosX64`),
+  called at network rate, never per frame — see linkpoint-base
+  `docs/PERFORMANCE.md`.
+
 ## Status
 
 Founding (Nov 28, 2026). No app code yet. First work: an Xcode project
