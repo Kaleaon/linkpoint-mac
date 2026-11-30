@@ -8,9 +8,9 @@ store + the `/lua` console UI.
 
 ## What landed
 
-- Pushed to remote main `(pending — recorded in the follow-up
-  note commit after the push)` (local chunk commit `(pending)`,
-  parent remote head `54653226`, tree `(pending)` — chain
+- Pushed to remote main `67bf009b6bbac00a2ddbdbfab36bf997f3d14f88`
+  (local `d2dce93`, tree `40b6567e`, parent remote head
+  `54653226`, tree `2979fad6` == local parent tree — chain
   verified, no clobber).
 - `Linkpoint/MacroSettings.swift` — framework-free Swift mirror
   of base `MacroSettings` (field for field, default for default)
