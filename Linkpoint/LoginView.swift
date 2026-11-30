@@ -1,0 +1,252 @@
+import SwiftUI
+
+// MARK: - Login screen (design B.3, macOS form)
+//
+// macOS parameters, translated — never copied from the iOS form:
+//   * Centered, fixed-size login window, not full-screen; the traffic
+//     lights stay system-drawn (A.4).
+//   * Saved accounts are a source-list style list in the login
+//     window's sidebar area (B.3), not the iOS picker.
+//   * Tab order follows the visual order (grid → first name → last
+//     name → password → Log In); Return submits; Escape dismisses
+//     the add-grid sheet.
+//   * Mouse + keyboard first: every control is a real AppKit-backed
+//     SwiftUI control with a keyboard path — no touch targets, no
+//     safe areas, no swipe gestures.
+//   * MFA is a sheet attached to the login window (B.3/A.7), never a
+//     field on this screen.
+//   * Add-custom-grid is a popover on macOS (B.3/A.7).
+//   * The Local OpenSim grid (127.0.0.1:9000) triggers the one-time
+//     local-network permission prompt with the design's rationale
+//     copy — the note below tells the user it is coming.
+
+private enum LoginField: Hashable {
+    case grid, firstName, lastName, password
+}
+
+struct LoginView: View {
+    @ObservedObject var viewModel: LoginViewModel
+    @FocusState private var focusedField: LoginField?
+    @State private var showAddGrid = false
+    @State private var customGridName = ""
+    @State private var customGridUrl = ""
+
+    var body: some View {
+        NavigationSplitView {
+            savedAccountsSidebar
+        } detail: {
+            loginForm
+        }
+        .navigationSplitViewStyle(.balanced)
+        .sheet(isPresented: $viewModel.showMFASheet) {
+            mfaSheet
+        }
+        .onAppear {
+            // Keyboard-first: the first field takes focus on open.
+            focusedField = .grid
+        }
+    }
+
+    // MARK: Sidebar — saved accounts (source-list style)
+
+    private var savedAccountsSidebar: some View {
+        List(selection: $viewModel.selectedSavedAccount) {
+            Section("Saved accounts") {
+                if viewModel.savedAccounts.isEmpty {
+                    Text("No saved accounts yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(viewModel.savedAccounts) { account in
+                        Label(account.fullName, systemImage: "person.crop.circle")
+                            .tag(account)
+                            .contextMenu {
+                                Button("Remove account", role: .destructive) {
+                                    viewModel.removeSavedAccount(account)
+                                }
+                            }
+                    }
+                }
+            }
+            Section("Grids") {
+                Button {
+                    showAddGrid = true
+                } label: {
+                    Label("Add custom grid…", systemImage: "plus")
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $showAddGrid, arrowEdge: .trailing) {
+                    addGridPopover
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("Linkpoint")
+        .onChange(of: viewModel.selectedSavedAccount) { _, account in
+            if let account {
+                viewModel.selectSavedAccount(account)
+            }
+        }
+    }
+
+    private var addGridPopover: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Add custom grid")
+                .font(.headline)
+            TextField("Grid name", text: $customGridName)
+            TextField("Login URL", text: $customGridUrl)
+                .autocorrectionDisabled()
+            Text("The login URL is the grid's login.cgi endpoint, e.g. https://login.example.com/cgi-bin/login.cgi")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel") {
+                    showAddGrid = false
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Add grid") {
+                    viewModel.addCustomGrid(name: customGridName, loginUrl: customGridUrl)
+                    customGridName = ""
+                    customGridUrl = ""
+                    showAddGrid = false
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(customGridName.trimmingCharacters(in: .whitespaces).isEmpty
+                    || customGridUrl.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding()
+        .frame(width: 320)
+        .onExitCommand {
+            // B.3: Escape dismisses the add-grid sheet.
+            showAddGrid = false
+        }
+    }
+
+    // MARK: Form — grid login
+
+    private var loginForm: some View {
+        Form {
+            Section {
+                Picker("Grid", selection: $viewModel.grid) {
+                    ForEach(LinkpointGrid.builtIn) { grid in
+                        Text(grid.label).tag(grid)
+                    }
+                    ForEach(viewModel.customGrids, id: \.loginUrl) { grid in
+                        Text(grid.label).tag(grid)
+                    }
+                }
+                .focused($focusedField, equals: .grid)
+                .onSubmit { focusedField = .firstName }
+
+                if viewModel.grid == .localOpenSim {
+                    Text("Local OpenSim on this Mac (127.0.0.1:9000). macOS asks once for local-network access so the viewer can reach your own simulator — nothing leaves this machine.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Avatar") {
+                TextField("First name", text: $viewModel.firstName)
+                    .focused($focusedField, equals: .firstName)
+                    .onSubmit { focusedField = .lastName }
+                    .autocorrectionDisabled()
+                TextField("Last name", text: $viewModel.lastName)
+                    .focused($focusedField, equals: .lastName)
+                    .onSubmit { focusedField = .password }
+                    .autocorrectionDisabled()
+            }
+
+            Section("Password") {
+                HStack {
+                    if viewModel.showPassword {
+                        TextField("Password", text: $viewModel.password)
+                            .focused($focusedField, equals: .password)
+                            .onSubmit { viewModel.logIn() }
+                    } else {
+                        SecureField("Password", text: $viewModel.password)
+                            .focused($focusedField, equals: .password)
+                            .onSubmit { viewModel.logIn() }
+                    }
+                    Button {
+                        viewModel.showPassword.toggle()
+                    } label: {
+                        Label(viewModel.showPassword ? "Hide password" : "Show password",
+                              systemImage: viewModel.showPassword ? "eye.slash" : "eye")
+                            .labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.plain)
+                    .help(viewModel.showPassword ? "Hide password" : "Show password")
+                }
+            }
+
+            Section("Start") {
+                Picker("Start at", selection: $viewModel.startLocation) {
+                    Text("Last location").tag("last")
+                    Text("Home").tag("home")
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section {
+                Toggle("Save account (store the login hash in the Keychain)", isOn: $viewModel.rememberAccount)
+                    .help("With this on, the login hash is stored in the macOS Keychain for this account. The raw password is never stored.")
+            }
+
+            if let error = viewModel.error {
+                Section {
+                    Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                }
+            }
+
+            Section {
+                HStack {
+                    Spacer()
+                    if viewModel.isLoggingIn {
+                        ProgressView("Logging in…")
+                    } else {
+                        Button("Log In") {
+                            viewModel.logIn()
+                        }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!viewModel.canLogIn)
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Spacer()
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .disabled(viewModel.isLoggingIn)
+    }
+
+    // MARK: MFA sheet (attached to the login window)
+
+    private var mfaSheet: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Multi-factor authentication")
+                .font(.headline)
+            Text("This account uses multi-factor authentication. Enter the code from your authenticator app.")
+            SecureField("Authentication code", text: $viewModel.mfaToken)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { viewModel.answerMFA() }
+            HStack {
+                Spacer()
+                Button("Cancel") {
+                    viewModel.showMFASheet = false
+                    viewModel.mfaToken = ""
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Verify") {
+                    viewModel.answerMFA()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(viewModel.mfaToken.trimmingCharacters(in: .whitespaces).isEmpty)
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding()
+        .frame(width: 360)
+    }
+}

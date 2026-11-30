@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- macOS App Sandbox: the viewer runs sandboxed. Per-account data
+	     (settings, caches, logs) lives in the container's Application
+	     Support — allowed without an entitlement. Credentials live in
+	     the Keychain (MacKeychainStore). -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- Outgoing connections: login (HTTPS/XML-RPC), caps, assets. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Incoming UDP: the simulator circuit listens on a local UDP
+	     port once ViewerSession.connect lands (next cycle). -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- User-selected files only (e.g. exporting a texture or a log):
+	     no blanket file access. -->
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
+</dict>
+</plist>

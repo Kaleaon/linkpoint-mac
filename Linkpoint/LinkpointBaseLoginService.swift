@@ -1,0 +1,203 @@
+import Foundation
+import Security
+
+// MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
+//
+// This file is the ONLY place that touches the generated framework.
+// Everything below the banner is written against the standard
+// Kotlin/Native Obj-C export shapes for the base symbols named in
+// CoreLoginService.swift — it has NOT been compiled against a built
+// framework (no Xcode on this VM; base Apple targets UNVERIFIED).
+//
+// On the first Xcode build, open the generated header
+// (LinkpointBase.framework/Headers/LinkpointBase-Swift.h — the module
+// name itself is the first thing to confirm: Kotlin/Native derives it
+// from the base project name `linkpoint-base`, so it may arrive as
+// `LinkpointBase` or `linkpoint_base`) and correct, in this file only:
+//   * the `import` below and every `LinkpointBase.` qualification;
+//   * `HttpKt.createHttp()` — top-level `expect fun createHttp()` in
+//     net/Http.kt, file Http.kt → class HttpKt;
+//   * `LoginClient.shared` — Kotlin `object LoginClient`;
+//   * `login(http:req:completionHandler:)` — Kotlin
+//     `suspend fun login(http: Http, req: LoginRequest): LoginResult`;
+//   * `Grid(key:label:loginUrl:)` / `Grid.companion.agni` etc. —
+//     Kotlin `data class Grid` + companion;
+//   * `LoginRequest(grid:username:password:start:mfaToken:mfaHash:
+//     deviceId:platformVersion:platform:)` — Kotlin data class;
+//   * `LoginResult` property names and the Kotlin Int → Int32 mapping;
+//   * `LoginFailure` properties (`code`, `mfaRequired`, `message`,
+//     `gridMessage`) — Kotlin `class LoginFailure : Exception`.
+// Do NOT work around a mismatch by duplicating the login HTTP call in
+// Swift: shared behaviour travels via linkpoint-base, always.
+
+import LinkpointBase
+
+/// The production login service: base `LoginClient.login` over the
+/// Apple `NSURLSessionHttp` actual (`createHttp()`), called from Swift
+/// through the Kotlin/Native framework. This file requires the
+/// framework — there is no fallback login path in the shell, by
+/// design: shared behaviour travels via linkpoint-base, always.
+final class LinkpointBaseLoginService: CoreLoginService {
+    var deviceId: String { MacLoginParameters.deviceId }
+    var platform: String { MacLoginParameters.platform }
+    var platformVersion: String { MacLoginParameters.platformVersion }
+
+    func hashPassword(_ password: String, for grid: LinkpointGrid) -> String {
+        // FIRST XCODE BUILD: confirm the export spelling
+        // `LoginClient.shared.hashPassword(password:truncate:)`.
+        LoginClient.shared.hashPassword(password: password, truncate: grid.isSecondLife)
+    }
+
+    func login(
+        grid: LinkpointGrid,
+        firstName: String,
+        lastName: String,
+        password: String,
+        start: String,
+        mfaToken: String,
+        mfaHash: String
+    ) async throws -> SessionInfo {
+        // The base hashes the password itself (16-char truncation only
+        // for Second Life servers; OpenSim takes the whole password).
+        // A value that already looks hashed ("$1$" + md5) passes
+        // through untouched — that is how a Keychain-stored hash logs
+        // back in without the raw password ever being re-entered.
+        let http = HttpKt.createHttp()
+        let baseGrid = LinkpointBase.Grid(
+            key: grid.key, label: grid.label, loginUrl: grid.loginUrl)
+        let request = LinkpointBase.LoginRequest(
+            grid: baseGrid,
+            username: "\(firstName) \(lastName)",
+            password: password,
+            start: start,
+            mfaToken: mfaToken,
+            mfaHash: mfaHash,
+            deviceId: deviceId,
+            platformVersion: platformVersion,
+            platform: platform)
+        let result: LinkpointBase.LoginResult
+        do {
+            result = try await withCheckedThrowingContinuation { continuation in
+                LoginClient.shared.login(http: http, req: request) { loginResult, error in
+                    if let error = error {
+                        continuation.resume(throwing: error)
+                    } else if let loginResult = loginResult {
+                        continuation.resume(returning: loginResult)
+                    } else {
+                        continuation.resume(throwing: LoginError.unknown("The login server answered without a result."))
+                    }
+                }
+            }
+        } catch let failure as LinkpointBase.LoginFailure {
+            // FIRST XCODE BUILD: confirm how a Kotlin LoginFailure
+            // crosses the suspend boundary — Kotlin/Native delivers
+            // thrown exceptions as NSError, and this `as` cast may
+            // never match. If it does not, map from the NSError's
+            // domain / userInfo here and keep the codes in mapFailure.
+            throw mapFailure(failure)
+        } catch {
+            throw LoginError.transport(error.localizedDescription)
+        }
+        return SessionInfo(
+            agentId: result.agentId,
+            sessionId: result.sessionId,
+            fullName: result.fullName,
+            simIp: result.simIp,
+            simPort: Int(result.simPort),
+            regionX: Int(result.regionX),
+            regionY: Int(result.regionY),
+            seedCapabilityPresent: !result.seedCapability.isEmpty,
+            gridMessage: result.message,
+            firstLogin: result.firstLogin?.boolValue,
+            buddyCount: result.buddies.count)
+    }
+
+    /// Local teardown only, this cycle. The full base
+    /// `ViewerSession.logout()` — UDP LogoutRequest, 5 s grace,
+    /// teardown — is the session cycle's work: it needs the generated
+    /// header to confirm the CoroutineScope + circuit-factory
+    /// spellings for `ViewerSession(http:scope:...)`, and no UDP
+    /// circuit is opened by this cycle's code. Until then the shell
+    /// never claims a grid-side logout it did not perform.
+    func disconnect() {
+        // Nothing grid-side to tear down yet: no ViewerSession exists.
+    }
+
+    private func mapFailure(_ failure: LinkpointBase.LoginFailure) -> LoginError {
+        switch failure.code {
+        case "bad_credentials": return .badCredentials
+        case "already_logged_in": return .alreadyLoggedIn
+        case "mfa_required": return .mfaRequired
+        case "mfa_failed": return .mfaFailed
+        case "terms": return .termsRequired
+        case "update_required": return .updateRequired
+        case "critical_message": return .criticalMessage(failure.gridMessage ?? "")
+        case "account_disabled": return .accountDisabled
+        default: return .unknown(failure.message)
+        }
+    }
+}
+#endif
+
+// MARK: - Keychain: the only place a credential lives (design B.3)
+//
+// The password HASH ("$1$" + md5, exactly what base `hashPassword`
+// produces) is stored in the macOS Keychain under the account's full
+// name, only when the user turns on "Save account" — that toggle is
+// the explicit consent (TPV policy, design §1.6). The raw password is
+// never persisted, never written to a plist, a log, or UserDefaults.
+// Touch ID unlocks the stored hash where the Mac offers it
+// (kSecUseAuthenticationUI / LAContext — the call site, not this
+// store, owns the prompt). Saved account PROFILES (name + grid key,
+// no secret) live in UserDefaults; the secret lives only here.
+
+enum MacKeychainStore {
+    private static let service = "app.linkpoint.mac"
+
+    /// Store the hashed password for an account. Overwrites silently.
+    @discardableResult
+    static func storePasswordHash(_ hash: String, account: String) -> Bool {
+        let data = Data(hash.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
+        var attributes = query
+        attributes[kSecValueData as String] = data
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// Read the stored hash, or nil when nothing is saved / access denied.
+    static func passwordHash(account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let hash = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+        return hash
+    }
+
+    /// Forget one account's stored hash (the login screen's
+    /// remove-account action). True when the item is gone afterwards.
+    @discardableResult
+    static func removePasswordHash(account: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
+}

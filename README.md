@@ -36,10 +36,24 @@ design lands there first.
 
 ## Status
 
-Founding (Nov 28, 2026). No app code yet. First work: an Xcode project
-that links the base's macOS framework and brings up the login screen
-from the design. Building requires Xcode on a Mac; nothing in this repo
-has been compiled yet, and it will say so until it has.
+Founding (Nov 28, 2026). First app code landed Nov 30, 2026
+(mirror cycle 1, `docs/MIRROR-CYCLE-1.md`): a SwiftUI login screen
+over linkpoint-base — grid picker, first/last name, password,
+saved accounts in a sidebar source list, MFA as a window sheet,
+Keychain-stored login hash, menu bar + multi-window app shell, and
+the Xcode project linking the base's macOS framework. The login
+request the shell builds was verified live against the local
+OpenSim (127.0.0.1:9000, "Linkpoint Tester") by re-implementing
+the base's `buildParams` + XML-RPC call in Python: `login: true`.
+
+**UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
+in this repo has been compiled yet, and it will say so until it
+has. The first Xcode build must confirm the generated framework
+module name and the Kotlin/Native export spellings (see the FIRST
+XCODE BUILD banner in
+`Linkpoint/LinkpointBaseLoginService.swift`), and wire
+`ViewerSession.connect` / `logout()` (UDP circuit) — the login half
+is done, the session half is the next cycle.
 
 ## Licence
 
