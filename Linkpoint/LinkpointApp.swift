@@ -21,6 +21,12 @@ import SwiftUI
 @main
 struct LinkpointApp: App {
     @StateObject private var loginViewModel = LoginViewModel(service: LinkpointBaseLoginService())
+    // The macro console's model lives at the app level so the console
+    // window and the session screen share it — and so the session
+    // cycle can attach the live ViewerSession's adapter to it once
+    // a session exists (U-59). Until then the console opens in its
+    // honest not-connected state.
+    @StateObject private var macroConsoleModel = MacroConsoleViewModel()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -36,6 +42,14 @@ struct LinkpointApp: App {
         .windowResizability(.contentSize)
         .defaultSize(width: 680, height: 480)
         .defaultPosition(.center)
+        // The /lua console (U-59): its own resizable desktop window,
+        // opened from the Window menu or the session screen. The
+        // account comes from the login — nil until logged in, and the
+        // console says so rather than running against nothing.
+        WindowGroup(id: "macro-console") {
+            MacroConsoleView(model: macroConsoleModel, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 640, height: 560)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Window") {
@@ -48,6 +62,15 @@ struct LinkpointApp: App {
                     loginViewModel.logOut()
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(loginViewModel.session == nil)
+            }
+            CommandMenu("Window") {
+                Button("Macro Console") {
+                    openWindow(id: "macro-console")
+                }
+                // Cool VL's console shortcut (Ctrl+Alt+L),
+                // translated to macOS modifier names.
+                .keyboardShortcut("l", modifiers: [.control, .option])
                 .disabled(loginViewModel.session == nil)
             }
         }

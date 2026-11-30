@@ -54,7 +54,17 @@ and a session adapter mapping the base Animesh API
 control-avatar cost) onto plain-Swift values; the renderer-side
 remainder (control-avatar draw, bounds culling, settings
 enforcement, animesh UI, warning-bar line) is specified there as
-the next chunk.
+the next chunk. U-59 macro shell side landed Nov 30, 2026 (mirror
+cycle 4, `docs/MIRROR-CYCLE-4.md`, spec in `docs/MACRO-MACOS.md`):
+a Swift mirror of base `MacroSettings` with per-account persistence
+in the core's `# linkpoint-macro-settings v1` format, the
+automation-script file store under Application Support, a session
+adapter for `runMacro` / `runMacroCommand` / callback status, and
+the `/lua` console as its own resizable desktop window (script
+editor, output log with line-numbered errors, callback status,
+Ctrl+Opt+L) — wired to attach once the session cycle lands a live
+`ViewerSession`; the chat-bar `/lua` interception lands with the
+chat cycle.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

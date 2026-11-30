@@ -13,6 +13,7 @@ import SwiftUI
 
 struct SessionView: View {
     @ObservedObject var viewModel: LoginViewModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -49,6 +50,11 @@ struct SessionView: View {
             Spacer()
 
             HStack {
+                Button("Macro Console") {
+                    openWindow(id: "macro-console")
+                }
+                .keyboardShortcut("l", modifiers: [.control, .option])
+                .help("Open the /lua macro console (U-59) — run the automation script or one command line at a time.")
                 Spacer()
                 Button("Log Out") {
                     viewModel.logOut()
