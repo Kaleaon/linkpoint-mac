@@ -45,6 +45,16 @@ the Xcode project linking the base's macOS framework. The login
 request the shell builds was verified live against the local
 OpenSim (127.0.0.1:9000, "Linkpoint Tester") by re-implementing
 the base's `buildParams` + XML-RPC call in Python: `login: true`.
+Animesh shell side landed Nov 30, 2026 (mirror cycle 2,
+`docs/MIRROR-CYCLE-2.md`, spec in `docs/ANIMESH-MACOS.md`): a
+Swift settings model mirroring base `AnimeshSettings` (viewer
+defaults) with per-account persistence, the Settings-window pane,
+and a session adapter mapping the base Animesh API
+(`requestAnimeshRig` / `animeshPose` / `animeshBounds`,
+control-avatar cost) onto plain-Swift values; the renderer-side
+remainder (control-avatar draw, bounds culling, settings
+enforcement, animesh UI, warning-bar line) is specified there as
+the next chunk.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

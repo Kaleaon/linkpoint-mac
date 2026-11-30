@@ -137,7 +137,6 @@ final class LinkpointBaseLoginService: CoreLoginService {
         }
     }
 }
-#endif
 
 // MARK: - Keychain: the only place a credential lives (design B.3)
 //
