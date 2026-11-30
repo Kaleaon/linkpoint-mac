@@ -9,9 +9,11 @@ yet; U-59 in flight, tree dirty) and was read-only reference.
 
 ## What landed
 
-- Pushed to remote main `<SHA — filled after the push>`
-  (local `<sha>`, parent remote head `<sha>` — chain verified,
-  no clobber).
+- Pushed to remote main `d269c8d6e6db0c3ad4ddcc2e97af145c2b0c6d2f`
+  (local `a9a3ff9`, tree `b488293c`, parent remote head
+  `49386d4c2128dd86481ebf5965dde3452e0aef19` — the API-recreated
+  cycle-2 note commit, tree `6dde8aed` == local parent tree —
+  chain verified, no clobber).
 - `Linkpoint/EnvironmentLight.swift` — framework-free Swift
   mirror of the E-1 `SkyState` light fields +
   `resolve(...)` (the pure E-1 selection branch) + the 3.0f
