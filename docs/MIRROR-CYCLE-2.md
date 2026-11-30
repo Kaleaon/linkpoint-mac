@@ -8,6 +8,9 @@ and the base source.
 
 ## What landed
 
+- Pushed to remote main `7d3ec766346bc1e4051a0819b8a44c00f5255621`
+  (local `6b2a2ed`, same tree `66eb963a`, parent remote head
+  `51c78820` — chain verified, no clobber).
 - `Linkpoint/AnimeshSettings.swift` — Swift settings model
   mirroring base `AnimeshSettings` (viewer defaults) +
   per-account UserDefaults persistence (D57.9) + the U-57
