@@ -117,6 +117,16 @@ struct LinkpointApp: App {
     // push state (U-63, mirror cycle 24).
     @StateObject private var languagePreferenceStore = MacLanguagePreferenceStore()
     @StateObject private var languageAdapter = MacLanguageAdapter()
+    // The shadow-detail settings store lives at the app level so
+    // the Settings window's SHADOWS pane reads the same object
+    // the session cycle applies on connect (design §6, E-3 spot
+    // shadows — mirror cycle 25). It is a rendering pref, stored
+    // per machine in UserDefaults for now (the LOD precedent);
+    // signed out it holds the viewer default and writes nothing.
+    // There is no app-level punctual-light adapter yet — the
+    // adapter is constructed by the session cycle when a session
+    // exists — so the pane's onChange persists only until then.
+    @StateObject private var shadowDetailSettingsStore = MacShadowDetailSettingsStore()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -224,14 +234,17 @@ struct LinkpointApp: App {
         // 18) its fourth, the privacy pane (U-67, mirror cycle
         // 22) its fifth, the graphics pane (U-68, mirror cycle
         // 23) its sixth, the language pane (U-63, mirror cycle
-        // 24) its seventh: the animesh pane (U-58) and the macro
+        // 24) its seventh, the shadows pane (E-3 spot shadows,
+        // mirror cycle 25) its eighth: the animesh pane (U-58) and the macro
         // pane (U-59) were written waiting for this window and
         // wire in when their stores gain a `setAccount` like this
         // one's — a follow-up, not this chunk. The graphics
         // pane's first content is the U-68 MOTION SMOOTHING
         // sub-section (visible-but-disabled in M2); the six
         // renderer rows above it arrive with the renderer prefs
-        // (M3).
+        // (M3). The Shadows pane is its own tab for now, the LOD
+        // precedent — the Shadows row moves into the Graphics
+        // pane with the M3 renderer prefs.
         Settings {
             TabView {
                 TextModeSettingsView(store: textModeSettingsStore)
@@ -295,6 +308,19 @@ struct LinkpointApp: App {
                     languagePreferenceStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text(macLocalizedString("macos.language.title")) }
+                ShadowDetailSettingsView(store: shadowDetailSettingsStore, onChange: { _ in
+                    // The session cycle's apply path (E-3 spot
+                    // shadows, mirror cycle 25): the cycle pushes
+                    // the value into the session adapter's
+                    // `shadowDetail` when a session exists (the
+                    // LOD `lodFactor` pattern). There is no
+                    // app-level punctual-light adapter yet, so
+                    // until a session exists the setting persists
+                    // only — the LOD draw-distance precedent.
+                    // The closure body is intentionally empty
+                    // until that wiring lands.
+                })
+                .tabItem { Text("Shadows") }
             }
         }
         .commands {

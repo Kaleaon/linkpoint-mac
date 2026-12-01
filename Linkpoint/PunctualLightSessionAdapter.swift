@@ -95,6 +95,20 @@ final class PunctualLightSessionAdapter {
     /// range (`pipeline.cpp:10296-10303`).
     var selectedLocalIds: Set<Int64> = []
 
+    /// The viewer's `RenderShadowDetail` for this session
+    /// (design §6, E-3 spot shadows — `SpotShadow.swift`):
+    /// 0 None, 1 Sun/Moon, 2 Sun/Moon + Projectors. Default 2
+    /// (viewer default); spot shadows run iff ≥ 2. Level 1 is
+    /// currently a no-op (the sun stays `castShadows(false)` —
+    /// sun shadows are a later gap). The Settings window's
+    /// Shadows pane owns the persisted value; the session cycle
+    /// pushes it here when a session exists (the LOD
+    /// `lodFactor` pattern). Written from the UI thread, read
+    /// on the render thread in
+    /// `filamentLightSpecsAndShadowWinners` — the same
+    /// cross-thread shape as Android `WorldRenderer.shadowDetail`.
+    var shadowDetail: Int = macShadowDetailDefault
+
     /// The last resolved nearby set, closest first. Empty until
     /// the first `update` with a camera position.
     private(set) var nearbyLights: [MacNearbyLight] = []
@@ -228,6 +242,86 @@ final class PunctualLightSessionAdapter {
             frameInterval: frameInterval,
             localLightCount: localLightCount)
         return macResolveFilamentLights(faded: nearbyFadedLights)
+    }
+
+    /// The Filament light specs for this frame AND the ≤ 2 spot
+    /// shadow winners among them (design §6, E-3 spot shadows
+    /// — `SpotShadow.swift`): runs ONE `updateFaded` frame over
+    /// the snapshot, resolves the faded set to entity specs,
+    /// then selects the winners by projected screen pixel area
+    /// (the doubly-offset priority, gated on this session's
+    /// `shadowDetail` ≥ 2). The world view drives this once per
+    /// rendered frame and hands the pair to its
+    /// `MacFilamentLightSync.sync(specs:shadowWinners:backend:)`
+    /// — the sync, not this adapter, owns the engine entities
+    /// and the shadow-slot rebuild.
+    ///
+    /// Call this method — not `filamentLightSpecs` +
+    /// `spotShadowWinners` separately — once per frame: each
+    /// call runs one fader tick, and two calls in one frame
+    /// would advance every fade by 2× the frame interval.
+    ///
+    /// - Parameter cameraAt: the camera forward axis (unit
+    ///   length) — the world view's lookAt direction, (lookAt
+    ///   target − camera position) normalised. The Android
+    ///   derivation is `(targetX, targetY, targetZ+1) − camPos`
+    ///   (`WorldRenderer.kt:383`), where the target is the
+    ///   orbit target (own avatar position or region point)
+    ///   and +1 m in Z is the lookAt height (`:237,245,250-252`).
+    /// - Parameter frameInterval: seconds since the last frame
+    ///   (CVDisplayLink dt once the world view lands). No
+    ///   default — a guessed clock would silently mistime every
+    ///   fade.
+    @discardableResult
+    func filamentLightSpecsAndShadowWinners(
+        objects: [MacSceneLightObject],
+        cameraPosition: SIMD3<Float>,
+        cameraAt: SIMD3<Float>,
+        farClip: Float,
+        deferred: Bool,
+        frameInterval: Float,
+        localLightCount: Int = macLocalLightCountDefault
+    ) -> (specs: [MacFilamentLightSpec], shadowWinners: Set<Int64>) {
+        let specs = filamentLightSpecs(
+            objects: objects,
+            cameraPosition: cameraPosition,
+            farClip: farClip,
+            deferred: deferred,
+            frameInterval: frameInterval,
+            localLightCount: localLightCount)
+        let winners = macSelectSpotShadowLights(
+            specs: specs,
+            camera: cameraPosition,
+            cameraAt: cameraAt,
+            shadowDetail: shadowDetail)
+        return (specs, winners)
+    }
+
+    /// The ≤ 2 spot shadow winners for this frame
+    /// (`SpotShadow.swift`). Runs ONE `updateFaded` frame over
+    /// the snapshot (see `filamentLightSpecsAndShadowWinners`
+    /// for the once-per-frame rule — do not call this alongside
+    /// `filamentLightSpecs` in the same frame). Kept as a
+    /// separate entry for inspection and the doc's test vectors;
+    /// the world view's per-frame call is the combined method.
+    @discardableResult
+    func spotShadowWinners(
+        objects: [MacSceneLightObject],
+        cameraPosition: SIMD3<Float>,
+        cameraAt: SIMD3<Float>,
+        farClip: Float,
+        deferred: Bool,
+        frameInterval: Float,
+        localLightCount: Int = macLocalLightCountDefault
+    ) -> Set<Int64> {
+        filamentLightSpecsAndShadowWinners(
+            objects: objects,
+            cameraPosition: cameraPosition,
+            cameraAt: cameraAt,
+            farClip: farClip,
+            deferred: deferred,
+            frameInterval: frameInterval,
+            localLightCount: localLightCount).shadowWinners
     }
 
     /// Forget one light's fade state — the feed shim calls this

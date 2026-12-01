@@ -194,8 +194,11 @@ creation intensity until its spec moves or the fade chunk lands.
   the future fade chunk, not this one (see FADE-NOTE).
 - Projection texture / focus / ambiance NOT applied (no
   Filament light-cookie API — the projector pass is a later
-  gap); spot shadows NOT built (viewer has 2 spot shadow maps
-  gated by `RenderShadowDetail > 1`).
+  gap); spot shadows LANDED in mirror cycle 25
+  (`docs/SPOT-SHADOWS-MACOS.md` — the "NOT built" line above
+  is superseded: `MacFilamentLightSpec` gained `radius`,
+  `MacFilamentLightBackend.createLight` takes `castsShadow`,
+  and `MacFilamentLightSync` rebuilds on a shadow-slot flip).
 - HUD attachments indistinguishable in the shell (no
   attach-point decode) — a HUD light would illuminate from the
   avatar's position, flagged gap (same as the trunk).

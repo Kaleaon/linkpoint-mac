@@ -122,6 +122,10 @@ struct MacFilamentLightSpec: Equatable {
     /// Falloff distance = the viewer's discard radius
     /// (radius × 1.5).
     var falloff: Float
+    /// Light radius (the `LightParams` radius; the spot-shadow
+    /// priority uses it — Android `FilamentLightSpec` gained
+    /// the same field for the same reason, session 241).
+    var radius: Float
     /// Spot cone half-angles in radians; equal (hard edge) for
     /// spots, 0 for points.
     var spotInner: Float
@@ -146,6 +150,7 @@ struct MacFilamentLightSpec: Equatable {
             && lhs.colorB == rhs.colorB
             && lhs.intensityCandela == rhs.intensityCandela
             && lhs.falloff == rhs.falloff
+            && lhs.radius == rhs.radius
             && lhs.spotInner == rhs.spotInner
             && lhs.spotOuter == rhs.spotOuter
             && lhs.projectionTexture == rhs.projectionTexture
@@ -235,6 +240,7 @@ func macResolveFilamentLights(faded: [MacFadedNearbyLight]) -> [MacFilamentLight
             colorB: p.colorB,
             intensityCandela: macFilamentIntensityCandela(params: p),
             falloff: macLightSize(radius: p.radius, deferred: true),
+            radius: p.radius,
             spotInner: inner,
             spotOuter: outer,
             projectionTexture: spot ? light.image?.texture : nil,
@@ -263,10 +269,14 @@ typealias MacFilamentLightEntity = Int
 ///   (`LightManager.Builder(Type)`), with
 ///   `.position` / `.color` / `.intensityCandela` /
 ///   `.falloff`, and `.direction` + `.spotLightCone` for spots;
-/// - set `castShadows(false)` on EVERY entity, point and spot —
-///   spot shadows are NOT in this chunk (the viewer has 2 spot
-///   shadow maps gated by `RenderShadowDetail > 1`; a later
-///   chunk);
+/// - pass `castsShadow` through to `Builder.castShadows` —
+///   true only for the ≤ 2 spot shadow winners
+///   (`SpotShadow.swift`: the viewer's 2 spot maps, gated by
+///   `RenderShadowDetail > 1`); every other entity casts no
+///   shadow. A light that wins or loses a slot is destroyed
+///   and recreated by the sync (there is no
+///   `LightManager.setCastShadows`) — the backend never flips
+///   it in place;
 /// - apply `intensityCandela × visibility` at creation and on
 ///   update (the forward-path fade — the rendered colour is
 ///   multiplied by the frame visibility). The per-frame re-issue
@@ -280,8 +290,11 @@ typealias MacFilamentLightEntity = Int
 ///   Android `destroyLightEntity` order).
 protocol MacFilamentLightBackend: AnyObject {
     /// Create a light entity for `spec` and add it to the scene.
-    /// Returns the entity handle the sync tracks by local id.
-    func createLight(spec: MacFilamentLightSpec) -> MacFilamentLightEntity
+    /// `castsShadow` is true only for the ≤ 2 spot shadow
+    /// winners (`SpotShadow.swift`) — it is passed through to
+    /// `Builder.castShadows` at creation. Returns the entity
+    /// handle the sync tracks by local id.
+    func createLight(spec: MacFilamentLightSpec, castsShadow: Bool) -> MacFilamentLightEntity
     /// Re-issue a changed spec onto an existing entity (position,
     /// colour, candela, falloff, direction, cone). Never called
     /// for a point↔spot flip — that destroys + recreates.
@@ -305,6 +318,19 @@ protocol MacFilamentLightBackend: AnyObject {
 /// destroy — never mutate the map while iterating it); `lights`
 /// is the live entity count (`WorldStats.lights` analogue).
 ///
+/// SPOT SHADOWS (design §6, E-3 remainder — `SpotShadow.swift`):
+/// the world view passes the frame's shadow winners
+/// (`PunctualLightSessionAdapter.filamentLightSpecsAndShadowWinners`)
+/// as `shadowWinners`. A shadow-slot flip — a light winning or
+/// losing one of the 2 slots — destroys + recreates its entity,
+/// exactly like a point↔spot flip: Filament 1.53.4 has no
+/// `setCastShadows` (only `Builder.castShadows`,
+/// `LightManager.h:465`), so the slot change snaps, with no
+/// cross-fade. The applied shadow state is tracked in
+/// `appliedShadow` beside the applied spec. The no-winners
+/// overload keeps the cycle-19 behaviour (nothing casts
+/// shadows) for callers that do not select yet.
+///
 /// Region change: call `reset(backend:)` (destroys every entity
 /// and clears the applied specs) alongside
 /// `PunctualLightSessionAdapter.resetLightFades()` — a light
@@ -316,33 +342,53 @@ final class MacFilamentLightSync {
     /// Last spec applied per local id (visibility excluded from
     /// equality — see `MacFilamentLightSpec.==`).
     private var appliedSpecs: [Int64: MacFilamentLightSpec] = [:]
+    /// Last shadow-slot state applied per local id — true when
+    /// the entity was created with `castShadows(true)`.
+    /// Tracked beside the applied spec so a slot flip rebuilds
+    /// the entity (see the class header).
+    private var appliedShadow: [Int64: Bool] = [:]
 
     /// Live light-entity count (`WorldStats.lights` analogue).
     var lights: Int { entities.count }
 
-    /// Reconcile `specs` against the engine through `backend`.
+    /// Reconcile `specs` against the engine through `backend`,
+    /// with no shadow winners — nothing casts shadows (the
+    /// cycle-19 behaviour, kept for callers that do not select
+    /// yet).
     func sync(specs: [MacFilamentLightSpec], backend: MacFilamentLightBackend) {
+        sync(specs: specs, shadowWinners: [], backend: backend)
+    }
+
+    /// Reconcile `specs` against the engine through `backend`.
+    /// `shadowWinners` is the frame's ≤ 2 spot shadow winners
+    /// (`SpotShadow.swift`); only those entities are created
+    /// with `castShadows(true)`.
+    func sync(specs: [MacFilamentLightSpec], shadowWinners: Set<Int64>, backend: MacFilamentLightBackend) {
         var keep = Set<Int64>()
         keep.reserveCapacity(specs.count)
         for spec in specs {
             keep.insert(spec.localId)
+            let castsShadow = shadowWinners.contains(spec.localId)
             if let existing = entities[spec.localId] {
-                if appliedSpecs[spec.localId] != spec {
-                    if appliedSpecs[spec.localId]?.isSpot != spec.isSpot {
-                        // No LightManager.setType: a point↔spot flip
+                if appliedSpecs[spec.localId] != spec || appliedShadow[spec.localId] != castsShadow {
+                    if appliedSpecs[spec.localId]?.isSpot != spec.isSpot || appliedShadow[spec.localId] != castsShadow {
+                        // No LightManager.setType / setCastShadows: a
+                        // point↔spot flip or a shadow-slot flip
                         // rebuilds the entity.
                         backend.destroyLight(existing)
-                        entities[spec.localId] = backend.createLight(spec: spec)
+                        entities[spec.localId] = backend.createLight(spec: spec, castsShadow: castsShadow)
                     } else {
                         backend.updateLight(existing, spec: spec)
                     }
                     appliedSpecs[spec.localId] = spec
+                    appliedShadow[spec.localId] = castsShadow
                 }
                 // Visibility-only change: no re-issue (the future
                 // fade chunk owns the per-frame intensity tick).
             } else {
-                entities[spec.localId] = backend.createLight(spec: spec)
+                entities[spec.localId] = backend.createLight(spec: spec, castsShadow: castsShadow)
                 appliedSpecs[spec.localId] = spec
+                appliedShadow[spec.localId] = castsShadow
             }
         }
         // Collect first: destroyLight removes from `entities`,
@@ -351,9 +397,18 @@ final class MacFilamentLightSync {
         for localId in stale {
             if let entity = entities.removeValue(forKey: localId) {
                 appliedSpecs.removeValue(forKey: localId)
+                appliedShadow.removeValue(forKey: localId)
                 backend.destroyLight(entity)
             }
         }
+    }
+
+    /// The shadow-slot state last applied for a light (true
+    /// when its entity casts shadows, nil when it has no
+    /// entity). Exposed for inspection and the doc's test
+    /// vectors.
+    func castsShadow(for localId: Int64) -> Bool? {
+        appliedShadow[localId]
     }
 
     /// Destroy every entity and clear the applied specs (logout /
@@ -361,6 +416,7 @@ final class MacFilamentLightSync {
     func teardown(backend: MacFilamentLightBackend) {
         for (localId, entity) in entities {
             appliedSpecs.removeValue(forKey: localId)
+            appliedShadow.removeValue(forKey: localId)
             backend.destroyLight(entity)
         }
         entities.removeAll()

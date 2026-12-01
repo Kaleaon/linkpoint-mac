@@ -241,6 +241,21 @@ tick until the core `lp_motion_tick` export lands. No base
 surface exists yet (the §8 C-ABI names are proposed-only); no
 sim-side toggle message is sent (packet-capture verification
 owed); no live interpolation leg is claimed.
+Spot shadows shell side landed Dec 1, 2026 (mirror cycle 25,
+`docs/MIRROR-CYCLE-25.md`, spec in `docs/SPOT-SHADOWS-MACOS.md`):
+a macOS translation of the Android trunk chunk (remote main
+5c28af5b) — the 2-map selection rule (projected-area proxy
+`(radius/distance)²` at the doubly-offset point, gate
+`RenderShadowDetail` ≥ 2, default 2, ties keep input order),
+the `radius` gain on the Filament light spec, the session
+adapter's once-per-frame specs + winners call, and the sync's
+rebuild-on-shadow-slot-flip (Filament has no `setCastShadows`,
+so a slot change snaps — no cross-fade), plus the Settings
+window's SHADOWS pane (radio rows 0/1/2 under the viewer labels,
+level 1 labelled a no-op). Projection texture, sun shadows, and
+the prim / terrain / dome cast-receive flips are not built (the
+projector pass is next; no world view yet); no live shadow-map
+leg is claimed.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
