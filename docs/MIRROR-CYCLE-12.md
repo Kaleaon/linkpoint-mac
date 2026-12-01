@@ -14,10 +14,11 @@ on macOS, translated from the iOS cycle-6 pin (design §6).
   no clobber; ref updated by the pusher, no 422; remote head
   re-verified after the push: head `c2eb1656`, tree `bf36f743`
   == local, parent `a7df80af` correct).
-- Docs pushed to remote main `<docs-push-sha>` (local `<docs-local>`,
-  tree `<docs-tree>`; parent remote head `c2eb1656` re-read into a
-  variable immediately before pushing, remote tree verified ==
-  local parent tree before pushing; ref updated by the pusher, no
+- Docs pushed to remote main `55cb8102de78afe9f4e8b937093e80c1f8407e1c`
+  (local `d0ea127`, tree `772e633db9a4829d041b54b7a3ae74918f9fece8`;
+  parent remote head `c2eb1656` re-read into a variable
+  immediately before pushing, remote tree verified == local
+  parent tree before pushing; ref updated by the pusher, no
   422; remote head re-verified after).
 
 ## What landed
