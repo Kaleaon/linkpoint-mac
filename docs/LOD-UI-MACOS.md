@@ -94,15 +94,21 @@ policy piece (`MeshLod.swift` + `MacMeshFetcher.swift` +
 
 ## Deliberate deviations / pins
 
-- **Rounding (cycle-13 pin, carried):** the trunk rounds
-  half-to-even (Kotlin `round()` is `rint`); Swift uses
-  `.rounded(.toNearestOrEven)`. The spec's T7 table is computed
-  half-up (the viewer's `ll_round`). On exact decimal ties the
-  two DIVERGE — flagged, not re-derived: tan 0.065 → half-up
-  detail 2, half-even detail 1; tan 0.245 → half-up detail 3,
-  half-even detail 2. (An F32 cannot hold 0.065 exactly, so the
-  tie is unreachable through F32 arithmetic — the Swift result
-  follows half-even on the F32 value.)
+- **Rounding (SETTLED cycle 15, applied):** the viewer's
+  `ll_round` is `floor(x + 0.5)` — half away from zero — and
+  the Swift port now uses it (default `.rounded()`). The
+  spec's T7 table is computed half-up, so the two AGREE on
+  exact decimal ties. CORRECTION to the cycle-14 note: the
+  ties ARE reachable in the scaled domain — f32(0.065)×100
+  is exactly 6.5 and f32(0.245)×100 exactly 24.5 — so the fix
+  changes tan 0.065 (detail 1 → 2) and tan 0.245 (detail 2 →
+  3), a real behaviour change on those two inputs, not just
+  contract parity. DELIBERATE DEVIATION from the trunk:
+  Kotlin's `round()` is `rint` (half-to-even), so the trunk
+  still rounds the other way on ties — this port follows the
+  viewer, not the trunk, on this point (recorded in
+  `MeshLod.swift`; vectors re-run cycle 15: cycle-13 90/90,
+  cycle-14 69/69).
 - **Persistence scope (O-LOD-UI-4):** per-machine vs
   per-account is UNDECIDED and this cycle does NOT decide it.
   The interim home is UserDefaults (per-machine, the macOS
@@ -148,17 +154,20 @@ policy piece (`MeshLod.swift` + `MacMeshFetcher.swift` +
   pbxproj 79 ids defined, 0 dangling; all 30 Swift files on disk
   have Sources entries, none orphaned
   (`hidden_files/test-vectors/cycle14-macos-check.py`).
-- **Test vectors:** 66/66 pass by Python transliteration of the
+- **Test vectors:** 69/69 pass by Python transliteration of the
   exact Swift logic with F32 arithmetic emulated after every
   operation
   (`hidden_files/test-vectors/cycle14-macos-lod-ui-vectors.py`)
   — spec §11 T1–T11 (T11: "LOD 2", "4.2 m", "1.00 m",
-  "0.2398", "1.00", strip "12 · 40 · 88 · 5"), the two T7
-  rounding divergences flagged, settings clamps + reset +
+  "0.2398", "1.00", strip "12 · 40 · 88 · 5", lodName
+  "medium_lod" — re-pinned cycle 15, O-LOD-UI-2 closed at the
+  model level), the T7 rounding rule settled (spec table and
+  Swift F32 path agree; tan 0.065 → detail 2, tan 0.245 →
+  detail 3), settings clamps + reset +
   avatar-not-persisted, histogram "—"/zeros/counts/strip,
   display formatting + "No selection" + detail-number-only.
-  Cycle-13 vectors re-run after the adapter edit: 90/90, no
-  regression.
+  Cycle-13 vectors re-run after the rounding fix: 90/90, no
+  regression beyond the two intended tie changes.
 - **Local OpenSim** answering on http://127.0.0.1:9000/ (HTTP 404
   = grid listening). No live leg — no live `ViewerSession`, no
   Filament world view; the overlay is unattached until the
@@ -187,10 +196,12 @@ Simulator/device login run or live LOD observation.
 - Histogram poll cost unmeasured (G-LOD-11 — 1 Hz assumed; the
   claim session measures it and may move the poll to 2 s).
 - Pref scope per-machine vs per-account UNDECIDED (O-LOD-UI-4).
-- LOD name strings UNPINNED (O-LOD-UI-2 — the UI shows the
-  detail number only until pinned; the s235 "lowest/low/medium/
-  high_lod" vs cycle-13 SelfTest "lowest_lod"/"high_lod"
-  disagreement is NOT resolved here).
+- LOD name strings PINNED at the model level (O-LOD-UI-2
+  CLOSED cycle 15 — `MacMeshLod.lodNames` = lowest_lod /
+  low_lod / medium_lod / high_lod, from the Android trunk
+  `MeshLod.kt:39`; the T11 vector asserts detail 2 →
+  "medium_lod"). The overlay still shows the detail number
+  only — showing the name in the card is a follow-up.
 - MAX_LOD_FACTOR unpinned (O-LOD-UI-1 — slider caps at 4.0 as
   a Linkpoint choice).
 - Draw-distance range 16–512 m unpinned (G-LOD-9 — a Linkpoint

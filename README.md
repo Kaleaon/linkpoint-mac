@@ -102,7 +102,17 @@ component (per-selected-object card + detail histogram strip,
 the lodName strings are pinned) — the overlay is NOT attached
 to a live 3D view yet (no Filament world view exists in the
 shell) and the per-object card shows "No selection" until
-selection exists. Voice
+selection exists. Retry-teleport race hardening shell side
+landed Dec 1, 2026 (mirror cycle 15, `docs/MIRROR-CYCLE-15.md`,
+spec in `docs/RETRY-TELEPORT-MACOS.md`): a pure-Swift
+epoch-guarded teleport-session model (`MacTeleportSessionStore`
+— attempt-id stamping, guarded fail, synchronous disconnected
+retry, attempt-id threading on the region-lookup failure paths,
+mirroring Android sessions 236/237) — model only, not wired to
+a live session, which the wiring chunk owns; the same cycle
+settled the LOD rounding rule to the viewer's `ll_round`
+floor(x+0.5) half-away-from-zero and re-pinned the T11
+display-name table to the canonical lodNames. Voice
 gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule
