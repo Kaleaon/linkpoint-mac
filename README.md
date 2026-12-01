@@ -305,9 +305,16 @@ Android's `prim_blend.mat` / `prim_lit_mask.mat` — pushed
 through a per-session refog binding. Fog lands in blend +
 masked-lit instances only; opaque lit/terrain/prim get no
 term, viewer-faithfully. The `gUnderWaterProgram` surface
-variant and the PBR glint are still open after E-4 and
-were NOT mirrored. No `.mat` files yet — those land with
-the world view — and no live fog leg is claimed.
+variant and the PBR glint were still open after E-4 and
+were NOT mirrored in cycle 32 — they landed in mirror cycle
+37 (`docs/MIRROR-CYCLE-37.md`, specs in
+`docs/SCRIPT-DIALOGS-MACOS.md` and
+`docs/WATER-GLINT-MACOS.md`): script dialogs as a
+session-window sheet (base offers queue, Low 190/191 — the
+trunk's 430/431 are wrong, see F37.1) and the glint resolver
+plus underwater variant in pure Swift. No `.mat` files yet
+— those land with the world view — and no live fog leg is
+claimed.
 
 The U-66 Director landed Dec 1, 2026 (mirror cycle 33,
 `docs/MIRROR-CYCLE-33.md`, spec in

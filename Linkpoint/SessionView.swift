@@ -21,6 +21,7 @@ struct SessionView: View {
     @ObservedObject var streamingAdapter: MacAssetStreamingAdapter
     @ObservedObject var teleportAdapter: MacTeleportSessionAdapter
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
+    @ObservedObject var dialogAdapter: MacScriptDialogAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -119,6 +120,17 @@ struct SessionView: View {
                 // moderator; the verbs are seams until a live
                 // session exists.
                 VoiceModerationView(adapter: moderationAdapter, account: session.fullName)
+
+                // Script dialogs (llDialog / llTextBox, mirror
+                // cycle 37): the sheet shows the adapter's
+                // oldest unanswered dialog, one at a time, in
+                // arrival order — button grid in wire order,
+                // text field + Submit for text boxes, Ignore
+                // dismisses silently. Return submits a
+                // text-box answer, Escape dismisses. The sheet
+                // never opens on its own: the adapter holds no
+                // dialogs until the session cycle attaches the
+                // live ViewerSession's offers flow.
             } else {
                 Text("No session.")
                     .foregroundStyle(.secondary)
@@ -162,6 +174,7 @@ struct SessionView: View {
                     streamingAdapter.reset()
                     teleportAdapter.resetOnDisconnected()
                     moderationAdapter.resetOnDisconnected()
+                    dialogAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -169,5 +182,13 @@ struct SessionView: View {
         }
         .padding(24)
         .frame(minWidth: 480, minHeight: 320)
+        .sheet(
+            isPresented: Binding(
+                get: { dialogAdapter.current != nil },
+                set: { showing in if !showing { dialogAdapter.dismissCurrent() } }
+            )
+        ) {
+            ScriptDialogSheetView(adapter: dialogAdapter)
+        }
     }
 }

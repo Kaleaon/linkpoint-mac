@@ -108,6 +108,13 @@ struct LinkpointApp: App {
     // participant list and no context: no live session, no menu,
     // no verbs — the panel honestly reads not-connected.
     @StateObject private var moderationAdapter = MacVoiceModerationAdapter()
+    // The script-dialog adapter lives at the app level so the
+    // session window's dialog sheet reads the same object the
+    // session cycle attaches the live ViewerSession's offers
+    // flow to once a session exists (mirror cycle 37, design
+    // §6). Until then it holds no dialogs and the sheet never
+    // opens: no live session, no grid dialog, no reply send.
+    @StateObject private var dialogAdapter = MacScriptDialogAdapter()
     // The voice-processing settings store lives at the app level
     // so the Settings window's pane reads the same object the
     // session cycle applies on connect. Its account follows the
@@ -191,7 +198,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter)
                 }
             }
             // The appearance store's account follows the login: a

@@ -76,6 +76,11 @@
 		A1B2C3D40001000100000064 /* MacLayoutPacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000065 /* MacLayoutPacks.swift */; };
 		A1B2C3D40001000100000066 /* MacTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000067 /* MacTheme.swift */; };
 		A1B2C3D40001000100000068 /* AppearanceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000069 /* AppearanceSettings.swift */; };
+		A1B2C3D40001000100000073 /* ScriptDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000074 /* ScriptDialog.swift */; };
+		A1B2C3D40001000100000075 /* ScriptDialogSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000076 /* ScriptDialogSessionAdapter.swift */; };
+		A1B2C3D40001000100000077 /* ScriptDialogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000078 /* ScriptDialogView.swift */; };
+		A1B2C3D40001000100000079 /* WaterGlint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000007A /* WaterGlint.swift */; };
+		A1B2C3D4000100010000007B /* WaterUnderwater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000007C /* WaterUnderwater.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -164,6 +169,11 @@
 		A1B2C3D40003000300000065 /* MacLayoutPacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLayoutPacks.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000067 /* MacTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTheme.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000069 /* AppearanceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000074 /* ScriptDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptDialog.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000076 /* ScriptDialogSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptDialogSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000078 /* ScriptDialogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptDialogView.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000007A /* WaterGlint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterGlint.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000007C /* WaterUnderwater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterUnderwater.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -262,6 +272,11 @@
 				A1B2C3D40003000300000065 /* MacLayoutPacks.swift */,
 				A1B2C3D40003000300000067 /* MacTheme.swift */,
 				A1B2C3D40003000300000069 /* AppearanceSettings.swift */,
+				A1B2C3D40003000300000074 /* ScriptDialog.swift */,
+				A1B2C3D40003000300000076 /* ScriptDialogSessionAdapter.swift */,
+				A1B2C3D40003000300000078 /* ScriptDialogView.swift */,
+				A1B2C3D4000300030000007A /* WaterGlint.swift */,
+				A1B2C3D4000300030000007C /* WaterUnderwater.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -423,6 +438,11 @@
 				A1B2C3D40001000100000064 /* MacLayoutPacks.swift in Sources */,
 				A1B2C3D40001000100000066 /* MacTheme.swift in Sources */,
 				A1B2C3D40001000100000068 /* AppearanceSettings.swift in Sources */,
+				A1B2C3D40001000100000073 /* ScriptDialog.swift in Sources */,
+				A1B2C3D40001000100000075 /* ScriptDialogSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000077 /* ScriptDialogView.swift in Sources */,
+				A1B2C3D40001000100000079 /* WaterGlint.swift in Sources */,
+				A1B2C3D4000100010000007B /* WaterUnderwater.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
