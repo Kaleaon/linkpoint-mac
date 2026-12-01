@@ -102,10 +102,11 @@ struct LinkpointApp: App {
         }
         .defaultSize(width: 640, height: 640)
         // The camera window (U-61): its own resizable desktop
-        // window, opened from the Window menu or the session
-        // screen. The account comes from the login — nil until
-        // logged in, and the window says so rather than applying
-        // presets against nothing.
+        // window — the camera floater (cycle 11: zoom + FoV
+        // sliders, Esc edit-cancel, mode row) — opened from the
+        // Window menu or the session screen. The account comes
+        // from the login — nil until logged in, and the window
+        // says so rather than applying presets against nothing.
         WindowGroup(id: "camera") {
             CameraView(model: cameraModel, account: loginViewModel.session?.fullName)
         }
@@ -165,7 +166,7 @@ struct LinkpointApp: App {
                 }
                 .keyboardShortcut("c", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
-                .help("Open the camera window (U-61) — preset picker, custom presets, live camera read-out, LEAP getCamera reply.")
+                .help("Open the camera window (U-61 floater) — zoom + FoV sliders, preset picker, live camera read-out, LEAP getCamera reply.")
             }
             CommandMenu("Window") {
                 Button("Macro Console") {

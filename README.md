@@ -117,10 +117,14 @@ reply shape — with the camera window as its own resizable
 desktop window (Window menu, Ctrl+⌘+C: preset picker, custom
 save/apply/delete/reset, live-camera read-out, read-only LEAP
 reply), a Camera pane in the menu-bar Settings window (⌘,),
-and a session adapter for the preset verbs + live-camera drive
-— the camera floater / FoV slider, the LEAP transport, and
-mouse-drag camera moves are follow-up, and no live session
-exists in the shell yet, so no live camera leg is claimed.
+and a session adapter for the preset verbs + live-camera drive.
+The camera floater landed in mirror cycle 11
+(`docs/MIRROR-CYCLE-11.md`): zoom + FoV sliders as preset
+editors, Esc = edit-cancel snapping back to the saved values, a
+mode row, and the active-preset sliders in the Settings pane —
+the LEAP transport and mouse-drag camera moves are follow-up,
+and no live session exists in the shell yet, so no live camera
+leg is claimed.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

@@ -25,14 +25,16 @@ import SwiftUI
 // The session cycle attaches the live adapter once a session
 // exists (the same seam as the macro console and text mode).
 //
-// What is NOT here (U-61's honest limits): the camera floater
-// and the FoV slider are shell-side follow-up; the orbit
+// What is NOT here (U-61's honest limits): the orbit
 // controller is U-66's job; `setCameraParams` /
 // `removeCameraParams` (follow-cam, permission-gated) are not
 // in scope; the LEAP transport (child process, stdin/stdout
 // LLSD pumps) does not exist in core or in this shell — the
 // read-out below is the reply SHAPE, for scripts and tools to
-// read, not a transport.
+// read, not a transport. The floater + FoV slider landed in
+// cycle 11 (`CameraFloater.swift`): zoom + FoV sliders as preset
+// editors, Esc = edit-cancel snapping back to the saved values,
+// and the mode row.
 
 /// The camera window's model: the per-account preset store plus
 /// the live session adapter once one exists. Lives at the app
@@ -216,13 +218,14 @@ struct CameraView: View {
     @ObservedObject var model: CameraViewModel
     var account: String?
 
-    /// The custom-preset editor's draft. Starts from the active
-    /// preset; "New custom" starts from the Rear View values with
-    /// an empty name, so saving without naming it fails the way
-    /// the core fails it (blank name → false + notice).
-    @State private var draft: MacCameraPreset = .rear
-    @State private var draftName: String = ""
-    @State private var fovDegrees: Double = 60
+    /// The custom-preset editor's draft (cycle 11 floater): the
+    /// preset under edit plus the snapshot Esc restores. Starts
+    /// from the active preset; "New custom" starts from the Rear
+    /// View values with an empty name, so saving without naming
+    /// it fails the way the core fails it (blank name → false +
+    /// notice). Moving a slider edits the draft only — the store
+    /// and the file never see it until Save.
+    @State private var editDraft = CameraPresetEditDraft(preset: .rear, name: "")
     @State private var showEditor = false
 
     var body: some View {
@@ -258,9 +261,7 @@ struct CameraView: View {
                             .disabled(!model.isConnected)
                             .help("Apply \(preset.name) — the core resolves it at the session's avatar position and body yaw.")
                             Button("Edit") {
-                                draft = preset
-                                draftName = preset.name
-                                fovDegrees = Double(preset.fovRadians) * 180 / .pi
+                                editDraft = CameraPresetEditDraft(preset: preset, name: preset.name)
                                 showEditor = true
                             }
                             .help("Load \(preset.name) into the editor below.")
@@ -274,14 +275,26 @@ struct CameraView: View {
                 editor
             } else {
                 Button("New custom preset") {
-                    draft = .rear
-                    draftName = ""
-                    fovDegrees = 60
+                    editDraft = CameraPresetEditDraft(preset: .rear, name: "")
                     showEditor = true
                 }
                 .disabled(!model.isConnected)
                 .help("Start a custom preset from the Rear View values. Saving replaces a custom of the same name, or a built-in by name — reset restores the defaults.")
             }
+
+            Divider()
+
+            // Mode row (cycle 11 floater): the live mode from the
+            // session's state of record, "—" until a session is
+            // attached. Only Third Person switches from here
+            // (applies the active preset); Mouselook/Flycam need
+            // the 3D view, Orbit is U-66.
+            CameraModeRow(
+                mode: model.currentState?.mode,
+                isConnected: model.isConnected,
+                onApplyActivePreset: {
+                    model.applyPreset(named: model.store.settings.activeName)
+                })
 
             Divider()
 
@@ -334,58 +347,91 @@ struct CameraView: View {
 
     // MARK: - Custom-preset editor
 
+    /// Discard the editor's unsaved edits and close it: both
+    /// sliders snap back to the preset the editor opened with
+    /// (the Catznip snap, kept as edit-cancel) and nothing is
+    /// written to the file. Bound to the Cancel button (Escape)
+    /// and to the editor's exit command (Escape while the editor
+    /// has focus).
+    private func cancelEdit() {
+        editDraft.cancel()
+        showEditor = false
+    }
+
     private var editor: some View {
         Group {
             Form {
                 Section("Custom preset") {
-                    TextField("Name", text: $draftName)
+                    TextField("Name", text: $editDraft.name)
                         .help("The preset name as the viewer shows it. A name matching a built-in replaces that built-in until reset.")
                     Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
                         GridRow {
                             Text("Camera offset (x forward, y side, z up)")
-                            offsetFields(binding: $draft.cameraOffset)
+                            offsetFields(binding: $editDraft.preset.cameraOffset)
                         }
                         GridRow {
                             Text("Focus offset")
-                            offsetFields(binding: $draft.focusOffset)
+                            offsetFields(binding: $editDraft.preset.focusOffset)
                         }
                     }
-                    Stepper("Field of view: \(fovDegrees, specifier: "%.1f")°", value: $fovDegrees, in: 10...120, step: 1)
-                        .help("Vertical field of view, in degrees. The official default is 60° (1.047197551 rad). The FoV slider is follow-up — this stepper is the editor's stand-in, not the floater.")
+                    // The floater's sliders (cycle 11): zoom +
+                    // FoV as preset editors. Both edit the draft
+                    // only — Save persists them, Esc discards
+                    // them. The ranges are the single OPEN
+                    // constant `CameraFloaterRanges` (O-U61-UI-3).
+                    CameraFloaterSliderRow(
+                        label: "Zoom",
+                        value: Binding(
+                            get: { Double(editDraft.preset.zoomFraction) },
+                            set: { editDraft.preset.zoomFraction = Float($0) }),
+                        range: CameraFloaterRanges.zoomFraction,
+                        step: CameraFloaterRanges.zoomStep,
+                        fractionDigits: 3,
+                        unit: "",
+                        help: "Zoom fraction — multiplies the camera offset with the offset scale. The official default is 0.90322577953338623.")
+                    CameraFloaterSliderRow(
+                        label: "Field of view",
+                        value: $editDraft.fovDegrees,
+                        range: CameraFloaterRanges.fovDegrees,
+                        step: CameraFloaterRanges.fovStep,
+                        fractionDigits: 1,
+                        unit: "°",
+                        help: "Vertical field of view, in degrees. The official default is 60° (1.047197551 rad). Stored per preset as fov= in radians.")
                     HStack {
                         Text("Offset scale")
-                        TextField("Offset scale", value: $draft.offsetScale, format: .number)
-                            .frame(width: 80)
-                    }
-                    HStack {
-                        Text("Zoom fraction")
-                        TextField("Zoom fraction", value: $draft.zoomFraction, format: .number)
+                        TextField("Offset scale", value: $editDraft.preset.offsetScale, format: .number)
                             .frame(width: 80)
                     }
                     HStack {
                         Button("Save preset") {
-                            var preset = draft
-                            preset.name = draftName.trimmingCharacters(in: .whitespaces)
-                            preset.fovRadians = Float(fovDegrees * .pi / 180)
-                            if model.savePreset(preset) {
+                            if model.savePreset(editDraft.buildPreset()) {
                                 showEditor = false
                             }
                         }
                         .keyboardShortcut(.defaultAction)
                         .help("Save this preset — replaces a custom of the same name, or a built-in by name.")
                         Button("Delete preset") {
-                            model.deletePreset(named: draftName.trimmingCharacters(in: .whitespaces))
+                            model.deletePreset(named: editDraft.name.trimmingCharacters(in: .whitespaces))
                             showEditor = false
                         }
-                        .disabled(!model.store.settings.customs.contains { $0.name == draftName.trimmingCharacters(in: .whitespaces) })
+                        .disabled(!model.store.settings.customs.contains { $0.name == editDraft.name.trimmingCharacters(in: .whitespaces) })
                         .help("Delete this custom preset. Built-ins can't be deleted — reset restores them.")
                         Button("Cancel") {
-                            showEditor = false
+                            cancelEdit()
                         }
+                        .keyboardShortcut(.cancelAction)
+                        .help("Discard the unsaved edits and snap the sliders back to the preset's saved values.")
                     }
                 }
             }
             .formStyle(.grouped)
+        }
+        // Escape while the editor has focus cancels the edit
+        // (snap back to the saved values) instead of closing the
+        // window — the floater's edit-cancel. With the editor
+        // closed, Escape closes the window, standard macOS.
+        .onExitCommand {
+            cancelEdit()
         }
     }
 
@@ -420,7 +466,7 @@ struct CameraView: View {
                 GridRow { Text("Focus"); Text(vec(state.focus)) }
                 GridRow { Text("Rotation"); Text(quat(state.rotation)) }
                 GridRow { Text("FoV"); Text(String(format: "%.1f° (%.6f rad)", Double(state.fovRadians) * 180 / .pi, state.fovRadians)) }
-                GridRow { Text("Mode"); Text(modeName(state.mode)) }
+                GridRow { Text("Mode"); Text(macCameraModeName(state.mode)) }
             }
             .font(.body.monospaced())
             .textSelection(.enabled)
@@ -454,14 +500,5 @@ struct CameraView: View {
 
     private func quat(_ q: MacQuat) -> String {
         String(format: "(%.4f, %.4f, %.4f, %.4f)", q.x, q.y, q.z, q.w)
-    }
-
-    private func modeName(_ mode: MacCameraMode) -> String {
-        switch mode {
-        case .thirdPerson: return "Third person"
-        case .mouselook: return "Mouselook (first person)"
-        case .flycam: return "Flycam"
-        case .orbit: return "Orbit (controller is U-66's job)"
-        }
     }
 }

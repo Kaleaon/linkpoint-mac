@@ -42,11 +42,11 @@ import SwiftUI
 // the window (standard macOS behaviour). No touch targets, no
 // safe areas, no sheets for the main window — a resizable
 // desktop window, like the macro console and the text-mode
-// window. The camera floater + FoV slider are shell-side
-// follow-up (the core's honest limit, U-61 landing record) —
-// this chunk is the preset picker + custom save/apply/delete/
-// reset + the live-camera drive + the read-only LEAP read-out,
-// not the floater.
+// window. The camera floater + FoV slider landed in cycle 11
+// (`CameraFloater.swift` — zoom + FoV sliders, Esc edit-cancel,
+// mode row); this chunk is the preset picker + custom save/apply/
+// delete/reset + the live-camera drive + the read-only LEAP
+// read-out, plus the floater on top of it.
 
 // MARK: - Plain-Swift vector / quaternion math (mirror of core Math.kt)
 //
@@ -659,8 +659,9 @@ final class CameraPresetStore: ObservableObject {
 // (standard macOS behaviour). No touch targets, no safe areas.
 // The custom-preset editor lives in the Camera window
 // (`CameraView`); this pane is the quick switcher — pick the
-// active preset, reset to the viewer defaults, and see the
-// honest note that the camera floater + FoV slider are follow-up.
+// active preset, reset to the viewer defaults, and edit the
+// active preset's zoom and FoV with the floater's sliders
+// (cycle 11, `CameraFloater.swift`).
 
 struct CameraSettingsView: View {
     @ObservedObject var store: CameraPresetStore
@@ -670,6 +671,15 @@ struct CameraSettingsView: View {
     /// (`updateCameraPresetSettings`). Nil until a session exists
     /// — the settings still persist locally without one.
     var onChange: ((MacCameraPresetSettings) -> Void)? = nil
+
+    /// The active-preset editor (cycle 11 floater, Settings-pane
+    /// half): the same slider draft as the Camera window's
+    /// editor, so the pane edits the active preset's zoom and FoV
+    /// without opening the window. Saving a built-in by name
+    /// writes a custom override, exactly as the window editor
+    /// does; Esc cancels the draft and snaps back.
+    @State private var editingActive = false
+    @State private var editDraft = CameraPresetEditDraft(preset: .rear, name: "")
 
     var body: some View {
         Form {
@@ -693,6 +703,56 @@ struct CameraSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Edit active preset") {
+                if editingActive {
+                    CameraFloaterSliderRow(
+                        label: "Zoom",
+                        value: Binding(
+                            get: { Double(editDraft.preset.zoomFraction) },
+                            set: { editDraft.preset.zoomFraction = Float($0) }),
+                        range: CameraFloaterRanges.zoomFraction,
+                        step: CameraFloaterRanges.zoomStep,
+                        fractionDigits: 3,
+                        unit: "",
+                        help: "Zoom fraction — multiplies the camera offset with the offset scale. The official default is 0.90322577953338623.")
+                    CameraFloaterSliderRow(
+                        label: "Field of view",
+                        value: $editDraft.fovDegrees,
+                        range: CameraFloaterRanges.fovDegrees,
+                        step: CameraFloaterRanges.fovStep,
+                        fractionDigits: 1,
+                        unit: "°",
+                        help: "Vertical field of view, in degrees. The official default is 60° (1.047197551 rad). Stored per preset as fov= in radians.")
+                    HStack {
+                        Button("Save") {
+                            let next = store.settings.withCustom(editDraft.buildPreset())
+                            store.update(next)
+                            onChange?(next)
+                            editingActive = false
+                        }
+                        .keyboardShortcut(.defaultAction)
+                        .help("Save these zoom and FoV values onto the active preset. A built-in saved by name becomes a custom override until reset.")
+                        Button("Cancel") {
+                            editDraft.cancel()
+                            editingActive = false
+                        }
+                        .keyboardShortcut(.cancelAction)
+                        .help("Discard the unsaved slider edits and snap back to the active preset's saved values.")
+                    }
+                    .onExitCommand {
+                        editDraft.cancel()
+                        editingActive = false
+                    }
+                } else {
+                    Button("Edit \(store.settings.activeName)'s zoom and FoV") {
+                        let active = store.settings.activePreset()
+                        editDraft = CameraPresetEditDraft(preset: active, name: active.name)
+                        editingActive = true
+                    }
+                    .help("Open the zoom and FoV sliders for the active preset — the same editors as the Camera window's floater.")
+                }
+            }
+
             Section {
                 Button("Reset to viewer defaults") {
                     store.resetToViewerDefaults()
@@ -700,12 +760,18 @@ struct CameraSettingsView: View {
                 }
                 .help("Restore Rear View active, no custom presets.")
             } footer: {
-                Text("The camera floater and the FoV slider are shell-side follow-up (U-61's honest limit) — this pane switches presets; the Camera window (Window menu, Ctrl+⌘+C) saves and edits custom presets and shows the live camera read-out.")
+                Text("The camera floater lives in the Camera window (Window menu, Ctrl+⌘+C): zoom + FoV sliders, Esc to cancel an edit, the mode row, and the live camera read-out. This pane switches presets and edits the active preset's zoom and FoV.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .frame(minWidth: 420, minHeight: 240)
+        // Picking another preset while the editor is open closes
+        // it — the draft belongs to the previously active preset
+        // and must never be saved onto the new one.
+        .onChange(of: store.settings.activeName) { _ in
+            editingActive = false
+        }
     }
 }
