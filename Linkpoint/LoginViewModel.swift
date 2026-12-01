@@ -191,6 +191,12 @@ final class LoginViewModel: ObservableObject {
         isLoggingIn = false
         mfaToken = ""
         session = info
+        // Adopt the session scope (mirror cycle 42): build the
+        // session owner — one fresh `linkpointMainScope()` scope,
+        // one `ViewerSession` on it — from the login's `Http`.
+        // `connect(result:)` is the session cycle's work; until
+        // then the owner holds a DISCONNECTED session, honestly.
+        _ = service.attachSession()
         if rememberAccount {
             saveCurrentAccount()
         }

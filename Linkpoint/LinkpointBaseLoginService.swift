@@ -27,6 +27,13 @@ import Security
 //   * `LoginResult` property names and the Kotlin Int → Int32 mapping;
 //   * `LoginFailure` properties (`code`, `mfaRequired`, `message`,
 //     `gridMessage`) — Kotlin `class LoginFailure : Exception`.
+//   * `ShellScopeKt.linkpointMainScope()` — top-level
+//     `fun linkpointMainScope(): CoroutineScope` in core/ShellScope.kt
+//     (base f251ca87); the session's scope. The call lives in
+//     MacViewerSession.swift — this file only retains the login's
+//     `Http` for it and drives its teardown in `disconnect()`.
+//   * `ViewerSession(http:scope:circuitFactory:clock:...)` — the
+//     constructor labels; MacViewerSession.swift owns the call.
 // Do NOT work around a mismatch by duplicating the login HTTP call in
 // Swift: shared behaviour travels via linkpoint-base, always.
 
@@ -41,6 +48,23 @@ final class LinkpointBaseLoginService: CoreLoginService {
     var deviceId: String { MacLoginParameters.deviceId }
     var platform: String { MacLoginParameters.platform }
     var platformVersion: String { MacLoginParameters.platformVersion }
+
+    /// The `Http` the successful `login()` built, retained so the
+    /// session is built on the same transport the login used (the
+    /// Android one-http pattern — ViewerHost.kt:46). Set only on a
+    /// successful login; a failed attempt (bad password, MFA
+    /// challenge) never overwrites it, and `disconnect()` clears it.
+    private var loginHttp: LinkpointBase.Http?
+
+    /// The session owner for the current login, if one was
+    /// attached. Built by `attachSession()` after a successful
+    /// login; dropped by `disconnect()`.
+    private var sessionOwner: MacViewerSession?
+
+    /// The live session owner, if attached — the seam the session
+    /// cycle and the adapters read the `ViewerSession` through.
+    /// Nil until `attachSession()`, nil again after `disconnect()`.
+    var liveSession: MacViewerSession? { sessionOwner }
 
     func hashPassword(_ password: String, for grid: LinkpointGrid) -> String {
         // FIRST XCODE BUILD: confirm the export spelling
@@ -98,6 +122,10 @@ final class LinkpointBaseLoginService: CoreLoginService {
         } catch {
             throw LoginError.transport(error.localizedDescription)
         }
+        // The login succeeded: retain this `Http` for the session
+        // (MacViewerSession.swift — one transport for login + the
+        // session, the Android one-http pattern).
+        loginHttp = http
         return SessionInfo(
             agentId: result.agentId,
             sessionId: result.sessionId,
@@ -112,15 +140,42 @@ final class LinkpointBaseLoginService: CoreLoginService {
             buddyCount: result.buddies.count)
     }
 
-    /// Local teardown only, this cycle. The full base
-    /// `ViewerSession.logout()` — UDP LogoutRequest, 5 s grace,
-    /// teardown — is the session cycle's work: it needs the generated
-    /// header to confirm the CoroutineScope + circuit-factory
-    /// spellings for `ViewerSession(http:scope:...)`, and no UDP
-    /// circuit is opened by this cycle's code. Until then the shell
-    /// never claims a grid-side logout it did not perform.
+    /// Build the session owner for the login that just succeeded —
+    /// one fresh `linkpointMainScope()` scope, one `ViewerSession`
+    /// on it (MacViewerSession.swift). Idempotent within one login:
+    /// a second call returns the owner already built, never a
+    /// second scope. Nil when no login has succeeded through this
+    /// service instance — the login screen only calls it from
+    /// `loginSucceeded`, so that means a bug, and the nil is the
+    /// honest answer rather than a session on a borrowed transport.
+    func attachSession() -> MacViewerSession? {
+        if let owner = sessionOwner { return owner }
+        guard let http = loginHttp else { return nil }
+        let owner = MacViewerSession(http: http)
+        sessionOwner = owner
+        return owner
+    }
+
+    /// Tear the session down. When a session owner was attached,
+    /// this is the grid-side goodbye: `logout()` sends the UDP
+    /// LogoutRequest, waits up to 5 s for the ack, and tears the
+    /// session down (ViewerSession.kt:5087-5121) — then the owner
+    /// cancels the scope the session ran on. The Task runs off the
+    /// main actor so the login screen returns at once; the logout
+    /// still completes, because the Task retains the owner until it
+    /// finishes. On quit the Task is best-effort (the grid times
+    /// the session out on silence) — the shell never blocks the
+    /// UI, or the quit, on a goodbye. When no owner was attached
+    /// there is nothing grid-side to tear down, and the shell
+    /// never claims a logout it did not perform.
     func disconnect() {
-        // Nothing grid-side to tear down yet: no ViewerSession exists.
+        if let owner = sessionOwner {
+            sessionOwner = nil
+            loginHttp = nil
+            Task { await owner.logout() }
+            return
+        }
+        loginHttp = nil
     }
 
     private func mapFailure(_ failure: LinkpointBase.LoginFailure) -> LoginError {

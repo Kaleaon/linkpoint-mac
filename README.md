@@ -413,8 +413,27 @@ has. The first Xcode build must confirm the generated framework
 module name and the Kotlin/Native export spellings (see the FIRST
 XCODE BUILD banner in
 `Linkpoint/LinkpointBaseLoginService.swift`), and wire
-`ViewerSession.connect` / `logout()` (UDP circuit) — the login half
-is done, the session half is the next cycle.
+`ViewerSession.connect` — the login half is done, and the session
+half is now part-wired (mirror cycle 42: the session is constructed
+with a fresh `linkpointMainScope()` scope per login, and `logout()`
+plus the scope cancel are wired through `disconnect()`; `connect()`
+still waits on the session cycle, which needs the retained
+`LoginResult`).
+
+Dec 1, 2026 (mirror cycle 42, `docs/MIRROR-CYCLE-42.md`, spec in
+`docs/LINKPOINT-MAIN-SCOPE-MACOS.md`): the base landed
+`linkpointMainScope()` (`f251ca87`) because Swift cannot build a
+CoroutineScope, and macOS adopts it at the `ViewerSession`
+construction site (`Linkpoint/MacViewerSession.swift`): one fresh
+scope per session, per window — never shared across windows, never
+reused after logout (a cancelled scope cannot be un-cancelled).
+`logout()` awaits the base logout then cancels the scope;
+`disconnect()` cancels it directly when there is no goodbye to
+send. The seven export spellings the construction uses
+(`ShellScopeKt.linkpointMainScope()`, the constructor labels,
+`Circuit.companion.to`, `scope.cancel()`, …) are recorded
+UNCONFIRMED for the first Xcode build. `connect()` is still the
+session cycle's work.
 
 ## Licence
 

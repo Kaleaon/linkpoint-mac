@@ -51,10 +51,22 @@ import Foundation
 //       suspend fun connect(result: LoginResult)
 //       suspend fun logout() — LOGGING_OUT, LogoutRequest, 5 s grace,
 //         teardown; no-op when already DISCONNECTED.
-//     connect/logout wiring is the NEXT cycle's work: it needs the
-//     generated framework header to confirm the CoroutineScope and
-//     circuit-factory spellings, and no UDP circuit is opened by this
-//     cycle's code. See LinkpointBaseLoginService.connectSession below.
+//     Scope adoption (mirror cycle 42, base f251ca87 — ShellScope.kt):
+//       the shell cannot build a CoroutineScope from Swift, so the
+//       core hands it one: `linkpointMainScope()`. MacViewerSession
+//       owns the construction — one fresh scope per ViewerSession,
+//       from its own `linkpointMainScope()` call; the scope is
+//       cancelled after `logout()` returns, or directly by
+//       `disconnect()` when there is no goodbye to send; a
+//       logged-out session is never reused. The scope is
+//       PER-SESSION-WINDOW, not app-wide (macOS is multi-window;
+//       a shared scope would let one window's logout cancel the
+//       other's jobs). `connect(result:)` wiring is still the
+//       session cycle's work: it needs the base `LoginResult`,
+//       which the shell does not retain yet — see
+//       docs/LINKPOINT-MAIN-SCOPE-MACOS.md (open item O-MSC-2).
+//       The export spellings the construction uses are pinned in
+//       MacViewerSession.swift's FIRST XCODE BUILD banner.
 //
 //   net/Http.kt + appleMain/net/HttpNSURLSession.kt
 //     expect fun createHttp(): Http — Apple actual is NSURLSessionHttp
@@ -226,9 +238,22 @@ protocol CoreLoginService: AnyObject {
     /// in without the raw password ever being re-entered.
     func hashPassword(_ password: String, for grid: LinkpointGrid) -> String
 
-    /// Tear the local session state down. The full base
-    /// `ViewerSession.logout()` (UDP LogoutRequest + teardown) lands
-    /// with the session cycle — see `LinkpointBaseLoginService`.
+    /// Build the session owner for the login that just succeeded:
+    /// one fresh `linkpointMainScope()` scope, one `ViewerSession`
+    /// on it (MacViewerSession.swift). Nil when no login has
+    /// succeeded through this service instance.
+    func attachSession() -> MacViewerSession?
+
+    /// The live session owner, if attached — the seam the session
+    /// cycle and the adapters read the `ViewerSession` through.
+    /// Nil until `attachSession()`, nil again after `disconnect()`.
+    var liveSession: MacViewerSession? { get }
+
+    /// Tear the session down. When a session owner is attached,
+    /// this drives its `logout()` (UDP LogoutRequest + teardown,
+    /// then the scope cancel — see `LinkpointBaseLoginService`);
+    /// when none is attached it is local-only and claims no
+    /// grid-side logout.
     func disconnect()
 }
 
