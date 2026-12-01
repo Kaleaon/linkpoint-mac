@@ -99,6 +99,15 @@ struct LinkpointApp: App {
     // login (see the onChange below); signed out it holds the
     // viewer defaults and writes nothing.
     @StateObject private var voiceProcessingStore = MacVoiceProcessingSettingsStore()
+    // The recording-consent store lives at the app level so
+    // the Settings window's PRIVACY pane reads the same object
+    // the session cycle pushes on login. Its account follows
+    // the login (see the onChange below); signed out it holds
+    // the viewer default and writes nothing. The adapter lives
+    // at the app level beside it so the pane and the session
+    // cycle share one push state (U-67, mirror cycle 22).
+    @StateObject private var recordingConsentStore = MacRecordingConsentStore()
+    @StateObject private var recordingConsentAdapter = MacRecordingConsentAdapter()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -119,6 +128,7 @@ struct LinkpointApp: App {
                 textModeSettingsStore.setAccount(newValue)
                 cameraModel.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
+                recordingConsentStore.setAccount(newValue)
             }
         }
         .windowResizability(.contentSize)
@@ -242,6 +252,18 @@ struct LinkpointApp: App {
                     voiceProcessingStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Voice Processing") }
+                RecordingConsentSettingsView(store: recordingConsentStore, adapter: recordingConsentAdapter, onChange: { consent in
+                    // The session cycle's push seam (U-67): the
+                    // adapter pushes the new value into the live
+                    // session when its handler is attached (B8.17
+                    // `lp_set_recording_consent`); until then the
+                    // push is staged and the consent persists only.
+                    recordingConsentAdapter.pushNow(consent: consent.recordingConsent)
+                })
+                .onAppear {
+                    recordingConsentStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Privacy") }
             }
         }
         .commands {
