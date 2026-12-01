@@ -1,0 +1,165 @@
+import Foundation
+
+// MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
+//
+// This file is the ONLY place (besides LinkpointBaseLoginService.swift
+// and the other *SessionAdapter.swift files) that touches the
+// generated framework for U-63. It is written against the standard
+// Kotlin/Native Obj-C export shapes for the base symbols named in
+// docs/I18N-MACOS.md — it has NOT been compiled against a built
+// framework (no Xcode on this VM; base Apple targets UNVERIFIED),
+// and no live `ViewerSession` exists in the shell yet (cycle 1), so
+// no live session exists to construct this adapter with. The adapter
+// takes the session as an init parameter on purpose: it cannot be
+// used before a session exists, and it never opens a UDP circuit or
+// a login on its own.
+//
+// On the first Xcode build, open the generated header
+// (LinkpointBase.framework/Headers/LinkpointBase-Swift.h — the module
+// name itself is the first thing to confirm) and correct, in this
+// file only:
+//   * the `import` below and every `LinkpointBase.` qualification;
+//   * `LinkpointBase.LanguagePreference(language:languageIsPublic:
+//     purgeCacheOnNextStartup:)` — Kotlin data class
+//     (`LanguagePreference.kt:20`), three fields, defaults
+//     `"default"` / `true` / `false` (defaults do NOT cross into
+//     Swift, so all three are passed explicitly here);
+//   * `session.updateLanguagePreference(preference:)` —
+//     (ViewerSession.kt:2191) — a plain (non-suspend) function: it
+//     sets the preference, sets the purge flag when the resolved
+//     language changes, and launches the cap POST on the session
+//     scope itself;
+//   * `session.loadLanguagePreference(text:)` (:2202) — takes a
+//     nullable String; confirm the Swift spelling accepts nil;
+//   * `session.resolvedLanguage()` (:2180) — returns the resolved
+//     catalogue code for the current preference + this host's
+//     system language;
+//   * `session.languagePreference.value` — `StateFlow<
+//     LanguagePreference>` read (ViewerSession.kt:535-536); the
+//     `.value` read follows the text-mode adapter's
+//     `session.textModeSettings.value` pattern — confirm the
+//     StateFlow export spelling and that `.language` /
+//     `.languageIsPublic` / `.purgeCacheOnNextStartup` read as
+//     spelled here;
+//   * `session.languagePreferenceText()` (:2209) and
+//     `session.markLanguageCachePurged()` (:2212) — the purge-flag
+//     pair (EXT-8308);
+//   * `session.updateAgentLanguage()` (:2226) is SUSPEND — the
+//     shell NEVER calls it directly. The core launches it from
+//     `updateLanguagePreference` (preference change) and from
+//     `startCaps` (login / region change, :1005). No completion-
+//     handler spelling is given here deliberately: if a future
+//     chunk needs a direct call, pin the exported spelling then.
+// Do NOT work around a mismatch by re-implementing the resolve
+// ladder, the cap POST, or the preference format in Swift: shared
+// behaviour travels via linkpoint-base, always. The shell hands the
+// core the stored code and reads back the RESULT.
+
+import LinkpointBase
+
+// MARK: - The adapter
+
+/// The U-63 half of the base session, behind a class the session
+/// cycle drives once a session is connected. Constructed with the
+/// live `ViewerSession` — never before one exists.
+///
+/// Threading: the core sends the UpdateAgentLanguage POST on the
+/// session's own scope (`updateLanguagePreference` launches it
+/// when the resolved language changes; `startCaps` calls it after
+/// login / region change). This adapter adds no thread of its own
+/// and never blocks on the network: `applyPreference` returns as
+/// soon as the core has the new preference — the POST is the
+/// session's work, and a failed POST is silent by design (the grid
+/// keeps the last language either way; OpenSim 0.9.3.0 does not
+/// offer the cap at all, so the POST is a no-op there).
+///
+/// Purge rule (EXT-8308): `markPurged` is called ONLY after the
+/// shell has actually purged its inventory-name cache. The macOS
+/// shell has no inventory-name cache yet — the session cycle must
+/// NOT call `markPurged` until the cache lands. Clearing the flag
+/// without a purge would silently drop the retranslation the flag
+/// exists to trigger.
+final class LinkpointBaseLanguageAdapter {
+    private let session: LinkpointBase.ViewerSession
+
+    init(session: LinkpointBase.ViewerSession) {
+        self.session = session
+    }
+
+    // MARK: Preference
+
+    /// Push the shell's preference into the core
+    /// (`ViewerSession.updateLanguagePreference`). The shell
+    /// persists it (`MacLanguagePreferenceStore`); the core owns
+    /// the shape, the resolve, the purge flag, and the cap POST.
+    /// Call on connect (after `loadStoredPreference`, below) and
+    /// after every Settings-window change while connected.
+    /// Settings are per-account and survive disconnect — the core
+    /// never clears them, so the session cycle re-applies the
+    /// stored value on every connect.
+    func applyPreference(_ preference: MacLanguagePreference) {
+        session.updateLanguagePreference(preference: LinkpointBase.LanguagePreference(
+            language: preference.language,
+            languageIsPublic: preference.languageIsPublic,
+            purgeCacheOnNextStartup: preference.purgeCacheOnNextStartup))
+    }
+
+    /// Load the stored preference from the shell's per-account
+    /// file text into the session (`ViewerSession.
+    /// loadLanguagePreference`). Null/blank text loads the
+    /// defaults. Call once, on connect, before `applyPreference` —
+    /// the file is the shell's record; the session starts empty.
+    func loadStoredPreference(text: String?) {
+        session.loadLanguagePreference(text: text)
+    }
+
+    /// The core's current preference, read on demand
+    /// (`ViewerSession.languagePreference`). The session cycle
+    /// reads this after attaching so the store can sync the
+    /// purge flag back (`MacLanguagePreferenceStore.
+    /// syncFromSessionText`) — the two can disagree until the
+    /// cycle syncs, because the core sets the flag and the file
+    /// does not know yet.
+    func currentPreference() -> MacLanguagePreference {
+        let core = session.languagePreference.value
+        return MacLanguagePreference(
+            language: core.language,
+            languageIsPublic: core.languageIsPublic,
+            purgeCacheOnNextStartup: core.purgeCacheOnNextStartup)
+    }
+
+    /// The resolved UI-language catalogue code for the current
+    /// preference + this host's system language
+    /// (`ViewerSession.resolvedLanguage`).
+    func resolvedLanguage() -> String {
+        session.resolvedLanguage()
+    }
+
+    /// Serializes the session's current preference for the
+    /// shell's per-account file (`ViewerSession.
+    /// languagePreferenceText`). The session cycle writes this
+    /// back through the store after attaching, so the purge flag
+    /// survives relogin.
+    func preferenceText() -> String {
+        session.languagePreferenceText()
+    }
+
+    // MARK: Cache purge (EXT-8308)
+
+    /// Whether the session wants its inventory-name cache purged
+    /// on the next startup — the flag the core sets when the
+    /// resolved language changes. Read by the session cycle after
+    /// attaching; the Settings pane shows it from the store.
+    var purgePending: Bool {
+        session.languagePreference.value.purgeCacheOnNextStartup
+    }
+
+    /// Clears the cache-purge flag after the shell has purged the
+    /// inventory-name cache (`ViewerSession.
+    /// markLanguageCachePurged`). Do NOT call until a real purge
+    /// has happened — the macOS shell has no inventory-name cache
+    /// yet, so this stays uncalled until the cache lands.
+    func markPurged() {
+        session.markLanguageCachePurged()
+    }
+}

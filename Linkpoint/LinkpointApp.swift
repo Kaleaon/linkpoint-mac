@@ -108,6 +108,15 @@ struct LinkpointApp: App {
     // cycle share one push state (U-67, mirror cycle 22).
     @StateObject private var recordingConsentStore = MacRecordingConsentStore()
     @StateObject private var recordingConsentAdapter = MacRecordingConsentAdapter()
+    // The language preference store lives at the app level so the
+    // Settings window's pane reads the same object the session
+    // cycle applies on connect. Its account follows the login
+    // (see the onChange below); signed out it holds the viewer
+    // defaults and writes nothing. The adapter lives at the app
+    // level beside it so the pane and the session cycle share one
+    // push state (U-63, mirror cycle 24).
+    @StateObject private var languagePreferenceStore = MacLanguagePreferenceStore()
+    @StateObject private var languageAdapter = MacLanguageAdapter()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -129,6 +138,7 @@ struct LinkpointApp: App {
                 cameraModel.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
+                languagePreferenceStore.setAccount(newValue)
             }
         }
         .windowResizability(.contentSize)
@@ -213,7 +223,8 @@ struct LinkpointApp: App {
         // third, the voice-processing pane (U-62, mirror cycle
         // 18) its fourth, the privacy pane (U-67, mirror cycle
         // 22) its fifth, the graphics pane (U-68, mirror cycle
-        // 23) its sixth: the animesh pane (U-58) and the macro
+        // 23) its sixth, the language pane (U-63, mirror cycle
+        // 24) its seventh: the animesh pane (U-58) and the macro
         // pane (U-59) were written waiting for this window and
         // wire in when their stores gain a `setAccount` like this
         // one's — a follow-up, not this chunk. The graphics
@@ -272,6 +283,18 @@ struct LinkpointApp: App {
                 .tabItem { Text("Privacy") }
                 MotionInterpolationSettingsView()
                     .tabItem { Text("Graphics") }
+                LanguageSettingsView(store: languagePreferenceStore, adapter: languageAdapter, onChange: { preference in
+                    // The session cycle's push seam (U-63): the
+                    // adapter pushes the new value into the live
+                    // session when its handler is attached — until
+                    // then the push is staged and the preference
+                    // persists only.
+                    languageAdapter.pushNow(preference: preference)
+                })
+                .onAppear {
+                    languagePreferenceStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text(macLocalizedString("macos.language.title")) }
             }
         }
         .commands {
