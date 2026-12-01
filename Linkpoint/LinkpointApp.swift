@@ -135,6 +135,21 @@ struct LinkpointApp: App {
     // adapter is constructed by the session cycle when a session
     // exists — so the pane's onChange persists only until then.
     @StateObject private var shadowDetailSettingsStore = MacShadowDetailSettingsStore()
+    // The Omnifilter + CmdLine stores live at the app level so
+    // the Settings window's CHAT pane and the message-rules
+    // window read the same objects the session cycle applies on
+    // connect (U-65, mirror cycle 30). Their accounts follow the
+    // login (see the onChange below); signed out they hold the
+    // viewer defaults and write nothing. The editor model lives
+    // here too so the window and the pane share it — and so the
+    // session cycle can attach the live session's adapters to it
+    // once a session exists. Until then the window opens in its
+    // honest not-connected state: rule editing + file
+    // persistence work (they need no session), the filter log
+    // reads empty, and import/export refuse with a status line.
+    @StateObject private var omnifilterStore = MacOmnifilterStore()
+    @StateObject private var cmdLineStore = MacCmdLineStore()
+    @StateObject private var omnifilterEditorModel = OmnifilterEditorModel()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -157,6 +172,8 @@ struct LinkpointApp: App {
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
+                omnifilterStore.setAccount(newValue)
+                cmdLineStore.setAccount(newValue)
             }
         }
         .windowResizability(.contentSize)
@@ -217,6 +234,19 @@ struct LinkpointApp: App {
             CameraView(model: cameraModel, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 680)
+        // The message-rules window (U-65, mirror cycle 30): its
+        // own resizable desktop window — the rule-set manager,
+        // the rule list, the one-rule editor, and the filter-log
+        // tab — opened from the Window menu or the Settings
+        // CHAT pane. The account comes from the login — nil
+        // until logged in, and the window says so for the
+        // session-backed parts (log, notecards) rather than
+        // showing them against nothing; rule editing + file
+        // persistence work without a session.
+        WindowGroup(id: "message-rules") {
+            OmnifilterEditorView(store: omnifilterStore, model: omnifilterEditorModel, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 720, height: 560)
         // The create-account window (U-64, mirror cycle 20): its
         // own resizable desktop window — a WKWebView hosting
         // Linden's JoinURL page with the SLapp bridge interceptor
@@ -244,7 +274,8 @@ struct LinkpointApp: App {
         // 23) its sixth, the language pane (U-63, mirror cycle
         // 24) its seventh, the shadows pane (E-3 spot shadows,
         // mirror cycle 25) its eighth, the network pane (U-69,
-        // mirror cycle 28) its ninth: the animesh pane (U-58) and the macro
+        // mirror cycle 28) its ninth, the chat pane (U-65
+        // Omnifilter + CmdLine, mirror cycle 30) its tenth: the animesh pane (U-58) and the macro
         // pane (U-59) were written waiting for this window and
         // wire in when their stores gain a `setAccount` like this
         // one's — a follow-up, not this chunk. The graphics
@@ -338,6 +369,36 @@ struct LinkpointApp: App {
                 // nothing here writes a file.
                 NetworkSettingsView()
                 .tabItem { Text("Network") }
+                // The CHAT pane (U-65 Omnifilter + CmdLine,
+                // mirror cycle 30): the two master toggles +
+                // the CmdLine word list + the link into the
+                // editor window. The toggles are
+                // visible-but-disabled until a session attaches
+                // (the pane says so); the word list is
+                // display-only — renaming a word is a follow-up.
+                // The pane's onChange closures are the session
+                // cycle's push seam (the LOD `lodFactor`
+                // pattern): until a session exists the settings
+                // persist only.
+                OmnifilterSettingsView(
+                    omnifilterStore: omnifilterStore,
+                    cmdLineStore: cmdLineStore,
+                    sessionAttached: omnifilterEditorModel.sessionAttached,
+                    onOmnifilterChange: { settings in
+                        omnifilterEditorModel.applySettings(settings)
+                    },
+                    onCmdLineChange: { _ in
+                        // The CmdLine adapter's push seam (the
+                        // session cycle attaches it the same way
+                        // as the Omnifilter one); until then the
+                        // closure body is intentionally empty.
+                    }
+                )
+                .onAppear {
+                    omnifilterStore.setAccount(loginViewModel.session?.fullName)
+                    cmdLineStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Chat") }
             }
         }
         .commands {
@@ -476,6 +537,11 @@ struct LinkpointApp: App {
                 .keyboardShortcut("m", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the voice-moderation window (U-62) — Nearby-voice participant list with the \"Moderation options\" menu, the self-mute banner, and the status line.")
+                Button("Message Rules") {
+                    openWindow(id: "message-rules")
+                }
+                .keyboardShortcut("r", modifiers: [.control, .command])
+                .help("Open the message-rules window (U-65 Omnifilter) — rule sets, the rule list, the one-rule editor, and the filter log. Rule editing works without a session; the filter log and notecards need one.")
             }
         }
     }

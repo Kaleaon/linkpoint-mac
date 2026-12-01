@@ -53,6 +53,11 @@
 		A1B2C3D40001000100000034 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000035 /* Localizable.xcstrings */; };
 		A1B2C3D40001000100000036 /* SpotShadow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000037 /* SpotShadow.swift */; };
 		A1B2C3D4000100010000003C /* SpotProjector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000003D /* SpotProjector.swift */; };
+		A1B2C3D4000100010000003E /* Omnifilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000003F /* Omnifilter.swift */; };
+		A1B2C3D40001000100000040 /* OmnifilterSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000041 /* OmnifilterSessionAdapter.swift */; };
+		A1B2C3D40001000100000042 /* OmnifilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000043 /* OmnifilterView.swift */; };
+		A1B2C3D40001000100000044 /* CmdLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000045 /* CmdLine.swift */; };
+		A1B2C3D40001000100000046 /* CmdLineSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000047 /* CmdLineSessionAdapter.swift */; };
 		A1B2C3D40001000100000038 /* AssetStreaming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000039 /* AssetStreaming.swift */; };
 		A1B2C3D4000100010000003A /* AssetStreamingSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000003B /* AssetStreamingSessionAdapter.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
@@ -120,6 +125,11 @@
 		A1B2C3D40003000300000035 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		A1B2C3D40003000300000037 /* SpotShadow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotShadow.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000003D /* SpotProjector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotProjector.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000003F /* Omnifilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Omnifilter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000041 /* OmnifilterSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OmnifilterSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000043 /* OmnifilterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OmnifilterView.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000045 /* CmdLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CmdLine.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000047 /* CmdLineSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CmdLineSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000039 /* AssetStreaming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetStreaming.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000003B /* AssetStreamingSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetStreamingSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
@@ -197,6 +207,11 @@
 				A1B2C3D40003000300000035 /* Localizable.xcstrings */,
 				A1B2C3D40003000300000037 /* SpotShadow.swift */,
 				A1B2C3D4000300030000003D /* SpotProjector.swift */,
+				A1B2C3D4000300030000003F /* Omnifilter.swift */,
+				A1B2C3D40003000300000041 /* OmnifilterSessionAdapter.swift */,
+				A1B2C3D40003000300000043 /* OmnifilterView.swift */,
+				A1B2C3D40003000300000045 /* CmdLine.swift */,
+				A1B2C3D40003000300000047 /* CmdLineSessionAdapter.swift */,
 				A1B2C3D40003000300000039 /* AssetStreaming.swift */,
 				A1B2C3D4000300030000003B /* AssetStreamingSessionAdapter.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
@@ -337,6 +352,11 @@
 				A1B2C3D40001000100000032 /* LanguageSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000036 /* SpotShadow.swift in Sources */,
 				A1B2C3D4000100010000003C /* SpotProjector.swift in Sources */,
+				A1B2C3D4000100010000003E /* Omnifilter.swift in Sources */,
+				A1B2C3D40001000100000040 /* OmnifilterSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000042 /* OmnifilterView.swift in Sources */,
+				A1B2C3D40001000100000044 /* CmdLine.swift in Sources */,
+				A1B2C3D40001000100000046 /* CmdLineSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000038 /* AssetStreaming.swift in Sources */,
 				A1B2C3D4000100010000003A /* AssetStreamingSessionAdapter.swift in Sources */,
 			);
