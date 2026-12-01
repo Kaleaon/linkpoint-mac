@@ -7,9 +7,10 @@ capture note
 `~/workspace/goals/linkpoint-viewer-new-version-continual-development/hidden_files/sun-shadows-s251.md`).
 **Repo:** Kaleaon/linkpoint-mac, local
 `~/workspace/linkpoint-repos-work/mac-seed`
-**Result:** LANDED — remote main `fc072b31` (code `41cb5f4f`,
-docs `fc072b31`; record commit TBD — see the fill-in commit
-below). See §V39.5 for the chain verification.
+**Result:** LANDED — remote main `8e985783` (code `41cb5f4f`,
+docs `fc072b31`, record `8e985783`; this fill-in commit
+records the record sha). See §V39.5 for the chain
+verification.
 **Files:** `Linkpoint/SunShadow.swift` (new),
 `Linkpoint/PunctualLightSessionAdapter.swift` (sun-shadow sync
 state + `sunShadowSync` + `resetSunShadow`; `shadowDetail` doc),
@@ -200,9 +201,13 @@ Apple proof pending. No live-socket tests. No suite run
   tree, 2 files, 2 blobs). Remote head re-read fresh before
   pushing = `41cb5f4f…` (unchanged). Ref PATCHed; head
   re-read after = `fc072b31…`.
-- Record commit TBD (parent `fc072b31…`, tree TBD == local
-  tree, 1 file). Remote head re-read fresh before pushing
-  (see below).
+- Record commit `8e985783d8e5c3a740a71002a22c91ad566069f6`
+  (parent `fc072b31…`, tree `07c2cbeb` == local `f792aca`
+  tree, 1 file, 1 blob). Remote head re-read fresh before
+  pushing = `fc072b31…` (unchanged). Ref PATCHed; head
+  re-read after = `8e985783…`.
+- Fill-in commit TBD (this commit: records the record sha
+  above in the Result line; parent `8e985783…`).
 - Each push: ref PATCHed for the existing branch, head
   re-read after. Push order: code → docs → record, early in
   the cycle (not in the tail). The record's own sha is filled
