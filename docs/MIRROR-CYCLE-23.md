@@ -99,11 +99,12 @@ that edit this cycle); this note is the macOS cycle record.
 
 - Local commit: "Mirror cycle 23: U-68 movement prediction + remote interpolation (macOS)".
 - Remote head re-read into a variable immediately before pushing:
-  `REMOTE_HEAD` (main), tree `REMOTE_TREE` == local parent tree — no clobber.
-- Pushed via PAT + Git Database API (`api_push_generic.py`): N blobs,
-  remote tree `LOCAL_TREE` == local tree, ref PATCHed (no 422).
-- Remote main re-verified after: head `NEW_HEAD`,
-  tree `LOCAL_TREE` == local, parent `REMOTE_HEAD` correct.
+  `6c2b7360a2ed06eb7e8a526ee8378e55607cfaf6` (main), tree `9c6c1647`
+  == local parent tree — no clobber.
+- Pushed via PAT + Git Database API (`api_push_generic.py`): 6 blobs,
+  remote tree `d959581a` == local tree, ref PATCHed (no 422).
+- Remote main re-verified after: head `a027f998d0f7a1a2ac6e2cee6a581b207ec1b333`,
+  tree `d959581a` == local, parent `6c2b7360` correct.
 - Record commit (this note's sha lines) pushed the same way: remote
   head `RECORD_HEAD`, tree `RECORD_TREE` == local. Gate note for the 20-min loop: remote head is now
   `RECORD_HEAD_SHORT` (re-created commit; local HEAD `LOCAL_HEAD` has the same
