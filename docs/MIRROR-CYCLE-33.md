@@ -1,6 +1,6 @@
 # Mirror cycle 33 — macOS: U-66 Director
 
-**Date:** 2026-12-01 ~10:37–11:xx CST
+**Date:** 2026-12-01 ~10:37–11:13 CST
 **Target:** U-66 Director — keyframed machinima camera (design §14),
 CORE LANDED in linkpoint-base remote main `63b2ca34` (record
 `7336281c`; local base-seed HEAD `de2298c`, tree verified == remote;
@@ -155,8 +155,9 @@ the 1 GB drop is other agents' work, not this cycle's ~130 KB).
   variable immediately before pushing, remote tree verified
   == local parent tree `146610ad` before pushing; ref updated,
   head + tree + parent re-verified after).
-- Record commit (this note + spec + README): local (sha below),
-  tree (below), remote (sha below).
+- Record commit (this note + spec + README): local `02d0cc6`,
+  tree `1178134c`, remote
+  `5cb94f440c9c1ddef69c03370ce24a4e38a4e3a6`.
 - Fill-in commit (record-commit shas): local (sha below),
   remote (sha below).
 
