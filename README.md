@@ -323,6 +323,24 @@ a recorder seam (Apple platform capture note, no encoder).
 Track editing and the scrub preview work offline; capture and
 playback need a session. No live Director leg is claimed.
 
+Automated bug/log reporting landed Dec 1, 2026 (mirror cycle 34,
+`docs/MIRROR-CYCLE-34.md`, spec in `docs/DIAGNOSTICS-MACOS.md`):
+the linkpoint-base diagnostics core (remote main `1acf07fd`)
+mirrored to macOS parameters — a 300-line log ring with
+`MacLog.i/w/e` (also mirrored to `os.Logger`), the BugReport
+schema v1 field-for-field (platform `macos`), the redactor
+(incl. the quoted-value `api_key "…"` form), a synchronous
+capture + 2xx-only flush reporter, one `<id>.json` per report in
+`bug-reports/` under Application Support, NSException + signal
+crash handlers that persist then chain to the previous handler,
+a Settings BUG REPORTS pane (automatic sending default ON,
+endpoint override, MANUAL send with an optional note), a Help
+menu "Send Bug Report Now…" (⇧⌘B), and flush at launch + after
+login. No entitlement changed (Application Support + the
+existing network client cover it). The Vercel ingest endpoint
+is not deployed yet, so reports queue on-device until it is —
+no live delivery leg is claimed.
+
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
 has. The first Xcode build must confirm the generated framework
