@@ -80,11 +80,21 @@ stands with no regression since cycle 12. It does.
 ## Push
 
 - This record (`docs/MIRROR-CYCLE-21.md`) only: local
-  commit `TBD`, pushed via PAT + Git Database API
-  (`api_push_generic.py`) — remote head re-read into a
-  variable immediately before pushing (see below), ref
-  updated directly (no 422), remote head re-verified
-  after. No code change in this cycle.
+  commit `2323d0b` ("Mirror cycle 21: E-3 fade hysteresis
+  verified, no drift (macOS)"), parent local `6ad4b08`.
+  1 file, +103.
+- Remote head re-read into a variable immediately before
+  pushing: `fe39e1f3470c688843cf5e848392dc3e1f26d2ee`
+  (remote tree `b25ef4d0...` == local parent tree — no
+  clobber).
+- Pushed via PAT + Git Database API
+  (`api_push_generic.py`): 1 blob, remote tree `06151354`
+  == local tree, ref updated directly (no 422).
+- Remote main re-verified after: head
+  `e51d2dc73c257178b81e02f1d122e25e300f477d`, tree == local,
+  parent correct.
+- Shas recorded in this note: local `TBD` (follow-up
+  commit), remote `TBD`.
 
 ## Not verified (needs real Apple tooling)
 
