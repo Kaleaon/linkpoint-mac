@@ -121,9 +121,10 @@ that edit this cycle); this note is the macOS cycle record.
 - Remote main re-verified after: head `cbe89b28`, tree `f974f10d`
   == local, parent `f027d703` correct.
 - Record commit (this note's sha lines) pushed the same way:
-  remote head TBD, tree TBD. Gate note for the 20-min loop:
-  remote head is now `cbe89b28` (re-created commit; local HEAD
-  `fc04ea9` has the same tree) — next session must re-read remote
+  remote head `7161aeec53a703c64c3ef5721f0b44fa8a61b1b3`, tree
+  `33a10ccd` == local. Gate note for the 20-min loop:
+  remote head is now `7161aeec` (re-created commit; local HEAD
+  `e278381` has the same tree) — next session must re-read remote
   head before any push, per the push-race rule.
 
 ## Not verified (needs real Apple tooling)
