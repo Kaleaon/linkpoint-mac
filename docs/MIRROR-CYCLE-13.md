@@ -15,7 +15,12 @@ Linkpoint-Android remote main `122e8a05` (local `040245d`, tree
   no clobber; ref updated by the pusher, no 422; remote head
   re-verified after the push: head `ad8a87ec`, tree `4438891e`
   == local, parent `f6f79235` correct).
-- Docs pushed to remote main `TBD` (second commit; see below).
+- Docs pushed to remote main `749a2d5daefa32dce05d661af7e2be430d0a5245`
+  (local `2b4f0fb`, tree `d0328bf400f632b471c73bf74d135ab46f96188c`;
+  parent remote head `ad8a87ec` re-read into a variable
+  immediately before pushing, remote tree verified == local
+  parent tree before pushing; ref updated by the pusher, no
+  422; remote head re-verified after).
 
 ## What landed
 
