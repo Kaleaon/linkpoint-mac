@@ -9,12 +9,11 @@ F341.6 repair DONE, seesaw resolved).
 
 ## What landed
 
-- Pushed to remote main `(recorded by the follow-up commit —
-  see git log "Mirror cycle 7: record pushed sha in cycle
-  note")` (local chunk sha below; parent remote head `a1fec4d4`
+- Pushed to remote main `f4882512607c4a8b3fb1066c4736cbfd3ebd3414`
+  (local `c67e189`, tree `08fd55f8`, parent remote head `a1fec4d4`
   read into a variable immediately before pushing, remote tree
   verified == local parent tree — chain verified, no clobber;
-  ref PATCH after the expected 422; remote head + tree
+  ref PATCH, no 422 this time; remote head + tree
   re-verified after the push).
 - `Linkpoint/TextModeSettings.swift` — framework-free Swift
   mirror of base `TextModeSettings` (`noAssetFetch`, default
