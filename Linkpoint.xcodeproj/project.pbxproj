@@ -90,7 +90,7 @@
 		A1B2C3D40003000300000021 /* TeleportSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleportSession.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
-		A1B2C3D40003000300000009 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -164,7 +164,7 @@
 		A1B2C3D40005000500000004 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A1B2C3D40003000300000009 /* Linkpoint.app */,
+				A1B2C3D40003000300000022 /* Linkpoint.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -187,7 +187,7 @@
 			);
 			name = Linkpoint;
 			productName = Linkpoint;
-			productReference = A1B2C3D40003000300000009 /* Linkpoint.app */;
+			productReference = A1B2C3D40003000300000022 /* Linkpoint.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
