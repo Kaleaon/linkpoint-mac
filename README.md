@@ -96,7 +96,16 @@ touch/grab with mouse-drag moves, landmark create + teleport,
 animation start/stop/stop-all, gesture play) — the full SwiftUI
 text shell (Chat / Friends / Groups / Inventory / Search / Map)
 is follow-up, and no live session exists in the shell yet, so no
-live verb leg is claimed.
+live verb leg is claimed. GPU texture memory eviction shell side
+landed Nov 30, 2026 (mirror cycle 8, `docs/MIRROR-CYCLE-8.md`,
+spec in `docs/GPU-TEXTURE-EVICTION-MACOS.md`): a Swift mirror
+of the Android trunk policy (256 MiB default budget,
+oldest-first never-used-this-frame victims, exact mip-chain
+byte sums) with the cache accounting, diagnostics in the
+session window and the menu bar's GPU menu, and a macOS
+memory-pressure purge trigger — no Filament scene exists yet,
+so the upload/destroy hook is unwired and the cache honestly
+reads zero until the world view lands.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
