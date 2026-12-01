@@ -80,10 +80,13 @@ subagent owns it this cycle); this note is the macOS cycle record.
 
 - Local commit: "Mirror cycle 22: U-67 recording-consent privacy flag (macOS)".
 - Remote head re-read into a variable immediately before pushing:
-  `8a275a4d39edd1174dc4e095dd02bf5c96511d9c` (main), tree == local
-  parent tree — no clobber.
-- Pushed via PAT + Git Database API (`api_push_generic.py`).
-- Remote main re-verified after: head `TODO`, tree == local.
+  `8a275a4d39edd1174dc4e095dd02bf5c96511d9c` (main), tree `b7147666`
+  == local parent tree — no clobber.
+- Pushed via PAT + Git Database API (`api_push_generic.py`): 5 blobs,
+  remote tree `438b20dd` == local tree, ref PATCHed (no 422).
+- Remote main re-verified after: head `0d194bf6320122869652ad03de89f50d30312532`,
+  tree `438b20dd` == local, parent `8a275a4d` correct.
+- Record commit (this note's sha line) pushed the same way; see below.
 
 ## Not verified (needs real Apple tooling)
 
