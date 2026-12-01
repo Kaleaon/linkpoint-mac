@@ -37,6 +37,7 @@
 		A1B2C3D4000100010000001E /* MeshLodSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000001E /* MeshLodSessionAdapter.swift */; };
 		A1B2C3D4000100010000001F /* LodSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000001F /* LodSettings.swift */; };
 		A1B2C3D40001000100000020 /* LodDebugOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000020 /* LodDebugOverlay.swift */; };
+		A1B2C3D40001000100000021 /* TeleportSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000021 /* TeleportSession.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -86,6 +87,7 @@
 		A1B2C3D4000300030000001E /* MeshLodSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshLodSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000001F /* LodSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LodSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000020 /* LodDebugOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LodDebugOverlay.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000021 /* TeleportSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleportSession.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000009 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -145,6 +147,7 @@
 				A1B2C3D4000300030000001E /* MeshLodSessionAdapter.swift */,
 				A1B2C3D4000300030000001F /* LodSettings.swift */,
 				A1B2C3D40003000300000020 /* LodDebugOverlay.swift */,
+				A1B2C3D40003000300000021 /* TeleportSession.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -265,6 +268,7 @@
 				A1B2C3D4000100010000001E /* MeshLodSessionAdapter.swift in Sources */,
 				A1B2C3D4000100010000001F /* LodSettings.swift in Sources */,
 				A1B2C3D40001000100000020 /* LodDebugOverlay.swift in Sources */,
+				A1B2C3D40001000100000021 /* TeleportSession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

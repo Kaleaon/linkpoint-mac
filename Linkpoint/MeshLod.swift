@@ -74,12 +74,28 @@ enum MacMeshLod {
     /// the object: highest detail. A zero radius subtends
     /// nothing: lowest detail.
     ///
-    /// Rounding rule, pinned: Kotlin's `round(Float)` is `rint`
-    /// (round-half-to-even); Swift's `.rounded(.toNearestOrEven)`
-    /// is the same rule. Do NOT use the default `.rounded()`
-    /// (half away from zero) — it disagrees with the trunk on
-    /// exact .5 ties (e.g. tan 0.065 rounds to 0.06 here and in
-    /// the trunk, but to 0.07 with half-away-from-zero).
+    /// Rounding rule, pinned (cycle 14 settlement, applied
+    /// cycle 15): the viewer's `ll_round(tan_angle, 0.01f)` is
+    /// `floor(x + 0.5)` — half AWAY from zero. Swift's default
+    /// `.rounded()` is `.toNearestOrAwayFromZero`, the same
+    /// rule. Do NOT use `.rounded(.toNearestOrEven)`: it
+    /// disagrees with the viewer on exact .5 ties (tan 0.065
+    /// rounds to 0.07 here, to 0.06 half-even; tan 0.245 to
+    /// 0.25 here, to 0.24 half-even). DELIBERATE DEVIATION
+    /// from the trunk: Kotlin's `round()` is `rint`
+    /// (half-to-even), so the trunk still rounds the other
+    /// way on ties — this port follows the viewer, not the
+    /// trunk, on this point. The ties ARE reachable in the
+    /// scaled domain: f32(0.065) * 100 is exactly 6.5 and
+    /// f32(0.245) * 100 is exactly 24.5, so the fix changes
+    /// the resolved detail for tan 0.065 (1 -> 2) and tan
+    /// 0.245 (2 -> 3), into agreement with the spec's T7
+    /// half-up table — it is a real behaviour change on those
+    /// two inputs, not just contract parity (the cycle-14
+    /// note that "an F32 cannot hold 0.065 exactly, so the
+    /// tie is unreachable" was wrong in the scaled domain:
+    /// the unscaled value is 0.06499999..., but *100 lands
+    /// exactly on 6.5).
     static func selectDetail(distance: Float, radius: Float, lodFactor: Float = defaultLodFactor) -> Int {
         if distance <= 0 || distance.isNaN { return 3 }
         if radius <= 0 || radius.isNaN { return 0 }
@@ -88,7 +104,7 @@ enum MacMeshLod {
         // hundredth first — the rounding moves the effective
         // boundaries (e.g. tan 0.0345 rounds to 0.03, so detail 0
         // holds a little past the raw 0.03 threshold).
-        let tan = (factor * radius / distance * 100).rounded(.toNearestOrEven) / 100
+        let tan = (factor * radius / distance * 100).rounded() / 100
         if tan <= detailThresholds[0] { return 0 }
         if tan <= detailThresholds[1] { return 1 }
         if tan <= detailThresholds[2] { return 2 }
