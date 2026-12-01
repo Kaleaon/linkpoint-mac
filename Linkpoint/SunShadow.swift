@@ -488,12 +488,16 @@ struct MacSunShadowSync {
 // `renderShadow` renders prims; all lit surfaces receive via
 // the light map); terrain flips to `castShadows(true)`
 // (`receiveShadows` stays the Filament default true); the
-// environment dome (sky/water/clouds/stars) stays false/false
-// — water is the one exception: it RECEIVES (its shader calls
-// `sampleDirectionalShadow` under `HAS_SUN_SHADOW`) and never
-// casts. Particles cast false (unlit, so the receive default
-// is a no-op). HUD never casts and never receives (the viewer
-// excludes HUD from `renderShadow` entirely).
+// environment dome (sky/water/clouds/stars) stays false/false.
+// Water is false/false as landed: the trunk's `buildWater()`
+// sets `.castShadows(false).receiveShadows(false)`. (Viewer
+// deviation: the viewer DOES receive shadows on water — its
+// shader calls `sampleDirectionalShadow` under
+// `HAS_SUN_SHADOW` — but the trunk as landed does not, so the
+// audit follows the trunk.) Particles cast false (unlit, so
+// the receive default is a no-op). HUD never casts and never
+// receives (the viewer excludes HUD from `renderShadow`
+// entirely).
 
 /// The surfaces the sun-shadow audit covers.
 enum MacSunShadowSurface {
@@ -528,7 +532,7 @@ func macSunShadowCastReceive(for surface: MacSunShadowSurface) -> (cast: Bool, r
     case .prim, .terrain:
         return (cast: true, receive: true)
     case .water:
-        return (cast: false, receive: true)
+        return (cast: false, receive: false)
     case .sky, .cloud, .star, .disc, .hud:
         return (cast: false, receive: false)
     case .particle:

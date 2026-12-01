@@ -132,7 +132,9 @@ the same CSM serves the moon at night.
   `MacSunShadowViewerDefaults` are the pinned record.
 - **D-E7-13 — Caster/receiver audit.** The world-view flip
   is a lookup (`macSunShadowCastReceive`): prims + terrain
-  cast + receive; water receives and never casts; sky /
+  cast + receive; water false/false as landed (the trunk's
+  `buildWater()` sets both false — the viewer receives on
+  water, a recorded deviation); sky /
   clouds / stars / discs false/false; particles cast false
   (receive true, unlit so a no-op); HUD false/false.
   Filament defaults are `castShadows` false /
@@ -346,7 +348,7 @@ travels +X). Default exponent `(3, 3, 2)`; near `0.1`, far
   caster off (options unchanged); `reset()` makes the next
   sync re-apply everything.
 - **V-E7-11 — Cast/receive audit.** prim `(true, true)`,
-  terrain `(true, true)`, water `(false, true)`, sky /
+  terrain `(true, true)`, water `(false, false)`, sky /
   cloud / star / disc / hud `(false, false)`, particle
   `(false, true)`.
 - **V-E7-12 — Swift balance + pbxproj.** Every Swift file
