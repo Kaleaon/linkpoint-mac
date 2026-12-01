@@ -8,12 +8,12 @@ viewer 26.5.1", 17:04 CST).
 
 ## What landed
 
-- Pushed to remote main `<sha — filled in after the push>`
-  (local `<sha>`, tree `<tree>`, parent remote head `4abf81ee`
+- Pushed to remote main `2f12938bdaf9b4c9def1b08ae851ff912e161773`
+  (local `41bd41d`, tree `7ce0be7d`, parent remote head `4abf81ee`
   read into a variable immediately before pushing, remote tree
-  verified == local parent tree — chain verified, no clobber;
-  ref PATCH after the expected 422; remote head re-read after
-  the push).
+  `7f6331cc` verified == local parent tree — chain verified, no
+  clobber; ref PATCH after the expected 422; remote head re-read
+  after the push, remote tree == local tree, parent correct).
 - `Linkpoint/VoiceGate.swift` — framework-free Swift mirror of
   the gate: `MacVoiceAvailability` (unknown / webRTC /
   unavailable(reason)), `macVoiceAvailability(fromFeatures:)`
