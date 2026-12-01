@@ -392,6 +392,49 @@ final class PunctualLightSessionAdapter {
         return (specs, winners, projector, projector?.texture)
     }
 
+    /// Build the per-frame water-fog params (design §6,
+    /// underwater bullet; E-4, mirror cycle 32) — the
+    /// `EnvironmentRenderer.update` half
+    /// (`WaterFog.kt` + `Materials.refog`): the per-sync fog
+    /// uniforms for the alpha-path materials, with the density
+    /// modified for the underwater state and the LIVE eye
+    /// position. The world view calls this once per rendered
+    /// frame — alongside
+    /// `filamentLightSpecsShadowWinnersAndProjector`, from the
+    /// same per-frame call, so the fog's eye terms (e0, the
+    /// ray–plane entry) track the keyboard-driven camera rather
+    /// than the ~1/s environment cadence — and pushes the
+    /// result through `MacWaterFogMaterials.refog`. The inputs
+    /// arrive from the environment sync once it lands (the
+    /// region water settings + the scene light direction);
+    /// until then the caller supplies them as plain values, as
+    /// with the light objects above. `eye` is the focused
+    /// world view's camera (one driving camera per frame —
+    /// the multi-window selection is a follow-up).
+    /// - Parameters:
+    ///   - fogColor: the parsed sRGB water fog colour.
+    ///   - fogDensity: the raw water fog density.
+    ///   - fogMod: the underwater fog modifier.
+    ///   - lightDirectionZ: the scene light direction's z.
+    ///   - eye: the live camera position, world space (Z up).
+    ///   - waterHeight: the region water height.
+    func waterFogParams(
+        fogColor: SIMD3<Float>,
+        fogDensity: Float,
+        fogMod: Float,
+        lightDirectionZ: Float,
+        eye: SIMD3<Float>,
+        waterHeight: Float
+    ) -> MacWaterFogParams {
+        macWaterFogParams(
+            fogColor: SIMD3<Double>(Double(fogColor.x), Double(fogColor.y), Double(fogColor.z)),
+            fogDensity: Double(fogDensity),
+            fogMod: Double(fogMod),
+            lightDirZ: Double(lightDirectionZ),
+            eyePos: SIMD3<Double>(Double(eye.x), Double(eye.y), Double(eye.z)),
+            waterHeight: Double(waterHeight))
+    }
+
     /// Forget one light's fade state — the feed shim calls this
     /// when an object is killed, or its update carried no
     /// PARAMS_LIGHT block (the shell analogue of the viewer's
