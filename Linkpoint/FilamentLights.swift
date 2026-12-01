@@ -117,11 +117,20 @@ struct MacFilamentLightSpec: Equatable {
     var colorR: Float
     var colorG: Float
     var colorB: Float
+    /// Colour alpha = intensity (viewer: no separate intensity field);
+    /// the projector's linear colour is colorRGB × colorA
+    /// (`SpotProjector.swift`). Mirrors Android `FilamentLightSpec.colorA`.
+    var colorA: Float
     /// Luminous intensity in candela (Filament `intensityCandela`).
     var intensityCandela: Float
     /// Falloff distance = the viewer's discard radius
     /// (radius × 1.5).
     var falloff: Float
+    /// Viewer distance-attenuation falloff = stored
+    /// `MacLightParams.falloff` × 0.5 (the deferred shader uniform);
+    /// distinct from `falloff`, which is Filament's falloff distance.
+    /// Mirrors Android `FilamentLightSpec.lightFalloff`.
+    var lightFalloff: Float
     /// Light radius (the `LightParams` radius; the spot-shadow
     /// priority uses it — Android `FilamentLightSpec` gained
     /// the same field for the same reason, session 241).
@@ -148,8 +157,10 @@ struct MacFilamentLightSpec: Equatable {
             && lhs.colorR == rhs.colorR
             && lhs.colorG == rhs.colorG
             && lhs.colorB == rhs.colorB
+            && lhs.colorA == rhs.colorA
             && lhs.intensityCandela == rhs.intensityCandela
             && lhs.falloff == rhs.falloff
+            && lhs.lightFalloff == rhs.lightFalloff
             && lhs.radius == rhs.radius
             && lhs.spotInner == rhs.spotInner
             && lhs.spotOuter == rhs.spotOuter
@@ -238,8 +249,10 @@ func macResolveFilamentLights(faded: [MacFadedNearbyLight]) -> [MacFilamentLight
             colorR: p.colorR,
             colorG: p.colorG,
             colorB: p.colorB,
+            colorA: p.intensity,
             intensityCandela: macFilamentIntensityCandela(params: p),
             falloff: macLightSize(radius: p.radius, deferred: true),
+            lightFalloff: p.falloff * macDeferredLightFalloff,
             radius: p.radius,
             spotInner: inner,
             spotOuter: outer,

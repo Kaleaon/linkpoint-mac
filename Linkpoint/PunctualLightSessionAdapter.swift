@@ -360,4 +360,45 @@ final class PunctualLightSessionAdapter {
     func nearbySpotlights(images: [Int64: MacLightImageParams]) -> [MacNearbyLight] {
         nearbyLights.filter { images[$0.localId]?.isSpotlight == true }
     }
+
+    /// The projector candidates for this frame's bound-projector
+    /// selection (design §6, E-3 projector pass —
+    /// `SpotProjector.swift`): one `MacProjectorCandidate` per
+    /// textured spot in `specs`, in `specs` order (closest first —
+    /// the selection order `macSelectBoundProjector` reads).
+    /// The image + rotation come from this frame's faded set
+    /// (`nearbyFadedLights` — call this AFTER
+    /// `filamentLightSpecsAndShadowWinners` in the same frame, so
+    /// no extra fader tick runs); the prim scale comes from
+    /// `scales`, which the feed shim supplies per local id
+    /// (the base E-3 export has no `worldTransform` half yet, so
+    /// the adapter holds no scale of its own).
+    ///
+    /// A spec yields NO candidate when it has no faded entry, no
+    /// projection image, or no scale entry — recorded, never
+    /// defaulted: a guessed scale would silently distort the
+    /// frustum. The world view then calls
+    /// `macPrefetchProjectorTextures(specs:source:)` and
+    /// `macSelectBoundProjector(candidates:textureWidth:)` with
+    /// the returned map, once per sync.
+    func spotProjectorCandidates(
+        specs: [MacFilamentLightSpec],
+        scales: [Int64: SIMD3<Float>]
+    ) -> [MacProjectorCandidate] {
+        let fadedById: [Int64: MacFadedNearbyLight] = Dictionary(
+            uniqueKeysWithValues: nearbyFadedLights.map { ($0.localId, $0) })
+        var out: [MacProjectorCandidate] = []
+        out.reserveCapacity(specs.count)
+        for spec in specs {
+            guard let faded = fadedById[spec.localId] else { continue }
+            guard let image = faded.image, image.isSpotlight else { continue }
+            guard let scale = scales[spec.localId] else { continue }
+            out.append(MacProjectorCandidate(
+                spec: spec,
+                image: image,
+                rotation: faded.rotation,
+                scale: scale))
+        }
+        return out
+    }
 }
