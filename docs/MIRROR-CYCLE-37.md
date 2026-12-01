@@ -12,8 +12,9 @@ base commonMain. base-seed NOT touched (U-67 in flight).
 NO WORK-QUEUE claim.
 **Repo:** Kaleaon/linkpoint-mac, local
 `~/workspace/linkpoint-repos-work/mac-seed`
-**Result:** LANDED — see below. Remote sha: TBD (fill in
-after push).
+**Result:** LANDED — see below. Remote sha: `de3a45d3` (parent
+`fbcbbedc`, tree `f5faa2fd` == local; ref PATCHed, head +
+tree re-verified after).
 
 ## Lock
 
