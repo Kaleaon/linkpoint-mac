@@ -23,8 +23,16 @@ Apple session, not this cycle.
 
 ## Chunk done
 
-**Spot shadows — macOS shell-side piece LANDED** (remote main
-`PENDING-PUSH`, see below).
+**Spot shadows — macOS shell-side piece LANDED** — pushed to
+Kaleaon/linkpoint-mac main at
+`9de782b58715b8cd8aa1da01453b05244b37dd11` (local `b754bdf`, tree
+`64a7e215`, parent remote head `7b3673e6` re-read into a variable
+immediately before pushing, remote tree verified == local parent
+tree `43a39ea3` before pushing; first push attempt 422'd on ref
+creation as expected — the commit `9de782b5` was created with the
+correct tree — then the existing `main` ref was PATCHed (PATCH
+200); remote main re-verified after, head `9de782b5`, tree == local,
+parent correct).
 
 - `Linkpoint/SpotShadow.swift` (new) — `macMaxSpotShadows` 2,
   `macSpotShadowDetailMin` 2, `macShadowDetailDefault` 2,
@@ -103,9 +111,16 @@ Apple session, not this cycle.
 
 ## Push
 
-PENDING — filled after the push (remote head re-read into a
-variable immediately before pushing; remote tree verified == local
-parent tree; ref PATCHed for the existing branch).
+LANDED — pushed to Kaleaon/linkpoint-mac main at
+`9de782b58715b8cd8aa1da01453b05244b37dd11` (local `b754bdf`, tree
+`64a7e215`; parent remote head `7b3673e6` re-read into a variable
+immediately before pushing AND remote tree verified == local
+parent tree `43a39ea3` before pushing; first push attempt 422'd
+on ref creation as expected — the commit was created with the
+correct tree — then the existing `main` ref was PATCHed (PATCH
+200); remote main re-verified after, head `9de782b5`, tree == local,
+parent correct). This follow-up commit records the pushed shas
+in the cycle note.
 
 ## Disk
 
