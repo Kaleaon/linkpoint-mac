@@ -77,10 +77,21 @@ final class LoginViewModel: ObservableObject {
     /// The LINKS row (CREATE ACCOUNT) is visible if and only if
     /// the selected grid is a Linden system grid (spec §7) —
     /// hidden, never greyed, on OpenSim / custom grids. The gate
-    /// is the host-or-subdomain rule in `AccountCreation.swift`,
-    /// never `LinkpointGrid.isSecondLife` (a substring check that
+    /// is the CORE gate in `AccountCreation.swift`
+    /// (`JoinFlow.isAccountCreationAvailable`, cycle 26), never
+    /// `LinkpointGrid.isSecondLife` (a substring check that
     /// passes evil hosts).
     var isCreateAccountVisible: Bool {
+        macIsSecondLifeLoginServer(grid.loginUrl)
+    }
+
+    /// The FORGOT PASSWORD? link rides the same system-grid gate
+    /// (core `JoinFlow.isForgotPasswordAvailable` — the same gate
+    /// as create-account; the official viewer sets
+    /// `forgot_password_text` visibility on the same
+    /// `isSystemGrid()` check). G-U64-1 CLOSED in cycle 26: the
+    /// URL is pinned in core and the link opens externally.
+    var isForgotPasswordVisible: Bool {
         macIsSecondLifeLoginServer(grid.loginUrl)
     }
 

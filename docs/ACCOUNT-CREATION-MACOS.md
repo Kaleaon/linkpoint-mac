@@ -124,6 +124,39 @@ Nov 30, 2026, pinned from the official viewer's own source).
   the official viewer's `LLPanelLogin` handler (G-U64-1). No
   button is shipped with a guessed URL.
 
+## Mirror cycle 26 (Dec 1, 2026) — core wiring + Forgot Password
+
+Core U-64 landed in linkpoint-base remote main `0f915818`
+(record `cad23e48`); this cycle wires the macOS shell to it
+(`docs/MIRROR-CYCLE-26.md`):
+
+- **Gate calls core:** `macIsSecondLifeLoginServer` now calls
+  `JoinFlow.shared.isAccountCreationAvailable` (TODO(first-Xcode-build)
+  pin — spelling follows the in-repo `LoginClient.shared` pattern,
+  unproven until the first Xcode build). G-U64-12 CLOSED: no
+  transliterated gate copy left to drift.
+- **Parser is core `JoinFlow.parse`, step for step:** scheme
+  case-insensitive; extra segments ignored; D64.3 blank-username /
+  empty-password refusal; malformed `%` fails the parse (strict
+  `macUnescapeSegment`); action words matched exactly, never
+  percent-decoded. Parser + URL constants stay transliterated
+  (no in-repo pattern for a Kotlin sealed interface or `const val`
+  crossing to Swift — spellings recorded as TODO pins, never faked).
+- **FORGOT PASSWORD? built (G-U64-1 CLOSED):**
+  `MacJoinEndpoints.forgotPasswordURL`
+  (`http://secondlife.com/account/request.php`, http as shipped),
+  same system-grid gate, opens EXTERNALLY via `NSWorkspace.open`
+  — login-form LINKS row + Account menu, never in a floater/sheet.
+- **Verification:** 120/120 vectors (C1–C15 mirroring core
+  JoinFlowTest + T1–T20 re-run; T15 changes meaning — extras
+  ignored); 44 Swift files balanced; pbxproj 110/110 ids, 0
+  dup/dangling/unref; OpenSim 127.0.0.1:9000 answering (404);
+  disk 54 GB (below floor, source-only).
+- **Follow-up (not this chunk):** `LinkpointGrid.isSecondLife`
+  is still a substring check; its one remaining use is the
+  16-char truncation in `LinkpointBaseLoginService.hashPassword`
+  — fix: `truncate: macIsSecondLifeLoginServer(grid.loginUrl)`.
+
 ## Drift hazard found (not fixed in this chunk)
 
 `LinkpointGrid.isSecondLife` is a SUBSTRING check
@@ -176,8 +209,10 @@ it with `macIsSecondLifeLoginServer`.
 
 ## Honest gaps (recorded, not hidden)
 
-- **G-U64-1 — Forgot-password URL unpinned.** Button not
-  built; pin from the official viewer at landing.
+- **G-U64-1 — CLOSED in cycle 26.** Forgot-password URL pinned
+  in core (`http://secondlife.com/account/request.php`, http as
+  shipped); button built in the LINKS row + Account menu, opens
+  externally via `NSWorkspace.open`.
 - **G-U64-2 — ToS age floor unverified.** DOB is collected by
   the page; the landing chunk checks the live ToS page.
 - **G-U64-3 — Unverified-account login error unpinned.** The

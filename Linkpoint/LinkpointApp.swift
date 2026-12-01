@@ -342,6 +342,16 @@ struct LinkpointApp: App {
                 .disabled(loginViewModel.session != nil
                     || !macIsSecondLifeLoginServer(loginViewModel.grid.loginUrl))
                 .help("Create a Second Life account — Linden's own join page, in its own window.")
+                Button("Forgot Password?…") {
+                    _ = macOpenForgotPasswordExternally()
+                }
+                // The same gate as Create Account (core
+                // `JoinFlow.isForgotPasswordAvailable`), and only
+                // before login. Opens in the user's web browser,
+                // never inside the viewer (G-U64-1 CLOSED, cycle 26).
+                .disabled(loginViewModel.session != nil
+                    || !macIsSecondLifeLoginServer(loginViewModel.grid.loginUrl))
+                .help("Open Second Life's password-recovery page in your web browser.")
                 Button("Log Out") {
                     loginViewModel.logOut()
                 }

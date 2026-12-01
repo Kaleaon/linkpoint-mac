@@ -194,11 +194,12 @@ struct LoginView: View {
             // immediately; the row appears/disappears with no
             // animation and no toast.
             //
-            // FORGOT PASSWORD? is NOT built (G-U64-1): its URL
-            // is unpinned and a button with a guessed URL is
-            // worse than a missing button. It opens externally,
-            // never in a floater, once pinned from the official
-            // viewer's `LLPanelLogin` handler.
+            // FORGOT PASSWORD? is built (G-U64-1 CLOSED, cycle 26):
+            // its URL is pinned in core
+            // (`http://secondlife.com/account/request.php`, http as
+            // shipped) and it opens EXTERNALLY in the user's web
+            // browser, never in a floater or sheet — the same
+            // system-grid gate as CREATE ACCOUNT.
             if viewModel.isCreateAccountVisible {
                 Section {
                     Button("Create Account") {
@@ -206,6 +207,13 @@ struct LoginView: View {
                     }
                     .disabled(viewModel.isLoggingIn)
                     .help("Create a Second Life account in its own window — Linden's own join page, in the viewer.")
+                    if viewModel.isForgotPasswordVisible {
+                        Button("Forgot Password?") {
+                            _ = macOpenForgotPasswordExternally()
+                        }
+                        .disabled(viewModel.isLoggingIn)
+                        .help("Open Second Life's password-recovery page in your web browser — never inside the viewer.")
+                    }
                 }
             }
 
