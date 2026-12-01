@@ -289,6 +289,24 @@ cache (closing the cycle-29 open flag). No `.mat` files
 yet — those land with the world view — and no live
 projector leg is claimed.
 
+The E-4 water fog landed Dec 1, 2026 (mirror cycle 32,
+`docs/MIRROR-CYCLE-32.md`, spec in
+`docs/WATER-FOG-MACOS.md`): the `WaterFog` resolver as pure
+Swift in Double (camera-under-water, modified density,
+`waterFogKS`, `getWaterFogViewNoClip`), the five fog
+uniforms as one params value with a per-frame builder on
+the session adapter (live eye position, once per rendered
+frame), and the per-fragment terms for the blend path
+(gamma pair) and the masked lit `postLighting` hook — the
+GLSL pinned verbatim in the spec, byte-identical to
+Android's `prim_blend.mat` / `prim_lit_mask.mat` — pushed
+through a per-session refog binding. Fog lands in blend +
+masked-lit instances only; opaque lit/terrain/prim get no
+term, viewer-faithfully. The `gUnderWaterProgram` surface
+variant and the PBR glint are still open after E-4 and
+were NOT mirrored. No `.mat` files yet — those land with
+the world view — and no live fog leg is claimed.
+
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
 has. The first Xcode build must confirm the generated framework
