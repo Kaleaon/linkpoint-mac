@@ -65,6 +65,9 @@
 		A1B2C3D40001000100000052 /* Director.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000053 /* Director.swift */; };
 		A1B2C3D40001000100000054 /* DirectorSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000055 /* DirectorSessionAdapter.swift */; };
 		A1B2C3D40001000100000056 /* DirectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000057 /* DirectorView.swift */; };
+		A1B2C3D40001000100000058 /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000059 /* Diagnostics.swift */; };
+		A1B2C3D4000100010000005A /* DiagnosticsCrashHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000005B /* DiagnosticsCrashHandler.swift */; };
+		A1B2C3D4000100010000005C /* DiagnosticsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000005D /* DiagnosticsSettings.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -142,6 +145,9 @@
 		A1B2C3D40003000300000053 /* Director.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Director.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000055 /* DirectorSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectorSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000057 /* DirectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectorView.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000059 /* Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnostics.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000005B /* DiagnosticsCrashHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsCrashHandler.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000005D /* DiagnosticsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -229,6 +235,9 @@
 				A1B2C3D40003000300000053 /* Director.swift */,
 				A1B2C3D40003000300000055 /* DirectorSessionAdapter.swift */,
 				A1B2C3D40003000300000057 /* DirectorView.swift */,
+				A1B2C3D40003000300000059 /* Diagnostics.swift */,
+				A1B2C3D4000300030000005B /* DiagnosticsCrashHandler.swift */,
+				A1B2C3D4000300030000005D /* DiagnosticsSettings.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -379,6 +388,9 @@
 				A1B2C3D40001000100000052 /* Director.swift in Sources */,
 				A1B2C3D40001000100000054 /* DirectorSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000056 /* DirectorView.swift in Sources */,
+				A1B2C3D40001000100000058 /* Diagnostics.swift in Sources */,
+				A1B2C3D4000100010000005A /* DiagnosticsCrashHandler.swift in Sources */,
+				A1B2C3D4000100010000005C /* DiagnosticsSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

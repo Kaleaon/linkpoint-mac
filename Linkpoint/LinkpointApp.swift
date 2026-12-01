@@ -157,7 +157,25 @@ struct LinkpointApp: App {
     @StateObject private var omnifilterStore = MacOmnifilterStore()
     @StateObject private var cmdLineStore = MacCmdLineStore()
     @StateObject private var omnifilterEditorModel = OmnifilterEditorModel()
+    // The diagnostics center lives at the app level so the crash
+    // handler, the Settings BUG REPORTS pane, and the Help menu
+    // share one reporter + queue + store (Joe's Dec 1, 2026
+    // order: automated bug/log reporting on every format, sent
+    // to Tinker immediately). It is the shared singleton — the
+    // crash handler needs a stable reference before any SwiftUI
+    // view exists, so it is installed on that singleton in
+    // `init` below, not on a view's lifetime.
+    @StateObject private var diagnosticsCenter = MacDiagnosticsCenter.shared
     @Environment(\.openWindow) private var openWindow
+
+    init() {
+        // Install the uncaught-exception + signal handlers as
+        // early as SwiftUI allows: before any window exists, so
+        // a crash anywhere in the run is captured, persisted to
+        // `bug-reports/`, and chained to the previous handler.
+        MacDiagnosticsCrashHandler.install(center: MacDiagnosticsCenter.shared)
+        MacLog.i("app", "Linkpoint starting.")
+    }
 
     var body: some Scene {
         WindowGroup(id: "main") {
@@ -182,6 +200,19 @@ struct LinkpointApp: App {
                 languagePreferenceStore.setAccount(newValue)
                 omnifilterStore.setAccount(newValue)
                 cmdLineStore.setAccount(newValue)
+                // Flush after login (spec §Shell duties 3): a
+                // queued report from a crashed run goes out once
+                // the viewer is back on the grid — never before
+                // login, so a report is never sent for an account
+                // that has not signed in. A logout does not flush.
+                if newValue != nil {
+                    Task { await diagnosticsCenter.flushIfEnabled() }
+                }
+            }
+            // Flush at launch (spec §Shell duties 3): queued
+            // reports from a crashed run go out first.
+            .task {
+                await diagnosticsCenter.flushIfEnabled()
             }
         }
         .windowResizability(.contentSize)
@@ -296,7 +327,9 @@ struct LinkpointApp: App {
         // 24) its seventh, the shadows pane (E-3 spot shadows,
         // mirror cycle 25) its eighth, the network pane (U-69,
         // mirror cycle 28) its ninth, the chat pane (U-65
-        // Omnifilter + CmdLine, mirror cycle 30) its tenth: the animesh pane (U-58) and the macro
+        // Omnifilter + CmdLine, mirror cycle 30) its tenth, and
+        // the bug-reports pane (Joe's Dec 1, 2026 order, mirror
+        // cycle 34) its eleventh: the animesh pane (U-58) and the macro
         // pane (U-59) were written waiting for this window and
         // wire in when their stores gain a `setAccount` like this
         // one's — a follow-up, not this chunk. The graphics
@@ -420,6 +453,16 @@ struct LinkpointApp: App {
                     cmdLineStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Chat") }
+                // The BUG REPORTS pane (Joe's Dec 1, 2026 order,
+                // mirror cycle 34): the "Send bug reports to
+                // Tinker automatically" toggle (default ON) +
+                // the endpoint override field + the queued
+                // count + the "Send bug report now" MANUAL
+                // button with its optional note. The pane reads
+                // the same diagnostics center the crash handler
+                // and the Help menu share.
+                DiagnosticsSettingsView(center: diagnosticsCenter, store: diagnosticsCenter.settings)
+                .tabItem { Text("Bug Reports") }
             }
         }
         .commands {
@@ -540,6 +583,27 @@ struct LinkpointApp: App {
                 }
                 .keyboardShortcut("d", modifiers: [.control, .command])
                 .help("Open the Director window (U-66) — timeline, keyframes, playback controls, format bars + rule-of-thirds preview, recorder seam. Track editing works without a session; capture and playback need one.")
+            }
+            // Help > Send Bug Report Now (Joe's Dec 1, 2026
+            // order, mirror cycle 34): the MANUAL report's quick
+            // path — capture + send immediately, even when
+            // automatic sending is off (the user explicitly
+            // asked). No note field here: the Settings BUG
+            // REPORTS pane carries the optional note; this button
+            // sends with none. The queued count beside it is the
+            // honest state — until the Vercel endpoint deploys,
+            // a send queues the report on-device and the next
+            // flush retries it.
+            CommandGroup(after: .help) {
+                Button("Send Bug Report Now…") {
+                    Task {
+                        _ = await diagnosticsCenter.sendManual(note: nil)
+                    }
+                }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
+                .help("Capture a manual bug report (log tail + app version) and send it to Tinker immediately.")
+                Text("Bug reports queued on-device: \(diagnosticsCenter.pendingCount)")
+                    .foregroundStyle(.secondary)
             }
             CommandMenu("Window") {
                 Button("Macro Console") {
