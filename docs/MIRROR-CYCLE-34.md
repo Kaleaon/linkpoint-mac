@@ -148,8 +148,9 @@ downloads — 53 GB at push time, no change by this cycle).
   expected for an existing branch, PATCHed the ref (200);
   head + tree + the `Diagnostics.swift` blob sha `05170e91`
   re-verified after).
-- Record commit (this note + spec + README): local (sha below),
-  remote (sha below).
+- Record commit (this note + spec + README): local `78acc44`,
+  tree `1af2a08e`, remote
+  `2bc0afe6d84caf0ea5eb9f26e6893de81ac761b1`.
 - Fill-in commit (record-commit shas): local (sha below),
   remote (sha below).
 
