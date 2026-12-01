@@ -63,6 +63,13 @@ struct LinkpointApp: App {
     // window opens in its honest not-connected state. The model
     // owns its per-account preset store (see CameraViewModel).
     @StateObject private var cameraModel = CameraViewModel()
+    // The Director window's model lives at the app level so the
+    // window and the session screen share it — and so the session
+    // cycle can attach the live ViewerSession's adapter to it once
+    // a session exists (U-66, mirror cycle 33). Until then the
+    // window opens in its honest not-connected state. The model
+    // owns its per-account track store (see DirectorViewModel).
+    @StateObject private var directorModel = DirectorViewModel()
     // The mesh LOD adapter lives at the app level so the session
     // window and the menu bar's GPU menu read the same object —
     // and so the session cycle can attach the world view's
@@ -169,6 +176,7 @@ struct LinkpointApp: App {
             .onChange(of: loginViewModel.session?.fullName) { _, newValue in
                 textModeSettingsStore.setAccount(newValue)
                 cameraModel.setAccount(newValue)
+                directorModel.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
@@ -224,6 +232,19 @@ struct LinkpointApp: App {
                 .frame(minWidth: 480, minHeight: 320)
         }
         .defaultSize(width: 560, height: 480)
+        // The Director window (U-66, mirror cycle 33): its own
+        // resizable desktop window — the timeline strip + window,
+        // keyframe editor, playback controls, format bars +
+        // rule-of-thirds preview, recorder seam — opened from the
+        // Director menu. The account comes from the login — nil
+        // until logged in, and the window says so for the
+        // session-backed parts rather than offering playback
+        // against nothing; track editing + file persistence work
+        // without a session.
+        WindowGroup(id: "director") {
+            DirectorView(model: directorModel, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 780, height: 720)
         // The camera window (U-61): its own resizable desktop
         // window — the camera floater (cycle 11: zoom + FoV
         // sliders, Esc edit-cancel, mode row) — opened from the
@@ -511,6 +532,15 @@ struct LinkpointApp: App {
                 .disabled(loginViewModel.session == nil)
                 .help("Open the camera window (U-61 floater) — zoom + FoV sliders, preset picker, live camera read-out, LEAP getCamera reply.")
             }
+            CommandMenu("Director") {
+                Text(directorStatusLine(directorModel))
+                    .foregroundStyle(.secondary)
+                Button("Director Window") {
+                    openWindow(id: "director")
+                }
+                .keyboardShortcut("d", modifiers: [.control, .command])
+                .help("Open the Director window (U-66) — timeline, keyframes, playback controls, format bars + rule-of-thirds preview, recorder seam. Track editing works without a session; capture and playback need one.")
+            }
             CommandMenu("Window") {
                 Button("Macro Console") {
                     openWindow(id: "macro-console")
@@ -554,5 +584,26 @@ struct LinkpointApp: App {
             return "Active preset: \(model.store.settings.activeName) — live session attached."
         }
         return "Active preset: \(model.store.settings.activeName) — no session connected."
+    }
+
+    /// One honest line for the Director menu: the open track and
+    /// the playback state, or that no track is open. Never claims
+    /// playback the session has not driven.
+    private func directorStatusLine(_ model: DirectorViewModel) -> String {
+        guard let track = model.track else {
+            return "No Director track open."
+        }
+        let state: String
+        switch model.playbackState {
+        case .idle: state = "idle"
+        case .delay: state = "delay"
+        case .playing: state = "playing"
+        case .stopHold: state = "stop hold"
+        case .endHold: state = "end hold"
+        }
+        if model.isConnected {
+            return "Track: \(track.name) — \(state), live session attached."
+        }
+        return "Track: \(track.name) — \(state), no session connected."
     }
 }
