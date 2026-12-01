@@ -91,7 +91,18 @@ injected download starter + decode, and a per-session
 `MacMeshLodAdapter` (radius 0.5·|scale|, LOD in the draw
 signature, no hysteresis) — the Filament mesh-LOD switch is
 the next chunk, and the base `LlMesh` export is still the open
-item. Voice
+item. LOD UI shell side landed Nov 30, 2026 (mirror cycle 14,
+`docs/MIRROR-CYCLE-14.md`, spec in `docs/LOD-UI-MACOS.md`): a
+Settings LOD pane (lodFactor slider 0.01–4.0, cap a Linkpoint
+choice — MAX_LOD_FACTOR unpinned; RESET to 1.0; avatar factor
+disabled at 0.50 shown-not-persisted; draw distance 16–512 m
+default 192; overlay toggle default OFF) + a debug overlay
+component (per-selected-object card + detail histogram strip,
+1 Hz poll, "—" before the first frame, detail number only until
+the lodName strings are pinned) — the overlay is NOT attached
+to a live 3D view yet (no Filament world view exists in the
+shell) and the per-object card shows "No selection" until
+selection exists. Voice
 gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule
