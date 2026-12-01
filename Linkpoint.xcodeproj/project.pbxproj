@@ -21,6 +21,8 @@
 		A1B2C3D4000100010000000E /* MacroConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000000E /* MacroConsoleView.swift */; };
 		A1B2C3D4000100010000000F /* PunctualLight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000000F /* PunctualLight.swift */; };
 		A1B2C3D40001000100000010 /* PunctualLightSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000010 /* PunctualLightSessionAdapter.swift */; };
+		A1B2C3D40001000100000011 /* VoiceGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000011 /* VoiceGate.swift */; };
+		A1B2C3D40001000100000012 /* VoiceSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000012 /* VoiceSessionAdapter.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -54,6 +56,8 @@
 		A1B2C3D4000300030000000E /* MacroConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroConsoleView.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000000F /* PunctualLight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PunctualLight.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000010 /* PunctualLightSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PunctualLightSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000011 /* VoiceGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceGate.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000012 /* VoiceSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000009 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -97,6 +101,8 @@
 				A1B2C3D4000300030000000E /* MacroConsoleView.swift */,
 				A1B2C3D4000300030000000F /* PunctualLight.swift */,
 				A1B2C3D40003000300000010 /* PunctualLightSessionAdapter.swift */,
+				A1B2C3D40003000300000011 /* VoiceGate.swift */,
+				A1B2C3D40003000300000012 /* VoiceSessionAdapter.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -201,6 +207,8 @@
 				A1B2C3D4000100010000000E /* MacroConsoleView.swift in Sources */,
 				A1B2C3D4000100010000000F /* PunctualLight.swift in Sources */,
 				A1B2C3D40001000100000010 /* PunctualLightSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000011 /* VoiceGate.swift in Sources */,
+				A1B2C3D40001000100000012 /* VoiceSessionAdapter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -27,6 +27,12 @@ struct LinkpointApp: App {
     // a session exists (U-59). Until then the console opens in its
     // honest not-connected state.
     @StateObject private var macroConsoleModel = MacroConsoleViewModel()
+    // The voice gate's state lives at the app level so every
+    // session window and the menu bar's Voice menu read the same
+    // object (mirror cycle 6). It starts Unknown and stays there
+    // until the session cycle feeds it from the live
+    // ViewerSession's VoiceController — it never invents a state.
+    @StateObject private var voiceAdapter = VoiceSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -35,7 +41,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter)
                 }
             }
         }
@@ -63,6 +69,11 @@ struct LinkpointApp: App {
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(loginViewModel.session == nil)
+            }
+            CommandMenu("Voice") {
+                Text(voiceAdapter.statusText)
+                Text(voiceAdapter.statusDetail)
+                    .foregroundStyle(.secondary)
             }
             CommandMenu("Window") {
                 Button("Macro Console") {

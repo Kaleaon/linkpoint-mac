@@ -73,7 +73,15 @@ gate, selected priority, moving bonus; 6-cap non-deferred only),
 plus a session adapter section wiring it to the session's object
 updates — decode + selection only, no Filament light entities yet
 (the renderer remainder is the next chunk, and the base export of
-`SimObject.light` / `lightImage` is still the open item).
+`SimObject.light` / `lightImage` is still the open item). Voice
+gate shell side landed Nov 30, 2026 (mirror cycle 6,
+`docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
+Swift mirror of the base `VoiceAvailability.fromFeatures` rule
+(any fetched SimulatorFeatures map selects WebRTC; only a null
+map stays Unknown) + the per-parcel join strictness that must not
+change, wired into the session window's Voice row and the menu
+bar's Voice menu via a per-session adapter — policy only, no voice
+engine, no live call claimed.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

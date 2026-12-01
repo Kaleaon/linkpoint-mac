@@ -13,6 +13,7 @@ import SwiftUI
 
 struct SessionView: View {
     @ObservedObject var viewModel: LoginViewModel
+    @ObservedObject var voiceAdapter: VoiceSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -27,9 +28,27 @@ struct SessionView: View {
                     GridRow("Region") { Text("(\(session.regionX), \(session.regionY))") }
                     GridRow("Buddies") { Text("\(session.buddyCount)") }
                     GridRow("Capabilities") { Text(session.seedCapabilityPresent ? "Seed capability received" : "No seed capability") }
+                    GridRow("Voice") { Text(voiceAdapter.statusText) }
                 }
                 .font(.body.monospaced())
                 .textSelection(.enabled)
+
+                // The gate is a policy rule, not a call: the row
+                // above says whether the region selects WebRTC, and
+                // this line says what that does — and does not —
+                // mean. It never claims a live voice session.
+                Text(voiceAdapter.statusDetail)
+                    .foregroundStyle(.secondary)
+                if let decision = voiceAdapter.parcelJoinDecision {
+                    switch decision {
+                    case .allow:
+                        Text("This parcel offers a voice channel — a join may proceed once the voice engine lands.")
+                            .foregroundStyle(.secondary)
+                    case .refuse(let reason):
+                        Text("Voice join refused on this parcel: \(reason)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
 
                 if session.firstLogin == true {
                     Text("Welcome — the grid reports this as the account's first login.")
@@ -57,6 +76,7 @@ struct SessionView: View {
                 .help("Open the /lua macro console (U-59) — run the automation script or one command line at a time.")
                 Spacer()
                 Button("Log Out") {
+                    voiceAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
