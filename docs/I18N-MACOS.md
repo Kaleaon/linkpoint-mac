@@ -45,8 +45,15 @@ Core surface consumed (base `core/i18n/`, remote main `b72d1104`):
   (:2226 — suspend; POSTs `{language, language_is_public}` to the
   UpdateAgentLanguage cap after login / region change from
   `startCaps` (:1005) and on preference change; returns false
-  when the region does not offer the cap — OpenSim 0.9.3.0 does
-  not — or the POST fails; a failed POST is silent by design).
+  when the region does not offer the cap or the POST fails; a
+  failed POST is silent by design). [Correction, mirror cycle 27
+  (K-LANG-3): the cycle-24 text here said "OpenSim 0.9.3.0 does
+  not [offer the cap]" — STALE. The U-63 live leg proved OpenSim
+  0.9.3.0 DOES offer `UpdateAgentLanguage` once requested (14
+  caps; the old 13-cap baseline was a request gap). The stale
+  sentence lives on in the base-seed KDocs
+  (`ViewerSession.kt:2222–2223`); the KDoc fix is the main
+  session's (base-seed write, Session 2 flag), not this shell's.]
   `languagePreference` is a public `StateFlow<LanguagePreference>`
   (:535-536).
 - `LocaleApple.kt:16` — the Apple actual for `systemLanguage()`:
@@ -177,8 +184,11 @@ file (`syncFromSessionText`) so the intent survives relogin.
   is constructed by the session cycle when one exists — the same
   attach point as the text-mode / animesh adapters. Until then the
   push is STAGED and the preference persists only.
-- No `updateAgentLanguage` POST from the shell (core-owned; see
-  above). No live login leg, no live language leg (Joe-gated).
+- No `updateAgentLanguage` POST from the shell except the
+  public-only flip re-POST (D-U63-C4, mirror cycle 27 —
+  `LinkpointBaseLanguageAdapter.repostAgentLanguage`; the core
+  launches it on every other path). No live login leg, no live
+  language leg (Joe-gated).
 - No re-translation of fr/ja (D63.5 stands); no German catalogue;
   no appearance-parameter names; no EventQueue error strings.
 - No per-shell catalogue beyond this one file — the eight
@@ -214,8 +224,10 @@ file (`syncFromSessionText`) so the intent survives relogin.
   `Localizable.xcstrings` resolves through `String(localized:)`
   for fr/ja at runtime. Apple-side status UNVERIFIED-ON-APPLE.
 - No live session attach, no live `updateAgentLanguage` POST
-  observation (needs a grid that offers the cap — OpenSim 0.9.3.0
-  does not — plus a live login, Joe-gated).
+  observation (needs a grid that offers the cap — OpenSim
+  0.9.3.0 DOES offer it once requested, per the U-63 live leg;
+  the cycle-24 "does not" here was the stale K-LANG-3 claim —
+  plus a live login, Joe-gated).
 - The inventory-name cache purge action (lands with the cache).
 
 ## Follow-ups (not this cycle)
