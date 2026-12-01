@@ -74,6 +74,14 @@ struct LinkpointApp: App {
     // read the same object (mirror cycle 14, LOD UI) — the
     // pane's onChange pushes the factor into this adapter.
     @StateObject private var lodAdapter = MacMeshLodAdapter()
+    // The asset-streaming adapter lives at the app level so
+    // the session window and the menu bar's GPU menu read the
+    // same object — and so the session cycle can attach the
+    // live `lp_streaming_json` poll to it once a session
+    // exists (U-69, mirror cycle 28, design §14). Until then
+    // it holds no snapshot: no base half exists yet, so the
+    // diagnostics honestly read "—".
+    @StateObject private var streamingAdapter = MacAssetStreamingAdapter()
     @StateObject private var lodSettingsStore = LodSettingsStore()
     // The teleport adapter lives at the app level so the session
     // window, the teleport window, and the menu bar's Teleport
@@ -135,7 +143,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter)
                 }
             }
             // The settings store's account follows the login: a
@@ -235,7 +243,8 @@ struct LinkpointApp: App {
         // 22) its fifth, the graphics pane (U-68, mirror cycle
         // 23) its sixth, the language pane (U-63, mirror cycle
         // 24) its seventh, the shadows pane (E-3 spot shadows,
-        // mirror cycle 25) its eighth: the animesh pane (U-58) and the macro
+        // mirror cycle 25) its eighth, the network pane (U-69,
+        // mirror cycle 28) its ninth: the animesh pane (U-58) and the macro
         // pane (U-59) were written waiting for this window and
         // wire in when their stores gain a `setAccount` like this
         // one's — a follow-up, not this chunk. The graphics
@@ -321,6 +330,14 @@ struct LinkpointApp: App {
                     // until that wiring lands.
                 })
                 .tabItem { Text("Shadows") }
+                // The NETWORK pane (U-69 streaming, mirror cycle
+                // 28): display-only in M2 — Maximum Bandwidth
+                // DISABLED (no base throttle), Disk Cache
+                // Capacity "—" (no base budget published yet).
+                // The view takes no store and has no onChange:
+                // nothing here writes a file.
+                NetworkSettingsView()
+                .tabItem { Text("Network") }
             }
         }
         .commands {
@@ -372,6 +389,13 @@ struct LinkpointApp: App {
                 // objects, selection changes, fetcher state. The
                 // adapter header names this menu as a surface.
                 Text(lodAdapter.diagnostics.summaryLine)
+                    .foregroundStyle(.secondary)
+                // Asset streaming (U-69, mirror cycle 28): the
+                // adapter's live diagnostics — pending counts +
+                // bytes this session, or the honest "no data
+                // yet" line while the base half is unlanded.
+                // The adapter header names this menu as a surface.
+                Text(streamingAdapter.diagnostics.summaryLine)
                     .foregroundStyle(.secondary)
             }
             CommandMenu("View") {

@@ -52,6 +52,8 @@
 		A1B2C3D40001000100000032 /* LanguageSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000033 /* LanguageSessionAdapter.swift */; };
 		A1B2C3D40001000100000034 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000035 /* Localizable.xcstrings */; };
 		A1B2C3D40001000100000036 /* SpotShadow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000037 /* SpotShadow.swift */; };
+		A1B2C3D40001000100000038 /* AssetStreaming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000039 /* AssetStreaming.swift */; };
+		A1B2C3D4000100010000003A /* AssetStreamingSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000003B /* AssetStreamingSessionAdapter.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -116,6 +118,8 @@
 		A1B2C3D40003000300000033 /* LanguageSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000035 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		A1B2C3D40003000300000037 /* SpotShadow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotShadow.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000039 /* AssetStreaming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetStreaming.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000003B /* AssetStreamingSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetStreamingSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -190,6 +194,8 @@
 				A1B2C3D40003000300000033 /* LanguageSessionAdapter.swift */,
 				A1B2C3D40003000300000035 /* Localizable.xcstrings */,
 				A1B2C3D40003000300000037 /* SpotShadow.swift */,
+				A1B2C3D40003000300000039 /* AssetStreaming.swift */,
+				A1B2C3D4000300030000003B /* AssetStreamingSessionAdapter.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -327,6 +333,8 @@
 				A1B2C3D40001000100000030 /* LanguageSettings.swift in Sources */,
 				A1B2C3D40001000100000032 /* LanguageSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000036 /* SpotShadow.swift in Sources */,
+				A1B2C3D40001000100000038 /* AssetStreaming.swift in Sources */,
+				A1B2C3D4000100010000003A /* AssetStreamingSessionAdapter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

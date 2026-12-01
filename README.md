@@ -256,6 +256,23 @@ level 1 labelled a no-op). Projection texture, sun shadows, and
 the prim / terrain / dome cast-receive flips are not built (the
 projector pass is next; no world view yet); no live shadow-map
 leg is claimed.
+Asset streaming shell side landed Dec 1, 2026 (mirror cycle 28,
+`docs/MIRROR-CYCLE-28.md`, spec in `docs/ASSET-STREAMING-MACOS.md`):
+the streaming + priority half of U-69 only (the LOD half landed
+in cycles 13–14) — a pure-Swift priority model (on-screen pixel
+area orders the queue, boost classes ON_DEMAND > AVATAR > UI >
+WORLD break ties, discard halving, frame-budget arithmetic,
+on-demand cap 1 of the texture gate's 2 slots), a per-session
+adapter whose snapshot stays nil until the base claim lands (the
+Diagnostics STREAMING card shows "—" on every row, never a fake
+zero), the NETWORK pane of the menu-bar Settings window (Maximum
+Bandwidth DISABLED, Disk Cache Capacity "—", streaming pointer
+lines), and the frame-tick seam for `lp_streaming_tick` (counts
+frames, sends nothing). No live queue, no live pump, no
+on-demand entry points yet (contract-only in M2 — no 3D view);
+the M3 streaming pill is spec-only. One spec-count discrepancy
+found and recorded, not resolved: the Windows spec's §8 counts
+U-69 as +3 C-ABI names while its §8.3 defines four.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

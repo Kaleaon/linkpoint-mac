@@ -18,6 +18,7 @@ struct SessionView: View {
     @ObservedObject var textureCache: GpuTextureCache
     @ObservedObject var cameraModel: CameraViewModel
     @ObservedObject var lodAdapter: MacMeshLodAdapter
+    @ObservedObject var streamingAdapter: MacAssetStreamingAdapter
     @ObservedObject var teleportAdapter: MacTeleportSessionAdapter
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
     @Environment(\.openWindow) private var openWindow
@@ -86,6 +87,16 @@ struct SessionView: View {
                 // is the session window's diagnostics surface.
                 MeshLodDiagnosticsView(adapter: lodAdapter)
 
+                // Asset streaming (U-69, mirror cycle 28): the
+                // STREAMING detail card [NET-03-STRM] — queue
+                // counts, bytes this session, budget + on-demand
+                // state, polled 1 s. Honest while the base half
+                // is unlanded: "—" on every row until the first
+                // poll, never a zero that means "measured zero".
+                // The M3 streaming pill is spec-only (no 3D view
+                // yet); the card is the detail surface.
+                StreamingDiagnosticsView(adapter: streamingAdapter)
+
                 // Teleport (design §6, mirror cycle 17): the
                 // progress panel — phase, destination, attempt id
                 // (debug only), elapsed time, Retry / Cancel /
@@ -148,6 +159,7 @@ struct SessionView: View {
                     textureCache.reset()
                     cameraModel.resetOnDisconnected()
                     lodAdapter.reset()
+                    streamingAdapter.reset()
                     teleportAdapter.resetOnDisconnected()
                     moderationAdapter.resetOnDisconnected()
                     viewModel.logOut()
