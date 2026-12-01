@@ -105,7 +105,22 @@ byte sums) with the cache accounting, diagnostics in the
 session window and the menu bar's GPU menu, and a macOS
 memory-pressure purge trigger — no Filament scene exists yet,
 so the upload/destroy hook is unwired and the cache honestly
-reads zero until the world view lands.
+reads zero until the world view lands. U-61 camera presets +
+LEAP-style camera API shell side landed Nov 30, 2026 (mirror
+cycle 9, `docs/MIRROR-CYCLE-9.md`, spec in
+`docs/CAMERA-PRESETS-MACOS.md`): a Swift mirror of the landed
+core (base `fe95aaba`) — the six value-pinned presets
+(Front/Rear/Side + Penny Patton over-the-shoulder L/C/R), the
+viewer third-person resolve math, the
+`# linkpoint-camera-presets v1` format, and the LEAP getCamera
+reply shape — with the camera window as its own resizable
+desktop window (Window menu, Ctrl+⌘+C: preset picker, custom
+save/apply/delete/reset, live-camera read-out, read-only LEAP
+reply), a Camera pane in the menu-bar Settings window (⌘,),
+and a session adapter for the preset verbs + live-camera drive
+— the camera floater / FoV slider, the LEAP transport, and
+mouse-drag camera moves are follow-up, and no live session
+exists in the shell yet, so no live camera leg is claimed.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
