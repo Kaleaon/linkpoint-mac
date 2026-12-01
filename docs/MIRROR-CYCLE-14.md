@@ -16,11 +16,12 @@ read in full before writing anything.
   no clobber; ref updated by the pusher, no 422; remote head
   re-verified after the push: head `989ac062`, tree `ec930251`
   == local, parent `f0ebcaaa` correct).
-- Docs pushed to remote main `<docs-sha — recorded after the docs push>`
-  (local `<docs-local>`, tree `<docs-tree>`; parent remote head
-  `989ac062` re-read into a variable immediately before pushing,
-  remote tree verified == local parent tree before pushing; ref
-  updated by the pusher, no 422; remote head re-verified after).
+- Docs pushed to remote main `7f7297c11bc6f75bfd0ef724ad1d7d751171bb88`
+  (local `04cd78c`, tree `3b4baa6c2a0f7ae3871347d84bd13fb4eb97ba87`;
+  parent remote head `989ac062` re-read into a variable
+  immediately before pushing, remote tree verified == local
+  parent tree before pushing; ref updated by the pusher, no
+  422; remote head re-verified after).
 
 ## What landed
 
