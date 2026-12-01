@@ -21,9 +21,10 @@ as the next cycle's target.
   no clobber; ref updated by the pusher, no 422; remote head
   re-verified after the push: head `022f8d85`, tree `ed82e42c`
   == local, parent `6cc0245b` correct).
-- Docs pushed to remote main `<docs-sha>` (local `<docs-local>`,
-  tree `<docs-tree>`; parent remote head `022f8d85` re-read
-  into a variable immediately before pushing, remote tree
+- Docs pushed to remote main `2a784d30c31f20ab15d774e61100d7fa8ccfeddb`
+  (local `223b038`, tree `3e9c9e46ce7076c8fc7bf64cccc685b60a09f0bc`;
+  parent remote head `022f8d85e8eb91de04b3a27022363b6ef633f856`
+  re-read into a variable immediately before pushing, remote tree
   verified == local parent tree before pushing; ref updated by
   the pusher, no 422; remote head re-verified after).
 
