@@ -103,11 +103,11 @@ COMPLETE ~06:40 CST — clear. Shared Apple STATE.md NOT edited
 
 ## Push
 
-- Code commit: "Mirror cycle 29: spot projector pass (macOS)" — local `LOCAL_SHA`, tree `LOCAL_TREE`.
-- Remote head re-read into a variable immediately before pushing: `REMOTE_HEAD` (main), tree `REMOTE_TREE` == local parent tree — no clobber.
-- Pushed via PAT + Git Database API (`~/workspace/linkpoint-repos-work/push/api_push_linkpoint_mac.py`): `N` blobs, remote tree `LOCAL_TREE` == local tree, remote commit `REMOTE_SHA`; ref PATCHed (no 422).
-- Remote main re-verified after: head `REMOTE_SHA`, tree `LOCAL_TREE` == local, parent `REMOTE_HEAD` correct.
-- Record commit (this note + the Verification/Push fill-in in `docs/SPOT-PROJECTOR-MACOS.md`): local `RECORD_SHA`, tree `RECORD_TREE`; remote head re-read before pushing: `RECORD_PARENT`; pushed via the same route, remote commit `RECORD_REMOTE_SHA`, remote head + tree re-verified after.
+- Code commit: "Mirror cycle 29: spot projector pass (macOS)" — local `6c7feed`, tree `1492c390`.
+- Remote head re-read into a variable immediately before pushing: `766d9dc4` (main), tree `d47e9067` == local parent tree — no clobber.
+- Pushed via PAT + Git Database API (`~/workspace/linkpoint-repos-work/push/api_push_linkpoint_mac.py`): 6 blobs, remote tree `1492c390` == local tree, remote commit `e37c79b170a65d8c27d290148ab68085fa5342b4`; ref PATCHed (422 on create first, as expected for an existing branch).
+- Remote main re-verified after: head `e37c79b1`, tree `1492c390` == local, parent `766d9dc4` correct.
+- Record commit (this note + the Verification/Push fill-in in `docs/SPOT-PROJECTOR-MACOS.md`): local `RECORD_SHA`, tree `RECORD_TREE`; remote head re-read before pushing: `e37c79b1`; pushed via the same route, remote commit `RECORD_REMOTE_SHA`, remote head + tree re-verified after.
 
 ## Not verified (needs real Apple tooling)
 

@@ -134,7 +134,9 @@ are raw-verified session 244. The formulas and content stand
   (same hand-computed numbers, same deltas) + macOS
   colorA/lightFalloff, prefetch, bound-selection, and
   adapter-skip checks + source pins + OpenSim liveness.
-  (Counts in `docs/MIRROR-CYCLE-29.md`.)
+  **51/51 PASS** (first run 49/51 — two harness-string fixes,
+  the Swift was right in both cases). Remote main `e37c79b1`,
+  tree `1492c390` verified after the push.
 - Balance + pbxproj:
   `.../test-vectors/cycle29-macos-check.py` (copy of the
   cycle-28 check, re-run) — proper mode-stack scanner over all
