@@ -13,8 +13,11 @@ ops). NO WORK-QUEUE claim.
 **Repo:** Kaleaon/linkpoint-mac, local
 `~/workspace/linkpoint-repos-work/mac-seed`
 **Result:** LANDED — spec + verification record pushed to
-remote main (sha below). No code pin exists in mac-seed to
-bump, so the piece is the pin doc + audit, not a version bump.
+remote main `5042722e` (code local `e273045`, tree `6c76b3d3`
+== local; parent remote head `0db1284b` re-read immediately
+before pushing; ref PATCHed; head + tree re-verified after).
+No code pin exists in mac-seed to bump, so the piece is the
+pin doc + audit, not a version bump.
 
 ## Lock
 
@@ -82,7 +85,10 @@ remote blob shas; local OpenSim answering on
 `http://127.0.0.1:9000/` (HTTP 404 = grid listening). Push:
 remote head re-read into a variable immediately before
 pushing, remote tree verified == local parent tree, ref
-PATCHed, head + tree re-verified after (shas below).
+PATCHed, head + tree re-verified after: remote commit
+`5042722e` (tree `6c76b3d3` == local `e273045` tree), parent
+`0db1284b`, 3 files. Record commit (this note's sha fill-in)
+follows as a second push.
 
 ## Pending
 
