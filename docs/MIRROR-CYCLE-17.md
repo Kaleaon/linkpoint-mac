@@ -129,7 +129,10 @@ cycle-15 vectors re-run 63/63).
   remote tree `99949e0f` == local tree, ref PATCHed (no 422).
 - Remote main re-verified after: head `d7c33946`, tree `99949e0f`
   == local, parent `27350ca6` correct.
-- Docs push: [docs sha — see record commit below].
+- Docs push: remote main `d7b5a5c8` (local `412967c`, tree `ad2f77ba`,
+  parent remote head `d7c33946` re-read into a variable immediately
+  before pushing; ref PATCHed, no 422; remote head re-verified after,
+  tree == local, parent correct).
 
 ## Not verified (needs real Apple tooling)
 
