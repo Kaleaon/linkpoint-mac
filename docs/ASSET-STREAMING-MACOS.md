@@ -310,12 +310,16 @@ the B8 claim pre-stage owns the running proposed total
 
 - Test vectors: `hidden_files/test-vectors/cycle28-macos-u69-streaming-vectors.py`
   — T1–T20 translated + D-U69-1..8 / source-pin checks +
-  OpenSim liveness: **(see MIRROR-CYCLE-28.md for the run)**.
+  OpenSim liveness: **85/85 PASS** (first run 81/85 — four
+  harness-string fixes, the Swift was right in every case:
+  T9b's phrase, D1's wrapped comment line, D4's check
+  location, P1's tag-constant reference).
 - Balance + pbxproj: `hidden_files/test-vectors/cycle28-macos-check.py`
   (copy of the cycle-27 check, re-run) — proper mode-stack
-  scanner over all Swift files; pbxproj definitions /
-  unique ids / dangling / Sources-vs-disk: **(see
-  MIRROR-CYCLE-28.md for the run)**.
+  scanner over all 46 Swift files, **0 errors**; pbxproj
+  **114 definitions / 114 unique ids, 0 duplicated, 0
+  dangling references**; 92 Sources entries, every file on
+  disk has a Sources entry and vice versa.
 - Local OpenSim answering on `http://127.0.0.1:9000/` (HTTP
   404 = grid listening) — liveness check only. No live login
   leg (Joe-gated). No live streaming leg claimed.
@@ -323,7 +327,24 @@ the B8 claim pre-stage owns the running proposed total
 
 ## Push
 
-- (See `docs/MIRROR-CYCLE-28.md` for the push record.)
+- Local commit: "Mirror cycle 28: U-69 asset streaming,
+  priority half (macOS)" (`fcda271`, tree `cf4fb4f3`).
+- Remote head re-read into a variable immediately before
+  pushing: `0b70147f` (main), tree `4ba9de20` == local
+  parent tree — no clobber. (Note: `0b70147f` is the
+  cycle-27 record commit re-created via the API — same
+  message + tree as local HEAD `0fe39ad`, parent
+  `97bd28f5`; trees match, so it is the same content.)
+- Pushed via PAT + Git Database API
+  (`~/workspace/linkpoint-design-work/push/api_push_generic.py`):
+  7 blobs, remote tree `cf4fb4f3` == local tree, remote
+  commit `227909644355afd1d6c1059b074535533a43f04e`; ref
+  PATCHed (no 422).
+- Remote main re-verified after: head `22790964`, tree
+  `cf4fb4f3` == local, parent `0b70147f` correct.
+- Record commit (this note + the Verification/Push
+  fill-in above): pushed the same way (see
+  `docs/MIRROR-CYCLE-28.md`).
 
 ## Not verified (needs real Apple tooling)
 
