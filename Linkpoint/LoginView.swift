@@ -27,6 +27,12 @@ private enum LoginField: Hashable {
 struct LoginView: View {
     @ObservedObject var viewModel: LoginViewModel
     @Environment(\.openWindow) private var openWindow
+    // The appearance store (mirror cycle 35): the login window
+    // reads the resolved theme for its background and its accent
+    // tint. It is always present — the main window group injects it
+    // as an environment object, and this view is only ever shown
+    // inside that group.
+    @EnvironmentObject private var appearance: MacAppearanceStore
     @FocusState private var focusedField: LoginField?
     @State private var showAddGrid = false
     @State private var customGridName = ""
@@ -39,6 +45,16 @@ struct LoginView: View {
             loginForm
         }
         .navigationSplitViewStyle(.balanced)
+        // The resolved theme (mirror cycle 35): the login window
+        // takes the palette's background and primary as its tint,
+        // so picking Ink Terminal or LCARS Amber recolours the
+        // login window at once. The colour scheme itself is driven
+        // at the app level (`preferredColorScheme` on the main
+        // window group). First-Xcode-build visual pin (O-THEME-1):
+        // whether the grouped Form lets this background show
+        // through on macOS.
+        .background(appearance.resolved.backgroundColor)
+        .tint(appearance.resolved.primaryColor)
         .sheet(isPresented: $viewModel.showMFASheet) {
             mfaSheet
         }

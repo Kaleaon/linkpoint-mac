@@ -68,6 +68,11 @@
 		A1B2C3D40001000100000058 /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000059 /* Diagnostics.swift */; };
 		A1B2C3D4000100010000005A /* DiagnosticsCrashHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000005B /* DiagnosticsCrashHandler.swift */; };
 		A1B2C3D4000100010000005C /* DiagnosticsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000005D /* DiagnosticsSettings.swift */; };
+		A1B2C3D40001000100000060 /* MacColorContrast.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000061 /* MacColorContrast.swift */; };
+		A1B2C3D40001000100000062 /* MacPalettes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000063 /* MacPalettes.swift */; };
+		A1B2C3D40001000100000064 /* MacLayoutPacks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000065 /* MacLayoutPacks.swift */; };
+		A1B2C3D40001000100000066 /* MacTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000067 /* MacTheme.swift */; };
+		A1B2C3D40001000100000068 /* AppearanceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000069 /* AppearanceSettings.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -148,6 +153,11 @@
 		A1B2C3D40003000300000059 /* Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diagnostics.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000005B /* DiagnosticsCrashHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsCrashHandler.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000005D /* DiagnosticsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000061 /* MacColorContrast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacColorContrast.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000063 /* MacPalettes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPalettes.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000065 /* MacLayoutPacks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLayoutPacks.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000067 /* MacTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTheme.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000069 /* AppearanceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -238,6 +248,11 @@
 				A1B2C3D40003000300000059 /* Diagnostics.swift */,
 				A1B2C3D4000300030000005B /* DiagnosticsCrashHandler.swift */,
 				A1B2C3D4000300030000005D /* DiagnosticsSettings.swift */,
+				A1B2C3D40003000300000061 /* MacColorContrast.swift */,
+				A1B2C3D40003000300000063 /* MacPalettes.swift */,
+				A1B2C3D40003000300000065 /* MacLayoutPacks.swift */,
+				A1B2C3D40003000300000067 /* MacTheme.swift */,
+				A1B2C3D40003000300000069 /* AppearanceSettings.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -391,6 +406,11 @@
 				A1B2C3D40001000100000058 /* Diagnostics.swift in Sources */,
 				A1B2C3D4000100010000005A /* DiagnosticsCrashHandler.swift in Sources */,
 				A1B2C3D4000100010000005C /* DiagnosticsSettings.swift in Sources */,
+				A1B2C3D40001000100000060 /* MacColorContrast.swift in Sources */,
+				A1B2C3D40001000100000062 /* MacPalettes.swift in Sources */,
+				A1B2C3D40001000100000064 /* MacLayoutPacks.swift in Sources */,
+				A1B2C3D40001000100000066 /* MacTheme.swift in Sources */,
+				A1B2C3D40001000100000068 /* AppearanceSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

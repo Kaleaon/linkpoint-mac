@@ -166,6 +166,14 @@ struct LinkpointApp: App {
     // view exists, so it is installed on that singleton in
     // `init` below, not on a view's lifetime.
     @StateObject private var diagnosticsCenter = MacDiagnosticsCenter.shared
+    // The appearance store lives at the app level so the Settings
+    // window's APPEARANCE pane, the login window, and every session
+    // window read the same object (mirror cycle 35, layout packs +
+    // theme support). Its account follows the login (see the
+    // onChange below); signed out it holds the viewer defaults and
+    // writes nothing. It drives `preferredColorScheme` on the main
+    // window group from the resolved theme's light/dark polarity.
+    @StateObject private var appearanceStore = MacAppearanceStore()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -186,13 +194,14 @@ struct LinkpointApp: App {
                     SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter)
                 }
             }
-            // The settings store's account follows the login: a
-            // new login reloads that account's text-mode file (or
+            // The appearance store's account follows the login: a
+            // new login reloads that account's appearance file (or
             // the defaults), a logout clears back to defaults so
-            // another account's settings never leak into the pane.
+            // another account's appearance never leaks into the pane.
             // The camera store follows the same login, the same way.
             .onChange(of: loginViewModel.session?.fullName) { _, newValue in
                 textModeSettingsStore.setAccount(newValue)
+                appearanceStore.setAccount(newValue)
                 cameraModel.setAccount(newValue)
                 directorModel.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
@@ -214,6 +223,14 @@ struct LinkpointApp: App {
             .task {
                 await diagnosticsCenter.flushIfEnabled()
             }
+            // The appearance store is the environment for the whole
+            // main window: the login window reads it for its tint
+            // and background, and the resolved light/dark polarity
+            // drives the window's colour scheme (mirror cycle 35 —
+            // layout packs + theme support). LCARS void forces dark
+            // regardless of palette polarity, inside `resolved`.
+            .environmentObject(appearanceStore)
+            .preferredColorScheme(appearanceStore.resolved.isLight ? .light : .dark)
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 680, height: 480)
@@ -463,6 +480,17 @@ struct LinkpointApp: App {
                 // and the Help menu share.
                 DiagnosticsSettingsView(center: diagnosticsCenter, store: diagnosticsCenter.settings)
                 .tabItem { Text("Bug Reports") }
+                // The APPEARANCE pane (mirror cycle 35, layout packs
+                // + theme support): the 6 layout packs × 24 colour
+                // packs picker, keyboard-first (radio groups +
+                // segmented family filter), per-account persistence.
+                // The pane reads the same appearance store the main
+                // window's colour scheme and the login window read.
+                AppearanceSettingsView(store: appearanceStore)
+                .onAppear {
+                    appearanceStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Appearance") }
             }
         }
         .commands {

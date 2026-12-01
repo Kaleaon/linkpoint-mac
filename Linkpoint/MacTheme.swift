@@ -1,0 +1,341 @@
+import Foundation
+import SwiftUI
+
+// MARK: - Resolved theme (mirror cycle 35)
+//
+// A slot-for-slot port of Android's `buildLinkpointColorScheme` +
+// `buildLinkpointExtraColors` (Linkpoint-Android commit `4c7ea6f7`,
+// theme/Theme.kt) into macOS parameters. There is no Material 3
+// `ColorScheme` on macOS, so the resolved scheme is a plain struct of
+// `MacRGB` slots the views read directly — same token names, same
+// blends, same WCAG enforcement, same LCARS-void handling — and a
+// `Color` accessor per slot for SwiftUI. The Python vectors harness
+// transliterates `MacThemeBuilder.build` exactly and asserts the same
+// WCAG matrix Android's `ThemeAndLayoutTest` asserts (4.5:1 text /
+// 3.0:1 chrome, 24 palettes × 6 layouts = 144 combinations).
+//
+// The fallback `?? .black` on a missing token is unreachable in
+// practice: the catalogue is compiled in and the vectors assert all
+// 24 palettes carry all 23 required tokens. It exists only so a
+// corrupt hand-edited file can never crash the app at launch.
+
+/// The fully resolved colours for one palette × layout pair.
+struct MacResolvedTheme: Equatable {
+    let background: MacRGB
+    let surface: MacRGB
+    let surface2: MacRGB
+    let ink: MacRGB
+    let ink2: MacRGB
+    let primary: MacRGB
+    let onPrimary: MacRGB
+    let primaryContainer: MacRGB
+    let onPrimaryContainer: MacRGB
+    let secondary: MacRGB
+    let onSecondary: MacRGB
+    let secondaryContainer: MacRGB
+    let onSecondaryContainer: MacRGB
+    let tertiary: MacRGB
+    let onTertiary: MacRGB
+    let tertiaryContainer: MacRGB
+    let onTertiaryContainer: MacRGB
+    let error: MacRGB
+    let onError: MacRGB
+    let errorContainer: MacRGB
+    let onErrorContainer: MacRGB
+    let outline: MacRGB
+    let outlineVariant: MacRGB
+    let inverseSurface: MacRGB
+    let inverseOnSurface: MacRGB
+    let inversePrimary: MacRGB
+    let surfaceBright: MacRGB
+    let surfaceDim: MacRGB
+    let surfaceLowest: MacRGB
+    let surfaceLow: MacRGB
+    let surfaceHigh: MacRGB
+    let surfaceHighest: MacRGB
+    let ok: MacRGB
+    let warn: MacRGB
+    let info: MacRGB
+    let badge: MacRGB
+    let onBadge: MacRGB
+    let onOk: MacRGB
+    let onWarn: MacRGB
+    let onInfo: MacRGB
+    let sky1: MacRGB
+    let sky2: MacRGB
+    let ground: MacRGB
+    let ground2: MacRGB
+    /// Whether the resolved scheme reads as light (drives
+    /// `preferredColorScheme` at the app level). LCARS void forces
+    /// dark regardless of palette polarity.
+    let isLight: Bool
+
+    /// SwiftUI colours, one accessor per slot.
+    var backgroundColor: Color { Color(macRGB: background) }
+    var surfaceColor: Color { Color(macRGB: surface) }
+    var inkColor: Color { Color(macRGB: ink) }
+    var ink2Color: Color { Color(macRGB: ink2) }
+    var primaryColor: Color { Color(macRGB: primary) }
+    var onPrimaryColor: Color { Color(macRGB: onPrimary) }
+    var secondaryColor: Color { Color(macRGB: secondary) }
+    var errorColor: Color { Color(macRGB: error) }
+    var outlineColor: Color { Color(macRGB: outline) }
+    var outlineVariantColor: Color { Color(macRGB: outlineVariant) }
+    var okColor: Color { Color(macRGB: ok) }
+    var warnColor: Color { Color(macRGB: warn) }
+    var infoColor: Color { Color(macRGB: info) }
+    var badgeColor: Color { Color(macRGB: badge) }
+}
+
+extension Color {
+    /// A SwiftUI colour from an opaque sRGB triple.
+    init(macRGB: MacRGB) {
+        self.init(red: macRGB.red, green: macRGB.green, blue: macRGB.blue)
+    }
+}
+
+/// Pure, unit-testable resolved-scheme builder for any
+/// `MacPaletteDef` × `MacLayoutPack` pair — the Android
+/// `buildLinkpointColorScheme` / `buildLinkpointExtraColors` logic,
+/// transliterated.
+enum MacThemeBuilder {
+    static func build(palette: MacPaletteDef, layout: MacLayoutPack) -> MacResolvedTheme {
+        func token(_ key: String) -> MacRGB { palette.color(key) ?? .black }
+
+        let forceVoid = layout.useVoidBackground
+        let effectiveLight = palette.light && !forceVoid
+
+        let rawBg = forceVoid ? .black : token("bg")
+        let rawSurf = forceVoid ? MacRGB(argb: 0xFF0E0E14) : token("surf")
+        let rawSurf2 = forceVoid ? MacRGB(argb: 0xFF1A1A24) : token("surf2")
+
+        let rawInk = (forceVoid && palette.light) ? MacRGB(argb: 0xFFF4F6FA) : token("ink")
+        let rawInk2 = (forceVoid && palette.light) ? MacRGB(argb: 0xFFC2C9D6) : token("ink2")
+
+        let ink = MacColorContrast.ensureMinContrastAgainstBoth(rawInk, rawBg, rawSurf)
+        let ink2 = MacColorContrast.ensureMinContrastAgainstBoth(rawInk2, rawBg, rawSurf)
+
+        let pri = MacColorContrast.ensureMinContrastAgainstBoth(token("pri"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        let onPri = MacColorContrast.bestOnColor(pri, preferred: token("onpri"), alternate: ink)
+
+        let rawPriC = (forceVoid && palette.light) ? MacColorContrast.blend(pri, rawBg, 0.72) : token("priC")
+        let onPriC = MacColorContrast.bestOnColor(rawPriC, preferred: token("onpriC"), alternate: ink)
+
+        let sec = MacColorContrast.ensureMinContrastAgainstBoth(token("sec"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        let onSec = MacColorContrast.bestOnColor(sec, preferred: token("onsec"), alternate: ink)
+
+        let secContainer = effectiveLight
+            ? MacColorContrast.blend(sec, rawSurf, 0.76)
+            : MacColorContrast.blend(sec, rawSurf2, 0.65)
+        let onSecContainer = MacColorContrast.bestOnColor(secContainer, preferred: ink, alternate: rawBg)
+
+        let tert = MacColorContrast.ensureMinContrastAgainstBoth(token("sec2"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        let onTert = MacColorContrast.bestOnColor(tert, preferred: rawBg, alternate: ink)
+
+        let tertContainer = effectiveLight
+            ? MacColorContrast.blend(tert, rawSurf, 0.78)
+            : MacColorContrast.blend(tert, rawSurf2, 0.68)
+        let onTertContainer = MacColorContrast.bestOnColor(tertContainer, preferred: ink, alternate: rawBg)
+
+        let err = MacColorContrast.ensureMinContrastAgainstBoth(token("err"), rawBg, rawSurf)
+        let onErr = MacColorContrast.bestOnColor(err, preferred: effectiveLight ? .white : rawBg, alternate: ink)
+        let errContainer = effectiveLight
+            ? MacColorContrast.blend(err, .white, 0.84)
+            : MacColorContrast.blend(err, rawBg, 0.72)
+        let onErrContainer = MacColorContrast.bestOnColor(errContainer, preferred: ink, alternate: err)
+
+        let outv = forceVoid ? MacColorContrast.blend(pri, rawSurf2, 0.55) : token("outv")
+
+        let surfLowest = effectiveLight ? MacRGB.white : rawBg
+        let surfLow = MacColorContrast.blend(rawBg, rawSurf, 0.55)
+        let surfHigh = rawSurf2
+        let surfHighest = effectiveLight
+            ? MacColorContrast.blend(rawSurf2, ink, 0.08)
+            : MacColorContrast.blend(rawSurf2, ink, 0.10)
+        let surfDim = effectiveLight ? MacColorContrast.blend(rawBg, ink, 0.06) : rawBg
+        let surfBright = effectiveLight ? MacRGB.white : surfHighest
+
+        let inverseSurface = ink
+        let inverseOnSurface = MacColorContrast.bestOnColor(inverseSurface, preferred: rawBg, alternate: rawSurf)
+        let inversePrimary = MacColorContrast.ensureMinContrast(pri, inverseSurface, minRatio: MacColorContrast.wcagAAChrome)
+
+        let ok = MacColorContrast.ensureMinContrastAgainstBoth(token("ok"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        let warn = MacColorContrast.ensureMinContrastAgainstBoth(token("warn"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        let info = MacColorContrast.ensureMinContrastAgainstBoth(token("info"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        let badge = MacColorContrast.ensureMinContrastAgainstBoth(token("bdg"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        let onBadge = MacColorContrast.bestOnColor(badge, preferred: token("onbdg"), alternate: ink)
+        let onOk = MacColorContrast.bestOnColor(ok, preferred: rawBg, alternate: ink)
+        let onWarn = MacColorContrast.bestOnColor(warn, preferred: rawBg, alternate: ink)
+        let onInfo = MacColorContrast.bestOnColor(info, preferred: rawBg, alternate: ink)
+
+        return MacResolvedTheme(
+            background: rawBg, surface: rawSurf, surface2: rawSurf2,
+            ink: ink, ink2: ink2,
+            primary: pri, onPrimary: onPri,
+            primaryContainer: rawPriC, onPrimaryContainer: onPriC,
+            secondary: sec, onSecondary: onSec,
+            secondaryContainer: secContainer, onSecondaryContainer: onSecContainer,
+            tertiary: tert, onTertiary: onTert,
+            tertiaryContainer: tertContainer, onTertiaryContainer: onTertContainer,
+            error: err, onError: onErr,
+            errorContainer: errContainer, onErrorContainer: onErrContainer,
+            outline: ink2, outlineVariant: outv,
+            inverseSurface: inverseSurface, inverseOnSurface: inverseOnSurface,
+            inversePrimary: inversePrimary,
+            surfaceBright: surfBright, surfaceDim: surfDim,
+            surfaceLowest: surfLowest, surfaceLow: surfLow,
+            surfaceHigh: surfHigh, surfaceHighest: surfHighest,
+            ok: ok, warn: warn, info: info,
+            badge: badge, onBadge: onBadge,
+            onOk: onOk, onWarn: onWarn, onInfo: onInfo,
+            sky1: token("sky1"), sky2: token("sky2"),
+            ground: token("gnd"), ground2: token("gnd2"),
+            isLight: effectiveLight
+        )
+    }
+}
+
+// MARK: - Appearance settings (per account)
+
+/// The persisted appearance choice: one layout pack key + one colour
+/// pack key. Defaults match Android's `Prefs` defaults
+/// (palette "ink", layout "polished").
+struct MacAppearanceSettings: Codable, Equatable {
+    var paletteKey: String = MacAppearanceSettings.defaultPaletteKey
+    var layoutKey: String = MacAppearanceSettings.defaultLayoutKey
+
+    static let defaultPaletteKey = "ink"
+    static let defaultLayoutKey = "polished"
+
+    static let viewerDefaults = MacAppearanceSettings()
+}
+
+/// Owns the appearance file for one account: loads the stored choice
+/// (or the defaults when nothing is stored), persists every change.
+/// File-based, not UserDefaults — the TextMode/Director precedent:
+/// the file is one the user can read, copy, or hand-edit, and two
+/// accounts on one Mac keep separate appearances.
+///
+/// Home: `~/Library/Application Support/Linkpoint/Appearance/<account>/appearance.json`
+/// (the sandboxed container's Application Support — allowed without
+/// an entitlement, the diagnostics precedent).
+@MainActor
+final class MacAppearanceStore: ObservableObject {
+    @Published private(set) var settings: MacAppearanceSettings
+
+    /// The account these settings belong to (full name, e.g.
+    /// "Linkpoint Tester") — the directory name, so two accounts
+    /// on one Mac keep separate appearances.
+    private(set) var account: String?
+
+    private var directory: URL?
+    private var settingsURL: URL?
+
+    /// The resolved theme for the current choice.
+    var resolved: MacResolvedTheme {
+        MacThemeBuilder.build(
+            palette: MacPalettes.byKey(settings.paletteKey),
+            layout: MacLayoutPacks.byKey(settings.layoutKey)
+        )
+    }
+
+    var palette: MacPaletteDef { MacPalettes.byKey(settings.paletteKey) }
+    var layout: MacLayoutPack { MacLayoutPacks.byKey(settings.layoutKey) }
+
+    init(account: String? = nil) {
+        self.account = account
+        self.directory = account.map { Self.directory(for: $0) }
+        self.settingsURL = directory?.appendingPathComponent("appearance.json")
+        if let url = settingsURL,
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode(MacAppearanceSettings.self, from: data) {
+            self.settings = decoded
+        } else {
+            self.settings = .viewerDefaults
+        }
+    }
+
+    /// Point the store at another account (called when the login
+    /// changes): reloads that account's file, or the defaults when
+    /// it has none. A nil account clears back to the defaults —
+    /// another account's appearance must never leak into this pane.
+    func setAccount(_ account: String?) {
+        guard account != self.account else { return }
+        self.account = account
+        self.directory = account.map { Self.directory(for: $0) }
+        self.settingsURL = directory?.appendingPathComponent("appearance.json")
+        if let url = settingsURL,
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode(MacAppearanceSettings.self, from: data) {
+            settings = decoded
+        } else {
+            settings = .viewerDefaults
+        }
+    }
+
+    /// Replace the settings and persist them immediately. With no
+    /// account (signed out) the value still updates in memory but
+    /// is not written anywhere — there is no account to file it under.
+    func update(_ newValue: MacAppearanceSettings) {
+        settings = newValue
+        save()
+    }
+
+    /// Back to the viewer defaults, persisted.
+    func resetToViewerDefaults() {
+        update(.viewerDefaults)
+    }
+
+    func setPaletteKey(_ key: String) {
+        var next = settings
+        next.paletteKey = key
+        update(next)
+    }
+
+    func setLayoutKey(_ key: String) {
+        var next = settings
+        next.layoutKey = key
+        update(next)
+    }
+
+    static func directory(for account: String) -> URL {
+        let support = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return support
+            .appendingPathComponent("Linkpoint")
+            .appendingPathComponent("Appearance")
+            .appendingPathComponent(sanitizedAccount(account))
+    }
+
+    /// Avatar names cannot contain a slash, but a directory name
+    /// must never be built from unchecked input: strip path
+    /// separators and control characters so the account can never
+    /// escape its own Appearance directory. Same sanitiser as the
+    /// text-mode / macro / Director stores — the stores must agree,
+    /// so an account maps to the same directory name in each.
+    static func sanitizedAccount(_ account: String) -> String {
+        var name = ""
+        name.reserveCapacity(account.count)
+        for scalar in account.unicodeScalars {
+            if scalar == "/" || scalar == "\\" || scalar.value < 0x20 {
+                name.append("-")
+            } else {
+                name.unicodeScalars.append(scalar)
+            }
+        }
+        name = name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "unknown-account" : name
+    }
+
+    private func save() {
+        guard let directory, let settingsURL else { return }
+        do {
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(settings)
+            try data.write(to: settingsURL, options: .atomic)
+        } catch {
+            NSLog("Linkpoint: could not save appearance settings %@: %@", settingsURL.path, error.localizedDescription)
+        }
+    }
+}

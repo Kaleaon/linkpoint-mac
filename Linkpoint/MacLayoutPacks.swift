@@ -1,0 +1,185 @@
+import Foundation
+import SwiftUI
+
+// MARK: - Layout packs (mirror cycle 35)
+//
+// A verbatim port of Android's `LayoutPacks.kt` (Linkpoint-Android
+// commit `4c7ea6f7`, theme/LayoutPacks.kt, 216 lines) into macOS
+// parameters. The contract is NEW-VERSION-DESIGN.md §7: geometry ⊥
+// colour — any layout pack pairs with any colour pack.
+//
+// The catalogue is 6 packs, not the 9 the design doc names (§7 lists
+// Ink Terminal, LCARS Console, Metro Tiles, Frutiger Aero, Art Deco,
+// Press, Modern Glass, Material3, Cyberpunk). Android landed 6 —
+// polished (= Modern Glass), terminal (= Ink Terminal), lcars
+// (= LCARS Console / Sweep Console), metro (= Metro Tiles), rule_rail
+// (= Art Deco), press (= Press) — and the other three (Frutiger Aero,
+// Material3, Cyberpunk) have no landed geometry or chrome enum value
+// on any platform to mirror. Do NOT invent them: their geometry is
+// a catch-up item (O-THEME-2) until Android — or the design doc —
+// defines corner radii, chrome, and typography for them.
+//
+// macOS translation of the Android fields:
+//   * `cornerSmall/Medium/Large` Dp → CGFloat points (same numbers;
+//     macOS points and Android dp are both density-independent units
+//     at 1×, and the packs' relative geometry is what matters).
+//   * `displayFontFamily`/`bodyFontFamily` (SansSerif/Monospace/Serif)
+//     → SwiftUI `Font.Design` (.default/.monospaced/.serif).
+//   * `headerLetterSpacing` sp → CGFloat points of tracking.
+//   * `shapesFor`/`typographyFor` → `cornerRadius(for:)` +
+//     `headlineWeight` + `displayFont(_:)`/`bodyFont(_:)` helpers the
+//     views call directly; there is no Material `Shapes`/`Typography`
+//     on macOS, and inventing a parallel theme-object graph would
+//     overbuild a first leg.
+//   * `NavChrome` keeps Android's six cases verbatim — the wireframe
+//     preview in `AppearanceSettingsView` draws the same six
+//     schematics, so a pack reads the same on both platforms.
+
+/// Structural navigation chrome for a layout pack.
+enum MacNavChrome: String, CaseIterable {
+    /// Floating rounded glass/pill bottom dock (swaps to side rail on wide screens).
+    case bottomDock = "BOTTOM_DOCK"
+    /// 1dp wireframe monospace terminal command bar (swaps to wireframe rail on wide screens).
+    case bottomTerminal = "BOTTOM_TERMINAL"
+    /// Authentic LCARS split-frame elbow spine on a pure-black void.
+    case lcarsSplitFrame = "LCARS_SPLIT_FRAME"
+    /// Bold oversized flat header + horizontally scrollable Metro top pivot bar.
+    case topPivot = "TOP_PIVOT"
+    /// Persistent architectural left rail with crisp hairline vertical/horizontal rules.
+    case leftRail = "LEFT_RAIL"
+    /// Serif masthead top bar with editorial rules + ruled bottom index strip.
+    case bottomEditorial = "BOTTOM_EDITORIAL"
+}
+
+/// The font design a pack's display/body text uses.
+enum MacPackFont: String {
+    /// The system sans face (Android `FontFamily.SansSerif`).
+    case sans = "sans"
+    /// The system monospaced face (Android `FontFamily.Monospace`).
+    case mono = "mono"
+    /// The system serif face (Android `FontFamily.Serif`).
+    case serif = "serif"
+
+    var swiftUIDesign: Font.Design {
+        switch self {
+        case .sans: return .default
+        case .mono: return .monospaced
+        case .serif: return .serif
+        }
+    }
+}
+
+/// Immutable structural geometry & typography contract for a layout pack.
+struct MacLayoutPack: Equatable {
+    let key: String
+    let name: String
+    let subtitle: String
+    let navChrome: MacNavChrome
+    let cornerSmall: CGFloat
+    let cornerMedium: CGFloat
+    let cornerLarge: CGFloat
+    let borderWidth: CGFloat
+    let useVoidBackground: Bool
+    let uppercaseHeaders: Bool
+    let displayFont: MacPackFont
+    let bodyFont: MacPackFont
+    let spacingUnit: CGFloat
+    let headerLetterSpacing: CGFloat
+
+    /// Headline weight, by the same rule as Android's
+    /// `typographyFor`: Metro's oversized flat header is light;
+    /// LCARS + Terminal are bold; Press + everything else semibold.
+    var headlineWeight: Font.Weight {
+        switch navChrome {
+        case .topPivot: return .light
+        case .lcarsSplitFrame, .bottomTerminal: return .bold
+        default: return .semibold
+        }
+    }
+
+    /// Corner radius for a size class (Android `Shapes` mapping:
+    /// extraSmall/small = cornerSmall, medium = cornerMedium,
+    /// large/extraLarge = cornerLarge).
+    func cornerRadius(for size: MacCornerSize) -> CGFloat {
+        switch size {
+        case .small: return cornerSmall
+        case .medium: return cornerMedium
+        case .large: return cornerLarge
+        }
+    }
+}
+
+enum MacCornerSize {
+    case small
+    case medium
+    case large
+}
+
+enum MacLayoutPacks {
+    static let polished = MacLayoutPack(
+        key: "polished", name: "Polished / Glass",
+        subtitle: "Rounded glass dock, soft surfaces, airy spacing",
+        navChrome: .bottomDock,
+        cornerSmall: 10, cornerMedium: 16, cornerLarge: 22,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 12, headerLetterSpacing: 0.25
+    )
+
+    static let terminal = MacLayoutPack(
+        key: "terminal", name: "Terminal",
+        subtitle: "Sharp 2dp wireframes, monospace telemetry, command bar",
+        navChrome: .bottomTerminal,
+        cornerSmall: 2, cornerMedium: 2, cornerLarge: 4,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: true,
+        displayFont: .mono, bodyFont: .mono,
+        spacingUnit: 8, headerLetterSpacing: 1.2
+    )
+
+    static let lcars = MacLayoutPack(
+        key: "lcars", name: "Sweep Console",
+        subtitle: "LCARS split-frame elbow rail on pure-black void",
+        navChrome: .lcarsSplitFrame,
+        cornerSmall: 12, cornerMedium: 20, cornerLarge: 28,
+        borderWidth: 0, useVoidBackground: true, uppercaseHeaders: true,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 8, headerLetterSpacing: 1.5
+    )
+
+    static let metro = MacLayoutPack(
+        key: "metro", name: "Metro",
+        subtitle: "Flat 0dp tiles, oversized typography, top pivot strip",
+        navChrome: .topPivot,
+        cornerSmall: 0, cornerMedium: 0, cornerLarge: 0,
+        borderWidth: 0, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 12, headerLetterSpacing: -0.25
+    )
+
+    static let ruleRail = MacLayoutPack(
+        key: "rule_rail", name: "Rule & Rail",
+        subtitle: "Architectural side rail, fine hairline rules, crisp corners",
+        navChrome: .leftRail,
+        cornerSmall: 4, cornerMedium: 6, cornerLarge: 8,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: true,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 10, headerLetterSpacing: 1.4
+    )
+
+    static let press = MacLayoutPack(
+        key: "press", name: "Press",
+        subtitle: "Editorial serif masthead, ink hairlines, ruled index bar",
+        navChrome: .bottomEditorial,
+        cornerSmall: 0, cornerMedium: 2, cornerLarge: 4,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .serif, bodyFont: .sans,
+        spacingUnit: 12, headerLetterSpacing: 0.4
+    )
+
+    static let all: [MacLayoutPack] = [polished, terminal, lcars, metro, ruleRail, press]
+    static let `default`: MacLayoutPack = polished
+
+    static func byKey(_ key: String?) -> MacLayoutPack {
+        all.first(where: { $0.key == key }) ?? `default`
+    }
+}
