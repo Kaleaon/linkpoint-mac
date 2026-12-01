@@ -172,8 +172,13 @@ tree `3f9cc666`).
   == local parent tree `3f9cc666` before pushing; 422 on ref
   create, PATCHed, status 200; head + tree + parent
   re-verified after).
-- Record commit (this note): local (sha below), remote
-  (sha below).
+- Record commit (this note): local `5272b10`, tree
+  `8dab5628`, remote
+  `bc5c96b71c46e90e2c608c3c1871bc6ee8fc430e` (tree
+  `8dab5628` == local tree, parent `b45b9ff1` — remote head
+  re-read immediately before pushing, still `b45b9ff1`,
+  tree == local parent tree `46dcfe63`; 422 on ref create,
+  PATCHed, status 200; head re-verified after).
 - Fill-in commit (record-commit shas): local (sha
   below), remote (sha below).
 - Remote head re-read into a variable immediately before
