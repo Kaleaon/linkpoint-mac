@@ -63,6 +63,17 @@ import SwiftUI
 // Foundation/SwiftUI-only and vector-verified. The framework
 // spellings live in LanguageSessionAdapter.swift's banner.
 
+// MARK: - Section availability (D-LANG-7)
+//
+// The one capabilities key for the whole section (language-section
+// spec §8, D-LANG-7 — the MotionInterpolation
+// `macMotionInterpolationAvailable` precedent): `true` in M2,
+// because the LANGUAGE controls are live (D-LANG-2). This is the
+// SHELL-side map key, not a base getter — D-U63-C3 forbids
+// `lp_language_capabilities_json`; per-call session gating is
+// reported by `LP_NOT_LINKED` on the verbs, not by this key.
+let macLanguageAvailable: Bool = true
+
 // MARK: - The preference (Swift mirror of core LanguagePreference)
 
 /// The UI-language preference as the macOS shell holds it — a Swift
@@ -540,6 +551,28 @@ final class MacLanguageAdapter: ObservableObject {
         pushState = .notPushed
         statusLine = "Language: stored locally — the session push arrives when a live session is attached."
     }
+
+    /// Compose the spec's Apply status line (language-section spec
+    /// §3, D-LANG-3/4/5): "Interface language saved for this
+    /// account — <native name> (<resolved code>). <grid line>."
+    /// The grid line is "The grid is told now." when the push
+    /// just landed in a live session, "The grid is told when you
+    /// connect." otherwise (pre-login or staged). Call AFTER
+    /// `pushNow` / `pushOnLogin`, so `pushState` already says
+    /// which it is. With no account the preference is
+    /// launch-only — the line says so instead of claiming an
+    /// account save.
+    func noteApplied(preference: MacLanguagePreference, resolvedCode: String, account: String?) {
+        let name = "\(MacLanguageResolver.nativeName(resolvedCode)) (\(resolvedCode))"
+        if account != nil {
+            let gridLine = pushState == .pushed
+                ? "The grid is told now."
+                : "The grid is told when you connect."
+            statusLine = "Interface language saved for this account — \(name). \(gridLine)"
+        } else {
+            statusLine = "Interface language set for this launch — \(name). Sign in to keep it per account."
+        }
+    }
 }
 
 // MARK: - Settings UI (menu-bar Settings window pane, keyboard-first)
@@ -548,31 +581,59 @@ final class MacLanguageAdapter: ObservableObject {
 // (opened from the menu bar, ⌘, — the iOS app has no menu bar and
 // no Settings window; its U-63 UI is a Preferences screen
 // instead). Mouse + keyboard first: Tab moves through the controls
-// in order, Return commits, Escape closes the Settings window
-// (standard macOS behaviour). The picker is a radio group — all
-// four choices visible, arrow-key navigable, no popup to open —
-// the desktop shape, not a phone sheet. No touch targets, no safe
-// areas, no sheets — a resizable desktop window pane, like the
-// rest of the app's settings. This is the SEVENTH pane of the
-// Settings window (after Graphics).
+// in order, Return submits Apply (`.keyboardShortcut
+// (.defaultAction)`), Escape closes the Settings window (standard
+// macOS behaviour — the Settings scene's window handles it, no
+// custom code). The picker is a radio group — all four choices
+// visible, arrow-key navigable, no popup to open — the desktop
+// shape, not a phone sheet. No touch targets, no safe areas, no
+// sheets — a resizable desktop window pane, like the rest of the
+// app's settings. This is the SEVENTH pane of the Settings window
+// (after Graphics).
+//
+// D-LANG-3 (own Apply button, language-section spec §5): the
+// picker and the toggle edit a DRAFT, never the store. Apply
+// writes the per-account file FIRST, then pushes into a live
+// session (write-then-update, the voice-processing precedent),
+// then the status line says what happened. Nothing is persisted
+// or pushed by merely moving the picker — a pre-login Settings
+// has no session to apply to, and an unapplied draft is never
+// mistaken for a saved preference.
+//
+// D-LANG-4 (live switch, no restart): the core's `t()` re-resolves
+// per call, so routed notices arrive in the new language at once;
+// the pane itself re-renders its preview + status line on Apply.
+// The rest of the shell chrome still follows the system language
+// — the honest line says so, and the app-level locale seam is a
+// follow-up (docs/LANGUAGE-SECTION-MACOS.md §D-LANG-4). No
+// "restart to apply" line is ever shown.
 //
 // The pane's labels come from the String Catalog
-// (`macLocalizedString`) — the eight `macos.language.*` keys,
+// (`macLocalizedString`) — the eleven `macos.language.*` keys,
 // English-only until a native speaker translates them (fr/ja fall
 // back to English, the core rule). The picker rows are native
 // names (`Français`, `日本語`) — proper nouns, the same in every
 // language, from `MacLanguageResolver.nativeName`, never a
-// catalogue lookup.
+// catalogue lookup. The "System language" row shows the resolved
+// native name in parentheses (spec T5).
 
 struct LanguageSettingsView: View {
     @ObservedObject var store: MacLanguagePreferenceStore
     @ObservedObject var adapter: MacLanguageAdapter
 
-    /// Called after every change so the session cycle can push the
-    /// new preference into a live session (the adapter's
+    /// Called on Apply (and on Reset) so the session cycle can
+    /// push the new preference into a live session (the adapter's
     /// `pushNow`). Nil until a session exists — the preference
-    /// still persists locally without one.
+    /// still persists locally without one. Never called by merely
+    /// moving the picker or the toggle (D-LANG-3).
     var onChange: ((MacLanguagePreference) -> Void)? = nil
+
+    /// The unapplied draft (D-LANG-3). `nil` means "in sync with
+    /// the store" — Apply is disabled then. The draft resets
+    /// whenever the store changes under it (account switch, the
+    /// session cycle syncing the session's text back), so another
+    /// account's draft never leaks into this pane.
+    @State private var draft: MacLanguagePreference? = nil
 
     var body: some View {
         Form {
@@ -581,7 +642,7 @@ struct LanguageSettingsView: View {
                     macLocalizedString("macos.language.picker_label"),
                     selection: languageBinding()
                 ) {
-                    Text(macLocalizedString("macos.language.system_default"))
+                    Text("\(macLocalizedString("macos.language.system_default")) (\(systemDefaultDisplayName))")
                         .tag(MacLanguagePreference.defaultCode)
                     ForEach(MacLanguageResolver.supported, id: \.self) { code in
                         Text(MacLanguageResolver.nativeName(code)).tag(code)
@@ -608,6 +669,13 @@ struct LanguageSettingsView: View {
                 .help(macLocalizedString("macos.language.public_to_scripts_help"))
             }
 
+            Section {
+                Text(macLocalizedString("macos.language.honest_line_1"))
+                    .foregroundStyle(.secondary)
+                Text(macLocalizedString("macos.language.honest_line_2"))
+                    .foregroundStyle(.secondary)
+            }
+
             if store.preference.purgeCacheOnNextStartup {
                 Section {
                     Text(macLocalizedString("macos.language.purge_pending"))
@@ -618,57 +686,110 @@ struct LanguageSettingsView: View {
             }
 
             Section {
-                Button(macLocalizedString("macos.language.reset")) {
-                    store.resetToViewerDefaults()
-                    onChange?(.viewerDefaults)
+                Button(macLocalizedString("macos.language.apply")) {
+                    applyDraft()
                 }
-                .help("Restore the default: follow the system language, public to scripts.")
+                .keyboardShortcut(.defaultAction)
+                .disabled(draft == nil)
+                .help("Save the language choice for this account and tell the grid.")
             } footer: {
                 Text(adapter.statusLine)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                Button(macLocalizedString("macos.language.reset")) {
+                    store.resetToViewerDefaults()
+                    draft = nil
+                    onChange?(.viewerDefaults)
+                    let resolved = MacLanguageResolver.resolve(
+                        preference: MacLanguagePreference.defaultCode,
+                        systemLanguage: macSystemLanguage())
+                    adapter.noteApplied(
+                        preference: .viewerDefaults,
+                        resolvedCode: resolved,
+                        account: store.account)
+                }
+                .help("Restore the default: follow the system language, public to scripts.")
+            }
         }
         .formStyle(.grouped)
         .frame(minWidth: 420, minHeight: 320)
+        .onChange(of: store.preference) { _, _ in draft = nil }
+        .onChange(of: store.account) { _, _ in draft = nil }
     }
 
-    /// What the core will resolve for the stored preference, in
+    /// What the core will resolve for the STORED preference, in
     /// the pane's own words: the native name plus the code, read
     /// from the same system language the core's Apple actual
-    /// reads — so the preview and the session agree.
+    /// reads — so the preview and the session agree. Uses the
+    /// draft while one is open, so the preview shows what Apply
+    /// will save.
     private var resolvedDisplayName: String {
         let resolved = MacLanguageResolver.resolve(
-            preference: store.preference.language,
+            preference: (draft ?? store.preference).language,
             systemLanguage: macSystemLanguage())
         return "\(MacLanguageResolver.nativeName(resolved)) (\(resolved))"
     }
 
-    /// A binding onto the stored language code: writes through to
-    /// the preference file and notifies `onChange` so a live
-    /// session can apply the new value at once.
+    /// The "System language" row's parenthetical (spec T5): what
+    /// "default" resolves to against this Mac's system language —
+    /// independent of the draft, so the row always names the
+    /// language "follow the system" actually means here.
+    private var systemDefaultDisplayName: String {
+        let resolved = MacLanguageResolver.resolve(
+            preference: MacLanguagePreference.defaultCode,
+            systemLanguage: macSystemLanguage())
+        return "\(MacLanguageResolver.nativeName(resolved)) (\(resolved))"
+    }
+
+    /// Apply (D-LANG-3, spec §5 order): persist the per-account
+    /// file FIRST, then push into a live session, then the status
+    /// line. A failed file write surfaces in the log and stops
+    /// here — the session value is not changed when the file did
+    /// not persist (the store's `update` writes before the
+    /// `onChange` push runs). Pre-login there is no session: the
+    /// file is written, the push is staged, and the status line
+    /// says "The grid is told when you connect."
+    private func applyDraft() {
+        guard let next = draft else { return }
+        store.update(next)
+        onChange?(next)
+        let resolved = MacLanguageResolver.resolve(
+            preference: next.language,
+            systemLanguage: macSystemLanguage())
+        adapter.noteApplied(
+            preference: next, resolvedCode: resolved, account: store.account)
+        draft = nil
+    }
+
+    /// A binding onto the DRAFT language code (D-LANG-3): moving
+    /// the picker edits the draft only — the store, the file, and
+    /// the session are untouched until Apply. The stored value is
+    /// always the catalogue code (`"default"` / `"en"` / `"fr"` /
+    /// `"ja"`), never the resolved code and never a label
+    /// (spec §4, K-LANG-4).
     private func languageBinding() -> Binding<String> {
         Binding(
-            get: { store.preference.language },
+            get: { (draft ?? store.preference).language },
             set: { newValue in
-                var next = store.preference
+                var next = draft ?? store.preference
                 next.language = newValue
-                store.update(next)
-                onChange?(next)
+                draft = next
             }
         )
     }
 
-    /// A binding onto the public-to-scripts flag: same write-
-    /// through as the language code.
+    /// A binding onto the DRAFT public-to-scripts flag: same
+    /// draft-only rule as the language code.
     private func publicBinding() -> Binding<Bool> {
         Binding(
-            get: { store.preference.languageIsPublic },
+            get: { (draft ?? store.preference).languageIsPublic },
             set: { newValue in
-                var next = store.preference
+                var next = draft ?? store.preference
                 next.languageIsPublic = newValue
-                store.update(next)
-                onChange?(next)
+                draft = next
             }
         )
     }

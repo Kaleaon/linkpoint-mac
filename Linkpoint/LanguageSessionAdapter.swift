@@ -45,11 +45,19 @@ import Foundation
 //     `session.markLanguageCachePurged()` (:2212) — the purge-flag
 //     pair (EXT-8308);
 //   * `session.updateAgentLanguage()` (:2226) is SUSPEND — the
-//     shell NEVER calls it directly. The core launches it from
-//     `updateLanguagePreference` (preference change) and from
-//     `startCaps` (login / region change, :1005). No completion-
-//     handler spelling is given here deliberately: if a future
-//     chunk needs a direct call, pin the exported spelling then.
+//     core launches it from `updateLanguagePreference`
+//     (preference change) and from `startCaps` (login / region
+//     change, :1005). The shell calls it DIRECTLY only to force
+//     a re-POST after a public-only flip (D-U63-C4 — see
+//     `repostAgentLanguage`, below); no other shell path calls
+//     it. TODO(first-Xcode-build): confirm the suspend export
+//     spelling used there — the trailing-closure call is written
+//     against the standard Kotlin/Native shape
+//     (`updateAgentLanguage(completionHandler:)` with a
+//     `(KotlinBoolean?, Error?) -> Void` completion for a
+//     `suspend fun` returning Boolean); if the generated header
+//     spells the result `Bool?` instead, correct the closure
+//     signature in `repostAgentLanguage` and nowhere else.
 // Do NOT work around a mismatch by re-implementing the resolve
 // ladder, the cap POST, or the preference format in Swift: shared
 // behaviour travels via linkpoint-base, always. The shell hands the
@@ -93,15 +101,42 @@ final class LinkpointBaseLanguageAdapter {
     /// persists it (`MacLanguagePreferenceStore`); the core owns
     /// the shape, the resolve, the purge flag, and the cap POST.
     /// Call on connect (after `loadStoredPreference`, below) and
-    /// after every Settings-window change while connected.
+    /// after every Settings-window Apply while connected.
     /// Settings are per-account and survive disconnect — the core
     /// never clears them, so the session cycle re-applies the
     /// stored value on every connect.
+    ///
+    /// D-U63-C4 / K-LANG-9 (language-section spec §5 step 4): the
+    /// core posts only on a RESOLVED-language change, so a
+    /// public-only flip needs the shell to force the re-POST —
+    /// the bridge does NOT do this (Main.kt :2146 calls only
+    /// `updateLanguagePreference`), and the macOS shell must not
+    /// reproduce the bridge gap. The old preference + resolved
+    /// code are captured BEFORE applying, then compared: same
+    /// resolved language + changed `languageIsPublic` →
+    /// `repostAgentLanguage()`.
     func applyPreference(_ preference: MacLanguagePreference) {
+        let oldPreference = currentPreference()
+        let oldResolved = resolvedLanguage()
         session.updateLanguagePreference(preference: LinkpointBase.LanguagePreference(
             language: preference.language,
             languageIsPublic: preference.languageIsPublic,
             purgeCacheOnNextStartup: preference.purgeCacheOnNextStartup))
+        if resolvedLanguage() == oldResolved
+            && preference.languageIsPublic != oldPreference.languageIsPublic {
+            repostAgentLanguage()
+        }
+    }
+
+    /// Force the `UpdateAgentLanguage` cap POST after a
+    /// public-only flip (D-U63-C4): the resolved language did not
+    /// change, so `updateLanguagePreference` launched no POST and
+    /// the grid would never learn the new `language_is_public`.
+    /// The core owns the POST; this only re-invokes it. A failed
+    /// POST is silent by design (the grid keeps the last
+    /// language) — the completion is deliberately ignored.
+    func repostAgentLanguage() {
+        session.updateAgentLanguage { _, _ in }
     }
 
     /// Load the stored preference from the shell's per-account

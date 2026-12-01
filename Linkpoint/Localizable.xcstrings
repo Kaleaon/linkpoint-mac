@@ -2685,6 +2685,39 @@
         }
       }
     },
+    "macos.language.apply": {
+      "comment": "macOS-shell-only key: the pane's own Apply button (D-LANG-3, mirror cycle 27 — the picker and the toggle edit a draft; Apply persists + pushes). No core inventory entry.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply"
+          }
+        }
+      }
+    },
+    "macos.language.honest_line_1": {
+      "comment": "macOS-shell-only key: honest line 1 (D-LANG-4, mirror cycle 27 — the macOS translation of the spec's line: no restart is ever claimed, and the chrome limit is stated). No core inventory entry.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sets the interface language for the core and the macOS shell. The core switches immediately — new notices arrive in the new language. This pane shows the new language at once; the rest of the shell chrome follows the system language until the locale seam lands."
+          }
+        }
+      }
+    },
+    "macos.language.honest_line_2": {
+      "comment": "macOS-shell-only key: honest line 2 (mirror cycle 27, spec §3 verbatim). No core inventory entry.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved for this account; sent to the grid when you connect (UpdateAgentLanguage). The grid keeps your last language if the region does not offer it."
+          }
+        }
+      }
+    },
     "macos.language.picker_label": {
       "comment": "macOS-shell-only key: the language picker label in the Settings Language pane. No core inventory entry.",
       "localizations": {
