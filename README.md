@@ -81,7 +81,22 @@ Swift mirror of the base `VoiceAvailability.fromFeatures` rule
 map stays Unknown) + the per-parcel join strictness that must not
 change, wired into the session window's Voice row and the menu
 bar's Voice menu via a per-session adapter — policy only, no voice
-engine, no live call claimed.
+engine, no live call claimed. U-60 text-mode shell side landed
+Nov 30, 2026 (mirror cycle 7, `docs/MIRROR-CYCLE-7.md`, spec in
+`docs/TEXT-MODE-MACOS.md`): a Swift mirror of base
+`TextModeSettings` (no-asset-fetch, per-account file in the core's
+`# linkpoint-text-mode-settings v1` format under Application
+Support) with the first pane of the menu-bar Settings window
+(⌘,), plus a session adapter for the touch/grab, landmark, and
+gesture/animation verbs (ObjectGrab 117 / GrabUpdate 118 /
+DeGrab 119, CreateInventoryItem 305, TeleportLandmarkRequest 65,
+AgentAnimation High 5) and the verb UI as its own resizable
+desktop window (Window menu, Ctrl+⌘+T — nearby-object list,
+touch/grab with mouse-drag moves, landmark create + teleport,
+animation start/stop/stop-all, gesture play) — the full SwiftUI
+text shell (Chat / Friends / Groups / Inventory / Search / Map)
+is follow-up, and no live session exists in the shell yet, so no
+live verb leg is claimed.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

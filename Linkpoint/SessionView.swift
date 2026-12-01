@@ -14,6 +14,7 @@ import SwiftUI
 struct SessionView: View {
     @ObservedObject var viewModel: LoginViewModel
     @ObservedObject var voiceAdapter: VoiceSessionAdapter
+    @ObservedObject var textModeModel: TextModeViewModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -74,9 +75,15 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("l", modifiers: [.control, .option])
                 .help("Open the /lua macro console (U-59) — run the automation script or one command line at a time.")
+                Button("Text Mode") {
+                    openWindow(id: "text-mode")
+                }
+                .keyboardShortcut("t", modifiers: [.control, .command])
+                .help("Open the text-mode window (U-60) — touch / grab, landmarks, animations and gestures without the 3D view.")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
+                    textModeModel.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

@@ -33,6 +33,18 @@ struct LinkpointApp: App {
     // until the session cycle feeds it from the live
     // ViewerSession's VoiceController — it never invents a state.
     @StateObject private var voiceAdapter = VoiceSessionAdapter()
+    // The text-mode window's model lives at the app level so the
+    // window and the session screen share it — and so the session
+    // cycle can attach the live ViewerSession's adapter to it once
+    // a session exists (U-60). Until then the window opens in its
+    // honest not-connected state.
+    @StateObject private var textModeModel = TextModeViewModel()
+    // The text-mode settings store lives at the app level so the
+    // Settings window's pane reads the same object the session
+    // cycle applies on connect. Its account follows the login
+    // (see the onChange below); signed out it holds the viewer
+    // defaults and writes nothing.
+    @StateObject private var textModeSettingsStore = TextModeSettingsStore()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -41,8 +53,15 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel)
                 }
+            }
+            // The settings store's account follows the login: a
+            // new login reloads that account's text-mode file (or
+            // the defaults), a logout clears back to defaults so
+            // another account's settings never leak into the pane.
+            .onChange(of: loginViewModel.session?.fullName) { _, newValue in
+                textModeSettingsStore.setAccount(newValue)
             }
         }
         .windowResizability(.contentSize)
@@ -56,6 +75,27 @@ struct LinkpointApp: App {
             MacroConsoleView(model: macroConsoleModel, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 560)
+        // The text-mode window (U-60): its own resizable desktop
+        // window, opened from the Window menu or the session
+        // screen. The account comes from the login — nil until
+        // logged in, and the window says so rather than running
+        // verbs against nothing.
+        WindowGroup(id: "text-mode") {
+            TextModeView(model: textModeModel, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 640, height: 640)
+        // The Settings window (U-60): SwiftUI's Settings scene —
+        // the menu-bar Settings window, ⌘, for free. The text-mode
+        // pane is its first pane: the animesh pane (U-58) and the
+        // macro pane (U-59) were written waiting for this window
+        // and wire in when their stores gain a `setAccount` like
+        // this one's — a follow-up, not this chunk.
+        Settings {
+            TextModeSettingsView(store: textModeSettingsStore)
+                .onAppear {
+                    textModeSettingsStore.setAccount(loginViewModel.session?.fullName)
+                }
+        }
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Window") {
@@ -83,6 +123,12 @@ struct LinkpointApp: App {
                 // translated to macOS modifier names.
                 .keyboardShortcut("l", modifiers: [.control, .option])
                 .disabled(loginViewModel.session == nil)
+                Button("Text Mode") {
+                    openWindow(id: "text-mode")
+                }
+                .keyboardShortcut("t", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the text-mode window (U-60) — touch / grab, landmarks, animations and gestures without the 3D view.")
             }
         }
     }
