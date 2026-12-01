@@ -254,10 +254,29 @@ adapter's once-per-frame specs + winners call, and the sync's
 rebuild-on-shadow-slot-flip (Filament has no `setCastShadows`,
 so a slot change snaps — no cross-fade), plus the Settings
 window's SHADOWS pane (radio rows 0/1/2 under the viewer labels,
-level 1 labelled a no-op). Projection texture, sun shadows, and
+level 1 then labelled a no-op — corrected in mirror cycle 39, when the E-7
+sun-shadow state landed; see below). Projection texture and
 the prim / terrain / dome cast-receive flips are not built (the
 projector pass is next; no world view yet); no live shadow-map
 leg is claimed.
+Sun shadows shell side landed Dec 1, 2026 (mirror cycle 39,
+`docs/MIRROR-CYCLE-39.md`, spec in `docs/E7-SUN-SHADOWS-MACOS.md`):
+a macOS translation of the Android trunk chunk (remote main
+633acd27) — the viewer 4-split CSM formula verbatim (per-split
+power law, first plane ×1.25, `BlurHappySize` map size, detail ≥ 1
+gate, splits-cap rule), the Filament 1.81 in-place apply
+(`setShadowOptions` on the light instance, `setShadowCaster`
+toggle, `cascadeSplitPositions` via its setter — with the
+instance-vs-entity and setter traps recorded), the 0.02
+hysteresis epsilon, the session adapter's sync state + decision
+(`sunShadowSync`, applied only on record after a successful
+apply), the caster/receiver audit as a lookup (prims + terrain
+cast + receive, water receives and never casts, sky / clouds /
+stars / discs false/false, particles cast false), and the
+Settings pane's level-1 note corrected (Sun/Moon enables the sun
+maps only). No world view yet, so nothing casts a shadow on
+screen — the Filament Metal shadow-map application is specified
+in the doc, not faked; no live shadow-map leg is claimed.
 Asset streaming shell side landed Dec 1, 2026 (mirror cycle 28,
 `docs/MIRROR-CYCLE-28.md`, spec in `docs/ASSET-STREAMING-MACOS.md`):
 the streaming + priority half of U-69 only (the LOD half landed
