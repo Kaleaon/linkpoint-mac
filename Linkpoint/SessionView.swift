@@ -15,6 +15,7 @@ struct SessionView: View {
     @ObservedObject var viewModel: LoginViewModel
     @ObservedObject var voiceAdapter: VoiceSessionAdapter
     @ObservedObject var textModeModel: TextModeViewModel
+    @ObservedObject var textureCache: GpuTextureCache
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -62,6 +63,13 @@ struct SessionView: View {
 
                 Text("World view (3D, chat, inventory) lands in the next cycle, once ViewerSession.connect is wired against the built framework.")
                     .foregroundStyle(.secondary)
+
+                // GPU texture memory (design §6, mirror cycle 8):
+                // the cache's live diagnostics — count, bytes
+                // against the 256 MiB budget, evictions — plus a
+                // manual purge. Zero until the Filament world view
+                // lands and starts uploading through the cache.
+                TextureEvictionDiagnosticsView(cache: textureCache)
             } else {
                 Text("No session.")
                     .foregroundStyle(.secondary)
@@ -84,6 +92,7 @@ struct SessionView: View {
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
                     textModeModel.resetOnDisconnected()
+                    textureCache.reset()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

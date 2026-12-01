@@ -45,6 +45,14 @@ struct LinkpointApp: App {
     // (see the onChange below); signed out it holds the viewer
     // defaults and writes nothing.
     @StateObject private var textModeSettingsStore = TextModeSettingsStore()
+    // The GPU texture cache lives at the app level so the session
+    // window and the menu bar's GPU menu read the same object —
+    // and so the session cycle can attach the world view's
+    // Filament upload/evict hook to it once a session exists
+    // (mirror cycle 8, design §6). Until then it holds nothing:
+    // no Filament scene exists yet, so the diagnostics honestly
+    // read zero.
+    @StateObject private var textureCache = GpuTextureCache()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -53,7 +61,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache)
                 }
             }
             // The settings store's account follows the login: a
@@ -113,6 +121,11 @@ struct LinkpointApp: App {
             CommandMenu("Voice") {
                 Text(voiceAdapter.statusText)
                 Text(voiceAdapter.statusDetail)
+                    .foregroundStyle(.secondary)
+            }
+            CommandMenu("GPU") {
+                Text(textureCache.diagnostics.summaryLine)
+                Text(textureCache.diagnostics.detailLine)
                     .foregroundStyle(.secondary)
             }
             CommandMenu("Window") {
