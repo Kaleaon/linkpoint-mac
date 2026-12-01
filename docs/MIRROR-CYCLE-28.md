@@ -127,10 +127,18 @@ subagent owns that edit this cycle); this note +
   `cf4fb4f3` == local, parent `0b70147f` correct.
 - Record commit (this note + the Verification/Push
   fill-in in `docs/ASSET-STREAMING-MACOS.md`): local
-  (sha below), pushed the same way; remote head re-read
-  before pushing, tree verified == local parent tree, ref
-  PATCHed, remote main re-verified after (head + tree +
-  parent below).
+  `0ef0687`, tree `1225895e`; remote head re-read before
+  pushing (`22790964`, tree `cf4fb4f3` == local parent
+  tree — no clobber); pushed the same way (2 blobs,
+  remote tree `1225895e` == local tree), remote commit
+  `c75a95365911cf5df71aa693d5959cc0f0270d34`; ref PATCHed
+  (no 422). Remote main re-verified after: head
+  `c75a9536`, tree `1225895e` == local, parent `22790964`
+  correct. (One failed push attempt preceded this: the
+  pusher was called with a literal placeholder instead of
+  the remote-head variable — the API 422'd on commit
+  creation, nothing was written, remote head unchanged;
+  retried with the real head.)
 
 ## Not verified (needs real Apple tooling)
 
