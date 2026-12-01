@@ -8,7 +8,7 @@ import SwiftUI
 //   * Saved accounts are a source-list style list in the login
 //     window's sidebar area (B.3), not the iOS picker.
 //   * Tab order follows the visual order (grid → first name → last
-//     name → password → Log In); Return submits; Escape dismisses
+//     name → password → Create Account → Log In); Return submits; Escape dismisses
 //     the add-grid sheet.
 //   * Mouse + keyboard first: every control is a real AppKit-backed
 //     SwiftUI control with a keyboard path — no touch targets, no
@@ -26,6 +26,7 @@ private enum LoginField: Hashable {
 
 struct LoginView: View {
     @ObservedObject var viewModel: LoginViewModel
+    @Environment(\.openWindow) private var openWindow
     @FocusState private var focusedField: LoginField?
     @State private var showAddGrid = false
     @State private var customGridName = ""
@@ -177,6 +178,34 @@ struct LoginView: View {
                     }
                     .buttonStyle(.plain)
                     .help(viewModel.showPassword ? "Hide password" : "Show password")
+                }
+            }
+
+            // MARK: LINKS row (U-64, design §14)
+            //
+            // The official viewer's `links` panel, translated to
+            // the macOS form: below PASSWORD, above CONNECT TO
+            // GRID. Visible ONLY on Linden system grids
+            // (`isCreateAccountVisible`) — hidden, never greyed,
+            // on OpenSim / custom grids: a greyed create-account
+            // button there would imply the viewer could create
+            // the account and refuses to. Disabled while a login
+            // is in flight. Changing the grid recomputes the gate
+            // immediately; the row appears/disappears with no
+            // animation and no toast.
+            //
+            // FORGOT PASSWORD? is NOT built (G-U64-1): its URL
+            // is unpinned and a button with a guessed URL is
+            // worse than a missing button. It opens externally,
+            // never in a floater, once pinned from the official
+            // viewer's `LLPanelLogin` handler.
+            if viewModel.isCreateAccountVisible {
+                Section {
+                    Button("Create Account") {
+                        openWindow(id: "create-account")
+                    }
+                    .disabled(viewModel.isLoggingIn)
+                    .help("Create a Second Life account in its own window — Linden's own join page, in the viewer.")
                 }
             }
 

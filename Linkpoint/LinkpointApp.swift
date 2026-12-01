@@ -13,6 +13,9 @@ import SwiftUI
 //     size, not full-screen. Session windows are resizable
 //     (SessionView carries its own minimum size).
 //   * Mouse + keyboard input throughout; no touch assumptions.
+//   * Create-account (U-64) is its own resizable desktop window
+//     (WKWebView + SLapp bridge interceptor), single instance,
+//     opened from the login screen or the Account menu.
 //   * macOS sandbox: the app runs sandboxed (see
 //     Linkpoint.entitlements — network client + server for the UDP
 //     circuit, user-selected file access); per-account data lives in
@@ -176,6 +179,23 @@ struct LinkpointApp: App {
             CameraView(model: cameraModel, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 680)
+        // The create-account window (U-64, mirror cycle 20): its
+        // own resizable desktop window — a WKWebView hosting
+        // Linden's JoinURL page with the SLapp bridge interceptor
+        // — opened from the login screen's CREATE ACCOUNT button
+        // or the Account menu. `Window` (not `WindowGroup`) is
+        // the single-instance shape: a second open focuses the
+        // existing window, it never opens a second one (the
+        // official floater is single-instance). 1024×768 is the
+        // official `floater_join.xml` reference size; the window
+        // is resizable, and the page owns its own scrolling.
+        // The prefill lands in the shared login view model, so
+        // the user then logs in normally from the login window.
+        Window(id: "create-account") {
+            MacJoinView(loginViewModel: loginViewModel)
+        }
+        .defaultSize(width: 1024, height: 768)
+        .defaultPosition(.center)
         // The Settings window (U-60): SwiftUI's Settings scene —
         // the menu-bar Settings window, ⌘, for free. The text-mode
         // pane is its first pane, the camera pane (U-61) its
@@ -232,6 +252,17 @@ struct LinkpointApp: App {
                 .keyboardShortcut("n", modifiers: .command)
             }
             CommandMenu("Account") {
+                Button("Create Account…") {
+                    openWindow(id: "create-account")
+                }
+                .keyboardShortcut("j", modifiers: [.control, .command])
+                // The LINKS row's gate, shared: Linden system
+                // grids only, and only before login — once a
+                // session exists the login screen (and its row)
+                // is gone.
+                .disabled(loginViewModel.session != nil
+                    || !macIsSecondLifeLoginServer(loginViewModel.grid.loginUrl))
+                .help("Create a Second Life account — Linden's own join page, in its own window.")
                 Button("Log Out") {
                     loginViewModel.logOut()
                 }

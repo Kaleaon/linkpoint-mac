@@ -72,6 +72,62 @@ final class LoginViewModel: ObservableObject {
             && !password.isEmpty
     }
 
+    // MARK: - U-64 account creation (design §14, mirror cycle 20)
+
+    /// The LINKS row (CREATE ACCOUNT) is visible if and only if
+    /// the selected grid is a Linden system grid (spec §7) —
+    /// hidden, never greyed, on OpenSim / custom grids. The gate
+    /// is the host-or-subdomain rule in `AccountCreation.swift`,
+    /// never `LinkpointGrid.isSecondLife` (a substring check that
+    /// passes evil hosts).
+    var isCreateAccountVisible: Bool {
+        macIsSecondLifeLoginServer(grid.loginUrl)
+    }
+
+    /// Apply a valid `join/<username>/<password>` handoff (spec
+    /// §6): fill the form's name + password fields, save a
+    /// profile (name + grid + start, NO password) if no profile
+    /// with that name+grid already exists, and leave the login
+    /// call itself unchanged. The password lives ONLY in the
+    /// form field from this moment — it is never written to the
+    /// Keychain, never written to a profile, never logged. If
+    /// the user closes the app without logging in, the password
+    /// is gone — that is the rule, not a bug. Remember-password
+    /// has no effect in M2 (K-U64-4): there is no password store
+    /// to set it on.
+    func applyJoinPrefill(_ prefill: MacJoinPrefill) {
+        firstName = prefill.firstName
+        lastName = prefill.lastName
+        password = prefill.password
+        saveAccountProfileOnly(
+            firstName: prefill.firstName,
+            lastName: prefill.lastName,
+            start: startLocation)
+    }
+
+    /// Save a name+grid+start profile WITHOUT a Keychain hash —
+    /// the remember-name half of `setCredentialFields`. A no-op
+    /// when a profile with that name+grid already exists.
+    private func saveAccountProfileOnly(firstName: String, lastName: String, start: String) {
+        let account = SavedAccount(
+            firstName: firstName,
+            lastName: lastName,
+            gridKey: grid.key,
+            gridLoginUrl: grid.loginUrl,
+            start: start)
+        guard !savedAccounts.contains(where: { $0.fullName == account.fullName && $0.gridKey == account.gridKey }) else {
+            return
+        }
+        savedAccounts.insert(account, at: 0)
+        persistSavedAccounts()
+        // Deliberately NOT setting `selectedSavedAccount`: the
+        // view's onChange would call `selectSavedAccount`, which
+        // replaces the password field with the Keychain hash —
+        // empty for a profile-only account — and wipe the
+        // prefilled password. The profile waits in the sidebar
+        // until the user selects it.
+    }
+
     func logIn() {
         error = nil
         guard canLogIn else { return }

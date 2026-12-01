@@ -159,6 +159,18 @@ gates membership; per-frame entity-intensity scaling is the
 future fade chunk) and the known precondition that the base
 core decodes no 0x20/0x40 payloads yet, so the shell's light
 feed is empty on the live grid until the base E-3 port lands.
+U-64 in-viewer account creation shell side landed Dec 1, 2026
+(mirror cycle 20, `docs/MIRROR-CYCLE-20.md`, spec in
+`docs/ACCOUNT-CREATION-MACOS.md`): a macOS translation of the
+Windows session-175 spec — the LINKS row (CREATE ACCOUNT, gated
+to Linden system grids, hidden never greyed) on the login form,
+a WKWebView JOIN window (1024×768, single instance, Esc + CLOSE)
+with the `secondlife:///app/floaterjoin/…` bridge interceptor
+(5 actions, no-log — the join password never reaches the log),
+ToS/T&C/Privacy sheets, and credential prefill into the login
+form only (never stored beyond the form field). Forgot-password
+is not built (its URL is unpinned, G-U64-1); no live join leg —
+JOE-GATED. No Xcode compile yet; Apple proof pending.
 Voice gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule
