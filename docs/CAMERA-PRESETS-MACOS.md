@@ -93,6 +93,98 @@ Camera.kt` blob `805890ba`, `LeapCamera.kt` blob `89fc6885`,
 - `Linkpoint.xcodeproj/project.pbxproj` — 3 new sources (23
   total), all ids resolve.
 
+## Camera floater (cycle 11)
+
+The shell-side follow-up to cycle 9: the camera window upgraded
+to the floater the Windows session-160 spec controls
+(`u61-camera-presets-ui-spec.md`, translated to macOS parameters,
+never copied). The window itself is unchanged — its own resizable
+desktop WindowGroup ("camera", Window menu, Ctrl+⌘+C).
+
+- `Linkpoint/CameraFloater.swift` (new, cycle 11) —
+  `CameraFloaterRanges` (THE single named home for the slider
+  bounds, OPEN per O-U61-UI-3 — see below), `CameraPresetEditDraft`
+  (the preset under edit + the snapshot Esc restores; moving a
+  slider edits the draft only, never the store or the file until
+  Save), `CameraFloaterSliderRow` (Slider + numeric field +
+  Stepper on one value — Tab to any of the three, arrow keys step
+  the slider/stepper, Return commits the typed field),
+  `CameraModeRow` (live mode from the session state, "—" until a
+  session is attached; only Third Person switches from here — it
+  applies the active preset; Mouselook/Flycam stay disabled, they
+  need the 3D view (M3); Orbit stays disabled, U-66), and
+  `macCameraModeName` (shared with the read-out, so the two never
+  disagree).
+- `Linkpoint/CameraView.swift` — the editor now uses the draft
+  (zoom + FoV slider rows, offset scale field kept, FoV stepper
+  removed) with `cancelEdit()` bound to the Cancel button (Escape)
+  and to the editor's `.onExitCommand` (Escape while the editor
+  has focus snaps both sliders back to the selected preset's
+  saved values and writes nothing); selecting another preset
+  replaces the draft, discarding unsaved edits; the mode row sits
+  between the editor and the live-camera read-out.
+- `Linkpoint/CameraPresets.swift` — `CameraSettingsView` gains an
+  "Edit active preset" section: the same slider rows for the
+  active preset's zoom and FoV, Save writes a custom override by
+  name (a built-in saved by name becomes a custom override until
+  reset, exactly as the window editor does), Cancel/Esc restores
+  the draft, and picking another preset while the editor is open
+  closes it (the draft belongs to the old preset).
+- `Linkpoint/LinkpointApp.swift` — the WindowGroup comment and
+  the Camera menu help now call the window the floater.
+- `Linkpoint.xcodeproj/project.pbxproj` — 1 new source (24
+  total), all ids resolve.
+
+### Slider ranges — OPEN (O-U61-UI-3)
+
+The official / Catznip slider ranges are unpinned (Windows spec
+§12 G15), so `CameraFloaterRanges` holds placeholder bounds that
+exist only so the Sliders can be built at all: zoom 0.1...2.0,
+FoV 10...120° (the FoV bounds reuse cycle 9's editor stepper
+range, already in the tree), steps zoom 0.01 / FoV 1°. These are
+NOT viewer values and must never be quoted as such. The follow-up
+pins them from Catznip R13 or `llfloatercamerapresets.cpp` and
+changes that one constant. The sliders bind to the preset's own
+values — the defaults (zoom 0.90322577953338623, FoV 60°) sit
+inside the ranges, so the sliders open at the right place.
+
+### Floater test vectors (T17–T25)
+
+Verified numerically by a Python transliteration of the exact
+Swift (`hidden_files/test-vectors/cycle11-macos-camera-floater-
+vectors.py` — T1–T16 re-run as regression, T17–T25 new).
+
+- T17 Slider-edit round-trip: edit Rear's zoom to 0.5 and FoV to
+  75°, save → serialize → parse → zoom 0.5, fov 1.308996939 rad,
+  byte-identical; the edited zoom moves the resolved camera
+  (position (127.5, 128, 31.375) at 128/128/30); FoV is per
+  preset — Rear's own FoV is unchanged at 1.047197551.
+- T18 Esc-cancel: edit zoom/FoV/name, cancel → the draft is the
+  saved preset again and the file text is byte-identical;
+  a blank-name save still fails the way the core fails it.
+- T19 Delete-custom: deleting the active custom falls the active
+  name back to "Rear View"; deleting a built-in is refused
+  (the guard only deletes customs).
+- T20 Reset: the file with a custom parses back with it; reset
+  (Rear View, no customs) parses to the defaults.
+- T21 Corrupt-file fail-safe: a garbage-only file loads the
+  defaults; bad numbers fail safe to the preset defaults
+  (camera offset Rear View's, FoV 60°, zoom 0.903...), unknown
+  keys ignored, a known-good value (`offset_scale=2.5`) survives.
+- T22 LEAP reply display: the floater's readout formats —
+  position "(1.0000, 2.0000, 3.0000)", rotation "(0.0000,
+  0.0000, 0.0000, 1.0000)", fov 6 decimals, focus_position
+  "(4.0000, 5.0000, 6.0000)".
+- T23 Mode row: no live state → "—"; the four mode names
+  (Third person / Mouselook (first person) / Flycam /
+  Orbit (controller is U-66's job)).
+- T24 Settings-pane edit: editing the active built-in's zoom/FoV
+  writes a custom override by name; the override round-trips
+  through the file; reset restores the stock built-in.
+- T25 The six built-in defaults sit inside the OPEN placeholder
+  ranges (zoom 0.903... ∈ 0.1...2.0, FoV 60° ∈ 10...120°),
+  steps zoom 0.01 / FoV 1°.
+
 ## macOS parameters (translation, not copy)
 
 - The camera UI is a resizable desktop WindowGroup + a
@@ -182,24 +274,36 @@ live `ViewerSession` in this shell yet).
 
 ## Verification (this sandbox)
 
-- All 23 Swift files brace/paren/bracket-balanced by a proper
+- All 24 Swift files brace/paren/bracket-balanced by a proper
   scanner (strings with interpolation scanned as code,
   multiline strings, nested block comments — the cycle-8
   lesson: naive brace scanners misfire on `\(...)` closings);
-  pbxproj referentially validated (all ids resolve, 23 sources
-  == 23 files on disk).
-- Vectors T1–T16 all pass by Python transliteration of the exact
-  Swift functions.
+  pbxproj referentially validated (67 ids defined, 0 dangling;
+  all 24 Swift files on disk have Sources entries, none
+  orphaned — the checker's "48 Sources entries" counts each of
+  the 24 files twice: its build-file definition and its phase
+  listing).
+- Vectors T1–T25 all pass by Python transliteration of the exact
+  Swift functions (T1–T16 re-run as regression; T17–T25 the
+  floater's).
+- Base surface re-pinned this cycle against remote main `fe95aaba`
+  (tree `9e63fb91`, Camera.kt blob `805890ba`, LeapCamera.kt blob
+  `89fc6885`) via the GitHub API — FoV 1.047197551, offsetScale
+  1.0, zoomFraction 0.90322577953338623, active "Rear View",
+  LLAgent/getCamera. The local base-seed clone is STALE and was
+  NOT used for pinning; base-seed untouched, no WORK-QUEUE claim.
 - Local OpenSim answering on http://127.0.0.1:9000/ (HTTP 404 =
   grid listening). No live leg claimed — no live `ViewerSession`
   and no Filament scene exist in the macOS shell yet. No
   live-socket MockGrid tests.
 - Disk 54 GB free (below the 55 GB floor; source-only, no
   downloads).
-- Apple STATE.md lock: Session 346 COMPLETE 20:36 CST — clear
-  at cycle start. Shared Apple STATE.md NOT edited (the iOS
-  subagent owns that edit this cycle); this cycle is recorded
-  in `docs/MIRROR-CYCLE-9.md` instead.
+- Apple STATE.md lock: Session 347 started 21:55 CST with no
+  completion line yet — a 20-minute loop session in flight on the
+  iOS tree. It does not touch mac-seed (separate repo/tree), and
+  this cycle writes nothing to the Apple tree or the shared
+  Apple STATE.md; this cycle is recorded in
+  `docs/MIRROR-CYCLE-11.md` instead.
 - No base work: the core is landed (`fe95aaba`); base-seed
   untouched, no WORK-QUEUE claim.
 
@@ -211,16 +315,22 @@ No Xcode compile here — the framework module name, the
 field spellings, the `List<CameraPreset>` → NSArray bridging,
 the StateFlow `.value` reads, and the `Map<String, Any?>` →
 NSDictionary LEAP reply read are TODO(first-Xcode-build) pins
-in `CameraSessionAdapter.swift`. XCFramework not built; no
+in `CameraSessionAdapter.swift`. New this cycle: the floater's
+SwiftUI shapes are also uncompiled — `Slider(value:in:step:)`
+with a `Binding<Double>` bridged from a Float zoom, the
+`TextField(value:format:)` number-precision format, `Stepper`
+with an empty label + `.labelsHidden()`, `.onExitCommand` on the
+editor Group, `.keyboardShortcut(.cancelAction)` on Cancel, and
+`.onChange(of:)` on the Settings pane. XCFramework not built; no
 Simulator/device login run or live camera observation. The
 `CameraSettingsView` TabView shape in the Settings scene is
 also uncompiled (standard macOS pattern, but unproven here).
 
 ## Honest gaps (recorded, not hidden)
 
-- No camera floater, no FoV slider (shell-side follow-up — the
-  core's own honest limit; the editor's FoV stepper is a
-  stand-in, not the floater).
+- The camera floater + FoV slider LANDED this cycle (see above);
+  the slider ranges stay OPEN (O-U61-UI-3) — placeholder bounds
+  in one named constant, never quoted as viewer values.
 - No LEAP transport (child process, stdin/stdout LLSD pumps)
   in core or in this shell — the read-out is the reply shape
   only.
