@@ -15,11 +15,17 @@ Joe's plain-words go).
 
 **U-64 core wiring + FORGOT PASSWORD? — macOS shell-side piece
 LANDED** — pushed to Kaleaon/linkpoint-mac main at
-`<remote sha — filled after push>` (local `<sha>`, tree
-`<tree>`, parent remote head `<head>` re-read into a variable
-immediately before pushing, remote tree verified == local
-parent tree before pushing; first push attempt 422'd on ref
-creation as expected, then the existing `main` ref was PATCHed).
+`23a7f1a07c2df6535b90acde7ffb6676fcd700c3` (local `5f62b4d0`,
+tree `16dde02e16a1ac58bed77cbf648151b892129245`, parent remote
+head `d7c51db4275f2d22d618b1f4e21fb8a4ff873a90` re-read into a
+variable immediately before pushing, remote tree verified ==
+local parent tree `be06cc4b069cdb356efbf97a0dae55234985526c`
+before pushing — the remote head had moved to `d7c51db4`
+("Mirror cycle 25: record pushed shas", tree-identical to the
+local parent, so the chain was re-based onto it with no content
+clobbered; first push attempt PATCHed the existing `main` ref
+directly, no 422 — `api_push_generic.py` PATCHes first; remote
+main re-verified after, head `23a7f1a0`).
 
 - `Linkpoint/AccountCreation.swift` —
   - the gate now CALLS the core gate:
