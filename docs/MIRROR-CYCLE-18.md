@@ -132,8 +132,12 @@ remote figures are the cited ones:
 - Remote main re-verified after: head `8d669c84`, tree
   `9182ff27` == local, parent `cbd81bbe` correct.
 - Docs push: this record (`docs/MIRROR-CYCLE-18.md`) is
-  committed and pushed separately; its remote sha is recorded
-  below once pushed.
+  committed and pushed separately: local `29be33c`, remote
+  `f30e4211` (tree `751f2c09` == local, parent `8d669c84`,
+  ref PATCHed, no 422; remote head re-verified after, tree ==
+  local, parent correct — the first read after the PATCH
+  still showed the old head, a GitHub replication lag of
+  ~15 s, confirmed on re-read).
 
 ## Not verified (needs real Apple tooling)
 
