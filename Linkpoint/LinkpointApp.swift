@@ -53,6 +53,13 @@ struct LinkpointApp: App {
     // no Filament scene exists yet, so the diagnostics honestly
     // read zero.
     @StateObject private var textureCache = GpuTextureCache()
+    // The camera window's model lives at the app level so the
+    // window, the session screen, and the Settings pane share it —
+    // and so the session cycle can attach the live ViewerSession's
+    // adapter to it once a session exists (U-61). Until then the
+    // window opens in its honest not-connected state. The model
+    // owns its per-account preset store (see CameraViewModel).
+    @StateObject private var cameraModel = CameraViewModel()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -61,15 +68,17 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel)
                 }
             }
             // The settings store's account follows the login: a
             // new login reloads that account's text-mode file (or
             // the defaults), a logout clears back to defaults so
             // another account's settings never leak into the pane.
+            // The camera store follows the same login, the same way.
             .onChange(of: loginViewModel.session?.fullName) { _, newValue in
                 textModeSettingsStore.setAccount(newValue)
+                cameraModel.setAccount(newValue)
             }
         }
         .windowResizability(.contentSize)
@@ -92,17 +101,37 @@ struct LinkpointApp: App {
             TextModeView(model: textModeModel, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 640)
+        // The camera window (U-61): its own resizable desktop
+        // window, opened from the Window menu or the session
+        // screen. The account comes from the login — nil until
+        // logged in, and the window says so rather than applying
+        // presets against nothing.
+        WindowGroup(id: "camera") {
+            CameraView(model: cameraModel, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 640, height: 680)
         // The Settings window (U-60): SwiftUI's Settings scene —
         // the menu-bar Settings window, ⌘, for free. The text-mode
-        // pane is its first pane: the animesh pane (U-58) and the
-        // macro pane (U-59) were written waiting for this window
-        // and wire in when their stores gain a `setAccount` like
-        // this one's — a follow-up, not this chunk.
+        // pane is its first pane and the camera pane (U-61) its
+        // second: the animesh pane (U-58) and the macro pane (U-59)
+        // were written waiting for this window and wire in when
+        // their stores gain a `setAccount` like this one's — a
+        // follow-up, not this chunk.
         Settings {
-            TextModeSettingsView(store: textModeSettingsStore)
+            TabView {
+                TextModeSettingsView(store: textModeSettingsStore)
+                    .onAppear {
+                        textModeSettingsStore.setAccount(loginViewModel.session?.fullName)
+                    }
+                    .tabItem { Text("Text Mode") }
+                CameraSettingsView(store: cameraModel.store, onChange: { _ in
+                    cameraModel.pushStoreSettings()
+                })
                 .onAppear {
-                    textModeSettingsStore.setAccount(loginViewModel.session?.fullName)
+                    cameraModel.setAccount(loginViewModel.session?.fullName)
                 }
+                .tabItem { Text("Camera") }
+            }
         }
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -128,6 +157,16 @@ struct LinkpointApp: App {
                 Text(textureCache.diagnostics.detailLine)
                     .foregroundStyle(.secondary)
             }
+            CommandMenu("Camera") {
+                Text(modelStatusLine(cameraModel))
+                    .foregroundStyle(.secondary)
+                Button("Camera Window") {
+                    openWindow(id: "camera")
+                }
+                .keyboardShortcut("c", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the camera window (U-61) — preset picker, custom presets, live camera read-out, LEAP getCamera reply.")
+            }
             CommandMenu("Window") {
                 Button("Macro Console") {
                     openWindow(id: "macro-console")
@@ -144,5 +183,15 @@ struct LinkpointApp: App {
                 .help("Open the text-mode window (U-60) — touch / grab, landmarks, animations and gestures without the 3D view.")
             }
         }
+    }
+
+    /// One honest line for the Camera menu: the active preset and
+    /// whether a live session is attached. Never claims a live
+    /// camera the session has not driven.
+    private func modelStatusLine(_ model: CameraViewModel) -> String {
+        if model.isConnected {
+            return "Active preset: \(model.store.settings.activeName) — live session attached."
+        }
+        return "Active preset: \(model.store.settings.activeName) — no session connected."
     }
 }

@@ -16,6 +16,7 @@ struct SessionView: View {
     @ObservedObject var voiceAdapter: VoiceSessionAdapter
     @ObservedObject var textModeModel: TextModeViewModel
     @ObservedObject var textureCache: GpuTextureCache
+    @ObservedObject var cameraModel: CameraViewModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -88,11 +89,17 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("t", modifiers: [.control, .command])
                 .help("Open the text-mode window (U-60) — touch / grab, landmarks, animations and gestures without the 3D view.")
+                Button("Camera") {
+                    openWindow(id: "camera")
+                }
+                .keyboardShortcut("c", modifiers: [.control, .command])
+                .help("Open the camera window (U-61) — preset picker, custom presets, live camera read-out, LEAP getCamera reply.")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
                     textModeModel.resetOnDisconnected()
                     textureCache.reset()
+                    cameraModel.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
