@@ -28,6 +28,76 @@ implementation is faked here.
 - README status updated; cycle record in
   `docs/MIRROR-CYCLE-5.md`.
 
+## Fade hysteresis (mirror cycle 12)
+
+`Linkpoint/LightFade.swift` (new) — `macLightFadeTime` 0.2,
+`MacFadedNearbyLight` (colour / intensity already multiplied by
+visibility, `isSpotlight` from the projection texture), and
+`MacNearbyLightFader.update` (one call per rendered frame: the
+viewer's UPDATE / FIND / INSERT phases + the `setupHWLights`
+fade tick). Pure Swift, Foundation + simd only, no framework
+import. `PunctualLightSessionAdapter.swift` owns one fader per
+session and exposes `updateFaded(objects:cameraPosition:farClip:
+deferred:frameInterval:)` (the per-frame seam — the world view's
+frame callback drives it once it lands; until then the caller
+drives it explicitly with the frame interval), `forgetLight` /
+`resetLightFades` / `lightFade(for:)`; `PunctualLight.swift`'s
+`macSelectNearbyLights` note now points at the fader instead of
+calling fade "the next chunk". The adapter header's stale
+"keeps no frame state" line is corrected the same way.
+`Linkpoint.xcodeproj/project.pbxproj` — the new source file in
+Sources + group (`...0000001B`), 25 Swift files total.
+README status updated; cycle record in
+`docs/MIRROR-CYCLE-12.md`.
+
+The model is the iOS cycle-6 pin, translated to macOS types
+(`SIMD3<Float>` positions, `Float` scalars; the image params
+arrive as a separate `[Int64: MacLightImageParams]` map because
+`MacLightCandidate` carries no image field) and macOS
+parameters — NOT a copy of the iOS file:
+
+- `fade` is a TIME in seconds, not 0...1 (`lllightconstants.h:32`,
+  `LIGHT_FADE_TIME = 0.2f`; `pipeline.cpp` blob `686638a0`
+  `calcNearbyLights` `:5565` + `setupHWLights` fade `:5876-5892`,
+  `pipeline.h` blob `c0513063` `Light` struct `:836-859`;
+  design §6 line 469 records the same model verbatim). New
+  lights enter at fade 0; UPDATE drops at fade <= −0.2,
+  reverses an in-range fading-out light (fade += 0.2, visibility
+  preserved), flips an out-of-range fully-visible light to
+  −0.0001; INSERT in non-deferred marks the farthest to fade out
+  instead of inserting the newcomer, which joins once the
+  farthest drops (~0.4 s swap); TICK advances fade by the frame
+  interval, visibility fade/0.2 (in) or 1 + fade/0.2 (out),
+  clamped 0...1.
+- `localLightCount` below 1: the viewer returns early and leaves
+  a STALE set behind. The shell clears instead — turning lights
+  off must turn them off, not freeze them. Deliberate deviation,
+  same rule as iOS, recorded in `LightFade.swift`.
+- The fader is per-SESSION, not per-window: one session's faded
+  set is shared by every world-view window (the same single-set
+  shape as the adapter's raw `nearbyLights`). That assumes ONE
+  driving camera per frame (the active/focused world view);
+  multi-window multi-camera fade is a follow-up, recorded here.
+- The frame interval source is the world view's CVDisplayLink
+  callback once it lands (macOS, not iOS's CADisplayLink).
+  Until then the adapter exposes the tick explicitly — no Timer,
+  no default dt, no faked frame loop anywhere in this chunk.
+- Reduced motion does NOT gate this fade (Apple session 347,
+  F347.8): the 0.2 s light fade is a light, not a UI animation.
+- Threading: the fader adds no thread and no actor — the caller
+  owns the thread, exactly as the adapter does. FIRST XCODE
+  BUILD pin: if the world view's frame callback must run on the
+  main actor, the session cycle decides whether the adapter (and
+  this fader with it) moves to `@MainActor` like
+  `GpuTextureCache`, or stays off-main behind a lock.
+- The stored fade may overshoot 0.2 by one frame interval in
+  floating point (12 × 1/60 ≈ 0.199999… < 0.2 in F64, so one
+  extra tick lands at ≈ 0.2167) — no visible effect, since
+  visibility is 1 once fade >= 0.2; the viewer (F32) has the
+  same artifact. The Python vectors use F64; the Swift uses
+  F32; the values agree to ~1e-7, far below the 1e-3 assert
+  tolerance.
+
 ## Base / Android surface (file:line pins)
 
 Android trunk `~/workspace/linkpoint-android`
@@ -144,6 +214,52 @@ Deferred unless stated. All vectors mirror the Android
   0.75)` = 0.653061…; `macLightSize(10, deferred)` = 15,
   `macLightSize(10, forward)` = 10.
 
+## Fade test vectors (mirror cycle 12)
+
+Port of the iOS fade vectors V1–V6
+(`docs/E3-PUNCTUAL-LIGHTS-IOS.md`, verified by transliteration
+in iOS cycle 6) to the macOS fader, as F1–F6, plus the
+macOS-specific checks F7–F9. All verified numerically by a
+Python transliteration of the exact Swift logic
+(`hidden_files/test-vectors/cycle12-macos-fade-vectors.py` in
+the Apple goal). Camera at origin, farClip 512 (deferred)
+unless noted, light radius 10 / intensity 1, dt = 1/60.
+
+- **F1 fade-in:** one light at x=15 (distance 5). Frame 1: not
+  shown (visibility 0). Frame 2: 0.0833. Frame 12: 0.9167.
+  Frame 13: 1.0 — fully visible 12 frames after arrival.
+- **F2 fade-out:** light fully visible, then moves to x=600.
+  Frame 1 out of range: visibility 0.9995 (fade −0.0001).
+  Frame 12: 0.0828. Frame 13: dropped (fade −0.2001 <= −0.2).
+  Twelve fading frames, dropped on the thirteenth.
+- **F3 reversal preserves visibility:** a light at fade 0.1667
+  (visibility 0.8333) leaving range flips to fade −0.0333 —
+  visibility 1 + (−0.0333/0.2) = 0.8333, unchanged, now
+  falling.
+- **F4 non-deferred replacement:** 6 settled lights (distances
+  10…60), a 7th arrives at distance 15. Frame 1: the 7th is
+  NOT inserted; the farthest (distance 60) is marked to fade
+  out (fade −0.0001). Frames 2–12: the old 6 still shown, the
+  7th waiting. Frame 13: the farthest drops, the 7th joins at
+  fade 0 (not shown — visibility 0). Frame 14: the 7th shown,
+  closest first (visibility 0.0833). First visible frame is
+  13 frames after arrival; full brightness 12 frames after that.
+- **F5 selected light at x=600 stays:** distance 0, fades in and
+  never fades out (fully visible after 13 frames).
+- **F6 intensity gate:** a settled light dimmed to intensity
+  0.0005 fades out exactly like an out-of-range light (first
+  dim frame visibility 0.9995).
+- **F7 localLightCount < 1 clears:** a settled light, then an
+  update with count 0 (or −5) → nothing shown AND the fade
+  state is cleared (the deliberate deviation from the viewer's
+  stale set).
+- **F8 forget / reset:** forgetting one light drops its fade
+  entry outright — it re-enters at fade 0 (not shown) on the
+  next frame; reset clears all fade state.
+- **F9 faded colour + spot:** frame-2 faded intensity =
+  intensity × visibility (0.0833); a light with image params
+  is a spot, one without is a point.
+
 ## Verification (this cycle)
 
 - Swift brace/paren/bracket balance checked mechanically on all
@@ -159,6 +275,37 @@ Deferred unless stated. All vectors mirror the Android
 - Disk 54 GB free at start (below the 55 GB floor; no downloads,
   source-only work).
 - Base-seed untouched (U-60 in flight there; flag-blocked). No
+  WORK-QUEUE claim (no base work in this chunk).
+
+## Verification (mirror cycle 12 — fade hysteresis)
+
+- Swift brace/paren/bracket balance checked mechanically on all
+  twenty-five Swift files with the proper mode-stack scanner
+  (strings with interpolation + comments handled;
+  `hidden_files/test-vectors/cycle12-macos-check.py` in the Apple
+  goal); 0 errors.
+- pbxproj referentially validated: 69 ids defined, 0 dangling;
+  all 25 Swift files on disk have Sources entries (50 entries —
+  each file counted twice by the checker's two mentions), none
+  orphaned.
+- Fade vectors F1–F9 verified numerically by a Python
+  transliteration of the exact Swift fader logic — 35/35 checks
+  pass (`hidden_files/test-vectors/cycle12-macos-fade-vectors.py`).
+  One vector bug found in-session: F2's frame loop counted one
+  frame short (range(10) after frame 1 checks frame 11 as
+  "frame 12"); fixed to range(11), then 36/36. The resolver
+  vectors V1–V15 are unchanged by this chunk (the fader reads
+  the same distance rule) and were not re-run as regression —
+  the fader vectors exercise the same rule through the fader's
+  FIND phase on every frame.
+- Local OpenSim (127.0.0.1:9000) answering at cycle start
+  (HTTP 404, the expected signature); no live leg claimed — the
+  light registry is empty until the base E-3 port feeds it, and
+  OpenSim sends no PARAMS_LIGHT in normal traffic. No
+  live-socket MockGrid tests.
+- Disk 54 GB free at start and end (below the 55 GB floor; no
+  downloads, source-only work).
+- Base-seed untouched (U-62 in flight there; flag-blocked). No
   WORK-QUEUE claim (no base work in this chunk).
 
 ## Pending
@@ -184,7 +331,11 @@ Deferred unless stated. All vectors mirror the Android
   `deferredUtil.glsl:1016`) / ×3.25 (`pointLightF.glsl:197`,
   `spotLightF` / `multiPointLightF` search-only); spot shadow
   maps (2, gated by `RenderShadowDetail > 1`); fullscreen
-  multi-light batching (16 per draw); fade hysteresis
-  (`LIGHT_FADE_TIME` — needs frame state).
+  multi-light batching (16 per draw); spot shadow
+  maps (2, gated by `RenderShadowDetail > 1`); fullscreen
+  multi-light batching (16 per draw). Fade hysteresis is LANDED
+  (mirror cycle 12, `LightFade.swift` + the fade section above)
+  — the renderer reads `nearbyFadedLights` from the adapter, not
+  the raw resolver set.
 - No live session yet (`ViewerSession.connect` is the session
   cycle's work); the adapter attaches when one exists.

@@ -73,7 +73,14 @@ gate, selected priority, moving bonus; 6-cap non-deferred only),
 plus a session adapter section wiring it to the session's object
 updates — decode + selection only, no Filament light entities yet
 (the renderer remainder is the next chunk, and the base export of
-`SimObject.light` / `lightImage` is still the open item). Voice
+`SimObject.light` / `lightImage` is still the open item). Fade
+hysteresis landed Nov 30, 2026 (mirror cycle 12,
+`docs/MIRROR-CYCLE-12.md`): a per-session `MacNearbyLightFader`
+(`LIGHT_FADE_TIME` = 0.2 s, translated from the iOS cycle-6
+pin — fade is a time in seconds, ~0.4 s non-deferred swap) with
+the per-frame `updateFaded` seam the world view's CVDisplayLink
+callback drives once it lands; `localLightCount` < 1 clears
+(the deliberate deviation from the viewer's stale set). Voice
 gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule
