@@ -119,9 +119,16 @@ no change by this cycle).
 
 ## Push
 
-- Code commit: local (sha below), remote (sha below).
-- Record commit (this note + spec + README): local (sha below),
-  remote (sha below).
+- Code commit: local `cb1e029`, tree `ad3e4ceb`, remote
+  `06a99a05c82da857cedcaeca38360ecedc2e6cd5` (tree `ad3e4ceb` ==
+  local tree, parent `75e6e603` — the remote head re-read into a
+  variable immediately before pushing).
+- Record commit (this note + spec + README): local `6c98959`,
+  tree `b107db98`, remote `008fcd0fe01bfe849dabe4840fb03c36097edf5a`
+  (tree `b107db98` == local tree, parent is the code commit;
+  remote head re-read into a variable immediately before pushing,
+  remote tree verified == local parent tree `907e6f42` before
+  pushing; the ref was PATCHed, 200; head + tree re-verified after).
 
 ## PENDING (honest, not faked)
 
