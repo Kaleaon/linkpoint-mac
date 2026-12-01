@@ -428,13 +428,16 @@ struct LinkpointApp: App {
                 .tabItem { Text(macLocalizedString("macos.language.title")) }
                 ShadowDetailSettingsView(store: shadowDetailSettingsStore, onChange: { _ in
                     // The session cycle's apply path (E-3 spot
-                    // shadows, mirror cycle 25): the cycle pushes
-                    // the value into the session adapter's
-                    // `shadowDetail` when a session exists (the
-                    // LOD `lodFactor` pattern). There is no
-                    // app-level punctual-light adapter yet, so
-                    // until a session exists the setting persists
-                    // only — the LOD draw-distance precedent.
+                    // shadows, mirror cycle 25; E-7 sun shadows,
+                    // mirror cycle 39): the cycle pushes the value
+                    // into the session adapter's `shadowDetail`
+                    // when a session exists (the LOD `lodFactor`
+                    // pattern), and the adapter's `sunShadowSync`
+                    // resolves the 4-split CSM state from it.
+                    // There is no app-level punctual-light adapter
+                    // yet, so until a session exists the setting
+                    // persists only — the LOD draw-distance
+                    // precedent.
                     // The closure body is intentionally empty
                     // until that wiring lands.
                 })

@@ -68,8 +68,11 @@ import SwiftUI
 // flips to `castShadows(true)` (viewer terrain pool renders
 // into shadow maps; `receiveShadows` stays the Filament
 // default true); the environment dome (sky/water/clouds/stars)
-// stays false/false. The sun stays `castShadows(false)` —
-// the 4-split sun shadow chunk is separate and later.
+// stays false/false. The sun is the E-7 chunk, separate:
+// the 4-split CSM state landed in mirror cycle 39
+// (`SunShadow.swift` — the split resolver + shadow options
+// + gate + epsilon, owned by the session adapter); the
+// on-screen application still waits on the world view.
 // Cost: only the ≤ 2 winning spot entities render shadow maps.
 //
 // macOS PARAMETERS (translation, never an iOS copy):
@@ -120,8 +123,10 @@ import SwiftUI
 //
 // WHAT IS NOT BUILT HERE (by design): no projection texture /
 // focus / ambiance (the projector pass is the next chunk —
-// the texture id is carried in the spec for it); no sun
-// shadows (4 splits, separate and later); no `Drawn` /
+// the texture id is carried in the spec for it); the
+// sun-shadow state itself landed in mirror cycle 39
+// (`SunShadow.swift`) — only its on-screen application waits
+// on the world view; no `Drawn` /
 // terrain / dome cast-receive flip (no world view yet — see
 // above); no live session attach (no live `ViewerSession`
 // exists in the shell — the adapter is constructed by the
@@ -142,9 +147,11 @@ let macShadowDetailDefault = 2
 
 /// The viewer detail levels, under their viewer labels
 /// (`settings.xml` UI): 0 None, 1 Sun/Moon, 2 Sun/Moon +
-/// Projectors. Level 1 is currently a no-op in the trunk
-/// (the sun stays `castShadows(false)` — sun shadows are a
-/// later gap); level 3 (variance shadow mapping,
+/// Projectors. Level 1 is no longer a no-op: the E-7 sun
+/// shadow chunk landed in mirror cycle 39 (`SunShadow.swift`
+/// — the 4-split CSM state, owned by the session adapter),
+/// though nothing casts on screen until the world view lands.
+/// Level 3 (variance shadow mapping,
 /// `pipeline.cpp:9555`) is not offered — it is an inference,
 /// not a documented level, and the trunk clamps to 0...2.
 let macShadowDetailLabels: [Int: String] = [
@@ -194,9 +201,10 @@ func macSpotShadowPriority(
 /// [`macSpotShadowDetailMin`]. Ties keep input order (Swift's
 /// `sorted(by:)` is stable, matching the viewer's insertion
 /// sort in `setupSpotLight`). Empty when the gate is off —
-/// level 0/1 behaves like the viewer with spot maps
-/// unallocated (the sun maps the level-1 half would buy are a
-/// later gap: the trunk sun stays `castShadows(false)`).
+/// level 0 behaves like the viewer with spot maps
+/// unallocated; level 1 buys the sun maps only (the E-7 CSM
+/// state, `SunShadow.swift` — the spot maps stay
+/// unallocated at level 1).
 ///
 /// Point lights never win: the viewer's 2 maps are spot maps
 /// only (`mShadowSpotLight[2]`), and a point light has no
@@ -232,11 +240,11 @@ struct MacShadowDetailSettings: Equatable {
         shadowDetail >= macSpotShadowDetailMin
     }
 
-    /// True at level 1 — the level that currently does
-    /// nothing (the sun stays `castShadows(false)` until the
-    /// 4-split sun shadow chunk lands). The pane says so
-    /// rather than letting the row look live.
-    var isNoOpLevel: Bool {
+    /// True at level 1 — sun/moon shadows only (the E-7 CSM
+    /// state, `SunShadow.swift`, landed in mirror cycle 39).
+    /// Nothing casts on screen until the world view lands, so
+    /// the pane says so rather than letting the row look live.
+    var isSunOnlyLevel: Bool {
         shadowDetail == 1
     }
 
@@ -346,8 +354,8 @@ struct ShadowDetailSettingsView: View {
                 }
                 .pickerStyle(.radioGroup)
                 .help("The viewer's RenderShadowDetail — 0 None, 1 Sun/Moon, 2 Sun/Moon + Projectors. Spot shadows run at level 2.")
-                if store.settings.isNoOpLevel {
-                    Text("Sun/Moon is a no-op for now — the sun stays unshadowed until the 4-split sun shadow chunk lands. Only level 2 changes anything today.")
+                if store.settings.isSunOnlyLevel {
+                    Text("Sun/Moon enables the sun shadow maps only — the 4-split CSM state is resolved and held by the session adapter, but nothing casts a shadow on screen until the world view lands. Only level 2 adds the spot shadow maps.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

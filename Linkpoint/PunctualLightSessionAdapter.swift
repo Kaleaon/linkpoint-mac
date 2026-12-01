@@ -96,18 +96,30 @@ final class PunctualLightSessionAdapter {
     var selectedLocalIds: Set<Int64> = []
 
     /// The viewer's `RenderShadowDetail` for this session
-    /// (design §6, E-3 spot shadows — `SpotShadow.swift`):
-    /// 0 None, 1 Sun/Moon, 2 Sun/Moon + Projectors. Default 2
-    /// (viewer default); spot shadows run iff ≥ 2. Level 1 is
-    /// currently a no-op (the sun stays `castShadows(false)` —
-    /// sun shadows are a later gap). The Settings window's
-    /// Shadows pane owns the persisted value; the session cycle
-    /// pushes it here when a session exists (the LOD
-    /// `lodFactor` pattern). Written from the UI thread, read
-    /// on the render thread in
-    /// `filamentLightSpecsAndShadowWinners` — the same
-    /// cross-thread shape as Android `WorldRenderer.shadowDetail`.
+    /// (design §6, E-3 spot shadows — `SpotShadow.swift` — and
+    /// E-7 sun shadows — `SunShadow.swift`): 0 None, 1
+    /// Sun/Moon, 2 Sun/Moon + Projectors. Default 2 (viewer
+    /// default); spot shadows run iff ≥ 2, sun shadows run iff
+    /// ≥ 1 (the E-7 CSM state — `sunShadowSync` — landed in
+    /// mirror cycle 39; level 1 is no longer a no-op, though
+    /// nothing casts on screen until the world view lands).
+    /// The Settings window's Shadows pane owns the persisted
+    /// value; the session cycle pushes it here when a session
+    /// exists (the LOD `lodFactor` pattern). Written from the
+    /// UI thread, read on the render thread in
+    /// `filamentLightSpecsAndShadowWinners` and `sunShadowSync`
+    /// — the same cross-thread shape as Android
+    /// `WorldRenderer.shadowDetail`.
     var shadowDetail: Int = macShadowDetailDefault
+
+    /// The applied sun-shadow state for this session (design
+    /// §6, E-7 — `SunShadow.swift`): the last CSM options and
+    /// caster gate applied to the engine, or nothing before the
+    /// first sync. One per session, shared by every world-view
+    /// window of that session (the same single-set shape as the
+    /// faded set). The world view's apply step owns the
+    /// Filament calls; this adapter owns only the decision.
+    private(set) var sunShadow = MacSunShadowSync()
 
     /// The last resolved nearby set, closest first. Empty until
     /// the first `update` with a camera position.
@@ -322,6 +334,63 @@ final class PunctualLightSessionAdapter {
             deferred: deferred,
             frameInterval: frameInterval,
             localLightCount: localLightCount).shadowWinners
+    }
+
+    /// The sun-shadow sync decision for this environment sync
+    /// (design §6, E-7 — `SunShadow.swift`): the viewer split
+    /// fractions for the current camera basis and light
+    /// direction, plus the map size for the current viewport,
+    /// hysteresis-gated against the applied state. The world
+    /// view drives this on the environment cadence (~1/s),
+    /// like the trunk (`WorldRenderer.kt:864` calls
+    /// `syncSunShadows` from the environment sync, not per
+    /// frame), and applies the returned decision through the
+    /// backend — `setShadowOptions` on the sun light instance
+    /// (`getInstance` with a 0-guard, never the entity int;
+    /// `cascadeSplitPositions` via its setter, never a field
+    /// assignment) and `setShadowCaster` for the gate — then
+    /// records it with `sunShadow.record(_:)` (the apply step
+    /// owns that call: the applied state advances only when
+    /// the apply actually ran). The moon needs nothing extra:
+    /// the sun entity direction already follows the scene
+    /// light direction (E-1), so the same CSM serves the moon
+    /// at night.
+    ///
+    /// - Parameters:
+    ///   - viewportWidth / viewportHeight: the focused world
+    ///     view's viewport in pixels (one driving camera per
+    ///     frame — the multi-window selection is a follow-up).
+    ///   - lightDirection: the direction TOWARDS the light
+    ///     (`MacEnvironmentLight.lightDirection` convention —
+    ///     sun / moon / black per E-1); negated inside, exactly
+    ///     as the trunk negates `Lighting.lightDir`.
+    ///   - cameraUp / cameraLeft: the focused world view's
+    ///     camera basis (unit length).
+    ///   - cameraFar: the world view's camera far plane (trunk
+    ///     1100). No default — a guessed camera would silently
+    ///     misplace every cascade.
+    @discardableResult
+    func sunShadowSync(
+        viewportWidth: Int,
+        viewportHeight: Int,
+        lightDirection: SIMD3<Float>,
+        cameraUp: SIMD3<Float>,
+        cameraLeft: SIMD3<Float>,
+        cameraFar: Float
+    ) -> MacSunShadowApply {
+        sunShadow.sync(
+            viewportWidth: viewportWidth, viewportHeight: viewportHeight,
+            lightDirection: lightDirection, cameraUp: cameraUp, cameraLeft: cameraLeft,
+            cameraFar: cameraFar, shadowDetail: shadowDetail)
+    }
+
+    /// Forget the applied sun-shadow state (region change /
+    /// logout) — the next sync re-applies everything. The
+    /// session cycle calls this alongside `resetLightFades()`;
+    /// a sun shadow never survives into a region it does not
+    /// belong to.
+    func resetSunShadow() {
+        sunShadow.reset()
     }
 
     /// The Filament light specs for this frame, the ≤ 2 spot
