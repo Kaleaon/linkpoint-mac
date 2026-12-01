@@ -124,7 +124,24 @@ panel as its own resizable desktop window (Teleport menu,
 Ctrl+⌘+P) and as a session-window section — phase,
 destination, attempt id (debug only), elapsed time, Retry /
 Cancel / Dismiss — with no live session behind it yet, so no
-live teleport leg is claimed. Voice
+live teleport leg is claimed. U-62 voice-moderation shell side
+landed Dec 1, 2026 (mirror cycle 18, `docs/MIRROR-CYCLE-18.md`,
+spec in `docs/VOICE-MODERATION-MACOS.md`): a Swift mirror of the
+landed core (base remote main 17c9be78) — the `isNearbyChatModerator`
+predicate verbatim, the parcel flags / GP_SESSION_MODERATOR
+constants, the four moderation operands, the trust-rank ladder
+as a display-only badge, and the voice-processing settings
+(echo / AGC / noise 0..4, defaults 1/1/4) in the core's exact
+`# linkpoint-voice-processing-settings v1` format, per-account
+under Application Support — with the moderation menu UI (the
+Nearby-voice participant list, "Moderation options" hidden when
+not a moderator, all four actions, status line per action, the
+self-mute banner with the PTT cut that is never re-enabled) as
+its own resizable desktop window (Moderation menu, Ctrl+⌘+M)
+and as a session-window section, plus the fourth Settings pane
+(Voice Processing). No live session behind it yet, so no live
+moderation leg is claimed and no engine APM is built (Apple
+VoiceProcessingIO is U-32's half). Voice
 gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule

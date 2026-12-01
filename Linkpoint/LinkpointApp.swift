@@ -81,6 +81,21 @@ struct LinkpointApp: App {
     // the cycle-15 store only: no live session, no grid lookup,
     // no teleport send — the panel honestly reads idle.
     @StateObject private var teleportAdapter = MacTeleportSessionAdapter()
+    // The voice-moderation adapter lives at the app level so the
+    // moderation window, the session screen, and the menu bar's
+    // Moderation menu read the same object — and so the session
+    // cycle can attach the live ViewerSession's moderate verbs
+    // and moderationContext() feed to it once a session exists
+    // (U-62, mirror cycle 18). Until then it holds an empty
+    // participant list and no context: no live session, no menu,
+    // no verbs — the panel honestly reads not-connected.
+    @StateObject private var moderationAdapter = MacVoiceModerationAdapter()
+    // The voice-processing settings store lives at the app level
+    // so the Settings window's pane reads the same object the
+    // session cycle applies on connect. Its account follows the
+    // login (see the onChange below); signed out it holds the
+    // viewer defaults and writes nothing.
+    @StateObject private var voiceProcessingStore = MacVoiceProcessingSettingsStore()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -89,7 +104,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, teleportAdapter: teleportAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter)
                 }
             }
             // The settings store's account follows the login: a
@@ -100,6 +115,7 @@ struct LinkpointApp: App {
             .onChange(of: loginViewModel.session?.fullName) { _, newValue in
                 textModeSettingsStore.setAccount(newValue)
                 cameraModel.setAccount(newValue)
+                voiceProcessingStore.setAccount(newValue)
             }
         }
         .windowResizability(.contentSize)
@@ -135,6 +151,21 @@ struct LinkpointApp: App {
                 .frame(minWidth: 440, minHeight: 300)
         }
         .defaultSize(width: 480, height: 400)
+        // The voice-moderation window (U-62, mirror cycle 18):
+        // its own resizable desktop window — the Nearby-voice
+        // participant list with the "Moderation options" menu
+        // (right-click / Ctrl-click / per-row Moderation button),
+        // the self-mute banner, and the status line — opened
+        // from the Moderation menu or the session screen. The
+        // account comes from the login — nil until logged in,
+        // and the window says so rather than showing a
+        // participant list against nothing.
+        WindowGroup(id: "voice-moderation") {
+            VoiceModerationView(adapter: moderationAdapter, account: loginViewModel.session?.fullName)
+                .padding(24)
+                .frame(minWidth: 480, minHeight: 320)
+        }
+        .defaultSize(width: 560, height: 480)
         // The camera window (U-61): its own resizable desktop
         // window — the camera floater (cycle 11: zoom + FoV
         // sliders, Esc edit-cancel, mode row) — opened from the
@@ -149,10 +180,11 @@ struct LinkpointApp: App {
         // the menu-bar Settings window, ⌘, for free. The text-mode
         // pane is its first pane, the camera pane (U-61) its
         // second, the LOD pane (mirror cycle 14, design §6) its
-        // third: the animesh pane (U-58) and the macro pane (U-59)
-        // were written waiting for this window and wire in when
-        // their stores gain a `setAccount` like this one's — a
-        // follow-up, not this chunk.
+        // third, the voice-processing pane (U-62, mirror cycle
+        // 18) its fourth: the animesh pane (U-58) and the macro
+        // pane (U-59) were written waiting for this window and
+        // wire in when their stores gain a `setAccount` like this
+        // one's — a follow-up, not this chunk.
         Settings {
             TabView {
                 TextModeSettingsView(store: textModeSettingsStore)
@@ -177,6 +209,19 @@ struct LinkpointApp: App {
                     lodAdapter.lodFactor = settings.lodFactor
                 })
                 .tabItem { Text("LOD") }
+                VoiceProcessingSettingsView(store: voiceProcessingStore, onChange: { settings in
+                    // The session cycle's apply path (U-62): the
+                    // engine applies these at join and on update
+                    // — the APM itself is the engine's (U-32's
+                    // half). Until a live session exists the
+                    // staging is a no-op and the settings persist
+                    // only.
+                    moderationAdapter.stageVoiceProcessingSettings(settings)
+                })
+                .onAppear {
+                    voiceProcessingStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Voice Processing") }
             }
         }
         .commands {
@@ -240,6 +285,17 @@ struct LinkpointApp: App {
                 .disabled(loginViewModel.session == nil)
                 .help("Open the teleport window — progress panel with phase, destination, attempt id, elapsed time, Retry / Cancel / Dismiss.")
             }
+            CommandMenu("Moderation") {
+                Text(moderationAdapter.statusLine)
+                Text(moderationAdapter.statusDetail)
+                    .foregroundStyle(.secondary)
+                Button("Moderation Window") {
+                    openWindow(id: "voice-moderation")
+                }
+                .keyboardShortcut("m", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the voice-moderation window (U-62) — Nearby-voice participant list with the \"Moderation options\" menu, the self-mute banner, and the status line.")
+            }
             CommandMenu("Camera") {
                 Text(modelStatusLine(cameraModel))
                     .foregroundStyle(.secondary)
@@ -270,6 +326,12 @@ struct LinkpointApp: App {
                 .keyboardShortcut("p", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the teleport window — progress panel with phase, destination, attempt id, elapsed time, Retry / Cancel / Dismiss.")
+                Button("Voice Moderation") {
+                    openWindow(id: "voice-moderation")
+                }
+                .keyboardShortcut("m", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the voice-moderation window (U-62) — Nearby-voice participant list with the \"Moderation options\" menu, the self-mute banner, and the status line.")
             }
         }
     }

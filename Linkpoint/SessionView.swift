@@ -19,6 +19,7 @@ struct SessionView: View {
     @ObservedObject var cameraModel: CameraViewModel
     @ObservedObject var lodAdapter: MacMeshLodAdapter
     @ObservedObject var teleportAdapter: MacTeleportSessionAdapter
+    @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -94,6 +95,19 @@ struct SessionView: View {
                 // window's Log Out owns the default action);
                 // Escape still dismisses a terminal state.
                 TeleportProgressView(adapter: teleportAdapter, account: session.fullName, submitOnReturn: false)
+
+                // Voice moderation (U-62, mirror cycle 18): the
+                // Nearby-voice participant list with the
+                // "Moderation options" menu (right-click /
+                // Ctrl-click / per-row Moderation button), the
+                // self-mute banner, and the status line — reading
+                // the same per-session adapter as the moderation
+                // window and the Moderation menu. The menu is
+                // absent, never disabled, until the session cycle
+                // feeds a context that makes the local user a
+                // moderator; the verbs are seams until a live
+                // session exists.
+                VoiceModerationView(adapter: moderationAdapter, account: session.fullName)
             } else {
                 Text("No session.")
                     .foregroundStyle(.secondary)
@@ -122,6 +136,11 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("p", modifiers: [.control, .command])
                 .help("Open the teleport window — progress panel with phase, destination, attempt id, elapsed time, Retry / Cancel / Dismiss.")
+                Button("Moderation") {
+                    openWindow(id: "voice-moderation")
+                }
+                .keyboardShortcut("m", modifiers: [.control, .command])
+                .help("Open the voice-moderation window (U-62) — Nearby-voice participant list with the \"Moderation options\" menu, the self-mute banner, and the status line.")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -130,6 +149,7 @@ struct SessionView: View {
                     cameraModel.resetOnDisconnected()
                     lodAdapter.reset()
                     teleportAdapter.resetOnDisconnected()
+                    moderationAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
