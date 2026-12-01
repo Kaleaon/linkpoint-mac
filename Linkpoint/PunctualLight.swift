@@ -296,10 +296,13 @@ func macLightDistance(
 /// (`MAX_LOCAL_LIGHTS`) applies ONLY in non-deferred mode — in
 /// deferred mode the viewer inserts every in-range light into
 /// `mNearbyLights` and additionally batches the rest of `mLightSet`
-/// through the fullscreen multi-light passes. NOT modelled here
-/// (needs frame state, later chunk): the `LIGHT_FADE_TIME` fade
-/// in/out, the already-nearby preference, attachment/HUD/
-/// complex-avatar exclusions.
+/// through the fullscreen multi-light passes. The frame state this
+/// lacks — the `LIGHT_FADE_TIME` fade in/out, the already-nearby
+/// preference, the deferred swap — lives in `LightFade.swift`
+/// (`MacNearbyLightFader`), driven per frame by
+/// `PunctualLightSessionAdapter.updateFaded`. NOT modelled anywhere
+/// yet: attachment/HUD/complex-avatar exclusions (no avatar or
+/// attachment data reaches the registry).
 func macSelectNearbyLights(
     candidates: [MacLightCandidate],
     cameraPosition: SIMD3<Float>,

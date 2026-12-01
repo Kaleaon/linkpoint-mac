@@ -62,18 +62,27 @@ struct MacSceneLightObject: Equatable, Identifiable {
 }
 
 /// The punctual-light half of the base session, behind a class the
-/// world view drives once a session is connected. It owns only the
+/// world view drives once a session is connected. It owns the
 /// nearby-light selection for the current frame's camera — the
 /// renderer remainder (Filament point/spot light entities,
-/// deferred per-light programs) reads `nearbyLights` from here.
+/// deferred per-light programs) reads `nearbyFadedLights` from here.
+///
+/// The raw resolver (`update`) answers "which lights are in range
+/// right now"; the fader (`updateFaded`, one call per rendered
+/// frame) answers "which lights does the frame actually show, and
+/// how bright" — lights fade in and out over `macLightFadeTime`
+/// (0.2 s) instead of popping, exactly as the viewer does
+/// (`LightFade.swift`). The world view's frame callback drives
+/// `updateFaded` once it lands (CVDisplayLink dt); until then the
+/// caller drives it explicitly with the frame interval — no frame
+/// loop is faked here.
 ///
 /// Threading: the caller owns the thread (the session cycle
 /// decides whether the world view updates this on the main actor
-/// or a background queue). This adapter adds no thread of its own
-/// and keeps no frame state — the fade hysteresis the viewer
-/// applies (`LIGHT_FADE_TIME`) needs frame state and is the next
-/// chunk, so a light can appear/disappear in one update here
-/// where the viewer would fade it.
+/// or a background queue). This adapter adds no thread of its own;
+/// the fader keeps the frame state, per session — one set shared
+/// by every world-view window of the session, assuming one driving
+/// camera per frame (see `LightFade.swift`).
 final class PunctualLightSessionAdapter {
     /// The local ids currently selected in the build floater
     /// (mouse selection, macOS parameters). Selected lights get
@@ -84,6 +93,19 @@ final class PunctualLightSessionAdapter {
     /// The last resolved nearby set, closest first. Empty until
     /// the first `update` with a camera position.
     private(set) var nearbyLights: [MacNearbyLight] = []
+
+    /// The fade hysteresis for the nearby set (design §6, E-3) —
+    /// one fader per session, shared by every world-view window
+    /// of the session (see `LightFade.swift` for the model and the
+    /// single-driving-camera assumption).
+    private let lightFader = MacNearbyLightFader()
+
+    /// The last faded nearby set, closest first — what the
+    /// renderer reads per frame. Empty until the first
+    /// `updateFaded` with a camera position. A light that is new
+    /// this frame is in the fader's state at visibility 0 and is
+    /// NOT in this list (nothing is uploaded for it yet).
+    private(set) var nearbyFadedLights: [MacFadedNearbyLight] = []
 
     /// Resolve the nearby set from the current object snapshot and
     /// the camera position. Objects without light params are
@@ -118,6 +140,78 @@ final class PunctualLightSessionAdapter {
             farClip: farClip,
             deferred: deferred)
         return nearbyLights
+    }
+
+    /// One frame of fade hysteresis over the same snapshot
+    /// `update` reads: the viewer's UPDATE / FIND / INSERT phases
+    /// plus the `setupHWLights` fade tick (`LightFade.swift`).
+    /// Call once per rendered frame — the world view's frame
+    /// callback (CVDisplayLink dt) once it lands; until then the
+    /// caller drives it explicitly with the frame interval.
+    /// Returns the lights the frame actually shows, closest
+    /// first, each with its visibility; the raw in-range set is
+    /// still available from `update` / `nearbyLights`.
+    ///
+    /// - Parameter frameInterval: seconds since the last frame
+    ///   (`gFrameIntervalSeconds` analogue). No default — a
+    ///   guessed clock would silently mistime every fade.
+    /// - Parameter localLightCount: `RenderLocalLightCount`;
+    ///   below 1 the fader CLEARS (the deliberate deviation from
+    ///   the viewer's stale set, recorded in `LightFade.swift`).
+    @discardableResult
+    func updateFaded(
+        objects: [MacSceneLightObject],
+        cameraPosition: SIMD3<Float>,
+        farClip: Float,
+        deferred: Bool,
+        frameInterval: Float,
+        localLightCount: Int = macLocalLightCountDefault
+    ) -> [MacFadedNearbyLight] {
+        let candidates = objects.compactMap { object -> MacLightCandidate? in
+            guard let params = object.light else { return nil }
+            return MacLightCandidate(
+                localId: object.localId,
+                position: object.position,
+                params: params,
+                isMoving: object.isMoving,
+                isSelected: selectedLocalIds.contains(object.localId) || object.isSelected)
+        }
+        let images: [Int64: MacLightImageParams] = Dictionary(
+            uniqueKeysWithValues: objects.compactMap { object in
+                object.lightImage.map { (object.localId, $0) }
+            })
+        nearbyFadedLights = lightFader.update(
+            candidates: candidates,
+            images: images,
+            cameraPosition: cameraPosition,
+            farClip: farClip,
+            deferred: deferred,
+            frameInterval: frameInterval,
+            localLightCount: localLightCount)
+        return nearbyFadedLights
+    }
+
+    /// Forget one light's fade state — the feed shim calls this
+    /// when an object is killed, or its update carried no
+    /// PARAMS_LIGHT block (the shell analogue of the viewer's
+    /// drawable losing LIGHT state). A light that merely leaves
+    /// range is NOT forgotten here; it fades out through
+    /// `updateFaded`, as in the viewer.
+    func forgetLight(localId: Int64) {
+        lightFader.forget(localId: localId)
+    }
+
+    /// Clear all fade state (logout / region change) — a light
+    /// never survives into a region it does not belong to.
+    func resetLightFades() {
+        lightFader.reset()
+    }
+
+    /// The stored fade time for a light (seconds; >= 0 fading in,
+    /// < 0 fading out, nil when the light is not in the faded
+    /// set). Exposed for inspection and the doc's test vectors.
+    func lightFade(for localId: Int64) -> Float? {
+        lightFader.fade(for: localId)
     }
 
     /// The spotlights among the current nearby set — the lights
