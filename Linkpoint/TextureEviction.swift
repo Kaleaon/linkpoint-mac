@@ -226,7 +226,14 @@ struct TextureEvictionDiagnostics: Equatable {
 /// upload / destroy calls are the world view's work. `onEvict`
 /// is the seam: the world view sets it to destroy the Filament
 /// texture for each evicted id, and until it does, eviction
-/// drops the accounting only (recorded, never hidden).
+/// drops the accounting only (recorded, never hidden). It also
+/// remembers each held texture's decoded width (`widthsById`)
+/// — the spot-projector pass needs it for `PROJECTOR_LOD`
+/// (design §6, E-3 material pass; see
+/// `projectionTextureWidth(for:)`). The fetcher releases
+/// decoded pixels after upload, so the width is remembered
+/// here, at admit time, exactly as Android `GpuTexture`
+/// remembers it alongside the uploaded texture.
 ///
 /// Threading: `@MainActor` — the session cycle drives
 /// `beginFrame()` / `noteUsed(_:)` / `admit(id:bytes:)` from the
@@ -251,6 +258,16 @@ final class GpuTextureCache: ObservableObject {
     private var bytesById: [UUID: Int64] = [:]
     private var lastUsedById: [UUID: Int64] = [:]
     private var usedThisFrame: Set<UUID> = []
+    /// Decoded width per held texture id (pixels) — the
+    /// spot-projector `PROJECTOR_LOD` = log2(width). Remembered
+    /// at admit time (the fetcher releases decoded pixels after
+    /// upload); absent when the width was never supplied — the
+    /// width is never guessed, and a missing width means no
+    /// projector binds for that texture (see
+    /// `projectionTextureWidth(for:)`). Dropped with the
+    /// texture on every removal path (`remove` / `evict` /
+    /// `reset`) so a stale width can never outlive its texture.
+    private var widthsById: [UUID: Int] = [:]
     private var frame: Int64 = 0
     private var evictionsTotal = 0
     private var pressureEvictionsTotal = 0
@@ -308,6 +325,24 @@ final class GpuTextureCache: ObservableObject {
         refreshDiagnostics()
     }
 
+    /// The decoded width of a held texture (pixels), or nil
+    /// when the texture is not held or its width was never
+    /// supplied at admit time. This is the `MacProjectionTextureSource`
+    /// half the world view's source implementation reads (from
+    /// the main actor, which owns this cache): the bound-
+    /// projector selection needs the fetched width for
+    /// `PROJECTOR_LOD`, and a nil here means still downloading
+    /// / decoding / failed — the caller retries on the next
+    /// sync and never binds a projector on a guessed width.
+    /// FIRST XCODE BUILD pin: confirm the world view's upload
+    /// path passes the real decoded width into `admit` (the
+    /// Filament `Texture` itself carries no decoded-pixel
+    /// width once uploaded — the width must come from the
+    /// decode, before the pixels are released).
+    func projectionTextureWidth(for id: UUID) -> Int? {
+        widthsById[id]
+    }
+
     /// Admit an uploaded texture of `bytes` GPU bytes,
     /// evicting least-recently-used textures not used this
     /// frame until the projected total fits the budget first.
@@ -316,12 +351,23 @@ final class GpuTextureCache: ObservableObject {
     /// evicting everything else eligible — the viewer likewise
     /// never refuses a texture. Mirrors Android
     /// `GpuTextures.get`'s upload path (`evictFor` + record).
+    /// `width` is the texture's decoded width in pixels
+    /// (remembered for `PROJECTOR_LOD` — see
+    /// `projectionTextureWidth(for:)`); nil when the caller
+    /// does not know it, in which case any previously
+    /// remembered width for this id is DROPPED — a re-admit
+    /// without a width must not keep serving a stale one.
     @discardableResult
-    func admit(id: UUID, bytes: Int64) -> [UUID] {
+    func admit(id: UUID, bytes: Int64, width: Int? = nil) -> [UUID] {
         let evicted = evictFor(incomingBytes: bytes)
         bytesById[id] = bytes
         lastUsedById[id] = frame
         usedThisFrame.insert(id)
+        if let width {
+            widthsById[id] = width
+        } else {
+            widthsById.removeValue(forKey: id)
+        }
         refreshDiagnostics()
         return evicted
     }
@@ -372,10 +418,13 @@ final class GpuTextureCache: ObservableObject {
 
     /// Drop one texture from the accounting (and fire `onEvict`
     /// so the renderer can destroy it). No-op for unknown ids.
+    /// The remembered width goes with it — a stale width must
+    /// never outlive its texture.
     func remove(_ id: UUID) {
         guard bytesById.removeValue(forKey: id) != nil else { return }
         lastUsedById.removeValue(forKey: id)
         usedThisFrame.remove(id)
+        widthsById.removeValue(forKey: id)
         onEvict?(id)
         refreshDiagnostics()
     }
@@ -389,6 +438,7 @@ final class GpuTextureCache: ObservableObject {
         bytesById.removeAll()
         lastUsedById.removeAll()
         usedThisFrame.removeAll()
+        widthsById.removeAll()
         for id in ids { onEvict?(id) }
         refreshDiagnostics()
     }
@@ -398,6 +448,7 @@ final class GpuTextureCache: ObservableObject {
         for victim in victims {
             bytesById.removeValue(forKey: victim)
             lastUsedById.removeValue(forKey: victim)
+            widthsById.removeValue(forKey: victim)
             onEvict?(victim)
         }
         evictionsTotal += victims.count

@@ -44,20 +44,26 @@ import simd
 // the raw shader reads).
 //
 // NOT this chunk (honest limits, from the capture note):
-// - The material-side `postLighting` term is NOT landed here —
-//   Android session 246 is IN FLIGHT on it. This file is the
-//   resolver + the prefetch/selection seam only; no material
-//   carries a projector term yet, and the Filament spot entity
-//   for a textured spot is NOT suppressed (suppressing without
-//   the term would make textured spots dark; keeping the entity
-//   AND adding the term later would double-count — the material
-//   chunk owns both halves together).
-// - `projLod` needs the fetched texture width — `GpuTextures`
-//   must remember the width alongside the uploaded texture (the
-//   fetcher releases decoded pixels after upload). The
-//   `MacProjectionTextureSource` seam below takes the width from
-//   the caller; the width-remembering half is an open flag for
-//   the world-view chunk (see `MacProjectionTextureSource`).
+// - The material-side `postLighting` term LANDED in mirror
+//   cycle 31 (`ProjectorMaterial.swift` — the per-fragment
+//   term as a pure function + the parameter builder + the
+//   per-session binding holder; the `.mat` sources land with
+//   the world-view chunk). The suppression half landed with
+//   it: `MacFilamentLightSync.sync(..., suppressedLocalId:)`
+//   skips the bound projector's entity, and the adapter's
+//   `filamentLightSpecsShadowWinnersAndProjector` selects the
+//   winners from the specs minus the bound id. Suppressing
+//   without the term would make textured spots dark; keeping
+//   the entity AND adding the term would double-count — the
+//   two halves landed together, as this file always required.
+// - `projLod` needs the fetched texture width — the
+//   width-remembering half LANDED in cycle 31 too:
+//   `GpuTextureCache` remembers the decoded width at admit
+//   time (`widthsById`, `projectionTextureWidth(for:)`) and
+//   drops it with the texture on every removal path. The
+//   world view's upload path must still pass the real decoded
+//   width into `admit` (FIRST XCODE BUILD pin) — until it
+//   does, the source answers nil and no projector binds.
 // - On-screen look unverified (no device). Live OpenSim proof
 //   unattempted.
 //

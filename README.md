@@ -273,6 +273,21 @@ on-demand entry points yet (contract-only in M2 — no 3D view);
 the M3 streaming pill is spec-only. One spec-count discrepancy
 found and recorded, not resolved: the Windows spec's §8 counts
 U-69 as +3 C-ABI names while its §8.3 defines four.
+The E-3 material pass landed Dec 1, 2026 (mirror cycle 31,
+`docs/MIRROR-CYCLE-31.md`, spec in
+`docs/PROJECTOR-MATERIAL-MACOS.md`): the `postLighting` term
+as a pure-Swift per-fragment function (diffuse + ambiance,
+focus ramp, edge fade, radial falloff — the GLSL pinned
+verbatim in the spec, byte-identical to Android's
+`prim_lit.mat`), the 18-uniform params builder, a
+per-session binding holder driven through a backend seam,
+spot-entity suppression in the light sync (the bound
+projector's entity is skipped and its stale entity
+destroyed), shadow winners selected from the specs minus
+the bound id, and decoded-width memory in the texture
+cache (closing the cycle-29 open flag). No `.mat` files
+yet — those land with the world view — and no live
+projector leg is claimed.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

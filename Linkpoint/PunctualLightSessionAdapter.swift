@@ -324,6 +324,74 @@ final class PunctualLightSessionAdapter {
             localLightCount: localLightCount).shadowWinners
     }
 
+    /// The Filament light specs for this frame, the ≤ 2 spot
+    /// shadow winners among them, AND the bound projector for
+    /// the material-side `postLighting` term (design §6, E-3
+    /// material pass — `ProjectorMaterial.swift`): runs ONE
+    /// `updateFaded` frame over the snapshot, resolves the
+    /// faded set to entity specs, builds the projector
+    /// candidates, prefetches the projection textures
+    /// (residency only), selects the bound projector, and THEN
+    /// selects the shadow winners from the specs MINUS the
+    /// bound projector — the bound projector is excluded from
+    /// the spot shadow slots because no shadow map exists for
+    /// a suppressed entity (the Android
+    /// `WorldRenderer.syncLights` order: prefetch → select →
+    /// winners-from-filtered-specs → entity loop skipping the
+    /// bound id → `reproject`). The world view drives this
+    /// once per rendered frame and hands the tuple to its
+    /// `MacFilamentLightSync.sync(specs:shadowWinners:
+    /// suppressedLocalId:backend:)` (with
+    /// `suppressedLocalId: projector?.localId`) and its
+    /// `MacLitProjectorMaterials.reproject(projector:texture:)`
+    /// (with `texture: projector?.texture`) — the suppression
+    /// and the bind are the two halves of the same frame, and
+    /// calling this method is what keeps them in step.
+    ///
+    /// Call this method — not `filamentLightSpecsAndShadowWinners`
+    /// + `spotProjectorCandidates` separately — once per frame:
+    /// each call runs one fader tick, and two calls in one frame
+    /// would advance every fade by 2× the frame interval.
+    /// `projectorTexture` is the bound projector's texture id
+    /// (nil when no textured spot is resident — the material
+    /// unbinds that frame).
+    ///
+    /// - Parameter scales: the prim scale per local id, from
+    ///   the feed shim (the base E-3 export has no
+    ///   `worldTransform` half yet — see
+    ///   `spotProjectorCandidates`).
+    /// - Parameter textureSource: the world view's fetched
+    ///   projection-texture widths (residency only).
+    @discardableResult
+    func filamentLightSpecsShadowWinnersAndProjector(
+        objects: [MacSceneLightObject],
+        cameraPosition: SIMD3<Float>,
+        cameraAt: SIMD3<Float>,
+        farClip: Float,
+        deferred: Bool,
+        frameInterval: Float,
+        scales: [Int64: SIMD3<Float>],
+        textureSource: MacProjectionTextureSource,
+        localLightCount: Int = macLocalLightCountDefault
+    ) -> (specs: [MacFilamentLightSpec], shadowWinners: Set<Int64>, projector: MacSpotProjector?, projectorTexture: UUID?) {
+        let specs = filamentLightSpecs(
+            objects: objects,
+            cameraPosition: cameraPosition,
+            farClip: farClip,
+            deferred: deferred,
+            frameInterval: frameInterval,
+            localLightCount: localLightCount)
+        let candidates = spotProjectorCandidates(specs: specs, scales: scales)
+        let resident = macPrefetchProjectorTextures(specs: specs, source: textureSource)
+        let projector = macSelectBoundProjector(candidates: candidates) { resident[$0] }
+        let winners = macSelectSpotShadowLights(
+            specs: specs.filter { $0.localId != projector?.localId },
+            camera: cameraPosition,
+            cameraAt: cameraAt,
+            shadowDetail: shadowDetail)
+        return (specs, winners, projector, projector?.texture)
+    }
+
     /// Forget one light's fade state — the feed shim calls this
     /// when an object is killed, or its update carried no
     /// PARAMS_LIGHT block (the shell analogue of the viewer's

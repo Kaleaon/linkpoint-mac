@@ -375,11 +375,21 @@ final class MacFilamentLightSync {
     /// Reconcile `specs` against the engine through `backend`.
     /// `shadowWinners` is the frame's ≤ 2 spot shadow winners
     /// (`SpotShadow.swift`); only those entities are created
-    /// with `castShadows(true)`.
-    func sync(specs: [MacFilamentLightSpec], shadowWinners: Set<Int64>, backend: MacFilamentLightBackend) {
+    /// with `castShadows(true)`. `suppressedLocalId` is the
+    /// bound projector's local id (design §6, E-3 material
+    /// pass — `ProjectorMaterial.swift`): its light IS the
+    /// material-side `postLighting` term, not a Filament
+    /// entity — keeping the entity would double-count it, and
+    /// dropping the term would leave the spot dark. A
+    /// suppressed spec is skipped here AND left out of `keep`,
+    /// so the stale sweep below destroys any entity it had
+    /// (the Android `WorldRenderer.syncLights` `continue`).
+    /// Nil suppresses nothing (the pre-material-pass shape).
+    func sync(specs: [MacFilamentLightSpec], shadowWinners: Set<Int64>, suppressedLocalId: Int64? = nil, backend: MacFilamentLightBackend) {
         var keep = Set<Int64>()
         keep.reserveCapacity(specs.count)
         for spec in specs {
+            if spec.localId == suppressedLocalId { continue }
             keep.insert(spec.localId)
             let castsShadow = shadowWinners.contains(spec.localId)
             if let existing = entities[spec.localId] {
