@@ -60,6 +60,18 @@ struct LinkpointApp: App {
     // window opens in its honest not-connected state. The model
     // owns its per-account preset store (see CameraViewModel).
     @StateObject private var cameraModel = CameraViewModel()
+    // The mesh LOD adapter lives at the app level so the session
+    // window and the menu bar's GPU menu read the same object —
+    // and so the session cycle can attach the world view's
+    // draw-signature feed to it once a session exists (mirror
+    // cycle 13, design §6). Until then it holds nothing: no
+    // Filament scene exists yet, so the diagnostics honestly
+    // read zero. The LOD settings store lives at the app level
+    // so the Settings pane and the View menu's overlay toggle
+    // read the same object (mirror cycle 14, LOD UI) — the
+    // pane's onChange pushes the factor into this adapter.
+    @StateObject private var lodAdapter = MacMeshLodAdapter()
+    @StateObject private var lodSettingsStore = LodSettingsStore()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -68,7 +80,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter)
                 }
             }
             // The settings store's account follows the login: a
@@ -113,8 +125,9 @@ struct LinkpointApp: App {
         .defaultSize(width: 640, height: 680)
         // The Settings window (U-60): SwiftUI's Settings scene —
         // the menu-bar Settings window, ⌘, for free. The text-mode
-        // pane is its first pane and the camera pane (U-61) its
-        // second: the animesh pane (U-58) and the macro pane (U-59)
+        // pane is its first pane, the camera pane (U-61) its
+        // second, the LOD pane (mirror cycle 14, design §6) its
+        // third: the animesh pane (U-58) and the macro pane (U-59)
         // were written waiting for this window and wire in when
         // their stores gain a `setAccount` like this one's — a
         // follow-up, not this chunk.
@@ -132,6 +145,16 @@ struct LinkpointApp: App {
                     cameraModel.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Camera") }
+                LodSettingsView(store: lodSettingsStore, onChange: { settings in
+                    // The Prefs wiring follow-up from cycle 13:
+                    // the factor the user sets is the factor the
+                    // adapter resolves with. Draw distance and
+                    // the overlay toggle have no live consumer
+                    // yet (no world view, no C-ABI surface —
+                    // spec §6), so they persist only, until then.
+                    lodAdapter.lodFactor = settings.lodFactor
+                })
+                .tabItem { Text("LOD") }
             }
         }
         .commands {
@@ -156,6 +179,32 @@ struct LinkpointApp: App {
             CommandMenu("GPU") {
                 Text(textureCache.diagnostics.summaryLine)
                 Text(textureCache.diagnostics.detailLine)
+                    .foregroundStyle(.secondary)
+                // Mesh LOD (design §6, mirror cycles 13–14): the
+                // adapter's live diagnostics — factor, tracked
+                // objects, selection changes, fetcher state. The
+                // adapter header names this menu as a surface.
+                Text(lodAdapter.diagnostics.summaryLine)
+                    .foregroundStyle(.secondary)
+            }
+            CommandMenu("View") {
+                // The LOD debug overlay toggle (mirror cycle 14,
+                // spec §4.1): one value, two controls — this menu
+                // and the Settings LOD pane read the same store.
+                // No 3D view exists yet, so the toggle arms an
+                // overlay with nothing to overlay until the world
+                // view lands (M3) — the menu says so, it never
+                // claims a live overlay.
+                Toggle("Show LOD debug overlay", isOn: Binding(
+                    get: { lodSettingsStore.settings.showLodDebug },
+                    set: { newValue in
+                        var next = lodSettingsStore.settings
+                        next.showLodDebug = newValue
+                        lodSettingsStore.update(next)
+                    }
+                ))
+                .keyboardShortcut("d", modifiers: [.control, .command])
+                Text("No 3D view yet — the overlay has nothing to overlay until the world view lands (M3).")
                     .foregroundStyle(.secondary)
             }
             CommandMenu("Camera") {

@@ -114,6 +114,13 @@ final class MacMeshLodAdapter: ObservableObject {
     private var lastSignatureByLocalId: [Int64: MacMeshDrawSignature] = [:]
     private var selectionChangesTotal = 0
 
+    /// True once the world view has produced a frame — the
+    /// histogram's "—" vs zeros rule (spec §4.3): before the
+    /// first frame the strip shows "—", not zeros. Set by
+    /// `markFrameProduced()` (the world view's per-frame call)
+    /// and by `selectionChanged` (a signature implies a frame).
+    private var hasProducedFrame = false
+
     /// The live diagnostics the session window and GPU menu
     /// read. Updated on every selection change.
     var trackedObjectCount: Int { lastSignatureByLocalId.count }
@@ -176,8 +183,83 @@ final class MacMeshLodAdapter: ObservableObject {
         let changed = lastSignatureByLocalId[signature.localId] != signature
         if changed { selectionChangesTotal += 1 }
         lastSignatureByLocalId[signature.localId] = signature
+        hasProducedFrame = true
         refreshDiagnostics()
         return changed
+    }
+
+    /// The world view calls this once per frame it draws — the
+    /// histogram's first-frame marker. Without it, a scene with
+    /// zero mesh objects would show "—" forever: a frame with
+    /// no mesh objects is a real measurement (all zeros), not
+    /// the absence of one.
+    func markFrameProduced() {
+        hasProducedFrame = true
+    }
+
+    /// The live histogram of DRAWN mesh objects by detail —
+    /// nil before the first frame (the strip shows "—", spec
+    /// §4.3). Counts the last recorded signature per tracked
+    /// object; a signature with no LOD (never recorded by
+    /// `drawSignature`, only hand-built) is not a drawn mesh
+    /// object at an LOD and is not counted.
+    func lodHistogram() -> MacLodHistogram? {
+        guard hasProducedFrame else { return nil }
+        var histogram = MacLodHistogram()
+        for signature in lastSignatureByLocalId.values {
+            guard let lodName = signature.lodName,
+                  let detail = MacMeshLod.lodNames.firstIndex(of: lodName) else { continue }
+            switch detail {
+            case 0: histogram.lowest += 1
+            case 1: histogram.low += 1
+            case 2: histogram.medium += 1
+            default: histogram.highLod += 1
+            }
+        }
+        return histogram
+    }
+
+    /// The selected object's LOD readout as the renderer
+    /// reports it — the resolved detail plus the inputs that
+    /// produced it. Nil for a non-mesh object, an avatar, or
+    /// an object with no mesh asset (no LOD applies — the
+    /// overlay shows "No selection"). The displayed tan is the
+    /// RAW tan (lodFactor × radius / distance), not the
+    /// 0.01-rounded tan the threshold test uses (spec T11);
+    /// with a degenerate distance (≤ 0 / NaN) there is no tan
+    /// to report, so it is nil and the row shows "—" instead
+    /// of an infinity — the distance itself is still shown
+    /// as-is (spec §5.5). This is the renderer's own
+    /// computation, reported to the overlay — the overlay never
+    /// recomputes it (K-LOD-3).
+    func selectedReadout(for object: MacSceneMeshObject, cameraPosition: SIMD3<Float>) -> MacLodSelectedReadout? {
+        guard object.isMesh, !object.isAvatar, object.assetId != nil else { return nil }
+        let distance = distance(to: object, from: cameraPosition)
+        let radius = meshRadius(scale: object.scale)
+        let detail = MacMeshLod.selectDetail(distance: distance, radius: radius, lodFactor: lodFactor)
+        let tan: Float? = (distance <= 0 || distance.isNaN) ? nil : (max(lodFactor, MacMeshLod.minimumLodFactor) * radius / distance)
+        return MacLodSelectedReadout(
+            detail: detail,
+            distance: distance,
+            radius: radius,
+            tan: tan,
+            lodFactor: lodFactor)
+    }
+
+    /// One LOD snapshot as the renderer reports it — the
+    /// payload the overlay displays, assembled here (the
+    /// renderer half) so the world view only has to pass it to
+    /// `LodDebugOverlayView`. `selectedObject` is the world
+    /// view's current selection, or nil; `drawDistance` and
+    /// `showLodDebug` come from the LOD settings store. The
+    /// snapshot is session state, never persisted.
+    func snapshot(selectedObject: MacSceneMeshObject?, cameraPosition: SIMD3<Float>, drawDistance: Int, showLodDebug: Bool) -> MacLodSnapshot {
+        MacLodSnapshot(
+            lodFactor: lodFactor,
+            drawDistance: drawDistance,
+            showLodDebug: showLodDebug,
+            histogram: lodHistogram(),
+            selected: selectedObject.flatMap { selectedReadout(for: $0, cameraPosition: cameraPosition) })
     }
 
     /// The decoded mesh for `object` at the selected LOD, if
@@ -206,6 +288,7 @@ final class MacMeshLodAdapter: ObservableObject {
     func reset() {
         lastSignatureByLocalId.removeAll()
         selectionChangesTotal = 0
+        hasProducedFrame = false
         refreshDiagnostics()
     }
 

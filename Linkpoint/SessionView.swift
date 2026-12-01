@@ -17,6 +17,7 @@ struct SessionView: View {
     @ObservedObject var textModeModel: TextModeViewModel
     @ObservedObject var textureCache: GpuTextureCache
     @ObservedObject var cameraModel: CameraViewModel
+    @ObservedObject var lodAdapter: MacMeshLodAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -71,6 +72,17 @@ struct SessionView: View {
                 // manual purge. Zero until the Filament world view
                 // lands and starts uploading through the cache.
                 TextureEvictionDiagnosticsView(cache: textureCache)
+
+                // Mesh LOD (design §6, mirror cycles 13–14): the
+                // adapter's live diagnostics — factor, tracked
+                // objects, selection changes, fetcher state.
+                // Honest while the Filament world view is unwired:
+                // with no mesh objects it says so instead of
+                // showing a live-looking zero. The debug OVERLAY
+                // itself is NOT shown here — it belongs on the 3D
+                // view, which does not exist yet (G-LOD-4); this
+                // is the session window's diagnostics surface.
+                MeshLodDiagnosticsView(adapter: lodAdapter)
             } else {
                 Text("No session.")
                     .foregroundStyle(.secondary)
@@ -100,6 +112,7 @@ struct SessionView: View {
                     textModeModel.resetOnDisconnected()
                     textureCache.reset()
                     cameraModel.resetOnDisconnected()
+                    lodAdapter.reset()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
