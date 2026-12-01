@@ -86,7 +86,12 @@ subagent owns it this cycle); this note is the macOS cycle record.
   remote tree `438b20dd` == local tree, ref PATCHed (no 422).
 - Remote main re-verified after: head `0d194bf6320122869652ad03de89f50d30312532`,
   tree `438b20dd` == local, parent `8a275a4d` correct.
-- Record commit (this note's sha line) pushed the same way; see below.
+- Record commit (this note's sha lines) pushed the same way: remote
+  head `f8ec1f0bc834432f8da9687d2480b394fb77929f`, tree `a85f0f5f` ==
+  local. Gate note for the 20-min loop: remote head is now
+  `f8ec1f0b` (re-created commit; local HEAD `8861dfd` has the same
+  tree) — next session must re-read remote head before any push,
+  per the push-race rule.
 
 ## Not verified (needs real Apple tooling)
 
