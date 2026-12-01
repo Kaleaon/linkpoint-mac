@@ -136,8 +136,14 @@ are the macOS cycle record.
 - Remote main re-verified after: head `e39959ea`, tree
   `0a64aecd` == local, parent `ff1038c9` correct.
 - Record commit (this note + `docs/LANGUAGE-SECTION-MACOS.md` +
-  the `I18N-MACOS.md` correction): pushed the same way — see
-  below for the shas (filled in after the push).
+  the `I18N-MACOS.md` correction): local `4e252be`, tree
+  `ff2889f7`; remote head re-read before pushing `e39959ea`,
+  tree `0a64aecd` == local parent tree — no clobber; pushed the
+  same way (3 blobs, remote tree `ff2889f7` == local tree),
+  remote commit `97bd28f52008aba057517eeaa3e797821bd19aaa`;
+  ref PATCHed (status 200). Remote main re-verified after:
+  head `97bd28f5`, tree `ff2889f7` == local, parent `e39959ea`
+  correct.
 
 ## Not verified (needs real Apple tooling)
 
