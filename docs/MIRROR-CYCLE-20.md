@@ -120,7 +120,10 @@ mirroring Windows loop session 175's WinUI 3 shell spec
 - Remote main re-verified after: head `d41ef45ce0123faa41ebef7c81adaccdd7cf6494`,
   tree == local, parent correct.
 - Docs push: this record (`docs/MIRROR-CYCLE-20.md`) is
-  committed and pushed separately: TBD.
+  committed and pushed separately: local `f3a30ba`, remote
+  `5a335c1a70a8592ed5466265841492cfe112da34` (tree `776bacd6`
+  == local, parent `d41ef45c`, ref updated directly, no 422;
+  remote head re-verified after).
 
 ## Not verified (needs real Apple tooling)
 
