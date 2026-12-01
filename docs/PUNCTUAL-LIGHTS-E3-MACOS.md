@@ -323,19 +323,26 @@ unless noted, light radius 10 / intensity 1, dt = 1/60.
   macOS adapter can read live light objects from a session. The
   adapter takes plain-Swift snapshots until then; it must NOT
   grow a second wire decoder.
-- **Renderer remainder (next chunk):** Filament point/spot light
-  entities per nearby light; deferred per-light programs
-  (`gDeferredLightProgram` / `gDeferredSpotLightProgram`,
-  uniforms colour, falloff = `getLightFalloff(0.5)`, size =
-  radius × 1.5); PBR intensity ×3.0 (`pbrCalcPointLightOrSpotLight`
-  `deferredUtil.glsl:1016`) / ×3.25 (`pointLightF.glsl:197`,
-  `spotLightF` / `multiPointLightF` search-only); spot shadow
-  maps (2, gated by `RenderShadowDetail > 1`); fullscreen
-  multi-light batching (16 per draw); spot shadow
-  maps (2, gated by `RenderShadowDetail > 1`); fullscreen
-  multi-light batching (16 per draw). Fade hysteresis is LANDED
-  (mirror cycle 12, `LightFade.swift` + the fade section above)
-  — the renderer reads `nearbyFadedLights` from the adapter, not
-  the raw resolver set.
+- **Renderer remainder LANDED (mirror cycle 19,
+  `FilamentLights.swift`, `docs/FILAMENT-LIGHTS-MACOS.md`):**
+  Filament point/spot light entities per faded nearby light —
+  `MacFilamentLightSpec` (world-space position, linear RGB,
+  candela calibrated to the viewer at half the influence size,
+  falloff = radius × 1.5, spot cone half-angles, projection
+  texture id reserved), `macResolveFilamentLights` (cap 256
+  first, then the viewer render-time skips), and
+  `MacFilamentLightSync` (applied-spec tracking by local id,
+  point↔spot flip destroys + recreates, castShadows false
+  everywhere, teardown destroys entities, `lights` count)
+  behind a `MacFilamentLightBackend` seam — the world view
+  supplies the real Filament backend. Corrections recorded
+  there: `pbrCalcPointLightOrSpotLight` (×3.0) is NOT called by
+  any deferred shader (×3.25 in all three); the fade-note
+  (forward scales colour, deferred gates membership;
+  per-frame entity-intensity scaling is the future fade chunk).
+  Still open: projection texture / focus / ambiance, spot
+  shadows, the per-frame fade tick, the base E-3 port
+  (`SimObject.light` / `lightImage`) that feeds the adapter
+  live objects.
 - No live session yet (`ViewerSession.connect` is the session
   cycle's work); the adapter attaches when one exists.

@@ -141,8 +141,25 @@ its own resizable desktop window (Moderation menu, Ctrl+⌘+M)
 and as a session-window section, plus the fourth Settings pane
 (Voice Processing). No live session behind it yet, so no live
 moderation leg is claimed and no engine APM is built (Apple
-VoiceProcessingIO is U-32's half). Voice
-gate shell side landed Nov 30, 2026 (mirror cycle 6,
+VoiceProcessingIO is U-32's half). E-3 renderer-remainder shell
+side landed Dec 1, 2026 (mirror cycle 19,
+`docs/MIRROR-CYCLE-19.md`, spec in
+`docs/FILAMENT-LIGHTS-MACOS.md`): a Swift mirror of the Android
+trunk remainder (remote main 022cacfc) — the Filament light
+spec (world-space position, linear RGB, candela calibrated to
+the viewer at half the influence size, falloff = radius × 1.5,
+spot cone half-angles, projection texture id reserved), the
+resolver (cap 256 first, then the viewer render-time skips),
+and the sync model (applied-spec tracking by local id,
+point↔spot flip destroys + recreates, castShadows false
+everywhere, teardown destroys entities, lights count) behind a
+backend seam the world view implements once an Engine exists —
+with the fade-note pinned (forward scales colour, deferred
+gates membership; per-frame entity-intensity scaling is the
+future fade chunk) and the known precondition that the base
+core decodes no 0x20/0x40 payloads yet, so the shell's light
+feed is empty on the live grid until the base E-3 port lands.
+Voice gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule
 (any fetched SimulatorFeatures map selects WebRTC; only a null

@@ -56,10 +56,10 @@ import simd
 ///
 /// No Filament light entities are created here — decode +
 /// selection only, exactly like the Android chunk. The renderer
-/// remainder (Filament point/spot light entities, deferred
-/// per-light programs, falloff ×0.5, size radius ×1.5, PBR
-/// intensity ×3.0/×3.25) is specified as the next chunk in
-/// `docs/PUNCTUAL-LIGHTS-E3-MACOS.md`.
+/// remainder (Filament point/spot light entities, the candela
+/// calibration, the resolve + sync model) landed in mirror
+/// cycle 19: `FilamentLights.swift` +
+/// `docs/FILAMENT-LIGHTS-MACOS.md`.
 
 /// ExtraParams type for the 16-byte light block (`llprimitive.h:194`).
 let macParamsLight: UInt16 = 0x20
@@ -247,6 +247,10 @@ struct MacLightCandidate: Equatable {
     var localId: Int64
     var position: SIMD3<Float>
     var params: MacLightParams
+    /// Render rotation (world transform) — the spot direction is
+    /// rotation × (0, 0, −1). Identity until the base export
+    /// lands (the feed shim has no world transform yet).
+    var rotation: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     /// Drawable ACTIVE in the viewer: the light is moving.
     var isMoving: Bool = false
     /// The light's object is selected in the build floater.
@@ -259,6 +263,10 @@ struct MacNearbyLight: Equatable {
     var localId: Int64
     var position: SIMD3<Float>
     var params: MacLightParams
+    /// Render rotation (world transform) — carried through to the
+    /// Filament spec, where the spot direction is rotation ×
+    /// (0, 0, −1). Identity until the base export lands.
+    var rotation: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     /// Viewer distance: 0 when the camera is inside the volume or
     /// the light is selected.
     var distance: Float
@@ -325,6 +333,7 @@ func macSelectNearbyLights(
             localId: candidate.localId,
             position: candidate.position,
             params: candidate.params,
+            rotation: candidate.rotation,
             distance: d)
     }.sorted { $0.distance < $1.distance }
     return deferred ? scored : Array(scored.prefix(macMaxLocalLights))

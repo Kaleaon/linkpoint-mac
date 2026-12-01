@@ -42,6 +42,11 @@ struct MacSceneLightObject: Equatable, Identifiable {
     var id: Int64 { localId }
     var localId: Int64
     var position: SIMD3<Float>
+    /// Render rotation (world transform) — the spot direction is
+    /// rotation × (0, 0, −1). Identity until the base export
+    /// lands (the feed shim has no world transform yet; the base
+    /// `worldTransform` half of the E-3 port supplies it).
+    var rotation: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     /// Null when the simulator sent no PARAMS_LIGHT block — the
     /// object is not a light (Android `SimObject.light`,
     /// `Objects.kt:85-91`).
@@ -131,6 +136,7 @@ final class PunctualLightSessionAdapter {
                 localId: object.localId,
                 position: object.position,
                 params: params,
+                rotation: object.rotation,
                 isMoving: object.isMoving,
                 isSelected: selectedLocalIds.contains(object.localId) || object.isSelected)
         }
@@ -173,6 +179,7 @@ final class PunctualLightSessionAdapter {
                 localId: object.localId,
                 position: object.position,
                 params: params,
+                rotation: object.rotation,
                 isMoving: object.isMoving,
                 isSelected: selectedLocalIds.contains(object.localId) || object.isSelected)
         }
@@ -189,6 +196,38 @@ final class PunctualLightSessionAdapter {
             frameInterval: frameInterval,
             localLightCount: localLightCount)
         return nearbyFadedLights
+    }
+
+    /// The Filament light specs for this frame: runs one
+    /// `updateFaded` frame over the same snapshot, then resolves
+    /// the faded set to entity specs
+    /// (`FilamentLights.swift`). The world view drives this once
+    /// per rendered frame and hands the specs to its
+    /// `MacFilamentLightSync` — the sync, not this adapter, owns
+    /// the engine entities. Empty until a frame has run (a light
+    /// on its first frame is invisible and is not in the specs).
+    ///
+    /// - Parameter frameInterval: seconds since the last frame
+    ///   (CVDisplayLink dt once the world view lands). No
+    ///   default — a guessed clock would silently mistime every
+    ///   fade.
+    @discardableResult
+    func filamentLightSpecs(
+        objects: [MacSceneLightObject],
+        cameraPosition: SIMD3<Float>,
+        farClip: Float,
+        deferred: Bool,
+        frameInterval: Float,
+        localLightCount: Int = macLocalLightCountDefault
+    ) -> [MacFilamentLightSpec] {
+        _ = updateFaded(
+            objects: objects,
+            cameraPosition: cameraPosition,
+            farClip: farClip,
+            deferred: deferred,
+            frameInterval: frameInterval,
+            localLightCount: localLightCount)
+        return macResolveFilamentLights(faded: nearbyFadedLights)
     }
 
     /// Forget one light's fade state — the feed shim calls this

@@ -117,6 +117,10 @@ struct MacFadedNearbyLight {
     /// The light's projection parameters, when the object carries a
     /// PARAMS_LIGHT_IMAGE (0x40) block; nil for a point light.
     let image: MacLightImageParams?
+    /// Render rotation (world transform) — the Filament spec's
+    /// spot direction is rotation × (0, 0, −1). Identity until
+    /// the base export lands.
+    let rotation: simd_quatf
     /// Viewer distance (0 when the camera is inside the volume or
     /// the light is selected).
     let distance: Float
@@ -250,6 +254,7 @@ final class MacNearbyLightFader {
                 localId: candidate.localId,
                 position: candidate.position,
                 params: candidate.params,
+                rotation: candidate.rotation,
                 distance: dist
             ))
         }
@@ -307,6 +312,7 @@ final class MacNearbyLightFader {
                 position: candidate.position,
                 params: candidate.params,
                 image: images[localId],
+                rotation: candidate.rotation,
                 distance: entry.distance,
                 visibility: clamped
             ))
