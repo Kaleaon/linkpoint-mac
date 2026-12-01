@@ -221,7 +221,26 @@ editors, Esc = edit-cancel snapping back to the saved values, a
 mode row, and the active-preset sliders in the Settings pane —
 the LEAP transport and mouse-drag camera moves are follow-up,
 and no live session exists in the shell yet, so no live camera
-leg is claimed.
+leg is claimed. U-68 movement prediction + remote interpolation
+shell side landed Dec 1, 2026 (mirror cycle 23,
+`docs/MIRROR-CYCLE-23.md`, spec in
+`docs/MOTION-INTERPOLATION-MACOS.md`): a pure-Swift mirror of
+the Windows session-179 spec — the five interpolation settings
+under their viewer names (VelocityInterpolate 1 / PingInterpolate
+0 / InterpolationTime 3 / InterpolationPhaseOut 1 /
+RegionCrossingInterpolationTime 1), the INTENDED phase mapping
+(full 0–1 s, tapering 1–3 s, hard stop > 3 s — not the shipped
+viewers' crossed assignment), the `predict` formula with the
+`0.5·(dt − 1/45)` half-step term, the ping-advance formula, and
+the scope guards as one pure predicate — with the MOTION
+SMOOTHING sub-section in a new GRAPHICS pane of the menu-bar
+Settings window (⌘,), all five rows visible-but-disabled in M2
+(shipped defaults as display values only, no file written) and
+a frame-contract seam that counts rendered frames and sends no
+tick until the core `lp_motion_tick` export lands. No base
+surface exists yet (the §8 C-ABI names are proposed-only); no
+sim-side toggle message is sent (packet-capture verification
+owed); no live interpolation leg is claimed.
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it

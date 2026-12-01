@@ -211,10 +211,16 @@ struct LinkpointApp: App {
         // pane is its first pane, the camera pane (U-61) its
         // second, the LOD pane (mirror cycle 14, design §6) its
         // third, the voice-processing pane (U-62, mirror cycle
-        // 18) its fourth: the animesh pane (U-58) and the macro
+        // 18) its fourth, the privacy pane (U-67, mirror cycle
+        // 22) its fifth, the graphics pane (U-68, mirror cycle
+        // 23) its sixth: the animesh pane (U-58) and the macro
         // pane (U-59) were written waiting for this window and
         // wire in when their stores gain a `setAccount` like this
-        // one's — a follow-up, not this chunk.
+        // one's — a follow-up, not this chunk. The graphics
+        // pane's first content is the U-68 MOTION SMOOTHING
+        // sub-section (visible-but-disabled in M2); the six
+        // renderer rows above it arrive with the renderer prefs
+        // (M3).
         Settings {
             TabView {
                 TextModeSettingsView(store: textModeSettingsStore)
@@ -264,6 +270,8 @@ struct LinkpointApp: App {
                     recordingConsentStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Privacy") }
+                MotionInterpolationSettingsView()
+                    .tabItem { Text("Graphics") }
             }
         }
         .commands {
