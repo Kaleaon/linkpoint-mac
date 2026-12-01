@@ -307,6 +307,22 @@ variant and the PBR glint are still open after E-4 and
 were NOT mirrored. No `.mat` files yet — those land with
 the world view — and no live fog leg is claimed.
 
+The U-66 Director landed Dec 1, 2026 (mirror cycle 33,
+`docs/MIRROR-CYCLE-33.md`, spec in
+`docs/DIRECTOR-MACOS.md`): the keyframed machinima camera as
+pure Swift — the track model, Catmull-Rom sampler (canonical
+vector (5, 11.25, 0)), playback machine (2 s delay, stop-hold,
+1 s end hold, loop restarts with delay), lock resolver with
+0.15 s smoothing, orbit controller, roll-aware camera math, and
+the `linkpoint-director` v1 persistence — plus its own
+resizable timeline window (Director menu, Ctrl+⌘+D) with
+keyframe capture/apply, playback controls, per-account track
+files under `Application Support/Linkpoint/Director/<account>/`,
+format bars + rule-of-thirds preview, undo/redo 100 steps, and
+a recorder seam (Apple platform capture note, no encoder).
+Track editing and the scrub preview work offline; capture and
+playback need a session. No live Director leg is claimed.
+
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
 has. The first Xcode build must confirm the generated framework
