@@ -1,0 +1,136 @@
+import Foundation
+import simd
+
+// MARK: - FIRST XCODE BUILD / OPEN BASE ITEM: the live object feed
+//
+// This adapter is written against the session's OBJECT UPDATES as
+// plain-Swift values on purpose: the live feed does not exist yet
+// in the macOS shell (no `ViewerSession` is constructed here —
+// `ViewerSession.connect` is the session cycle's work, and the
+// base Apple targets are UNVERIFIED). On the first Xcode build /
+// the session cycle, confirm in this file only:
+//   * the base `ViewerSession` object-update feed spelling —
+//     how the shell learns an object's decoded `light` /
+//     `lightImage` and its position per update;
+//   * the base export of the E-3 decode itself: base `SimObject`
+//     (`src/commonMain/kotlin/app/linkpoint/core/scene/Objects.kt:73-74`)
+//     currently carries only `hasLight` (a render-cost flag).
+//     The decode to port into base commonMain is the Android trunk
+//     surface — `SimObject.light: LightParams?` +
+//     `lightImage: LightImageParams?` (+ `isLight` / `isSpotlight`)
+//     (`Objects.kt:85-104`) and the 0x20/0x40 ExtraParams branches
+//     in `ObjectDecoder` (`ObjectDecoder.kt:215-228`). Until that
+//     base landing exists, the shell has no live light objects to
+//     feed this adapter; do NOT work around it by decoding the
+//     wire in Swift here — `MacLightParams.parse` /
+//     `MacLightImageParams.parse` exist to mirror the Android
+//     surface and for the test vectors, not as a second decoder.
+//
+// macOS parameters: selection is mouse-driven (click in a world
+// view), not touch; the adapter is per-SESSION, not per-window —
+// one scene's nearby set is shared by every world-view window of
+// that session, and the build floater's selection feeds
+// `selectedLocalIds` from whichever window owns it.
+
+/// One scene object as the punctual-light adapter sees it: the
+/// identity, last decoded position, decoded light params, and the
+/// two flags the viewer distance rule reads. Populated from the
+/// session's object updates once the base export above lands; until
+/// then it is constructed by the test vectors and by the session
+/// cycle's feed shim.
+struct MacSceneLightObject: Equatable, Identifiable {
+    var id: Int64 { localId }
+    var localId: Int64
+    var position: SIMD3<Float>
+    /// Null when the simulator sent no PARAMS_LIGHT block — the
+    /// object is not a light (Android `SimObject.light`,
+    /// `Objects.kt:85-91`).
+    var light: MacLightParams?
+    /// Null when absent; a light is a spot iff this is present
+    /// with a non-null texture (Android `SimObject.lightImage`,
+    /// `Objects.kt:92-97`).
+    var lightImage: MacLightImageParams?
+    /// Drawable ACTIVE in the viewer: the light is moving.
+    var isMoving: Bool = false
+    /// The object's local id is in the build floater's selection.
+    var isSelected: Bool = false
+
+    /// True when the object carries PARAMS_LIGHT (design §6, E-3).
+    var isLight: Bool { light != nil }
+    /// True when the light has a projection texture (design §6, E-3).
+    var isSpotlight: Bool { light != nil && lightImage?.isSpotlight == true }
+}
+
+/// The punctual-light half of the base session, behind a class the
+/// world view drives once a session is connected. It owns only the
+/// nearby-light selection for the current frame's camera — the
+/// renderer remainder (Filament point/spot light entities,
+/// deferred per-light programs) reads `nearbyLights` from here.
+///
+/// Threading: the caller owns the thread (the session cycle
+/// decides whether the world view updates this on the main actor
+/// or a background queue). This adapter adds no thread of its own
+/// and keeps no frame state — the fade hysteresis the viewer
+/// applies (`LIGHT_FADE_TIME`) needs frame state and is the next
+/// chunk, so a light can appear/disappear in one update here
+/// where the viewer would fade it.
+final class PunctualLightSessionAdapter {
+    /// The local ids currently selected in the build floater
+    /// (mouse selection, macOS parameters). Selected lights get
+    /// viewer distance 0 — the highest priority — whatever their
+    /// range (`pipeline.cpp:10296-10303`).
+    var selectedLocalIds: Set<Int64> = []
+
+    /// The last resolved nearby set, closest first. Empty until
+    /// the first `update` with a camera position.
+    private(set) var nearbyLights: [MacNearbyLight] = []
+
+    /// Resolve the nearby set from the current object snapshot and
+    /// the camera position. Objects without light params are
+    /// skipped; the selection set overrides each object's own
+    /// `isSelected` flag (the shell's selection is authoritative).
+    ///
+    /// - Parameter farClip: `RenderFarClip` — the deferred
+    ///   max-distance, and the non-deferred cap's other side
+    ///   (`min(farClip, 80)`).
+    /// - Parameter deferred: true while the renderer runs the
+    ///   deferred path (uncapped); false caps the set at the 6
+    ///   closest (`MAX_LOCAL_LIGHTS`, non-deferred only).
+    @discardableResult
+    func update(
+        objects: [MacSceneLightObject],
+        cameraPosition: SIMD3<Float>,
+        farClip: Float,
+        deferred: Bool
+    ) -> [MacNearbyLight] {
+        let candidates = objects.compactMap { object -> MacLightCandidate? in
+            guard let params = object.light else { return nil }
+            return MacLightCandidate(
+                localId: object.localId,
+                position: object.position,
+                params: params,
+                isMoving: object.isMoving,
+                isSelected: selectedLocalIds.contains(object.localId) || object.isSelected)
+        }
+        nearbyLights = macSelectNearbyLights(
+            candidates: candidates,
+            cameraPosition: cameraPosition,
+            farClip: farClip,
+            deferred: deferred)
+        return nearbyLights
+    }
+
+    /// The spotlights among the current nearby set — the lights
+    /// the renderer binds with the spot program (`gDeferredSpotLightProgram`)
+    /// instead of the point program. A light is a spot iff it
+    /// carries a projection texture; `mCutoff` does NOT decide this
+    /// (it has no renderer caller).
+    ///
+    /// - Parameter images: the session's current
+    ///   `localId -> MacLightImageParams` map, from the same object
+    ///   snapshot `update` read. Kept as a parameter (not stored)
+    ///   so this adapter never holds a second copy of object state.
+    func nearbySpotlights(images: [Int64: MacLightImageParams]) -> [MacNearbyLight] {
+        nearbyLights.filter { images[$0.localId]?.isSpotlight == true }
+    }
+}

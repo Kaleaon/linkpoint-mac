@@ -64,7 +64,16 @@ the `/lua` console as its own resizable desktop window (script
 editor, output log with line-numbered errors, callback status,
 Ctrl+Opt+L) — wired to attach once the session cycle lands a live
 `ViewerSession`; the chat-bar `/lua` interception lands with the
-chat cycle.
+chat cycle. E-3 punctual lights shell side landed Nov 30, 2026
+(mirror cycle 5, `docs/MIRROR-CYCLE-5.md`, spec in
+`docs/PUNCTUAL-LIGHTS-E3-MACOS.md`): a Swift mirror of the Android
+`LightParams` / `LightImageParams` (decode + clamping, spot
+projection params) and the `selectNearbyLights` resolver (intensity
+gate, selected priority, moving bonus; 6-cap non-deferred only),
+plus a session adapter section wiring it to the session's object
+updates — decode + selection only, no Filament light entities yet
+(the renderer remainder is the next chunk, and the base export of
+`SimObject.light` / `lightImage` is still the open item).
 
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
