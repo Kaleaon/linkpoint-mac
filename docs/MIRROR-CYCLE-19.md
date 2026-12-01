@@ -118,8 +118,10 @@ hidden_files).
 - Remote main re-verified after: head `c8d8e6b76b90a0fcd0370eae405f420ccf6969df`,
   tree == local, parent correct.
 - Docs push: this record (`docs/MIRROR-CYCLE-19.md`) is
-  committed and pushed separately: local (see below), remote
-  (see below).
+  committed and pushed separately: local `7efe32f`, remote
+  `3642218c8ae594a3625a9169c9a7e519a66f402f` (tree `b1f4aad3`
+  == local, parent `c8d8e6b7`, ref updated directly, no 422;
+  remote head re-verified after).
 
 ## Not verified (needs real Apple tooling)
 
