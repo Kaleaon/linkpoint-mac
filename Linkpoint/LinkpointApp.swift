@@ -72,6 +72,15 @@ struct LinkpointApp: App {
     // pane's onChange pushes the factor into this adapter.
     @StateObject private var lodAdapter = MacMeshLodAdapter()
     @StateObject private var lodSettingsStore = LodSettingsStore()
+    // The teleport adapter lives at the app level so the session
+    // window, the teleport window, and the menu bar's Teleport
+    // menu read the same object — and so the session cycle can
+    // attach the live ViewerSession's re-issue handler and core
+    // teleportSession flow observation to it once a session
+    // exists (mirror cycle 17, design §6). Until then it holds
+    // the cycle-15 store only: no live session, no grid lookup,
+    // no teleport send — the panel honestly reads idle.
+    @StateObject private var teleportAdapter = MacTeleportSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -80,7 +89,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, teleportAdapter: teleportAdapter)
                 }
             }
             // The settings store's account follows the login: a
@@ -113,6 +122,19 @@ struct LinkpointApp: App {
             TextModeView(model: textModeModel, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 640)
+        // The teleport window (mirror cycle 17): its own
+        // resizable desktop window — the teleport progress panel
+        // (phase, destination, attempt id, elapsed, Retry /
+        // Cancel / Dismiss) — opened from the Teleport menu or
+        // the session screen. The account comes from the login —
+        // nil until logged in, and the panel says so rather than
+        // offering teleports against nothing.
+        WindowGroup(id: "teleport") {
+            TeleportProgressView(adapter: teleportAdapter, account: loginViewModel.session?.fullName)
+                .padding(24)
+                .frame(minWidth: 440, minHeight: 300)
+        }
+        .defaultSize(width: 480, height: 400)
         // The camera window (U-61): its own resizable desktop
         // window — the camera floater (cycle 11: zoom + FoV
         // sliders, Esc edit-cancel, mode row) — opened from the
@@ -207,6 +229,17 @@ struct LinkpointApp: App {
                 Text("No 3D view yet — the overlay has nothing to overlay until the world view lands (M3).")
                     .foregroundStyle(.secondary)
             }
+            CommandMenu("Teleport") {
+                Text(teleportAdapter.statusLine)
+                Text(teleportAdapter.statusDetail)
+                    .foregroundStyle(.secondary)
+                Button("Teleport Window") {
+                    openWindow(id: "teleport")
+                }
+                .keyboardShortcut("p", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the teleport window — progress panel with phase, destination, attempt id, elapsed time, Retry / Cancel / Dismiss.")
+            }
             CommandMenu("Camera") {
                 Text(modelStatusLine(cameraModel))
                     .foregroundStyle(.secondary)
@@ -231,6 +264,12 @@ struct LinkpointApp: App {
                 .keyboardShortcut("t", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the text-mode window (U-60) — touch / grab, landmarks, animations and gestures without the 3D view.")
+                Button("Teleport") {
+                    openWindow(id: "teleport")
+                }
+                .keyboardShortcut("p", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the teleport window — progress panel with phase, destination, attempt id, elapsed time, Retry / Cancel / Dismiss.")
             }
         }
     }

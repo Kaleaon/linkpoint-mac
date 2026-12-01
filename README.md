@@ -112,7 +112,19 @@ mirroring Android sessions 236/237) — model only, not wired to
 a live session, which the wiring chunk owns; the same cycle
 settled the LOD rounding rule to the viewer's `ll_round`
 floor(x+0.5) half-away-from-zero and re-pinned the T11
-display-name table to the canonical lodNames. Voice
+display-name table to the canonical lodNames. The teleport
+progress UI + session-adapter wiring landed Dec 1, 2026
+(mirror cycle 17, `docs/MIRROR-CYCLE-17.md`, spec in
+`docs/TELEPORT-UI-MACOS.md`): the cycle-15 store wired to the
+shell through `MacTeleportSessionAdapter` (retry gated to
+FAILED including the home branch, guarded lookup-failure call
+sites, the trunk's 500 ms COMPLETED auto-clear, no auto-clear
+for FAILED/CANCELLED — still OPEN) and a teleport progress
+panel as its own resizable desktop window (Teleport menu,
+Ctrl+⌘+P) and as a session-window section — phase,
+destination, attempt id (debug only), elapsed time, Retry /
+Cancel / Dismiss — with no live session behind it yet, so no
+live teleport leg is claimed. Voice
 gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule

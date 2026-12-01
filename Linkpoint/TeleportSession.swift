@@ -84,6 +84,11 @@ enum MacTeleportRetryResult: Equatable {
     /// No session exists — nothing to retry (Android returns
     /// early when there is no destination).
     case noSession
+    /// A session exists but is not FAILED — retry is not valid
+    /// now (cycle 17: the panel gates retry to FAILED, home
+    /// branch included, closing the trunk's always-rendered
+    /// retry gap). The store was not touched.
+    case notRetryable
     /// Disconnected: the session was failed synchronously, in
     /// this call, with "Not connected to Second Life" — no
     /// coroutine/task was launched, so the state is

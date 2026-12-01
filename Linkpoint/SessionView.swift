@@ -18,6 +18,7 @@ struct SessionView: View {
     @ObservedObject var textureCache: GpuTextureCache
     @ObservedObject var cameraModel: CameraViewModel
     @ObservedObject var lodAdapter: MacMeshLodAdapter
+    @ObservedObject var teleportAdapter: MacTeleportSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -83,6 +84,16 @@ struct SessionView: View {
                 // view, which does not exist yet (G-LOD-4); this
                 // is the session window's diagnostics surface.
                 MeshLodDiagnosticsView(adapter: lodAdapter)
+
+                // Teleport (design §6, mirror cycle 17): the
+                // progress panel — phase, destination, attempt id
+                // (debug only), elapsed time, Retry / Cancel /
+                // Dismiss — reading the same per-session adapter
+                // as the teleport window and the Teleport menu.
+                // Return does NOT submit here (the session
+                // window's Log Out owns the default action);
+                // Escape still dismisses a terminal state.
+                TeleportProgressView(adapter: teleportAdapter, account: session.fullName, submitOnReturn: false)
             } else {
                 Text("No session.")
                     .foregroundStyle(.secondary)
@@ -106,6 +117,11 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("c", modifiers: [.control, .command])
                 .help("Open the camera window (U-61) — preset picker, custom presets, live camera read-out, LEAP getCamera reply.")
+                Button("Teleport") {
+                    openWindow(id: "teleport")
+                }
+                .keyboardShortcut("p", modifiers: [.control, .command])
+                .help("Open the teleport window — progress panel with phase, destination, attempt id, elapsed time, Retry / Cancel / Dismiss.")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -113,6 +129,7 @@ struct SessionView: View {
                     textureCache.reset()
                     cameraModel.resetOnDisconnected()
                     lodAdapter.reset()
+                    teleportAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
