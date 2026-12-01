@@ -15,6 +15,9 @@
 		A1B2C3D40001000100000006 /* SessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000006 /* SessionView.swift */; };
 		A1B2C3D40001000100000009 /* AnimeshSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000009 /* AnimeshSettings.swift */; };
 		A1B2C3D4000100010000000A /* AnimeshSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000000A /* AnimeshSessionAdapter.swift */; };
+		A1B2C3D40001000100000072 /* HudSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000072 /* HudSessionAdapter.swift */; };
+		A1B2C3D40001000100000071 /* HudSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000071 /* HudSettings.swift */; };
+		A1B2C3D40001000100000070 /* HudPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000070 /* HudPlacement.swift */; };
 		A1B2C3D4000100010000000B /* EnvironmentLight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000000B /* EnvironmentLight.swift */; };
 		A1B2C3D4000100010000000C /* MacroSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000000C /* MacroSettings.swift */; };
 		A1B2C3D4000100010000000D /* MacroSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000000D /* MacroSessionAdapter.swift */; };
@@ -100,6 +103,9 @@
 		A1B2C3D40003000300000006 /* SessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000009 /* AnimeshSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeshSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000000A /* AnimeshSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeshSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000072 /* HudSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HudSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000071 /* HudSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HudSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000070 /* HudPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HudPlacement.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000000B /* EnvironmentLight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvironmentLight.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000000C /* MacroSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000000D /* MacroSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacroSessionAdapter.swift; sourceTree = "<group>"; };
@@ -195,6 +201,9 @@
 				A1B2C3D40003000300000006 /* SessionView.swift */,
 				A1B2C3D40003000300000009 /* AnimeshSettings.swift */,
 				A1B2C3D4000300030000000A /* AnimeshSessionAdapter.swift */,
+				A1B2C3D40003000300000072 /* HudSessionAdapter.swift */,
+				A1B2C3D40003000300000071 /* HudSettings.swift */,
+				A1B2C3D40003000300000070 /* HudPlacement.swift */,
 				A1B2C3D4000300030000000B /* EnvironmentLight.swift */,
 				A1B2C3D4000300030000000C /* MacroSettings.swift */,
 				A1B2C3D4000300030000000D /* MacroSessionAdapter.swift */,
@@ -354,6 +363,9 @@
 				A1B2C3D40001000100000006 /* SessionView.swift in Sources */,
 				A1B2C3D40001000100000009 /* AnimeshSettings.swift in Sources */,
 				A1B2C3D4000100010000000A /* AnimeshSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000072 /* HudSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000071 /* HudSettings.swift in Sources */,
+				A1B2C3D40001000100000070 /* HudPlacement.swift in Sources */,
 				A1B2C3D4000100010000000B /* EnvironmentLight.swift in Sources */,
 				A1B2C3D4000100010000000C /* MacroSettings.swift in Sources */,
 				A1B2C3D4000100010000000D /* MacroSessionAdapter.swift in Sources */,
