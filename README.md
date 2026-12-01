@@ -362,6 +362,25 @@ geometry on any platform yet, so this leg offers the 6 Android
 landed; session screens are not restyled yet. No live recolour leg
 is claimed.
 
+Filament 1.81.0 is the macOS renderer target version, pinned Dec 1,
+2026 (mirror cycle 36, `docs/MIRROR-CYCLE-36.md`, spec in
+`docs/FILAMENT-1-81-MACOS.md`): Android landed the upgrade
+(`2199047a1` + `3a8a7df74` + `75933f79c`) and macOS mirrors the pin
+plus the material-version rule (all `.mat` sources recompiled with
+matc 1.81.0 → material Version 81, zero source changes; v81 blobs
+are rejected by a 1.53.4 runtime, so no mixed-version sets are
+shipped) and the corrected API-break list (`Scene.removeEntity` →
+`Scene.remove` is binding-level — the C++ spelling is pinned at
+first build; the FaceOffsets `setImage` overload does not exist in
+1.81, so cubemap uploads are per-face from day one). The JNI
+double-shift bug that motivated the Android cubemap fix cannot
+occur here — there is no JNI layer and no texture-upload code in
+the shell yet — and the eight "1.53.4" strings in the tree stay as
+provenance, not pins. No Metal backend exists yet, so this is a
+spec + verification record, not a version bump; the first Xcode
+build must confirm the C++ call spellings and the macOS matc
+invocation.
+
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
 has. The first Xcode build must confirm the generated framework
