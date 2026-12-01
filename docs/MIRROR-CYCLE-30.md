@@ -184,7 +184,7 @@ mac-seed tree was clean at start (HEAD `5c44b68`).
 - Remote head re-read into a variable immediately before pushing: `10bb5313` (main) — a re-created cycle-29 record commit (same message, same tree `4b6f54a5` == local parent tree — no clobber, no rebase needed); parent correct.
 - Pushed via PAT + Git Database API (`~/workspace/linkpoint-repos-work/push/api_push_linkpoint_mac.py`): 8 blobs, remote tree `58c9aeca` == local tree, remote commit `f03f373bac5500adc60282cd4aae21920a85ddcd`; ref PATCHed (422 on create first, as expected for an existing branch).
 - Remote main re-verified after: head `f03f373b`, tree `58c9aeca` == local, parent `10bb5313` correct.
-- Record commit (this note): local `RECORD_LOCAL`, tree `RECORD_TREE`; remote head re-read before pushing (`RECORD_REMOTE_HEAD`, tree `RECORD_REMOTE_TREE` == local parent tree — no clobber); pushed the same way (N blobs, remote tree `RECORD_TREE` == local tree), remote commit `RECORD_REMOTE`; ref PATCHed (422 on create first, as expected). Remote main re-verified after: head `RECORD_REMOTE_SHORT`, tree `RECORD_TREE` == local, parent `RECORD_REMOTE_HEAD_SHORT` correct.
+- Record commit (this note): local `9f5f951`, tree `fb8e7dcc`; remote head re-read before pushing (`f03f373b`, tree `58c9aeca` == local parent tree — no clobber); pushed the same way (1 blob, remote tree `fb8e7dcc` == local tree), remote commit `35142884458cf0220e838a234f03445e972dbcc3`; ref PATCHed (422 on create first, as expected). Remote main re-verified after: head `35142884`, tree `fb8e7dcc` == local, parent `f03f373b` correct.
 
 ## Not verified (needs real Apple tooling)
 
