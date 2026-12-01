@@ -80,7 +80,18 @@ hysteresis landed Nov 30, 2026 (mirror cycle 12,
 pin — fade is a time in seconds, ~0.4 s non-deferred swap) with
 the per-frame `updateFaded` seam the world view's CVDisplayLink
 callback drives once it lands; `localLightCount` < 1 clears
-(the deliberate deviation from the viewer's stale set). Voice
+(the deliberate deviation from the viewer's stale set). Mesh
+LOD policy shell side landed Nov 30, 2026 (mirror cycle 13,
+`docs/MIRROR-CYCLE-13.md`, spec in `docs/LOD-POLICY-MACOS.md`):
+a pure-Swift `MacMeshLod` resolver (tan formula + 0.01 rounding
++ thresholds {0.03, 0.06, 0.24, 3.0}, `RenderVolumeLODFactor`
+1.0 clamped ≥ 0.01, half-to-even rounding pinned), a
+download-once / decode-per-LOD `MacMeshFetcher` shape with
+injected download starter + decode, and a per-session
+`MacMeshLodAdapter` (radius 0.5·|scale|, LOD in the draw
+signature, no hysteresis) — the Filament mesh-LOD switch is
+the next chunk, and the base `LlMesh` export is still the open
+item. Voice
 gate shell side landed Nov 30, 2026 (mirror cycle 6,
 `docs/MIRROR-CYCLE-6.md`, spec in `docs/VOICE-GATE-MACOS.md`): a
 Swift mirror of the base `VoiceAvailability.fromFeatures` rule
