@@ -2,6 +2,8 @@
 
 **Linkpoint Viewer for macOS** — the desktop Mac app.
 
+**Current release:** none published yet · [Releases](https://github.com/Kaleaon/linkpoint-mac/releases)
+
 A SwiftUI shell over [linkpoint-base](https://github.com/Kaleaon/linkpoint-base),
 the shared Kotlin Multiplatform core. The base compiles to native macOS
 frameworks (`macosArm64`, `macosX64`); this repo holds everything that is
