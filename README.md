@@ -341,6 +341,25 @@ existing network client cover it). The Vercel ingest endpoint
 is not deployed yet, so reports queue on-device until it is —
 no live delivery leg is claimed.
 
+Layout packs + theme support landed Dec 1, 2026 (mirror cycle 35,
+`docs/MIRROR-CYCLE-35.md`, spec in
+`docs/LAYOUT-PACKS-THEME-MACOS.md`): the 6 layout packs × 24 colour
+packs from Android (`4c7ea6f7`), mirrored to macOS parameters —
+WCAG 2.1 contrast math (`MacColorContrast`), all 24 palettes
+token-for-token (`MacPalettes`), all 6 packs geometry-for-geometry
+(`MacLayoutPacks`), a resolved-scheme builder that enforces WCAG AA
+on every pair (`MacThemeBuilder`, 144 combinations verified), and
+a Settings APPEARANCE pane (12th) with layout radio groups +
+wireframe previews, a family segmented filter, palette rows with
+token swatches, and per-account persistence under
+`Application Support/Linkpoint/Appearance/<account>/`. The login
+window takes the resolved theme (background + tint) and the app
+drives `preferredColorScheme` from it. The design doc names 9 layout
+packs, but Frutiger Aero, Material3, and Cyberpunk have no landed
+geometry on any platform yet, so this leg offers the 6 Android
+landed; session screens are not restyled yet. No live recolour leg
+is claimed.
+
 **UNVERIFIED-ON-MAC:** building requires Xcode on a Mac; nothing
 in this repo has been compiled yet, and it will say so until it
 has. The first Xcode build must confirm the generated framework
