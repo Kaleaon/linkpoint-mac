@@ -144,8 +144,9 @@ mac-seed tree was clean at start (HEAD `2a1f058`, tree
   a variable immediately before pushing, remote tree verified
   == local parent tree `b9035133` before pushing; ref
   updated, head + tree + parent re-verified after).
-- Record commit (this note + README): local (sha below),
-  tree (below), remote (sha below).
+- Record commit (this note + README): local `9753114`,
+  tree `b4d8a2cf`, remote
+  `273e7bdc63dc47306e388f3e62a6f50474754722`.
 - Fill-in commit (record-commit shas): local (sha below),
   remote (sha below).
 
