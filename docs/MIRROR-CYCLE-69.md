@@ -111,7 +111,11 @@
   (`hidden_files/cycle69-macos-voice-vectors.py`): **201 passed /
   0 failed / 4 pending** (plain run; the 4 pending are the
   `--landed` checks, by design pre-push). `--landed` run after the
-  record commit: **TBD**.
+  record commit: **204 passed / 1 failed / 0 pending** — the single
+  failure was R4.9 itself (this TBD line); filled in this note-shas
+  commit. Remote head after the record commit:
+  `3f3fb4dc606219f1e77f9a37f432039881b810b2` (parent `6b2e3c36`,
+  tree `18d92bd282d83da287e5e679bac59dd1df472605`).
   R1: VoiceSignalingTest 17 + VoiceSessionTest 22 sims +
   VoiceModerationTest 11 transliterated. R2: trunk pins from the
   committed remote snapshot `af0f1b4a` (blob SHAs re-verified).
