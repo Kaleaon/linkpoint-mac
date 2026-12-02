@@ -21,7 +21,7 @@ import SwiftUI
 //     copy — the note below tells the user it is coming.
 
 private enum LoginField: Hashable {
-    case grid, firstName, lastName, password
+    case grid, firstName, lastName, password, customStart
 }
 
 struct LoginView: View {
@@ -37,6 +37,23 @@ struct LoginView: View {
     @State private var showAddGrid = false
     @State private var customGridName = ""
     @State private var customGridUrl = ""
+
+    /// The Start picker selection: "custom" while the custom
+    /// mode is on, else the stored `startLocation` ("last" /
+    /// "home" / a `uri:` start restored from a saved account —
+    /// the picker reads "custom" for that too, via
+    /// `customStartMode`). Selecting writes through
+    /// `selectStartMode`, never through the binding directly.
+    private var startModeBinding: Binding<String> {
+        Binding(
+            get: {
+                if viewModel.customStartMode || viewModel.startLocation.lowercased().hasPrefix("uri:") {
+                    return "custom"
+                }
+                return viewModel.startLocation
+            },
+            set: { viewModel.selectStartMode($0) })
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -233,12 +250,45 @@ struct LoginView: View {
                 }
             }
 
+            // MARK: Start — Last / Home / Custom region or SLurl
+            // (mirror cycle 74). The trunk's `LoginScreen`
+            // custom-start mode, translated: a third segmented
+            // option opens the field; typing parses live through
+            // `MacSlurlParser` ("Region, Region/x/y/z, or SLurl",
+            // the trunk's label and error copy); a valid parse
+            // shows the destination label and switches the grid
+            // when the link names a known one. Tab order: …
+            // password → custom-start field → Log In; Return in
+            // the field submits the login, like the password
+            // field. An external SLurl deep link lands here via
+            // `LoginViewModel.applySlurlDestination`.
             Section("Start") {
-                Picker("Start at", selection: $viewModel.startLocation) {
+                Picker("Start at", selection: startModeBinding) {
                     Text("Last location").tag("last")
                     Text("Home").tag("home")
+                    Text("Custom").tag("custom")
                 }
                 .pickerStyle(.segmented)
+                if viewModel.customStartMode {
+                    TextField("Region, Region/x/y/z, or SLurl", text: $viewModel.customStartInput)
+                        .focused($focusedField, equals: .customStart)
+                        .onSubmit { viewModel.logIn() }
+                        .autocorrectionDisabled()
+                        .onChange(of: viewModel.customStartInput) { _, raw in
+                            viewModel.applyCustomStartInput(raw)
+                        }
+                    if !viewModel.customStartInput.isEmpty {
+                        if let dest = viewModel.selectedDestination {
+                            Text("Destination: \(dest.toDisplayLabel())")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Enter a valid region name, Region/x/y/z, or SLurl")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
             }
 
             Section {

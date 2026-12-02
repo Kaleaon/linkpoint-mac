@@ -59,6 +59,14 @@ struct MacPendingTeleportReissue: Equatable {
     var attemptId: Int64
     var destination: String
     var isHome: Bool
+    /// The parsed SLurl destination, when the re-issue comes
+    /// from a confirmed external SLurl (mirror cycle 74) —
+    /// nil for retries, which carry a destination string only.
+    /// The session cycle re-issues from this instead of
+    /// re-parsing the coordinate path, so the exact region +
+    /// coordinates survive. The coordinate path in
+    /// `destination` stays the display / fallback form.
+    var slurl: MacSlurlDestination? = nil
 }
 
 /// The per-session teleport adapter: the cycle-15 store plus
@@ -169,10 +177,21 @@ final class MacTeleportSessionAdapter: ObservableObject {
     }
 
     /// The destination display: "Home" for a home teleport
-    /// (destination "home", case-insensitive), otherwise the
-    /// destination as given — a region name or a landmark name.
+    /// (destination "home", case-insensitive); a coordinate
+    /// path or `uri:` start shows the parsed SLurl label
+    /// ("Region (x, y, z)", mirror cycle 74) so the teleport
+    /// window names the destination instead of echoing the raw
+    /// string; otherwise the destination as given — a region
+    /// name or a landmark name. A plain region name is NOT
+    /// dressed up with default coordinates: the label would
+    /// imply a coordinate teleport the user never asked for.
     static func destinationDisplay(for state: MacTeleportSessionState) -> String {
         if state.destination.lowercased() == "home" { return "Home" }
+        if state.destination.contains("/")
+            || state.destination.lowercased().hasPrefix("uri:"),
+           let dest = MacSlurlParser.parse(state.destination) {
+            return dest.toDisplayLabel()
+        }
         return state.destination
     }
 
@@ -357,6 +376,42 @@ final class MacTeleportSessionAdapter: ObservableObject {
             store.cancelTeleportSession()
         }
         refreshSnapshot()
+    }
+
+    /// Launch a teleport to a confirmed external SLurl
+    /// destination (mirror cycle 74 — the trunk's
+    /// `ViewerHost.confirmPendingTeleport`:
+    /// `session.teleport(dest.region, dest.x, dest.y,
+    /// dest.z)`). Mirrors `retry()` exactly: starts the
+    /// session (INITIATING, destination = the coordinate
+    /// path, fresh attempt id), then hands the re-issue to
+    /// the attached handler or parks it in `pendingReissue`
+    /// while no handler is attached — never silently dropped,
+    /// never faked as sent. The re-issue carries the parsed
+    /// `MacSlurlDestination`, so the session cycle re-issues
+    /// from the exact region + coordinates.
+    ///
+    /// No live teleport leg: today no session cycle is
+    /// attached, so the re-issue parks and the panel shows
+    /// its "waiting on the session cycle — nothing has been
+    /// sent yet" line. The wiring that delivers a parked
+    /// SLurl re-issue through the live `ViewerSession` is the
+    /// session cycle's job, not this call's.
+    @discardableResult
+    func launchSlurlTeleport(_ destination: MacSlurlDestination) -> MacTeleportSessionState {
+        let state = store.startTeleportSession(destination: destination.toCoordinatePath())
+        let pending = MacPendingTeleportReissue(
+            attemptId: state.attemptId,
+            destination: destination.toCoordinatePath(),
+            isHome: false,
+            slurl: destination)
+        if let handler = reissueHandler {
+            handler(pending)
+        } else {
+            pendingReissue = pending
+        }
+        refreshSnapshot()
+        return state
     }
 
     /// Named-region retry launch: offered only where the core

@@ -36,6 +36,21 @@ final class LoginViewModel: ObservableObject {
     @Published var rememberAccount = false
     @Published var startLocation = "last"
 
+    // Custom start location (mirror cycle 74 — SLurl): the
+    // trunk's `LoginScreen` custom-start mode, translated. When
+    // `customStartMode` is on, the login sends
+    // `startLocation` as the parsed destination's
+    // `uri:Region&x&y&z` (base `LoginClient.normalizeStart`
+    // accepts exactly that form); the text field holds the raw
+    // input and `selectedDestination` the last valid parse, or
+    // nil while the input does not parse (the field shows the
+    // trunk's "Enter a valid region name, Region/x/y/z, or
+    // SLurl" copy). An invalid input leaves `startLocation`
+    // untouched — the trunk's behaviour, not a new gate.
+    @Published var customStartMode = false
+    @Published var customStartInput = ""
+    @Published var selectedDestination: MacSlurlDestination?
+
     // Saved accounts (sidebar source list, B.3).
     @Published var savedAccounts: [SavedAccount] = []
     @Published var selectedSavedAccount: SavedAccount?
@@ -162,6 +177,68 @@ final class LoginViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Custom start location / SLurl (mirror cycle 74)
+
+    /// Apply an external SLurl destination (deep link, or the
+    /// login's own custom-start field via `applyCustomStartInput`
+    /// once it parses): switch the grid when the link names a
+    /// known one (the trunk's `matchKnownGridKey`, same as the
+    /// trunk's login `LaunchedEffect`), then set the custom
+    /// destination. The grid switch is the hint half — the
+    /// destination itself is grid-independent (`uri:` carries
+    /// no grid).
+    func applySlurlDestination(_ dest: MacSlurlDestination) {
+        if let key = MacSlurlParser.matchKnownGridKey(dest.gridHost),
+           let matched = grid(forKey: key) {
+            grid = matched
+        }
+        setCustomDestination(dest)
+    }
+
+    /// Parse the custom-start field as the user types: a valid
+    /// region / coordinate string / SLurl sets the destination
+    /// and the login `start` (`uri:Region&x&y&z`, plus the grid
+    /// hint when the link names a known grid); an invalid input
+    /// clears the destination and leaves `startLocation`
+    /// untouched (the trunk's behaviour).
+    func applyCustomStartInput(_ raw: String) {
+        guard let parsed = MacSlurlParser.parse(raw) else {
+            selectedDestination = nil
+            return
+        }
+        selectedDestination = parsed
+        startLocation = parsed.toStartLocationUri()
+        if let key = MacSlurlParser.matchKnownGridKey(parsed.gridHost),
+           let matched = grid(forKey: key) {
+            grid = matched
+        }
+    }
+
+    /// Switch the Start picker: "last" / "home" clear the custom
+    /// mode and destination; "custom" opens it and re-parses
+    /// whatever the field already holds.
+    func selectStartMode(_ mode: String) {
+        if mode == "custom" {
+            customStartMode = true
+            applyCustomStartInput(customStartInput)
+        } else {
+            customStartMode = false
+            selectedDestination = nil
+            startLocation = mode
+        }
+    }
+
+    /// Set the custom destination without touching the grid —
+    /// the saved-account restore path, where the account's grid
+    /// is authoritative and the SLurl's grid hint must not
+    /// override it.
+    private func setCustomDestination(_ dest: MacSlurlDestination) {
+        selectedDestination = dest
+        customStartMode = true
+        customStartInput = dest.toCoordinatePath()
+        startLocation = dest.toStartLocationUri()
+    }
+
     /// Answer the MFA challenge from the sheet. The grid returns an
     /// `mfaHash` on success so this device is not challenged again.
     func answerMFA() {
@@ -228,6 +305,18 @@ final class LoginViewModel: ObservableObject {
         lastName = account.lastName
         startLocation = account.start
         grid = grid(forKey: account.gridKey, loginUrl: account.gridLoginUrl) ?? .agni
+        // A saved SLurl start (`uri:Region&x&y&z`) restores the
+        // custom mode with its destination — grid untouched, the
+        // account's grid is authoritative. Any other start
+        // clears the custom mode.
+        if startLocation.lowercased().hasPrefix("uri:"),
+           let dest = MacSlurlParser.parse(startLocation) {
+            setCustomDestination(dest)
+        } else {
+            customStartMode = false
+            selectedDestination = nil
+            customStartInput = ""
+        }
         // The stored value is the base's "$1$"+md5 hash, which
         // LoginClient.hashPassword passes through untouched — the raw
         // password is never re-entered and never persisted.

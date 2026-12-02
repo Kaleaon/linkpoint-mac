@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- SLurl deep links (mirror cycle 74): the macOS half of the
+	trunk's AndroidManifest intent-filters (secondlife / sl / hop
+	schemes + maps.secondlife.com host, Android blob
+	0003090599e6b9971135ea5f7e3e7d4b5e90f5c5). macOS registers
+	custom URL schemes here, in the Info.plist — never an
+	AndroidManifest copy. The app receives them through
+	`.onOpenURL` (LinkpointApp) into MacSlurlDeepLinkHandler.
+	https://maps.secondlife.com/secondlife/… links are NOT
+	registered here: an https link reaches the app only via
+	Associated Domains (applinks), which needs an Apple App
+	Site Association file on Linden's servers — outside this
+	repo's control, so it is recorded as NOT claimable in
+	docs/SLURL-MACOS.md, not faked with an entitlement.
+	Build settings (both configs): GENERATE_INFOPLIST_FILE = NO,
+	INFOPLIST_FILE = Linkpoint/Info.plist; the build system
+	still fills in the bundle identifier, version, and
+	executable keys, and INFOPLIST_KEY_* entries still merge. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>app.linkpoint.mac.slurl</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>secondlife</string>
+				<string>sl</string>
+				<string>hop</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

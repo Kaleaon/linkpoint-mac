@@ -107,6 +107,15 @@ struct LinkpointApp: App {
     // the cycle-15 store only: no live session, no grid lookup,
     // no teleport send — the panel honestly reads idle.
     @StateObject private var teleportAdapter = MacTeleportSessionAdapter()
+    // The external-SLurl deep-link handler lives at the app
+    // level (mirror cycle 74) so the OS entry point
+    // (`.onOpenURL` on the main window, schemes registered in
+    // `Info.plist`) and the confirm sheet share it. It holds
+    // no session and issues nothing: a disconnected link
+    // prefills the login view model, a connected link queues
+    // the confirm sheet, and the confirm hands the
+    // destination to `teleportAdapter.launchSlurlTeleport`.
+    @StateObject private var slurlDeepLink = MacSlurlDeepLinkHandler()
     // The minimap adapter lives at the app level so the minimap
     // window, the session screen, the Window menu, and the
     // text-mode MARKERS section read the same object — and so
@@ -336,6 +345,38 @@ struct LinkpointApp: App {
         MacLog.i("app", "Linkpoint starting.")
     }
 
+    // MARK: - External SLurl deep links (mirror cycle 74)
+
+    /// Route an incoming OS URL through the deep-link handler
+    /// (the trunk's `MainActivity.handleIncomingIntent` +
+    /// `ViewerHost.handleExternalSlurl`, in macOS terms).
+    /// Disconnected: the pending login destination is applied
+    /// to the login view model at once (grid hint + custom
+    /// start) and consumed. Connected: the handler holds the
+    /// prompt and the sheet above shows it. A non-SLurl URL
+    /// does nothing.
+    private func handleSlurlURL(_ url: URL) {
+        let handled = slurlDeepLink.handleExternalSlurl(
+            url.absoluteString, isConnected: loginViewModel.session != nil)
+        guard handled else { return }
+        if let dest = slurlDeepLink.pendingLoginDestination {
+            loginViewModel.applySlurlDestination(dest)
+            slurlDeepLink.consumePendingLoginDestination()
+        }
+    }
+
+    /// Confirm the pending in-session SLurl teleport (the
+    /// trunk's `ViewerHost.confirmPendingTeleport`): start the
+    /// teleport session for the destination and open the
+    /// teleport window so its progress shows. The live send is
+    /// the session cycle's job — today the re-issue parks in
+    /// the adapter and the panel says so.
+    private func confirmSlurlTeleport() {
+        guard let dest = slurlDeepLink.takePendingTeleport() else { return }
+        _ = teleportAdapter.launchSlurlTeleport(dest)
+        openWindow(id: "teleport")
+    }
+
     var body: some Scene {
         WindowGroup(id: "main") {
             Group {
@@ -442,6 +483,22 @@ struct LinkpointApp: App {
             // regardless of palette polarity, inside `resolved`.
             .environmentObject(appearanceStore)
             .preferredColorScheme(appearanceStore.resolved.isLight ? .light : .dark)
+            // External SLurl deep links (mirror cycle 74): the OS
+            // delivers `secondlife://` / `sl://` / `hop://` URLs
+            // here once the schemes are registered in
+            // `Info.plist`. A disconnected link prefills the
+            // login start location; a connected link queues the
+            // confirm sheet below. Non-SLurl URLs are ignored
+            // (`handleExternalSlurl` returns false).
+            .onOpenURL { url in
+                handleSlurlURL(url)
+            }
+            .sheet(item: $slurlDeepLink.pendingTeleportPrompt) { dest in
+                MacExternalTeleportConfirmView(
+                    destination: dest,
+                    onCancel: { slurlDeepLink.dismissPendingTeleport() },
+                    onConfirm: { confirmSlurlTeleport() })
+            }
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 680, height: 480)
