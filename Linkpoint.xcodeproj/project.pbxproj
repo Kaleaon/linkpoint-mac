@@ -83,6 +83,9 @@
 		A1B2C3D4000100010000007B /* WaterUnderwater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000007C /* WaterUnderwater.swift */; };
 		A1B2C3D4000100010000007D /* SunShadow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000007E /* SunShadow.swift */; };
 		A1B2C3D4000100010000007F /* MacViewerSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000007F /* MacViewerSession.swift */; };
+		A1B2C3D40001000100000080 /* MacAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000080 /* MacAccessibility.swift */; };
+		A1B2C3D40001000100000081 /* AccessibilityRemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000081 /* AccessibilityRemap.swift */; };
+		A1B2C3D40001000100000082 /* AccessibilitySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000082 /* AccessibilitySettings.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -178,6 +181,9 @@
 		A1B2C3D4000300030000007C /* WaterUnderwater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterUnderwater.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000007E /* SunShadow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SunShadow.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000007F /* MacViewerSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacViewerSession.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000080 /* MacAccessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAccessibility.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000081 /* AccessibilityRemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityRemap.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000082 /* AccessibilitySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilitySettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -283,6 +289,9 @@
 				A1B2C3D4000300030000007C /* WaterUnderwater.swift */,
 				A1B2C3D4000300030000007E /* SunShadow.swift */,
 				A1B2C3D4000300030000007F /* MacViewerSession.swift */,
+				A1B2C3D40003000300000080 /* MacAccessibility.swift */,
+				A1B2C3D40003000300000081 /* AccessibilityRemap.swift */,
+				A1B2C3D40003000300000082 /* AccessibilitySettings.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -451,6 +460,9 @@
 				A1B2C3D4000100010000007B /* WaterUnderwater.swift in Sources */,
 				A1B2C3D4000100010000007D /* SunShadow.swift in Sources */,
 				A1B2C3D4000100010000007F /* MacViewerSession.swift in Sources */,
+				A1B2C3D40001000100000080 /* MacAccessibility.swift in Sources */,
+				A1B2C3D40001000100000081 /* AccessibilityRemap.swift in Sources */,
+				A1B2C3D40001000100000082 /* AccessibilitySettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

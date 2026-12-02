@@ -181,6 +181,16 @@ struct LinkpointApp: App {
     // writes nothing. It drives `preferredColorScheme` on the main
     // window group from the resolved theme's light/dark polarity.
     @StateObject private var appearanceStore = MacAppearanceStore()
+    // The accessibility store lives at the app level so the
+    // Settings window's ACCESSIBILITY pane reads the same object
+    // the session cycle will read when the base half lands
+    // (mirror cycle 43, U-74 accessibility pack). Its account
+    // follows the login (see the onChange below); signed out it
+    // holds the viewer defaults and writes nothing. The remap
+    // store lives here too, for the same reason — the editor
+    // section of the ACCESSIBILITY pane reads it.
+    @StateObject private var accessibilityStore = MacAccessibilitySettingsStore()
+    @StateObject private var remapStore = MacControllerMappingsStore()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -209,6 +219,8 @@ struct LinkpointApp: App {
             .onChange(of: loginViewModel.session?.fullName) { _, newValue in
                 textModeSettingsStore.setAccount(newValue)
                 appearanceStore.setAccount(newValue)
+                accessibilityStore.setAccount(newValue)
+                remapStore.setAccount(newValue)
                 cameraModel.setAccount(newValue)
                 directorModel.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
@@ -353,7 +365,11 @@ struct LinkpointApp: App {
         // mirror cycle 28) its ninth, the chat pane (U-65
         // Omnifilter + CmdLine, mirror cycle 30) its tenth, and
         // the bug-reports pane (Joe's Dec 1, 2026 order, mirror
-        // cycle 34) its eleventh: the animesh pane (U-58) and the macro
+        // the bug-reports pane (Joe's Dec 1, 2026 order, mirror
+        // cycle 34) its eleventh, the appearance pane (layout
+        // packs + theme support, mirror cycle 35) its twelfth,
+        // and the accessibility pane (U-74, mirror cycle 43) its
+        // thirteenth: the animesh pane (U-58) and the macro
         // pane (U-59) were written waiting for this window and
         // wire in when their stores gain a `setAccount` like this
         // one's — a follow-up, not this chunk. The graphics
@@ -501,6 +517,26 @@ struct LinkpointApp: App {
                     appearanceStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Appearance") }
+                // The ACCESSIBILITY pane (mirror cycle 43, U-74
+                // accessibility pack): text size, colourblind
+                // preset, high contrast (disabled — no Ktheme
+                // variant minted), reduce motion, the keyboard
+                // remap editor, comfort field of view, and the
+                // honest captions / screen-reader rows.
+                // Keyboard-first, per-account persistence. The
+                // pane reads the app-level accessibility +
+                // appearance + camera + remap stores.
+                AccessibilitySettingsView(
+                    store: accessibilityStore,
+                    appearanceStore: appearanceStore,
+                    cameraStore: cameraModel.store,
+                    remapStore: remapStore
+                )
+                .onAppear {
+                    accessibilityStore.setAccount(loginViewModel.session?.fullName)
+                    remapStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Accessibility") }
             }
         }
         .commands {
