@@ -219,3 +219,59 @@ no device, no framework on disk.
 - Live session attach (`MacViewerSession` has no `connect()` yet).
 - U-67 IN PROGRESS (main session); U-68 claim once U-67 lands.
 - Vercel ingest function deploy (bug-reporting delivery).
+
+## Cycle 73 — the adapter contract (from the landed trunk adapter)
+
+The Studio landing on Android remote main `cb2c91d2` (Dec 2, 2026,
+12:14 CST; tree `89e769aa`) contains the concrete adapter the
+cycle-70 TODOs were waiting on: `AndroidWebRtcVoiceEngine.kt`
+(blob `55dd9ece9a1030adba25d6b537d0b03826087f42`). This leg lands
+its macOS translation as `Linkpoint/MacWebRtcVoiceEngine.swift`
+(`MacWebRtcVoiceEngineAdapter` — string pins, no WebRTC type
+imported; the engine adapter itself is still the next chunk once
+the framework lands).
+
+What the trunk adapter pins, translated (§ numbers are the new
+file's):
+
+- §1 Factory: initialise once, synchronised, memoised; disposed
+  only at teardown. Same shape on macOS; ObjC spelling TODO-A1.
+- §2 ADM: trunk builds `JavaAudioDeviceModule` with hardware
+  AEC/NS flags; macOS has no such module — framework default
+  CoreAudio ADM, hardware flags OFF (software APM only).
+- §3 `applyVoiceProcessing`: store settings, re-apply the
+  `MacVoiceApmConfig` plan at the factory hook (TODO-A4).
+- §4 Configuration: UNIFIED_PLAN / MAXBUNDLE / REQUIRE /
+  GATHER_ONCE, set explicitly — `.maxBundle` because the
+  framework defaults to BALANCED (the trap transfers).
+  Continual-gathering ObjC spelling TODO-A6 (value pinned,
+  spelling not guessed).
+- §5 Mic track: permission gate FIRST — trunk `RECORD_AUDIO`,
+  macOS TCC microphone authorisation; denied -> LISTEN-ONLY
+  (no capture track, offer still receives audio). macOS-only
+  prerequisite recorded: `com.apple.security.device.audio-input`
+  is NOT in `Linkpoint.entitlements` today (verified this cycle)
+  — TODO-A2 adds it; without it the sandboxed app cannot capture
+  at all. APM values arrive as the `MacVoiceApmConfig` plan, not
+  `goog*` strings. Track/stream ids `ARDAMSa0` / `ARDAMS` kept
+  verbatim (viewer constants).
+- §6 Offer: `OfferToReceiveAudio` true, `OfferToReceiveVideo`
+  false — audio-only on every platform.
+- §7 Audio mode: NO macOS equivalent. The trunk saves/restores
+  `AudioManager.MODE_IN_COMMUNICATION`; macOS has nothing to
+  save or restore, and the engine must NOT emulate one.
+- §8 Data channel ordered + not negotiated, "SLData", binary
+  frames ignored, text UTF-8; SDP callbacks bridged to
+  `async throws` (`MacVoiceError` on failure).
+- §9 `close()`: listener nil first, then data channel, audio
+  track, audio source, peer connection — each dispose
+  individually failure-isolated; idempotent.
+
+TODO-A1..A9 are the adapter chunk's work list, in order. The
+compileSdk 36 downgrade + AAR metadata waiver in the same Studio
+landing is Android-toolchain-only — NOT copied. No iOS code was
+read or copied for this file; it is written from the trunk
+semantics directly.
+
+Still open (unchanged): first engine build, first Xcode build,
+live session attach, U-67 IN PROGRESS, Vercel ingest deploy.

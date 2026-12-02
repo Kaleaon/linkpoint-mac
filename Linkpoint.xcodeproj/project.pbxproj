@@ -141,6 +141,8 @@
 		A1B2C3D400010001000000DD /* MacXrCameraRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000DD /* MacXrCameraRig.swift */; };
 		A1B2C3D400010001000000DE /* MacXrSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000DE /* MacXrSessionController.swift */; };
 		A1B2C3D400010001000000DF /* MacXrRuntimeProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000DF /* MacXrRuntimeProbe.swift */; };
+		A1B2C3D400010001000000E0 /* MacWebRtcVoiceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E0 /* MacWebRtcVoiceEngine.swift */; };
+		A1B2C3D400010001000000E1 /* MacAutoBugReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E1 /* MacAutoBugReporter.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -294,6 +296,8 @@
 		A1B2C3D400030003000000DD /* MacXrCameraRig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXrCameraRig.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000DE /* MacXrSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXrSessionController.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000DF /* MacXrRuntimeProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXrRuntimeProbe.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000E0 /* MacWebRtcVoiceEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWebRtcVoiceEngine.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000E1 /* MacAutoBugReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAutoBugReporter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -457,6 +461,8 @@
 				A1B2C3D400030003000000DD /* MacXrCameraRig.swift */,
 				A1B2C3D400030003000000DE /* MacXrSessionController.swift */,
 				A1B2C3D400030003000000DF /* MacXrRuntimeProbe.swift */,
+				A1B2C3D400030003000000E0 /* MacWebRtcVoiceEngine.swift */,
+				A1B2C3D400030003000000E1 /* MacAutoBugReporter.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -683,6 +689,8 @@
 				A1B2C3D400010001000000DD /* MacXrCameraRig.swift in Sources */,
 				A1B2C3D400010001000000DE /* MacXrSessionController.swift in Sources */,
 				A1B2C3D400010001000000DF /* MacXrRuntimeProbe.swift in Sources */,
+				A1B2C3D400010001000000E0 /* MacWebRtcVoiceEngine.swift in Sources */,
+				A1B2C3D400010001000000E1 /* MacAutoBugReporter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

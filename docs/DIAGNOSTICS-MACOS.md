@@ -207,3 +207,70 @@ pinned by file + tag + message; every error site passes
   handlers (D-DIAG-5) — the macOS crash-capture shape.
 - No touch targets, no safe areas, no sheets — a resizable
   desktop window pane.
+
+## Cycle 73 — AutoBugReporter surface mirror (from the Studio landing)
+
+The Studio landing on Android remote main `cb2c91d2` (Dec 2, 2026,
+12:14 CST; tree `89e769aa`) contains the Android shell's automatic
+reporter: `AutoBugReporter.kt` (blob `b25450bfae63f2da9d38c3f7c41ab2659e9c5f63`)
++ `BugReportModels.kt` (blob `5223db02081ccc0e410a4684e1fa1e23902dac81`).
+This leg lands its macOS mirror as
+`Linkpoint/MacAutoBugReporter.swift` — the surface macOS did not
+yet have: breadcrumbs (60), SHA-256 fingerprint dedup, Filament
+material-compile records, the pending-crash prompt, the endpoint
+rule, share/copy payloads, and the Android report schema itself
+(`MacAutoBugReport`), field for field, with macOS values
+(`macOSVersion`, `arch`, platform "macos").
+
+NOT a second reporter: persistence + upload stay the ONE existing
+implementation (`MacDiagnosticsCenter` / `MacBugReportStore` /
+`MacDiagnosticsReporter`, base schema v1). This reporter adapts
+onto it — each capture also hands the event to the center as a
+base-v1 report. The Android-schema JSON is never posted.
+
+DIVERGENCES (recorded, not hidden):
+
+1. **Two schemas, not one.** The Android `BugReport` is a richer,
+   different schema from base v1 (fingerprint, occurrenceCount,
+   6-value severity, materialStatuses, breadcrumbs, telemetryLines,
+   userNotes, status, reviewed, filament/device/ABI fields vs
+   base v1's schema/id/epochMs/platform/appVersion/kind/title/
+   detail/logTail/context). macOS keeps both: base v1 on disk +
+   upload, Android schema in memory + share payload. Whether the
+   Vercel ingest accepts the Android schema is UNVERIFIED — the
+   ingest was written against base schema v1 (O-DIAG-6 owns the
+   deploy).
+2. **Two redactors, not one.** The Android sanitizer is wider
+   than the staged base `ReportRedactor` (2 regexes): it adds
+   mfa_hash/mfa_token/pass/cookie/circuit_code keys, a standalone
+   Bearer rule, email addresses, URL credentials, and non-loopback
+   IPv4. `MacAutoBugReportSanitizer` mirrors Android's five;
+   `MacReportRedactor` still mirrors base's two. Both run before
+   anything leaves the device; do not "unify" without re-checking
+   both call sites.
+3. **Fingerprint frame format.** The trunk takes the top 5 stack
+   lines starting with "at "; Swift traces
+   (`Thread.callStackSymbols`) have no "at " prefix, so on macOS
+   the fingerprint usually falls back to the title — the trunk's
+   own fallback, same algorithm.
+4. **Previous-run exit inspection: NOT available on macOS.**
+   Android reads `getHistoricalProcessExitReasons` (native crash
+   / ANR / low-memory from the previous run). macOS has no such
+   API. The live macOS path is the crash-time signal handler
+   (`DiagnosticsCrashHandler.swift`); inspecting
+   `~/Library/Logs/DiagnosticReports/` `.ips` files is SPEC ONLY
+   (no parser this leg). `MacAutoBugReporter
+   .previousRunInspectionAvailable` is `false`.
+5. **Material records start empty.** No macOS material compiler
+   publishes records yet; `recordMaterialCompile` is the hook
+   the compiler lands onto. A failed compile captures a
+   RENDERER_ERROR, as on the trunk.
+6. **Share shape is macOS:** Markdown file
+   (`linkpoint-bug-<fingerprint>.md`) for NSSharingService / the
+   save panel + the same Markdown for NSPasteboard — no
+   FileProvider share sheet. Presentation lives in the Settings /
+   Help-menu view; the reporter produces the payload.
+
+Entitlements UNCHANGED by this file (endpoint POST covered by
+the existing `com.apple.security.network.client`). No iOS code
+was read or copied; written from the trunk semantics directly.
