@@ -457,6 +457,28 @@ preset applies per cue as its host lands. The base half does not
 exist yet (no queue item); the session push and the Director
 smoothing gate land with it.
 
+Dec 1, 2026 (mirror cycle 44, `docs/MIRROR-CYCLE-44.md`, spec in
+`docs/MINIMAP-MACOS.md`): the U-79 live minimap + waypoint slot
+shell side — the pure model (`Minimap.swift`: zoom 64/128/256 m,
+north-up geometry, marker kinds with shapes-never-colour-only,
+one-slot waypoint store with arrival < 4 m, per-account waypoint
+file `~/Library/Application Support/Linkpoint/Waypoints/<account>/waypoint-v1.json`),
+the per-session adapter (`MinimapSessionAdapter.swift`: feed seams
+for nearby / region / pings / party, party gating `rightsHas 3 →
+located`, ROTATE always disabled, no teleport call anywhere), and
+the resizable minimap window (`MinimapView.swift`: Canvas with
+vector background, marker shapes, bearing lines, edge triangles,
+zoom picker, WAYPOINT row + CLEAR WAYPOINT, text-mode MARKERS
+section in the text-mode window). Window menu → Minimap
+(Ctrl+⌘+N) or the session-screen Minimap button. TELEPORT TO
+WAYPOINT does not exist until the direct-handle verb lands;
+double-click sets the waypoint only. No tile fetch in M2 (the
+vector fallback is the rendering); no U-75 ping or U-78 party
+surface in the shell yet (seams); no live session yet (the window
+reads "Not connected" until the session cycle wires the feeds).
+M3 (ROTATE, self arrow/wedge, beacon, corner overlay) is
+specified-not-built. Vectors 102/102; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

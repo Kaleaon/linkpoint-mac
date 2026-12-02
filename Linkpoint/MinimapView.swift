@@ -1,0 +1,450 @@
+import SwiftUI
+
+// MARK: - Minimap window (U-79, mirror cycle 44)
+//
+// The M2 minimap surface in macOS parameters: a resizable
+// desktop window (the MAP-tab strip's host until the MAP tab
+// lands — the shell has no MAP tab yet, so this window IS the
+// minimap surface), opened from the Window menu (Ctrl+⌘+N)
+// or the session screen. Mouse + keyboard throughout: click
+// the canvas to set the waypoint, Tab walks the controls top
+// to bottom, arrow keys move in the marker list, Return
+// activates, Escape closes. No touch targets, no safe areas,
+// no sheets.
+//
+// What is drawn is the SL Mini-Map floater's shape, adapted
+// (spec §1): live markers per §5, the vector background per
+// §4.6, zoom CLOSE/MEDIUM/FAR (§4.2), the WAYPOINT row (§6.5),
+// edge arrows + distance (§5.5). The colours are view-local
+// choices — the SHAPE + label carries the meaning, never
+// colour alone (U-74 F347.5): friend filled circle `#009E73`,
+// other-resident hollow diamond `#D55E00` (the U-74 cue
+// table), self yellow dot + white ring + `YOU` (the SL
+// legend), party purple double ring + `LEADER` word, ping pin
+// orange + type word, waypoint flag red.
+//
+// What is NOT here (the spec's gates, honoured):
+// - NO tile image: the view always draws the vector fallback
+//   in M2 (water colour + border + name label) — the macOS
+//   shell has no tile fetch yet (no MAP tab surface owns it;
+//   G-U79-8). The status line says so honestly.
+// - NO ROTATE: the toggle is shown disabled with the honest
+//   line (D-U79-4). No heading is guessed, and the north
+//   indicator points north.
+// - NO self arrow / FOV wedge (D-U79-5): a plain dot + `YOU`.
+// - NO TELEPORT TO WAYPOINT button (D-U79-8): the row never
+//   offers TELEPORT until the direct-handle verb lands. A
+//   double-click SETS the waypoint only (§6.4) — it never
+//   teleports, and never synthesises one from
+//   `teleport(regionName, …)`.
+// - NO M3 corner overlay (D-U79-2): specified-not-built — the
+//   3D view does not exist yet.
+// - NO minimap object blocks (no feed, G-U79-11).
+//
+// FIRST XCODE BUILD items (correct in this file only — no Xcode
+// on this VM, Apple proof pending): the framework module name
+// and the session-cycle feed point (`refresh(feed:)`). The
+// Canvas drawing is plain SwiftUI; the model is Foundation
+// only and vector-verified.
+
+/// The minimap window's content.
+struct MinimapView: View {
+    @ObservedObject var adapter: MacMinimapSessionAdapter
+    /// The signed-in account's full name, or nil when signed
+    /// out — passed in from the app so the adapter can be
+    /// (re)pointed at the right account when the window opens.
+    let account: String?
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var selectedMarkerId: String?
+    @State private var tapMessage = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(adapter.statusLine)
+                .foregroundStyle(.secondary)
+            if !adapter.isConnected {
+                Text("Log in and connect to see the live minimap — the markers come from the session's nearby feed, and there is no session yet.")
+                    .foregroundStyle(.secondary)
+            }
+
+            // The minimap canvas: a square strip that grows
+            // with the window (resizable desktop UI — the
+            // WinUI 300×300 px strip is a fixed-size phone
+            // shape, not a macOS one). The map is square; in a
+            // wider window the canvas keeps its aspect and the
+            // geometry uses the smaller dimension.
+            GeometryReader { geometry in
+                let size = geometry.size
+                let mapSize = min(size.width, size.height)
+                let centre = MacMapPoint(x: Double(size.width) / 2.0, y: Double(size.height) / 2.0)
+                Canvas { context, _ in
+                    drawMap(into: &context, size: size, mapSize: mapSize, centre: centre)
+                }
+                .frame(width: size.width, height: size.height)
+                .onTapGesture { location in
+                    setWaypointFromTap(location, size: size, mapSize: mapSize, centre: centre)
+                }
+                .onTapGesture(count: 2) { location in
+                    // Double-click SETS the waypoint only (§6.4)
+                    // — the teleport half waits on the
+                    // direct-handle verb. Both gestures do the
+                    // same thing, so a double-click's single-tap
+                    // half cannot set a different waypoint.
+                    setWaypointFromTap(location, size: size, mapSize: mapSize, centre: centre)
+                }
+                .help("Click to set the waypoint here (same region only). Double-click sets it too — teleport arrives with the direct-handle verb.")
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .frame(minWidth: 240, minHeight: 240)
+
+            // Zoom (spec §4.2): three fixed spans, default
+            // MEDIUM. A segmented picker is arrow-key operable
+            // — the keyboard path to zoom.
+            Picker("Zoom", selection: Binding(
+                get: { adapter.zoom },
+                set: { adapter.setZoom($0) }
+            )) {
+                ForEach(MacMinimapZoom.allCases, id: \.self) { zoom in
+                    Text(zoom.label).tag(zoom)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(!adapter.isConnected)
+            .help("Zoom span: CLOSE 64 m, MEDIUM 128 m, FAR 256 m. The exact SL spans are unpinned — these are the shell's stand-in steps.")
+
+            // ROTATE (spec §4.3, D-U79-4): shown disabled with
+            // the honest line. The minimap stays north-up; no
+            // heading is guessed.
+            Toggle("ROTATE", isOn: .constant(false))
+                .disabled(true)
+                .help(MacMinimapSessionAdapter.rotateHonestLine)
+            Text(MacMinimapSessionAdapter.rotateHonestLine)
+                .foregroundStyle(.secondary)
+
+            // The WAYPOINT row (spec §2 / §6.5): the row text
+            // plus CLEAR WAYPOINT. TELEPORT TO WAYPOINT does
+            // not exist here — the row never offers TELEPORT
+            // until the direct-handle verb lands (D-U79-8).
+            HStack {
+                Text(adapter.waypointRowText)
+                    .font(.body.monospaced())
+                Spacer()
+                Button("CLEAR WAYPOINT") {
+                    adapter.clearWaypoint()
+                    tapMessage = "Waypoint cleared."
+                }
+                .disabled(!adapter.hasWaypoint)
+                .help("Clear the waypoint. Setting a new one replaces it.")
+            }
+
+            // The muted-avatar dots honest line (spec §11):
+            // muted avatars render normally in M2; the setting
+            // arrives with the U-79 core.
+            Text(MacMinimapSessionAdapter.mutedDotHonestLine)
+                .foregroundStyle(.secondary)
+
+            // The marker list: the keyboard path to the
+            // markers — arrow keys move, Return selects, the
+            // selected row shows the name + distance + bearing
+            // + kind word (the hover name, as a row).
+            List(adapter.markers, id: \.id, selection: $selectedMarkerId) { marker in
+                HStack {
+                    Text(marker.kind.shapeDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let name = marker.name {
+                        Text(name)
+                    }
+                    Spacer()
+                    if marker.kind == .selfMarker {
+                        Text("here")
+                            .font(.body.monospaced())
+                            .foregroundStyle(.secondary)
+                    } else if marker.isEdgeClamped, let edge = marker.edgeDistanceMeters {
+                        Text("\(Int(edge.rounded())) m")
+                            .font(.body.monospaced())
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(marker.kind.kindWord)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .tag(marker.id)
+            }
+            .frame(minHeight: 90)
+            .disabled(!adapter.isConnected)
+
+            if !tapMessage.isEmpty {
+                Text(tapMessage)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack {
+                Spacer()
+                Button("Close") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .help("Close this window (Escape).")
+            }
+        }
+        .padding(16)
+        .frame(minWidth: 480, minHeight: 640)
+        .onAppear { adapter.setAccount(account) }
+        // The 1 s poll (spec §4.7): ping expiry, waypoint
+        // arrival, edge-clamp labels — all derived from the
+        // stored feed, no event flood.
+        .onReceive(Timer.publish(every: MacMinimapSessionAdapter.pollIntervalSeconds, on: .main, in: .common).autoconnect()) { _ in
+            if adapter.isConnected { adapter.refreshTick() }
+        }
+        .navigationTitle("Minimap")
+    }
+
+    // MARK: - Tap
+
+    private func setWaypointFromTap(_ location: CGPoint, size: CGSize, mapSize: Double, centre: MacMapPoint) {
+        guard adapter.isConnected else {
+            tapMessage = "Not connected — log in to set a waypoint."
+            return
+        }
+        let point = MacMapPoint(x: Double(location.x), y: Double(location.y))
+        switch adapter.setWaypointFromMapTap(point: point, mapSize: mapSize) {
+        case .set(let waypoint):
+            tapMessage = "Waypoint set at <\(Int(waypoint.x)), \(Int(waypoint.y)), \(Int(waypoint.z))>."
+        case .noSelfPosition:
+            tapMessage = "No position yet — the self marker has not arrived."
+        case .noRegion:
+            tapMessage = "No region yet — the region name has not arrived."
+        }
+    }
+
+    // MARK: - Drawing
+
+    /// The vector background (spec §4.6): water colour +
+    /// border + name label — the normal rendering on OpenSim
+    /// and the honest fallback on SL until the MAP tab lands
+    /// the tile fetch. Never a broken-image icon.
+    private func drawMap(into context: inout GraphicsContext, size: CGSize, mapSize: Double, centre: MacMapPoint) {
+        let rect = CGRect(x: 0, y: 0, width: size.width, height: size.height)
+        // `MapTiles.WATER_COLOR 0xFF1B3A5C`.
+        context.fill(
+            Path(rect),
+            with: .color(Color(red: 0x1B / 255.0, green: 0x3A / 255.0, blue: 0x5C / 255.0)))
+        context.stroke(
+            Path(rect),
+            with: .color(.secondary),
+            lineWidth: 1)
+        // The edge circle the off-map markers clamp to (§5.5).
+        let radius = mapSize / 2.0
+        context.stroke(
+            Path(ellipseIn: CGRect(
+                x: centre.x - radius, y: centre.y - radius,
+                width: radius * 2, height: radius * 2)),
+            with: .color(.secondary.opacity(0.5)),
+            lineWidth: 1)
+        // North indicator: "N" at the top — north-up only in
+        // M2, and the indicator points north, never anywhere
+        // a guessed heading would put it.
+        context.draw(
+            Text("N").font(.caption).foregroundStyle(.secondary),
+            at: CGPoint(x: centre.x, y: 10))
+
+        // Cross-region waypoint: the bearing line from the self
+        // marker to the edge circle (§6.3) — a region bearing,
+        // not a position bearing.
+        if let bearing = adapter.waypointRegionBearing {
+            let radians = bearing * Double.pi / 180.0
+            let end = CGPoint(
+                x: centre.x + sin(radians) * radius,
+                y: centre.y - cos(radians) * radius)
+            var line = Path()
+            line.move(to: CGPoint(x: centre.x, y: centre.y))
+            line.addLine(to: end)
+            context.stroke(line, with: .color(.red), lineWidth: 1.5)
+        }
+
+        for marker in adapter.markers {
+            drawMarker(marker, into: &context, centre: centre, mapSize: mapSize)
+        }
+    }
+
+    private func drawMarker(_ marker: MacMinimapMarker, into context: inout GraphicsContext, centre: MacMapPoint, mapSize: Double) {
+        // The adapter stores true region-local coords; the view
+        // clamps the DRAWN point to the edge circle (§5.5).
+        // The self marker is always centred.
+        let point: MacMapPoint
+        if marker.kind == .selfMarker {
+            point = centre
+        } else if let selfPosition = adapter.selfPosition {
+            // The adapter stores true region-local coords; the
+            // view clamps the DRAWN point to the edge circle
+            // (§5.5).
+            point = MinimapGeometry.clampToEdge(
+                offset: (dx: marker.x - selfPosition.x,
+                         dy: marker.y - selfPosition.y),
+                centre: centre,
+                spanMeters: adapter.zoom.spanMeters,
+                mapSize: mapSize).point
+        } else {
+            // No self position, no placement — the adapter
+            // never feeds markers without one, so this is
+            // defensive only.
+            return
+        }
+        let cg = CGPoint(x: point.x, y: point.y)
+
+        switch marker.kind {
+        case .selfMarker:
+            // Filled circle + white ring + YOU (§5.1).
+            context.fill(Path(ellipseIn: CGRect(x: cg.x - 6, y: cg.y - 6, width: 12, height: 12)), with: .color(.yellow))
+            context.stroke(Path(ellipseIn: CGRect(x: cg.x - 6, y: cg.y - 6, width: 12, height: 12)), with: .color(.white), lineWidth: 1.5)
+            context.draw(Text("YOU").font(.caption.bold()), at: CGPoint(x: cg.x, y: cg.y + 16))
+        case .friend:
+            // Filled circle, the U-74 cue `#009E73`.
+            context.fill(Path(ellipseIn: CGRect(x: cg.x - 5, y: cg.y - 5, width: 10, height: 10)), with: .color(Color(red: 0x00 / 255.0, green: 0x9E / 255.0, blue: 0x73 / 255.0)))
+        case .other:
+            // Hollow diamond, the U-74 cue `#D55E00`.
+            var diamond = Path()
+            diamond.move(to: CGPoint(x: cg.x, y: cg.y - 6))
+            diamond.addLine(to: CGPoint(x: cg.x + 6, y: cg.y))
+            diamond.addLine(to: CGPoint(x: cg.x, y: cg.y + 6))
+            diamond.addLine(to: CGPoint(x: cg.x - 6, y: cg.y))
+            diamond.closeSubpath()
+            context.stroke(diamond, with: .color(Color(red: 0xD5 / 255.0, green: 0x5E / 255.0, blue: 0x00 / 255.0)), lineWidth: 1.5)
+        case .party(let isLeader):
+            // Filled circle + double ring (§5.4); the leader
+            // carries the `LEADER` word tag — a word, never
+            // colour alone.
+            context.fill(Path(ellipseIn: CGRect(x: cg.x - 5, y: cg.y - 5, width: 10, height: 10)), with: .color(.purple))
+            context.stroke(Path(ellipseIn: CGRect(x: cg.x - 8, y: cg.y - 8, width: 16, height: 16)), with: .color(.purple), lineWidth: 1)
+            context.stroke(Path(ellipseIn: CGRect(x: cg.x - 11, y: cg.y - 11, width: 22, height: 22)), with: .color(.purple), lineWidth: 1)
+            if isLeader {
+                context.draw(Text("LEADER").font(.caption.bold()), at: CGPoint(x: cg.x, y: cg.y + 18))
+            }
+        case .pingPin(let typeWord):
+            // Pin glyph + the type word (§9) — the type is a
+            // word, never colour alone.
+            context.fill(Path(ellipseIn: CGRect(x: cg.x - 5, y: cg.y - 5, width: 10, height: 10)), with: .color(.orange))
+            var tip = Path()
+            tip.move(to: CGPoint(x: cg.x - 5, y: cg.y + 3))
+            tip.addLine(to: CGPoint(x: cg.x + 5, y: cg.y + 3))
+            tip.addLine(to: CGPoint(x: cg.x, y: cg.y + 11))
+            tip.closeSubpath()
+            context.fill(tip, with: .color(.orange))
+            context.draw(Text(typeWord).font(.caption.bold()), at: CGPoint(x: cg.x, y: cg.y - 14))
+        case .waypointFlag:
+            // Flag glyph (§6) + the bearing line from the self
+            // marker to the flag.
+            var pole = Path()
+            pole.move(to: CGPoint(x: cg.x, y: cg.y + 8))
+            pole.addLine(to: CGPoint(x: cg.x, y: cg.y - 10))
+            context.stroke(pole, with: .color(.red), lineWidth: 1.5)
+            var flag = Path()
+            flag.move(to: CGPoint(x: cg.x, y: cg.y - 10))
+            flag.addLine(to: CGPoint(x: cg.x + 12, y: cg.y - 6))
+            flag.addLine(to: CGPoint(x: cg.x, y: cg.y - 2))
+            flag.closeSubpath()
+            context.fill(flag, with: .color(.red))
+            var line = Path()
+            line.move(to: CGPoint(x: centre.x, y: centre.y))
+            line.addLine(to: cg)
+            context.stroke(line, with: .color(.red.opacity(0.7)), lineWidth: 1)
+        case .edgeArrow:
+            // The edge-arrow kind is not produced by the
+            // adapter (edge arrows are the clamped form of
+            // another kind) — this arm is defensive only.
+            drawEdgeTriangle(at: cg, into: &context)
+        }
+
+        // Edge arrows (§5.5): a marker outside the span is a
+        // triangle at the edge circle + a `<N> m` label. The
+        // kind's shape is kept in miniature where it matters
+        // — waypoint and ping pins keep their flag/pin glyph
+        // at the edge (drawn above); avatars keep the
+        // triangle, drawn here over the in-map shape.
+        if marker.isEdgeClamped, let edge = marker.edgeDistanceMeters {
+            switch marker.kind {
+            case .friend, .other, .party:
+                drawEdgeTriangle(at: cg, into: &context)
+            default:
+                break
+            }
+            context.draw(
+                Text("\(Int(edge.rounded())) m").font(.caption).foregroundStyle(.secondary),
+                at: CGPoint(x: cg.x, y: cg.y + 16))
+        }
+
+        // Altitude marks (§4.5): `^` / `v` ride the marker
+        // shape, never colour alone.
+        if marker.altitudeMark != .none {
+            context.draw(
+                Text(marker.altitudeMark.glyph).font(.caption.bold()),
+                at: CGPoint(x: cg.x, y: cg.y - 14))
+        }
+
+        // The selected marker's name — the hover name, as a
+        // row selection (keyboard-first: the list, not a
+        // hover, is the name's home on macOS).
+        if selectedMarkerId == marker.id, let name = marker.name {
+            context.draw(
+                Text(name).font(.caption),
+                at: CGPoint(x: cg.x, y: cg.y + 28))
+        }
+    }
+
+    private func drawEdgeTriangle(at point: CGPoint, into context: inout GraphicsContext) {
+        var triangle = Path()
+        triangle.move(to: CGPoint(x: point.x, y: point.y - 7))
+        triangle.addLine(to: CGPoint(x: point.x + 7, y: point.y + 6))
+        triangle.addLine(to: CGPoint(x: point.x - 7, y: point.y + 6))
+        triangle.closeSubpath()
+        context.fill(triangle, with: .color(.secondary))
+    }
+}
+
+// MARK: - Text-mode MARKERS section (spec §10)
+//
+// Text mode has no rendered map ("no mini-map" — by design,
+// not by omission). The U-79 text-mode form is a MARKERS
+// section in the MAP tab list: the waypoint + markers with
+// distance + bearing as numbers, reusing the nearby list's
+// line format — nothing is drawn, nothing is invented as
+// ASCII art. The narrator announces the nearest marker + the
+// waypoint distance on change (the text-mode spec §16 owns
+// the live-region mapping — this section is the rows).
+
+/// The MARKERS section for the text-mode window, reading the
+/// same per-session adapter as the minimap window. Nil adapter
+/// or disconnected → the honest `Not connected` line.
+struct MinimapMarkersSectionView: View {
+    @ObservedObject var adapter: MacMinimapSessionAdapter
+
+    var body: some View {
+        Section("Markers") {
+            if !adapter.isConnected {
+                Text("Not connected")
+                    .foregroundStyle(.secondary)
+            } else if adapter.markerRows.isEmpty && !adapter.hasWaypoint {
+                Text("No markers — the list fills as avatars, pings, and party members arrive.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(adapter.markerRows, id: \.self) { row in
+                    Text(row)
+                        .font(.body.monospaced())
+                }
+                if adapter.hasWaypoint {
+                    HStack {
+                        Button("CLEAR WAYPOINT") {
+                            adapter.clearWaypoint()
+                        }
+                        .help("Clear the waypoint.")
+                        // TELEPORT TO WAYPOINT is not offered
+                        // here either (D-U79-8) — the row never
+                        // offers TELEPORT until the
+                        // direct-handle verb lands.
+                    }
+                }
+            }
+        }
+    }
+}

@@ -207,6 +207,11 @@ struct TextModeView: View {
     /// passed in from the app so the model can be (re)pointed at
     /// the right account when the window opens.
     let account: String?
+    /// The shared minimap adapter (U-79, mirror cycle 44) — the
+    /// MARKERS section reads it. Nil when the app does not pass
+    /// one (the section shows "Not connected" instead of markers
+    /// the shell does not have).
+    var minimapAdapter: MacMinimapSessionAdapter? = nil
     @Environment(\.dismiss) private var dismiss
 
     @State private var localIdText = ""
@@ -277,6 +282,22 @@ struct TextModeView: View {
                         }
                         .disabled(selectedLocalId == nil)
                         .help("Put the selected object's local id into the touch / grab field below.")
+                    }
+                }
+
+                // The MARKERS section (U-79, mirror cycle 44):
+                // text mode has no rendered map, so the minimap's
+                // text form is this section — the waypoint +
+                // markers with distance + bearing as numbers.
+                // It reads the same per-session adapter as the
+                // minimap window; without one it shows the
+                // honest "Not connected" line.
+                if let minimapAdapter {
+                    MinimapMarkersSectionView(adapter: minimapAdapter)
+                } else {
+                    Section("Markers") {
+                        Text("Not connected")
+                            .foregroundStyle(.secondary)
                     }
                 }
 

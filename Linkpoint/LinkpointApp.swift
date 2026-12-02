@@ -99,6 +99,15 @@ struct LinkpointApp: App {
     // the cycle-15 store only: no live session, no grid lookup,
     // no teleport send — the panel honestly reads idle.
     @StateObject private var teleportAdapter = MacTeleportSessionAdapter()
+    // The minimap adapter lives at the app level so the minimap
+    // window, the session screen, the Window menu, and the
+    // text-mode MARKERS section read the same object — and so
+    // the session cycle can attach the live ViewerSession's
+    // nearby / region / ping feeds to it once a session exists
+    // (U-79, mirror cycle 44). Until then it holds no feed and
+    // no markers: no live session, no self position — the window
+    // honestly reads not-connected.
+    @StateObject private var minimapAdapter = MacMinimapSessionAdapter()
     // The voice-moderation adapter lives at the app level so the
     // moderation window, the session screen, and the menu bar's
     // Moderation menu read the same object — and so the session
@@ -208,7 +217,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -223,6 +232,7 @@ struct LinkpointApp: App {
                 remapStore.setAccount(newValue)
                 cameraModel.setAccount(newValue)
                 directorModel.setAccount(newValue)
+                minimapAdapter.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
@@ -268,7 +278,7 @@ struct LinkpointApp: App {
         // logged in, and the window says so rather than running
         // verbs against nothing.
         WindowGroup(id: "text-mode") {
-            TextModeView(model: textModeModel, account: loginViewModel.session?.fullName)
+            TextModeView(model: textModeModel, account: loginViewModel.session?.fullName, minimapAdapter: minimapAdapter)
         }
         .defaultSize(width: 640, height: 640)
         // The teleport window (mirror cycle 17): its own
@@ -284,6 +294,19 @@ struct LinkpointApp: App {
                 .frame(minWidth: 440, minHeight: 300)
         }
         .defaultSize(width: 480, height: 400)
+        // The minimap window (U-79, mirror cycle 44): its own
+        // resizable desktop window — the live minimap strip
+        // (markers, zoom, WAYPOINT row, edge arrows) — opened
+        // from the Window menu or the session screen. The
+        // account comes from the login — nil until logged in,
+        // and the window says so rather than drawing markers
+        // against nothing. The M2 strip lives here until the
+        // MAP tab lands; the M3 corner overlay over the 3D view
+        // is specified-not-built.
+        WindowGroup(id: "minimap") {
+            MinimapView(adapter: minimapAdapter, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 560, height: 760)
         // The voice-moderation window (U-62, mirror cycle 18):
         // its own resizable desktop window — the Nearby-voice
         // participant list with the "Moderation options" menu
@@ -710,6 +733,12 @@ struct LinkpointApp: App {
                 }
                 .keyboardShortcut("r", modifiers: [.control, .command])
                 .help("Open the message-rules window (U-65 Omnifilter) — rule sets, the rule list, the one-rule editor, and the filter log. Rule editing works without a session; the filter log and notecards need one.")
+                Button("Minimap") {
+                    openWindow(id: "minimap")
+                }
+                .keyboardShortcut("n", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the minimap window (U-79) — live markers, zoom, the waypoint row, and edge arrows. The M3 corner overlay over the 3D view is specified-not-built.")
             }
         }
     }

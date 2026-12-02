@@ -22,6 +22,7 @@ struct SessionView: View {
     @ObservedObject var teleportAdapter: MacTeleportSessionAdapter
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
     @ObservedObject var dialogAdapter: MacScriptDialogAdapter
+    @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -164,6 +165,11 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("m", modifiers: [.control, .command])
                 .help("Open the voice-moderation window (U-62) — Nearby-voice participant list with the \"Moderation options\" menu, the self-mute banner, and the status line.")
+                Button("Minimap") {
+                    openWindow(id: "minimap")
+                }
+                .keyboardShortcut("n", modifiers: [.control, .command])
+                .help("Open the minimap window (U-79) — live markers, zoom, the waypoint row, and edge arrows.")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -175,6 +181,7 @@ struct SessionView: View {
                     teleportAdapter.resetOnDisconnected()
                     moderationAdapter.resetOnDisconnected()
                     dialogAdapter.resetOnDisconnected()
+                    minimapAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
