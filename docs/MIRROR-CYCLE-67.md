@@ -101,8 +101,7 @@ trunk landing in Linkpoint-Android remote main `5c7f4e60`
   + comments + #if/#endif) over all Swift files; T6 pbxproj
   (new files in Sources + group, disk == project, fileRefs
   resolve); T7 spec + record + README pins; T8 OpenSim HTTP 404
-  = grid listening. Result: **ALL PASS** (count in the run
-  output).
+  = grid listening. Result: **ALL PASS — 158 passed, 0 failed**.
 - No Xcode compile here: no Xcode on this VM — Apple proof
   pending, as always. The FIRST XCODE BUILD banner in the
   adapter pins the three export spellings to confirm
@@ -141,6 +140,15 @@ trunk landing in Linkpoint-Android remote main `5c7f4e60`
 
 ## Push
 
-- remote **`TBD`** (code **`TBD`**, record **`TBD`** — filled
-  in by the push step below; this record is written before the
-  push, like cycle 63's, and the push fills the shas in).
+- Code + docs pushed to Kaleaon/linkpoint-mac main: local `6462a57`
+  → remote `67493b2ef8ed75ba020a93fe032b298500d03dd9`, tree
+  `3dea43ac4c6ce7d3d055fad96bb9290fd981ece9` verified equal on both
+  sides; parent remote head `949bc88c` re-read fresh immediately
+  before pushing, its tree `c0b154ab` == local parent `58a48f5`'s
+  tree — no push race; ref-create 422'd as expected, existing main
+  ref PATCHed 200; remote head + tree + parent re-verified after
+  the push (gh_head.py + commit readback).
+- This record's push shas were filled in by a follow-up record
+  commit (see below).
+- Tracking entry logged on goal_a00b6e7ea298; run note in
+  ~/memory/2026-12-02.md.
