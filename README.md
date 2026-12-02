@@ -659,6 +659,27 @@ pane (fifteenth pane, keyboard-first). On the local OpenSim the
 gate stays closed and the controller drives the local avatar
 only. Vectors run before the push; no Xcode compile here.
 
+Dec 2, 2026 (mirror cycle 57, `docs/MIRROR-CYCLE-57.md`, spec in
+`docs/AMBLIT-MACOS.md`): the E-6 remainder — the analytic amblit
+term for lit materials, against the Android trunk landing
+(remote main `36412dcf`, session 260). The Swift mirror of the
+pure resolver (`Amblit.swift`: `tmpAmbient` / `amblitRaw` /
+`ambientLightingFactor` / `amblitGreyPerFrame` + classic RGB /
+`probeMixWeights` / `mixAmblitProbe` / `probeScaleForAsset` /
+`resolveBind`, Double precision matching the trunk), the
+per-session adapter (`AmblitSessionAdapter.swift`: per-frame grey
++ both mix weights from one resolver, s² IndirectLight weight,
+`postLightingColor` additive spec — accumulating, never
+overwriting the projector term), and the `amblitBind` integration
+on `MacEnvironmentLight` (scene ambient in, never the raised
+sunAmbient). The viewer mixes amblit and probe irradiance —
+diffuse IBL = (1−s)·amblit + s²·probe — and at the default probe
+scale (s = 1) the additive vanishes and the material is pure
+probe. The material wiring (uniforms in `prim_lit.mat` +
+masked sibling, `reamblit` bind, `iblIntensity` consequence) is
+the next chunk, after Android session 262 lands it. Vectors run
+before the push; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

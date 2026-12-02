@@ -32,6 +32,17 @@ import simd
 //     feeds `Lighting.ambient` (IndirectLight intensity +
 //     reflections fingerprint); `waterAmbient` feeds
 //     `uSurfaceAmbient` (surface + underwater variants).
+//   * Amblit (session 260 / mirror cycle 57): `amblitBind(...)`
+//     below resolves the per-frame amblit bind from this state —
+//     `sceneAmbient` is the ambient input (the trunk's
+//     `EnvSample.ambientColor`: raw sky ambient by day, moon
+//     ambient by night), `lightDirection` rides separately as
+//     `uAmblitLightDir`. The `MacAmblitSessionAdapter` owns the
+//     cadence + the applied-state gate; see
+//     `docs/AMBLIT-MACOS.md` for the full parity spec. The
+//     probe scale arrives as a parameter until the base `Sky`
+//     exports `reflectionProbeAmbiance` (Android session 262
+//     wiring, not yet landed) — never a Swift-side re-derivation.
 // Do NOT work around a missing base field by computing
 // lightDiffuse in Swift from sunlight colour: shared behaviour
 // travels via linkpoint-base, always.
@@ -193,4 +204,25 @@ struct MacEnvironmentLight: Equatable {
     /// this same value. `sceneAmbient` is the raw one; this one
     /// is the raised one — never swap them.
     var waterAmbient: SIMD3<Float> { sunUp ? sunAmbient : moonAmbient }
+
+    /// The per-frame amblit bind for this state (design §6, E-6
+    /// remainder — session 260 DECIDED, mirror cycle 57): the
+    /// three values the lit materials need, resolved from this
+    /// one environment sample. The ambient input is
+    /// `sceneAmbient` — the trunk's `EnvSample.ambientColor`
+    /// (raw sky ambient by day, moon ambient by night); the
+    /// cloud-shadow raise is re-applied inside the resolver, so
+    /// the raised `sunAmbient` must NOT be passed here (it is
+    /// the water ambient, not the amblit input). `probeScale`
+    /// is the sky's resolved `reflectionProbeAmbiance` (1.0
+    /// auto-adjust for legacy skies); the light direction rides
+    /// separately as `uAmblitLightDir` and is NOT part of the
+    /// returned bind. See `docs/AMBLIT-MACOS.md`.
+    func amblitBind(cloudShadow: Double, probeScale: Double) -> MacAmblit.AmblitBind {
+        MacAmblit.resolveBind(
+            ambient: SIMD3<Double>(sceneAmbient),
+            cloudShadow: cloudShadow,
+            probeScale: probeScale
+        )
+    }
 }

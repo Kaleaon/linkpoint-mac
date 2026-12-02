@@ -124,7 +124,7 @@ commit `6db0651`, 4 files, +58/−2):
 | Scene ambient → `Lighting.ambient` → IBL intensity + reflections fingerprint | RAW sky ambient by day (`Sky.ambient`); `moonAmbient` by night | The viewer's AMBIENT uniform is raw (`getTotalAmbient()`); the probe scale is unraised |
 | Water `uSurfaceAmbient` (surface + underwater variants) | RAISED `sunAmbient` by day; `moonAmbient` by night | The trunk's flat analogue of the viewer's raised `amblit` for water; exact pow/0.57 shaping NOT reproduced — recorded deviation |
 | SH irradiance colours | NO ambient term | `irradianceGenF` has no ambient/cloud term; the viewer has no SH builder at all |
-| Lit materials (analytic `amblit`) | REMAINDER — see §Remainder | Session 260 DECIDED the Filament expression in design §6; material wiring is the next chunk, not this one |
+| Lit materials (analytic `amblit`) | RESOLVER LANDED (mirror cycle 57, `docs/AMBLIT-MACOS.md`) — material wiring is the next chunk | Session 260 DECIDED the Filament expression in design §6; the macOS resolver + session adapter landed in cycle 57, the `.mat` wiring follows after Android session 262 |
 
 ## What this cycle landed (macOS shell)
 
@@ -339,7 +339,10 @@ done:
    uAmblitGrey × ambientLightingFactor(material.normal,
    uAmblitLightDir)`, computed in-shader from per-frame
    uniforms (`uAmblitGrey`, `uAmblitLightDir`,
-   `uAmblitProbeScale`). Rationale: `postLightingColor` is
+   `uAmblitWeight` — the precomputed 1 − s, NOT the raw probe
+   scale; corrected in mirror cycle 57 — the cycle-54 text here
+   said `uAmblitProbeScale`, which does not exist: the CPU
+   resolver owns the mix). Rationale: `postLightingColor` is
    additive after the BRDF (s246 projector precedent), so it
    cannot double-count the IBL diffuse; at `s = 1` the
    additive vanishes and the material is pure probe — exactly
