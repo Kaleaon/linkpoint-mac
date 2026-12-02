@@ -351,6 +351,15 @@ struct LinkpointApp: App {
     @StateObject private var cacheSettingsStore = MacCacheSettingsStore()
     private let cacheManager: MacAssetCacheManager
     private let streamingCacheController: MacStreamingCacheController
+    // The self-updater (mirror cycle 76): the controller lives at
+    // the app level so the main window's gate popup and the
+    // Settings window's UPDATES pane read the same object —
+    // and so the launch task can run the throttled automatic
+    // check once per launch. It holds no session and needs
+    // none: the releases fetch is a plain GitHub GET, the
+    // download lands in the container's Caches, and the
+    // installer hand-off is the user's tap, never automatic.
+    @StateObject private var updateController = MacUpdateController()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -506,6 +515,13 @@ struct LinkpointApp: App {
             // Flush at launch (spec §Shell duties 3): queued
             // reports from a crashed run go out first.
             .task {
+                // The self-update automatic check (mirror cycle
+                // 76): once per launch, throttled to one network
+                // hit per 6 h, fully silent — the controller's
+                // `didRunAutoCheck` flag + the throttle make a
+                // re-run of this task (login/session view swap)
+                // a no-op.
+                updateController.checkAuto()
                 // The playback adapter reads entries from the
                 // producer (mirror cycle 67): attach once here —
                 // both calls are idempotent, so a re-run of this
@@ -539,6 +555,15 @@ struct LinkpointApp: App {
                     onCancel: { slurlDeepLink.dismissPendingTeleport() },
                     onConfirm: { confirmSlurlTeleport() })
             }
+            // The self-update gate (mirror cycle 76): the
+            // throttled automatic check runs in the launch
+            // task above; this modifier pops the update
+            // alert on the main window whenever the
+            // controller reports one (available /
+            // downloading / downloaded / failed). Idle /
+            // checking / up-to-date show nothing here —
+            // the Settings UPDATES pane carries those.
+            .modifier(MacUpdateGateModifier(controller: updateController))
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 680, height: 480)
@@ -1072,6 +1097,18 @@ struct LinkpointApp: App {
                     mediaPlaybackAdapter.applySettings(settings)
                 })
                 .tabItem { Text("Media") }
+                // The UPDATES pane (mirror cycle 76, self-update):
+                // the installed version line, the manual "Check
+                // for Updates" button (ignores the 6 h throttle
+                // + the skip list), and the inline checking /
+                // up-to-date / downloading / failed line. An
+                // available update surfaces through the gate
+                // popup on the main window, not in the pane.
+                // Keyboard-first, per-machine persistence (the
+                // LOD precedent — the trunk's Prefs is one
+                // SharedPreferences per install).
+                MacUpdateSettingsView(controller: updateController)
+                .tabItem { Text("Updates") }
             }
         }
         .commands {
