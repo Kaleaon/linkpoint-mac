@@ -479,6 +479,27 @@ reads "Not connected" until the session cycle wires the feeds).
 M3 (ROTATE, self arrow/wedge, beacon, corner overlay) is
 specified-not-built. Vectors 102/102; no Xcode compile here.
 
+Dec 1, 2026 (mirror cycle 45, `docs/MIRROR-CYCLE-45.md`, spec in
+`docs/GLOW-BLOOM-MACOS.md`): the E-5 glow/bloom shell side —
+the pure model (`Glow.swift`: the twelve `RenderGlow*` viewer
+defaults, the buffer-resolution / blur-pass / blur-delta /
+extract resolvers, `resolveGlowBloom` → strength 0.325,
+resolution 512, 4 levels, threshold on, ADD blend), the
+per-session adapter (`GlowSessionAdapter.swift`: `glowOn` +
+settings feed, applied-options-gated `syncGlow()` on the ~1/s
+environment cadence, post-processing on iff glow is on, LINEAR
+tone mapping while it is on), and the Settings-window Glow pane
+(`GlowSettings.swift`: enabled toggle, strength slider,
+iterations and resolution steppers; minimum luminance 9999
+inert, width with no knob, noise dropped, HDR off, extract
+weights — all read-only with honest captions). Filament's
+built-in bloom is the decided route — no custom
+extract/blur/combine chain; the honest mismatch is recorded
+(Filament blooms any pixel over 1.0, the viewer only the glow
+alpha; on-device tuning owed). No world view yet (no Filament
+Metal application, no `uGlow` in any material), so nothing
+blooms on screen. Vectors 109/109; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

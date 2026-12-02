@@ -200,6 +200,17 @@ struct LinkpointApp: App {
     // section of the ACCESSIBILITY pane reads it.
     @StateObject private var accessibilityStore = MacAccessibilitySettingsStore()
     @StateObject private var remapStore = MacControllerMappingsStore()
+    // The glow settings store lives at the app level so the
+    // Settings window's GLOW pane reads the same object the
+    // session cycle applies on connect (design §6, E-5
+    // glow/bloom — mirror cycle 45). It is a rendering pref,
+    // stored per machine in UserDefaults for now (the LOD
+    // precedent); signed out it holds the viewer defaults and
+    // writes nothing. There is no app-level glow adapter yet —
+    // the adapter is constructed by the session cycle when a
+    // session exists — so the pane's onChange persists only
+    // until then.
+    @StateObject private var glowSettingsStore = MacGlowSettingsStore()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -392,16 +403,18 @@ struct LinkpointApp: App {
         // cycle 34) its eleventh, the appearance pane (layout
         // packs + theme support, mirror cycle 35) its twelfth,
         // and the accessibility pane (U-74, mirror cycle 43) its
-        // thirteenth: the animesh pane (U-58) and the macro
-        // pane (U-59) were written waiting for this window and
-        // wire in when their stores gain a `setAccount` like this
-        // one's — a follow-up, not this chunk. The graphics
-        // pane's first content is the U-68 MOTION SMOOTHING
-        // sub-section (visible-but-disabled in M2); the six
-        // renderer rows above it arrive with the renderer prefs
+        // thirteenth, and the glow pane (E-5 glow/bloom, mirror
+        // cycle 45) its fourteenth: the animesh pane (U-58) and
+        // the macro pane (U-59) were written waiting for this
+        // window and wire in when their stores gain a `setAccount`
+        // like this one's — a follow-up, not this chunk. The
+        // graphics pane's first content is the U-68 MOTION
+        // SMOOTHING sub-section (visible-but-disabled in M2); the
+        // six renderer rows above it arrive with the renderer prefs
         // (M3). The Shadows pane is its own tab for now, the LOD
         // precedent — the Shadows row moves into the Graphics
-        // pane with the M3 renderer prefs.
+        // pane with the M3 renderer prefs, and the Glow pane
+        // follows it there.
         Settings {
             TabView {
                 TextModeSettingsView(store: textModeSettingsStore)
@@ -560,6 +573,28 @@ struct LinkpointApp: App {
                     remapStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Accessibility") }
+                // The GLOW pane (mirror cycle 45, E-5 glow/bloom):
+                // the enabled toggle, strength, blur iterations,
+                // and glow resolution — plus the viewer values
+                // carried, not applied (minimum luminance 9999
+                // inert, width with no knob, noise dropped, HDR
+                // off, the extract weights). Keyboard-first,
+                // per-machine persistence (the LOD precedent).
+                // The pane reads the app-level glow store; its
+                // onChange is the session cycle's push seam (the
+                // LOD `lodFactor` pattern): until a session
+                // exists the settings persist only.
+                GlowSettingsView(store: glowSettingsStore, onChange: { _ in
+                    // The session cycle's apply path (E-5): the
+                    // cycle pushes the value into the session
+                    // adapter's `settings` when a session exists.
+                    // There is no app-level glow adapter yet, so
+                    // until a session exists the setting persists
+                    // only — the LOD draw-distance precedent.
+                    // The closure body is intentionally empty
+                    // until that wiring lands.
+                })
+                .tabItem { Text("Glow") }
             }
         }
         .commands {
