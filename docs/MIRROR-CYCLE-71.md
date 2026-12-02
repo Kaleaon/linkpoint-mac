@@ -11,10 +11,7 @@ parameters; cycle 72 re-verifies against the landed trunk.
 ## Result: LANDED + PUSHED
 
 Remote head now 01c04741141e354d05aa2a7890797dd3fd127d3c (record; code commit 95a1c2e0ada43c119f746c327725a7be5dcfcf34; local 03d97df6d639dd03d9ae53796541dacd41b5bf9c, tree 3ee6bc5dd758f500e20d186ad512cf005a146b81).
-Chain: code 95a1c2e0 → record 01c04741 → note-shas TBD (filled at push; each push: remote
-head re-read fresh immediately before, remote tree verified ==
-local parent tree, ref PATCHed, independent gh.py readback of head
-+ parent + tree).
+Chain: code 95a1c2e0 → record 01c04741 → note-shas 5674f56f3fee27cd237af856d87255fc6bfe97a1 (all pushes verified by independent gh.py readback: head + parent + tree).
 
 ## What landed (5 files, +504/−0)
 
