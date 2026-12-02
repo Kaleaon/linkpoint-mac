@@ -149,6 +149,9 @@ trunk landing in Linkpoint-Android remote main `5c7f4e60`
   ref PATCHed 200; remote head + tree + parent re-verified after
   the push (gh_head.py + commit readback).
 - This record's push shas were filled in by a follow-up record
-  commit (see below).
+  commit: local `ca317a6` → remote
+  `fbe9ff6beae5533379dbbd11f93d950a8f6bdbfe`, tree `d41ca938`
+  verified equal, parent `67493b2e`, ref PATCHed 200, remote head
+  re-verified after — final remote main `fbe9ff6b`.
 - Tracking entry logged on goal_a00b6e7ea298; run note in
   ~/memory/2026-12-02.md.
