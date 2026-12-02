@@ -305,6 +305,13 @@ struct LinkpointApp: App {
     // `applySettings` push the stored values on attach.
     @StateObject private var renderModeStore = MacRenderSettingsStore()
     @StateObject private var renderModeAdapter = MacRenderModeSessionAdapter()
+    // The per-face media (MoaP) producer (design §6, Phase 5,
+    // mirror cycle 63): the adapter is the session surface (the
+    // session cycle attaches the live ViewerSession + the
+    // base-backed transport to it). Until then it tracks
+    // nothing — the version table fills only from Full updates,
+    // which need the base decode half first.
+    @StateObject private var objectMediaAdapter = MacObjectMediaSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -322,7 +329,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter)
                 }
             }
             // The appearance store's account follows the login: a

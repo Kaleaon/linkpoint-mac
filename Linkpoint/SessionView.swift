@@ -41,6 +41,13 @@ struct SessionView: View {
     // its own.
     @ObservedObject var renderModeStore: MacRenderSettingsStore
     @ObservedObject var renderModeAdapter: MacRenderModeSessionAdapter
+    // The per-face media producer (design §6, Phase 5, mirror
+    // cycle 63): the adapter is the session surface (the session
+    // cycle attaches the live ViewerSession + transport to it).
+    // The session screen shows its one-line read-out — it never
+    // claims a fetch the adapter has not performed, and never
+    // claims a texture is playing.
+    @ObservedObject var objectMediaAdapter: MacObjectMediaSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -99,6 +106,15 @@ struct SessionView: View {
                 // session screen's honest read-out of the same
                 // numbers.
                 Text(renderModeStatusLine)
+                    .foregroundStyle(.secondary)
+                // Object media (design §6, Phase 5, mirror cycle
+                // 63): how many objects in this region carry
+                // media, how many have fetched entries, how many
+                // responses wait for their object — or that no
+                // session is attached. Never claims a fetch the
+                // adapter has not performed, and never claims a
+                // texture is playing — playback is the next chunk.
+                Text(objectMediaAdapter.statusLine)
                     .foregroundStyle(.secondary)
                 if !session.gridMessage.isEmpty {
                     Text(session.gridMessage)
@@ -221,6 +237,7 @@ struct SessionView: View {
                     minimapAdapter.resetOnDisconnected()
                     viewerModeAdapter.resetOnDisconnected()
                     renderModeAdapter.resetOnDisconnected()
+                    objectMediaAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

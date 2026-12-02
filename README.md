@@ -795,6 +795,34 @@ recomputed here; the animesh warning line is reused from cycle
 2, not duplicated. Vectors run before the push; no Xcode compile
 here.
 
+Dec 2, 2026 (mirror cycle 63, `docs/MIRROR-CYCLE-63.md`, spec in
+`docs/OBJECT-MEDIA-MACOS.md`): Phase 5 ObjectMedia producer, the
+first ObjectMedia mirror — against the trunk landing in
+Linkpoint-Android remote main `c36b5ac6` (sessions 265/266), not
+linkpoint-base: base remote main `f251ca87` has none of it (no
+`mediaVersion` field, no `applyObjectMedia`, no ObjectMedia in
+`Caps.WANTED`, the compressed decoder skips the MediaURL
+cstring). The Swift mirror of the whole trunk surface
+(`ObjectMedia.swift`: `MacMediaEntry` with all 15 fields,
+`MacMediaVersion`, `MacObjectMedia` with `parseMediaVersion` /
+`isNewerVersion` / `parseEntry` / `parseResponse` /
+`mediaTextureIdsFor` / `requestPayload` — the viewer-local ids
+stable across re-fetches, fresh for a face gaining media, null
+for no media), the session adapter
+(`ObjectMediaSessionAdapter.swift`: the version table, the
+pending cache applied on Full arrival only when the version
+matches, the batch selection cap 8 / newer-only / skip
+in-flight / 30 s failure cooldown, the region-change clear,
+the transport seam for the cap POST, the one-line status
+read-out), the app-level wiring plus the session screen's
+object-media status line, and the pbxproj ids C8/C9, CA/CB. The
+decode half (base must capture the MediaURL) and the cap half
+(base must offer the verb) are recorded base follow-ups, never
+faked in Swift. No playback — video frame updates into the
+texture are session 267's in-flight Android chunk, explicitly
+not mirrored. Vectors run before the push; no Xcode compile
+here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
