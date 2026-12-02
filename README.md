@@ -706,6 +706,34 @@ the world-view chunk; `Sky.reflectionProbeAmbiance` is still a
 base follow-up (probeScale defaults 1.0 until then). Vectors
 run before the push; no Xcode compile here.
 
+Dec 2, 2026 (mirror cycle 60, `docs/MIRROR-CYCLE-60.md`, spec in
+`docs/MATERIAL-EDITOR-MACOS.md`): the Phase 4 live material
+editor state model, against the Android trunk landing (remote
+main `80e6d7ed`, sessions 263/264). The Swift mirror of the
+whole editor surface (`MaterialEditor.swift`:
+`macBlankMaterialAssetId` — the full UUID, verbatim —
+`MacGltfMaterial` with the pinned sDefaults,
+`MacMaterialOverride`, `MacResolvedPbr` + `macResolvePbr`,
+`MacMaterialFaceState`, the 11 `MacEditorField` dirty bits
+with transparency sharing BASE_COLOR, `MacMaterialEdit`,
+`macResolveEditorState`, `macApplyEdit`, and
+`macBuildOverrideDocument` — nil unless editable + dirty,
+else the full merged override document), the session adapter
+(`MaterialEditorSessionAdapter.swift`: the live commit verb +
+`mOverrideInProgress` guard, taking the live `MacViewerSession`
+as an init parameter, selection updates dropped during a
+commit), and the floater as its own resizable macOS window
+(`MaterialEditorView.swift`: keyboard-first tab order, Return
+submits, Escape dismisses, Window menu, Ctrl+⌘+E — every
+control commit sends immediately, no Apply/OK, every control
+disabled for no-material/blank faces). No base half is faked:
+base has no material-editor half, so the adapter commits
+through a transport seam whose base-backed implementation is
+the session cycle's work once base lands the verb; no
+selection model is invented (objectId+side are typed in until
+object selection lands) and the Object tab is a later chunk.
+Vectors run before the push; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

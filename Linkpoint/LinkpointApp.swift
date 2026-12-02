@@ -70,6 +70,14 @@ struct LinkpointApp: App {
     // window opens in its honest not-connected state. The model
     // owns its per-account track store (see DirectorViewModel).
     @StateObject private var directorModel = DirectorViewModel()
+    // The live material editor's model lives at the app level
+    // so the window and the session screen share it — and so
+    // the session cycle can attach the live ViewerSession's
+    // adapter to it once a session exists (design §6, Phase 4
+    // shell; mirror cycle 60). Until then the window opens in
+    // its honest no-face state: no live session, no face, no
+    // commits. The model owns no settings and no file.
+    @StateObject private var materialEditorModel = MaterialEditorViewModel()
     // The mesh LOD adapter lives at the app level so the session
     // window and the menu bar's GPU menu read the same object —
     // and so the session cycle can attach the world view's
@@ -460,6 +468,18 @@ struct LinkpointApp: App {
             CameraView(model: cameraModel, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 680)
+        // The live material editor window (design §6, Phase 4
+        // shell; mirror cycle 60): the separate single-instance
+        // `live_material_editor` floater, in its own resizable
+        // desktop window — opened from the Window menu. The
+        // model lives at the app level (see above); until a
+        // session is attached and the session cycle resolves a
+        // face, the window opens in its honest no-face state
+        // and commits nothing.
+        WindowGroup(id: "live-material-editor") {
+            MaterialEditorView(model: materialEditorModel)
+        }
+        .defaultSize(width: 560, height: 760)
         // The message-rules window (U-65, mirror cycle 30): its
         // own resizable desktop window — the rule-set manager,
         // the rule list, the one-rule editor, and the filter-log
@@ -991,6 +1011,12 @@ struct LinkpointApp: App {
                 .keyboardShortcut("h", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the chat-history window (U-54) — the stitched conversation for one resident: service rows interleaved with this login's live 1:1 messages, with search and Load older. On a grid without the history caps it says nothing was fetched.")
+                Button("Live Material Editor") {
+                    openWindow(id: "live-material-editor")
+                }
+                .keyboardShortcut("e", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the live material editor (design §6, Phase 4 shell) — the separate single-instance live_material_editor floater: merged render material per face, every control commit sends immediately, no Apply/OK. Needs a session and a resolved face; object selection is a separate chunk, so the target is typed in until it lands.")
             }
         }
     }
