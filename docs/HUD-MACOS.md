@@ -41,7 +41,7 @@ Files read at base-seed HEAD during this cycle, none modified:
   stCoord / faceIndex / position / normal / binormal, all
   LLVector3 except the face; exactly one entry per grab),
   `objectGrab` (Low 117, :860), `objectGrabUpdate` (Low 118,
-  :883), `objectDeGrab` (Low 119, :908). GrabOffset is (0,0,0)
+  :883), `objectDeGrab` (Low 119, :906). GrabOffset is (0,0,0)
   for a plain click.
 - Contract §10 base follow-up (OWED, not landed): base
   `core/scene/Hud.kt` (point defaults, §5 fit, §6 touch, display
@@ -127,16 +127,16 @@ Files read at base-seed HEAD during this cycle, none modified:
 
 - Bounds y ∈ [−0.25, 0.25], z ∈ [−0.5, 0.5] → size 1.0,
   s = userScale; at scale 1.0, zero offsets, the bounds centre
-  lands at screen (0, 0). **Open contract question (flagged,
-  not silently resolved):** contract §5's prose adds that the
-  z-extent then "spans the full NDC height [−1, +1]" — with
-  §5's own pinned formula (`s = userScale / size`, y/z only)
-  the fitted z-extent is extentZ × s = 1.0, spanning
-  [−0.5, +0.5]; the full-height claim would need an extra
-  factor of 2. The implementation follows the pinned formula
-  (and the dispatch brief's pinned vectors, which assert size
-  and centre only); the coordinator/base `Hud.kt` landing
-  should settle which reading Lumiya's code actually carries.
+  lands at screen (0, 0) and its z-extent spans NDC [−0.5, +0.5] —
+  i.e. the largest side fills exactly half the screen height at scale
+  1.0 in the [−1, +1] view (contract §5, corrected 2026-12-01: an
+  earlier draft said "full NDC height" — the macOS leg caught the
+  discrepancy against §5's own formula; the formula and every other
+  vector are unchanged). The implementation follows the pinned
+  formula (`s = userScale / size`, y/z only), and the fitted
+  z-extent is extentZ × s = 1.0, spanning [−0.5, +0.5]; the
+  full-height claim would have needed an extra factor of 2.
+    (Settled — no longer an open contract question.)
 - Point 35 Center (y 0, z 0), viewport 1080×1920, click at the
   centre (540, 960) → hx = 0, hy = (540 − 960)/1080 = −0.3889.
 - Point 32 Top Right (y −0.5, z +0.5), click at (0, 0) →

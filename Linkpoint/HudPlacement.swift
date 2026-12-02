@@ -179,15 +179,15 @@ enum HudPlacement {
     ///
     /// Pinned vector: bounds y ∈ [−0.25, 0.25], z ∈ [−0.5, 0.5]
     /// give size 1.0, and at userScale 1.0 with zero offsets the
-    /// bounds centre lands at screen (0, 0). (Contract §5's prose
-    /// also says the z-extent then "spans the full NDC height
-    /// [−1, +1]", which would need a further factor of 2 that
-    /// §5's own `s = userScale / size` does not produce — with
-    /// the formula as pinned, the fitted z-extent is
-    /// extentZ × s = 1.0, i.e. [−0.5, +0.5]. The formula is
-    /// implemented as pinned; the prose discrepancy is recorded
-    /// in docs/HUD-MACOS.md for the coordinator, not silently
-    /// "fixed" in either direction.)
+    /// bounds centre lands at screen (0, 0), and its z-extent spans
+    /// NDC [−0.5, +0.5] — half the screen height at scale 1.0, i.e.
+    /// the largest side fills exactly half the [−1, +1] view.
+    /// (Contract §5, corrected 2026-12-01: an earlier draft said the
+    /// z-extent "spans the full NDC height [−1, +1]"; the macOS leg
+    /// caught the discrepancy against §5's own formula.
+    /// The formula is implemented as pinned; the prose is now
+    /// settled, not an open question — see docs/HUD-MACOS.md for
+    /// the pinned vector.)
     static func fit(bounds: HudBounds, userScale: Float, offsetX: Float, offsetY: Float) -> HudFit {
         let size = bounds.size
         let s = size > 0.001 ? userScale / size : Float(1)
