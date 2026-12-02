@@ -539,3 +539,29 @@ func macSunShadowCastReceive(for surface: MacSunShadowSurface) -> (cast: Bool, r
         return (cast: false, receive: true)
     }
 }
+
+// MARK: - Clamping helpers (file-local)
+//
+// `SunShadow.swift:289` clamps `da` into 0...1. The receiver is a
+// Float — `macResolveSunShadowSplits` takes `SIMD3<Float>` directions,
+// so `simd_dot` returns Float and `pow(da, splitExponent.z)` needs
+// Float — but the cycle-46 record called it a Double, so both
+// extensions land here: Float is what :289 needs, Double is the
+// F46.2 brief's spelling, kept so the file is covered for either
+// type. The tree's other `clamped(to:)` helpers are `private
+// extension`s in their own files (Float in `PunctualLight.swift`,
+// Double in `WaterGlint.swift`, Float + Int in `Glow.swift`) —
+// private extensions in separate files are separate scopes (SE-0169),
+// so same-name helpers in different files do not clash; only two
+// extensions on one type in the SAME file would.
+private extension Float {
+    func clamped(to range: ClosedRange<Float>) -> Float {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}
+
+private extension Double {
+    func clamped(to range: ClosedRange<Double>) -> Double {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}

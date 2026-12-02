@@ -286,16 +286,13 @@ private extension MacCameraOffset {
 }
 
 private extension MacCameraState {
-    /// Maps the shell's state onto the core's data class.
-    func toBase() -> LinkpointBase.CameraState {
-        LinkpointBase.CameraState(
-            position: LinkpointBase.Vec3(x: position.x, y: position.y, z: position.z),
-            rotation: LinkpointBase.Quat(x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w),
-            focus: LinkpointBase.Vec3(x: focus.x, y: focus.y, z: focus.z),
-            fovRadians: fovRadians,
-            mode: mode.toBase())
-    }
-
+    // NOTE (cycle 47, F47.1): `toBase()` used to live here as a second,
+    // private copy of `DirectorSessionAdapter.swift`'s internal
+    // `MacCameraState.toBase()` — same signature, same values (the
+    // Director copy builds each field through `MacVec3`/`MacQuat`/
+    // `MacCameraMode.toBase()`; the results are identical). One
+    // definition now, in `DirectorSessionAdapter.swift`; this
+    // extension keeps only `init(_ core:)`, which has no twin.
     init(_ core: LinkpointBase.CameraState) {
         self.init(
             position: MacVec3(core.position),
@@ -319,15 +316,11 @@ private extension MacQuat {
 }
 
 private extension MacCameraMode {
-    func toBase() -> LinkpointBase.CameraMode {
-        switch self {
-        case .thirdPerson: return .thirdPerson
-        case .mouselook: return .mouselook
-        case .flycam: return .flycam
-        case .orbit: return .orbit
-        }
-    }
-
+    // NOTE (cycle 47, F47.1): `toBase()` used to live here as a second,
+    // private copy of `DirectorSessionAdapter.swift`'s internal
+    // `MacCameraMode.toBase()` — the same four-case switch. One
+    // definition now, in `DirectorSessionAdapter.swift`; this
+    // extension keeps only `init(_ core:)`, which has no twin.
     init(_ core: LinkpointBase.CameraMode) {
         switch core {
         case .thirdPerson: self = .thirdPerson
