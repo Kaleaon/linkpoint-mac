@@ -99,6 +99,10 @@
 		A1B2C3D40001000100000091 /* AnimationOverride.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000092 /* AnimationOverride.swift */; };
 		A1B2C3D40001000100000093 /* AnimationOverrideSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000094 /* AnimationOverrideSessionAdapter.swift */; };
 		A1B2C3D40001000100000095 /* AnimationOverrideSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000096 /* AnimationOverrideSettings.swift */; };
+		A1B2C3D40001000100000097 /* Poser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000098 /* Poser.swift */; };
+		A1B2C3D40001000100000099 /* PoserSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000009A /* PoserSessionAdapter.swift */; };
+		A1B2C3D4000100010000009B /* PoserSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000009C /* PoserSettings.swift */; };
+		A1B2C3D4000100010000009D /* PhotoToolsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000009E /* PhotoToolsSettings.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -210,6 +214,10 @@
 		A1B2C3D40003000300000092 /* AnimationOverride.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationOverride.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000094 /* AnimationOverrideSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationOverrideSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000096 /* AnimationOverrideSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationOverrideSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000098 /* Poser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Poser.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000009A /* PoserSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoserSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000009C /* PoserSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoserSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000009E /* PhotoToolsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoToolsSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -331,6 +339,10 @@
 				A1B2C3D40003000300000092 /* AnimationOverride.swift */,
 				A1B2C3D40003000300000094 /* AnimationOverrideSessionAdapter.swift */,
 				A1B2C3D40003000300000096 /* AnimationOverrideSettings.swift */,
+				A1B2C3D40003000300000098 /* Poser.swift */,
+				A1B2C3D4000300030000009A /* PoserSessionAdapter.swift */,
+				A1B2C3D4000300030000009C /* PoserSettings.swift */,
+				A1B2C3D4000300030000009E /* PhotoToolsSettings.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -515,6 +527,10 @@
 				A1B2C3D40001000100000091 /* AnimationOverride.swift in Sources */,
 				A1B2C3D40001000100000093 /* AnimationOverrideSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000095 /* AnimationOverrideSettings.swift in Sources */,
+				A1B2C3D40001000100000097 /* Poser.swift in Sources */,
+				A1B2C3D40001000100000099 /* PoserSessionAdapter.swift in Sources */,
+				A1B2C3D4000100010000009B /* PoserSettings.swift in Sources */,
+				A1B2C3D4000100010000009D /* PhotoToolsSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

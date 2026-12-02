@@ -562,6 +562,35 @@ the fifteenth Settings pane, keyboard-first, per-account). The
 editor/floater + ZHAO-II import + Firestorm-set reading are
 follow-up. Vectors 336/336; no Xcode compile here.
 
+Dec 1, 2026 (mirror cycle 53, `docs/MIRROR-CYCLE-53.md`, spec in
+`docs/PHOTO-STUDIO-MACOS.md`): the U-53 Photo studio shell side,
+against the core half landed in linkpoint-base Nov 30 (remote main
+`64bf57bc`, suite 986; live legs A+C green). The bone table
+(`Poser.swift`: the 133-bone Bento table incl. all 30 finger bones
+plus the 26 collision volumes, verbatim from the core's
+`AvatarSkeleton`, with the maya XYZ Euler order and the (90, 90, 0)
+audit vector), the session adapter
+(`PoserSessionAdapter.swift`: start/stop posing, per-joint
+rotation/position/scale, mirror/clone/swap, undo/redo, T-pose,
+capture motion states, pose files in the core's `linkpoint-pose`
+v1 LLSD form under
+`~/Library/Application Support/Linkpoint/Poses/<account>/` — no
+Swift LLSD writer, the one-format-owner rule — legacy pose
+animation, session presets, and the photo-settings push), the
+poser pane (`PoserSettings.swift`: bone picker + precise numeric
+steppers, zero-base, mirror/copy/swap, ⌘Z/⇧⌘Z undo/redo, T-pose,
+pose files, presets, legacy pose — the sixteenth Settings pane,
+keyboard-first, per-account; poses are never auto-applied on
+login, because applying a pose moves the avatar), and the photo
+tools pane (`PhotoToolsSettings.swift`: DoF / lens flare /
+vignette / black & white / motion blur / shadow distance
+decoupled from draw distance — the seventeenth Settings pane;
+unset fields read "unset", never a zero; motion blur is carried
+but not applied, Filament has no built-in). Scale deltas are
+saved, not rendered, and the pane says so. The orbit camera,
+BVH export, and 3D gimbal editor are follow-up. Vectors 325/325;
+no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

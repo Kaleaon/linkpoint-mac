@@ -233,6 +233,23 @@ struct LinkpointApp: App {
     // precedent — and `applySettings` pushes them on attach.
     @StateObject private var aoStore = AnimationOverrideSettingsStore()
     @StateObject private var aoAdapter = MacAnimationOverrideSessionAdapter()
+    // The photo studio (U-53, mirror cycle 53): the poser store +
+    // adapter and the photo-tools store, at the app level for the
+    // same reason as the AO ones — so the Settings window's POSER
+    // and PHOTO TOOLS panes read the same objects the session
+    // cycle applies on connect (design §14, U-53). The stores'
+    // accounts follow the login (see the onChange below); signed
+    // out they hold the viewer defaults and write nothing. The
+    // adapter is attached by the session cycle when a session
+    // exists (see `MacPoserSessionAdapter.attach`); until then
+    // the panes' values persist only — the LOD precedent — and
+    // `applyPhotoSettings` pushes the photo setup on attach.
+    // Unlike AO, NO pose is auto-applied on login: a pose file
+    // is loaded only when the user asks for it in the pane,
+    // because applying a pose moves their avatar.
+    @StateObject private var poserStore = PoserSettingsStore()
+    @StateObject private var poserAdapter = MacPoserSessionAdapter()
+    @StateObject private var photoStore = MacPhotoSettingsStore()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -281,6 +298,15 @@ struct LinkpointApp: App {
                 // and applies its enabled flag — the core never
                 // serves the old account's set to the new login.
                 aoAdapter.applySettings(aoStore.settings)
+                // The photo studio follows the same login (U-53,
+                // mirror cycle 53): the poser + photo stores and
+                // the poser adapter point at the new account, and
+                // the photo setup is pushed into the core — but
+                // NO pose is applied (see the declaration above).
+                poserStore.setAccount(newValue)
+                poserAdapter.setAccount(newValue)
+                photoStore.setAccount(newValue)
+                poserAdapter.applyPhotoSettings(photoStore.settings)
                 // Flush after login (spec §Shell duties 3): a
                 // queued report from a crashed run goes out once
                 // the viewer is back on the grid — never before
@@ -659,6 +685,41 @@ struct LinkpointApp: App {
                     aoAdapter.applySettings(aoStore.settings)
                 }
                 .tabItem { Text("Animation Override") }
+                // The POSER pane (mirror cycle 53, U-53 photo
+                // studio): the bone picker + precise numeric
+                // steppers, mirror / copy / swap, undo / redo /
+                // T-pose, pose files, presets, and the legacy
+                // pose animation. Keyboard-first, per-account
+                // persistence. The pane reads the app-level poser
+                // store + adapter; its actions call the adapter's
+                // verbs directly (like the AO pane's Cycle
+                // buttons), and nothing is auto-applied on login
+                // — a pose is loaded only when the user asks.
+                PoserSettingsView(store: poserStore, adapter: poserAdapter)
+                .onAppear {
+                    poserStore.setAccount(loginViewModel.session?.fullName)
+                    poserAdapter.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Poser") }
+                // The PHOTO TOOLS pane (mirror cycle 53, U-53
+                // photo studio): depth of field, lens flare,
+                // vignette, black & white, motion blur, and
+                // shadow distance decoupled from draw distance.
+                // Keyboard-first, per-account persistence. The
+                // pane reads the app-level photo store; its
+                // onChange is the session cycle's push seam (the
+                // LOD `lodFactor` pattern): until a session
+                // exists the setup persists only, and
+                // `applyPhotoSettings` pushes it on attach.
+                PhotoToolsSettingsView(store: photoStore, adapter: poserAdapter, onChange: { settings in
+                    poserAdapter.applyPhotoSettings(settings)
+                })
+                .onAppear {
+                    photoStore.setAccount(loginViewModel.session?.fullName)
+                    poserAdapter.setAccount(loginViewModel.session?.fullName)
+                    poserAdapter.applyPhotoSettings(photoStore.settings)
+                }
+                .tabItem { Text("Photo Tools") }
             }
         }
         .commands {
