@@ -90,6 +90,41 @@ final class VoiceSessionAdapter: ObservableObject {
     /// — the join decision needs the parcel's own report.
     @Published private(set) var parcelVoice: MacParcelVoiceInfo?
 
+    /// The active voice session's state (IDLE when there is none).
+    /// Written by `LinkpointBaseVoiceAdapter`
+    /// (`MacVoiceController.swift`, cycle 69) from the core's
+    /// `VoiceController.state` flow — the session window's Voice
+    /// row and the menu bar's Voice menu read this, not a
+    /// phone-style sheet.
+    @Published private(set) var voiceState: MacVoiceSessionState = .idle
+
+    /// Why the last session failed, when it did. Written by the
+    /// adapter extension from the core's `VoiceController.failure`
+    /// flow and from the `VoiceEvent` feed points (trickle / ICE
+    /// failure). Nil means no failure is currently reported.
+    @Published private(set) var voiceFailure: String? = nil
+
+    /// Whether the active channel is the spatial (proximal) one —
+    /// set at join (U-62: moderation is spatial-only). Written by
+    /// the adapter extension from the core's
+    /// `VoiceController.isSpatialChannel` flow.
+    @Published private(set) var voiceIsSpatialChannel: Bool = false
+
+    /// ICE servers from the provision answer; they configure
+    /// reconnects, not the peer connection that made the offer.
+    /// Empty until a provision answers (never faked). Written by
+    /// the adapter extension; see `refreshProvisionedIceServers`
+    /// (`MacVoiceController.swift`) for the exposure TODO.
+    @Published private(set) var voiceProvisionedIceServers: [MacIceServerConfig] = []
+
+    /// Participants of the active channel, as moderation rows.
+    /// Written by the adapter extension from the core's
+    /// `VoiceController.participants` flow; the session cycle
+    /// mirrors these rows into
+    /// `MacVoiceModerationAdapter.updateParticipants` for the
+    /// moderation window. Empty until a session is connected.
+    @Published private(set) var voiceParticipants: [MacVoiceParticipant] = []
+
     /// The one-line status the session window and menu bar show.
     var statusText: String { availability.statusText }
 
@@ -103,6 +138,34 @@ final class VoiceSessionAdapter: ObservableObject {
     var parcelJoinDecision: MacParcelVoiceJoinDecision? {
         guard let parcel = parcelVoice else { return nil }
         return macParcelVoiceJoinDecision(parcel: parcel, availability: availability)
+    }
+
+    /// Set the active voice session's state (adapter extension
+    /// only — the shell never sets this from anywhere else).
+    func setVoiceState(_ state: MacVoiceSessionState) {
+        voiceState = state
+    }
+
+    /// Set the current voice failure line (adapter extension
+    /// only). Nil clears it.
+    func setVoiceFailure(_ failure: String?) {
+        voiceFailure = failure
+    }
+
+    /// Set whether the active channel is the spatial one
+    /// (adapter extension only).
+    func setVoiceIsSpatialChannel(_ spatial: Bool) {
+        voiceIsSpatialChannel = spatial
+    }
+
+    /// Set the provisioned ICE servers (adapter extension only).
+    func setVoiceProvisionedIceServers(_ servers: [MacIceServerConfig]) {
+        voiceProvisionedIceServers = servers
+    }
+
+    /// Replace the participant rows (adapter extension only).
+    func updateVoiceParticipants(_ rows: [MacVoiceParticipant]) {
+        voiceParticipants = rows
     }
 
     /// Apply a fetched SimulatorFeatures map — the gate itself

@@ -129,6 +129,13 @@
 		A1B2C3D400010001000000CE /* MediaPlaybackSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000CF /* MediaPlaybackSessionAdapter.swift */; };
 		A1B2C3D400010001000000D0 /* MediaTextureRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D1 /* MediaTextureRegistry.swift */; };
 		A1B2C3D400010001000000D2 /* MediaPlaybackSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D3 /* MediaPlaybackSettings.swift */; };
+		A1B2C3D400010001000000D3 /* MacVoiceTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D4 /* MacVoiceTypes.swift */; };
+		A1B2C3D400010001000000D4 /* MacSdpMunger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D5 /* MacSdpMunger.swift */; };
+		A1B2C3D400010001000000D5 /* MacSlData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D6 /* MacSlData.swift */; };
+		A1B2C3D400010001000000D6 /* MacVoiceSignaling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D7 /* MacVoiceSignaling.swift */; };
+		A1B2C3D400010001000000D7 /* MacVoiceChannelSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D8 /* MacVoiceChannelSession.swift */; };
+		A1B2C3D400010001000000D8 /* MacVoiceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D9 /* MacVoiceController.swift */; };
+		A1B2C3D400010001000000D9 /* MacVoiceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000DA /* MacVoiceEngine.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -270,6 +277,13 @@
 		A1B2C3D400030003000000CF /* MediaPlaybackSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlaybackSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000D1 /* MediaTextureRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTextureRegistry.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000D3 /* MediaPlaybackSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlaybackSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D4 /* MacVoiceTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVoiceTypes.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D5 /* MacSdpMunger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSdpMunger.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D6 /* MacSlData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSlData.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D7 /* MacVoiceSignaling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVoiceSignaling.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D8 /* MacVoiceChannelSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVoiceChannelSession.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D9 /* MacVoiceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVoiceController.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000DA /* MacVoiceEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVoiceEngine.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -421,6 +435,13 @@
 				A1B2C3D400030003000000CF /* MediaPlaybackSessionAdapter.swift */,
 				A1B2C3D400030003000000D1 /* MediaTextureRegistry.swift */,
 				A1B2C3D400030003000000D3 /* MediaPlaybackSettings.swift */,
+				A1B2C3D400030003000000D4 /* MacVoiceTypes.swift */,
+				A1B2C3D400030003000000D5 /* MacSdpMunger.swift */,
+				A1B2C3D400030003000000D6 /* MacSlData.swift */,
+				A1B2C3D400030003000000D7 /* MacVoiceSignaling.swift */,
+				A1B2C3D400030003000000D8 /* MacVoiceChannelSession.swift */,
+				A1B2C3D400030003000000D9 /* MacVoiceController.swift */,
+				A1B2C3D400030003000000DA /* MacVoiceEngine.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -635,6 +656,13 @@
 				A1B2C3D400010001000000CE /* MediaPlaybackSessionAdapter.swift in Sources */,
 				A1B2C3D400010001000000D0 /* MediaTextureRegistry.swift in Sources */,
 				A1B2C3D400010001000000D2 /* MediaPlaybackSettings.swift in Sources */,
+				A1B2C3D400010001000000D3 /* MacVoiceTypes.swift in Sources */,
+				A1B2C3D400010001000000D4 /* MacSdpMunger.swift in Sources */,
+				A1B2C3D400010001000000D5 /* MacSlData.swift in Sources */,
+				A1B2C3D400010001000000D6 /* MacVoiceSignaling.swift in Sources */,
+				A1B2C3D400010001000000D7 /* MacVoiceChannelSession.swift in Sources */,
+				A1B2C3D400010001000000D8 /* MacVoiceController.swift in Sources */,
+				A1B2C3D400010001000000D9 /* MacVoiceEngine.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
