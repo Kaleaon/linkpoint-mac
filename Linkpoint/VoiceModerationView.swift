@@ -34,6 +34,13 @@ import SwiftUI
 // display-only: no menu item is gated or labelled by it, and
 // it is never presented as moderation authority.
 //
+// The trust-rank badge appears on the conversation-list row
+// as well as in the menu header (mirror cycle 58, O-VMM-6
+// conversation-list half): a small display-only rank label
+// beside the level. The in-world 3D nameplate badge is still
+// a follow-up — no nameplate view exists in the macOS tree
+// yet, so there is nothing to attach it to.
+//
 // FIRST XCODE BUILD items (no Xcode on this VM, Apple proof
 // pending): the `List` / `contextMenu` / `Menu` shapes, the
 // per-row Menu button focus order, and the WindowGroup
@@ -146,6 +153,15 @@ private struct VoiceModerationRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(participant.displayName)
                 HStack(spacing: 6) {
+                    // The trust-rank badge, conversation-list
+                    // half of O-VMM-6 (mirror cycle 58):
+                    // display-only, always shown, never gating
+                    // anything — the same label the menu header
+                    // shows, so the row and the menu agree.
+                    Text(rank.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Trust rank — display only. It gates nothing server-side and confers no moderation power.")
                     Text("Level \(Int(participant.level * 100))%")
                         .font(.caption)
                         .foregroundStyle(.secondary)

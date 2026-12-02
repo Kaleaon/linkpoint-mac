@@ -186,5 +186,13 @@ translated into macOS parameters. Its decisions stand unchanged:
   by fresh evaluation per menu open, not solved.
 - The nameplate trust-rank badge is a separate follow-up
   (O-VMM-6); this chunk covers the menu header only.
+  **Cycle 58 (Dec 2, 2026) closes the conversation-list half:**
+  the participant row now shows the same display-only rank
+  label beside the level (`VoiceModerationView.swift`, row
+  HStack, `Text(rank.label)` — same `MacTrustRank.label`
+  source as the menu header, shown whether or not the local
+  user is a moderator, gating nothing). The in-world 3D
+  nameplate half stays open — no nameplate view exists in
+  the macOS tree to attach it to.
 - Viewer submenu exact labels unpinned (G1): the four item
   labels are Linkpoint's, in the viewer's words where pinned.
