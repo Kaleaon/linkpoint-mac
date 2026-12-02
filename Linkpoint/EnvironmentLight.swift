@@ -25,6 +25,13 @@ import simd
 //   * the Z-up convention: Android feeds Filament `-lightDir` as
 //     the travel direction; the macOS Filament scene must confirm
 //     the same axis mapping on Metal before the first lit frame.
+//   * E-6 (session 259): the adapter reads the RAW ambient from
+//     `Sky.ambient` (base `Environment.kt:16`) and the raised
+//     ambient from `SkyState.sunAmbient` — two separate framework
+//     values, never one derived from the other. `sceneAmbient`
+//     feeds `Lighting.ambient` (IndirectLight intensity +
+//     reflections fingerprint); `waterAmbient` feeds
+//     `uSurfaceAmbient` (surface + underwater variants).
 // Do NOT work around a missing base field by computing
 // lightDiffuse in Swift from sunlight colour: shared behaviour
 // travels via linkpoint-base, always.
@@ -53,8 +60,31 @@ struct MacEnvironmentLight: Equatable {
     /// Attenuated sunlight colour (the sun diffuse) and the
     /// cloud-shadow-raised ambient; the moon diffuse is attenuated
     /// sunlight x moon brightness.
+    ///
+    /// `sunAmbient` is the C++ `mSunAmbient` raise
+    /// (`ambient + (1-ambient)*cloudShadow*0.5`,
+    /// `llsettingssky.cpp:1733-1738`) — kept, fixture-pinned, as
+    /// the WATER-ambient input only (design §6, E-6, session 259;
+    /// see `sceneAmbient` below and
+    /// `docs/E6-SH-AMBIENT-MACOS.md`). At cf58687
+    /// `getSunAmbient` has NO caller outside `LLSettingsSky`, and
+    /// the scene ambient the IBL sees is the RAW ambient — so
+    /// nothing in the shell except `waterAmbient` (and the
+    /// underwater variant's `uSurfaceAmbient`, fed from it) may
+    /// read `sunAmbient`. Do NOT wire it into the IBL intensity,
+    /// the reflections fingerprint, or any SH colour.
     var sunDiffuse: SIMD3<Float>
     var sunAmbient: SIMD3<Float>
+    /// The RAW sky ambient (`Sky.ambient`, base
+    /// `Environment.kt:16`) — the value the viewer binds as the
+    /// AMBIENT uniform (`getTotalAmbient()`, raw,
+    /// `llsettingssky.cpp:1758`). The cloud-shadow raise is
+    /// re-applied in-shader for the analytic amblit term only and
+    /// never bound, so by day the scene ambient is this value,
+    /// not `sunAmbient`. The adapter that builds this struct from
+    /// the framework reads it from `Sky.ambient` directly — never
+    /// re-derive it from `sunAmbient` by inverting the raise.
+    var rawAmbient: SIMD3<Float>
     var moonDiffuse: SIMD3<Float>
     var moonAmbient: SIMD3<Float>
 
@@ -85,6 +115,7 @@ struct MacEnvironmentLight: Equatable {
         moonDirection: SIMD3<Float>,
         sunDiffuse: SIMD3<Float>,
         sunAmbient: SIMD3<Float>,
+        rawAmbient: SIMD3<Float>,
         moonDiffuse: SIMD3<Float>,
         moonAmbient: SIMD3<Float>,
         moonBrightness: Float
@@ -126,15 +157,40 @@ struct MacEnvironmentLight: Equatable {
             sunMoonGlowFactor: glow,
             sunDiffuse: sunDiffuse,
             sunAmbient: sunAmbient,
+            rawAmbient: rawAmbient,
             moonDiffuse: moonDiffuse,
             moonAmbient: moonAmbient
         )
     }
 
+    /// The scene ambient the IBL sees (design §6, E-6, session
+    /// 259 — the Android trunk's `EnvSample.ambientColor`): the
+    /// RAW sky ambient by day, the fixed moon ambient by night.
+    /// This is what feeds `Lighting.ambient` → the Filament
+    /// IndirectLight intensity + the reflections fingerprint, so
+    /// the cloud-shadow raise NO LONGER reaches the IBL — the
+    /// viewer's probe scale (`refParams.x`) comes from the
+    /// separate `reflection_probe_ambiance` setting, with no
+    /// cloudShadow input. Deliberately NOT `sunAmbient`: that
+    /// keeps the C++ `mSunAmbient` raise for the water ambient
+    /// only. The SH irradiance colours carry no ambient term
+    /// (matching `irradianceGenF.glsl:185-214`, which has no
+    /// ambient/cloud term of its own) — no SH ambient term is
+    /// added here or in any future `DynamicSH` mirror.
+    var sceneAmbient: SIMD3<Float> { sunUp ? rawAmbient : moonAmbient }
+
     /// The water ambient for this state: sun ambient while the sun
     /// is up, moon ambient otherwise (Android
     /// `EnvironmentRenderer`: `if (st.sunUp) st.sunAmbient else
-    /// st.moonAmbient`). The E-6 half-wire stays out of the SH
-    /// colours — a design decision is pending there, not a fix.
+    /// st.moonAmbient`). E-6 CLOSED (session 259): the water
+    /// ambient KEEPS the raised `sunAmbient` — the trunk's flat
+    /// analogue of the viewer's raised `amblit` for water (water
+    /// takes its ambient from `calcAtmosphericVarsLinear`, which
+    /// re-applies the raise in-shader; the exact pow/0.57 shaping
+    /// is not reproduced — recorded deviation). Changing water to
+    /// the raw ambient would have made it LESS viewer-faithful.
+    /// The underwater variant's `uSurfaceAmbient` is fed from
+    /// this same value. `sceneAmbient` is the raw one; this one
+    /// is the raised one — never swap them.
     var waterAmbient: SIMD3<Float> { sunUp ? sunAmbient : moonAmbient }
 }

@@ -591,6 +591,27 @@ saved, not rendered, and the pane says so. The orbit camera,
 BVH export, and 3D gimbal editor are follow-up. Vectors 325/325;
 no Xcode compile here.
 
+Dec 2, 2026 (mirror cycle 54, `docs/MIRROR-CYCLE-54.md`, spec in
+`docs/E6-SH-AMBIENT-MACOS.md`): the E-6 SH ambient split, against
+the Android trunk landing (remote main `7e3addba`, session 259).
+The scene ambient is now the RAW sky ambient by day
+(`EnvironmentLight.swift`: new `rawAmbient` field +
+`sceneAmbient` — `sunUp ? rawAmbient : moonAmbient` — feeding
+`Lighting.ambient`, so the cloud-shadow raise no longer reaches
+the IBL intensity or the reflections fingerprint), while the
+water ambient keeps the raised `sunAmbient`
+(`waterAmbient`, surface + underwater variants) and the SH
+irradiance colours carry no ambient term — the viewer has no SH
+irradiance builder at all (irradiance is a cubemap filter), and
+the C++ `mSunAmbient` raise is a dead end with no caller outside
+`LLSettingsSky`. Golden pinned: sunAmbient 0.4375 raised,
+sceneAmbient 0.25 raw at cloudShadow 0.5. The E-1 doc's two stale
+E-6 lines are corrected to the closed state. The analytic amblit
+remainder is DECIDED in design §6 (session 260: diffuse IBL =
+(1-s)·amblit + s²·probe) but NOT wired here — material wiring is
+the next chunk, after the trunk lands it. Vectors run before the
+push; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

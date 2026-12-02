@@ -156,11 +156,13 @@ the forward backlight (`sumLightsSpecularV:47`,
   sun/moon light is never scaled by it, and neither are
   deferred punctual lights (E-3's territory).
 - **Do NOT wire `sunAmbient` into the SH irradiance colours
-  (E-6 half-wired, design decision pending).** `sunAmbient`
-  carries the cloud-shadow raise into the water ambient + IBL
-  intensity only; `DynamicSH.evalSample` takes no ambient
-  input. Closing that needs a design decision on SH ambient,
-  not a small fix — do not decide it in a renderer chunk.
+  (E-6 CLOSED, session 259 — see
+  `docs/E6-SH-AMBIENT-MACOS.md`).** The cloud-shadow raise
+  reaches NEITHER the IBL intensity NOR the SH colours: the
+  scene ambient is the raw sky ambient by day
+  (`sceneAmbient`), and `sunAmbient` is the water-ambient
+  input only. `DynamicSH.evalSample` takes no ambient input,
+  and no SH ambient term is added.
 - **Do NOT feed the 0.001x moon diffuse in the neither-up
   case.** The pre-E-1 trunk did; E-1 is black, exactly
   `(0, 0, 0)`.
@@ -221,8 +223,16 @@ done:
    the macOS water material.
 4. **IBL intensity from ambient.** The IndirectLight intensity
    follows `Lighting.ambient` (luminance) as Android's does —
-   the cloud-shadow raise reaches the IBL, not the SH
-   colours (E-6).
+   fed from `sceneAmbient`, the RAW sky ambient by day
+   (E-6 CLOSED, session 259 — see
+   `docs/E6-SH-AMBIENT-MACOS.md`); the cloud-shadow raise
+   reaches neither the IBL nor the SH colours. NOTE: design §6
+   (session 260) has since DECIDED the amblit remainder —
+   diffuse IBL = (1-s)·amblit + s²·probe — which SUPERSEDES
+   the luminance rule for the intensity once the trunk's
+   material wiring lands; the world-view chunk must wire the
+   probe-scale rule then, not the old rule. Until then this
+   item stands as the raw-ambient feed.
 5. **Backlight (forward path only).** When a forward backlight
    exists, divide it by `RenderSunDynamicRange` (3.5 overhead
    / 1.5 night) — and by nothing else. There is no backlight
