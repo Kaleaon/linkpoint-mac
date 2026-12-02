@@ -138,7 +138,8 @@ Tree: 145 → 148 Swift files.
   parent tree. Ref PATCHed after the expected 422.
 - Record commit: this commit, on main directly after
   `c13dbc4ce4e66e99a278d5823d45497d4a4e5de9`.
-- Follow-up commit (fill landed counts): TBD.
+- Follow-up commit (fill landed counts): this commit, on main
+  directly after `5fcce0b8f0af453f5ae69871d21a5a0b5fe9bc87`.
 
 ## Trunk blobs (all sixteen, from committed remote `a5a82c21`)
 
@@ -167,11 +168,10 @@ Tree: 145 → 148 Swift files.
   currently holds iOS cycle-76 content and the parallel
   iOS leg may use it; clobbering it would race. Flagged
   for the coordinator to resolve the shared-vectors.py
-  question): plain **TBD passed, TBD failed, TBD pending**
-  (the TBD counts are filled by the follow-up commit);
-  `--landed`: re-run after the record push — the
-  authoritative counts are in the coordinator's report +
-  the daily log.
+  question): plain **102 passed, 0 failed, 5 pending**
+  (the 5 pends are the R2.9 code-push pend + the --landed
+  checks); `--landed`: **105 passed, 0 failed, 1 pending**
+  (the 1 pend is R2.9, head moved by this leg's pushes).
 - R1: Python mirrors of the Swift payment semantics
   (preset mapping incl. PAY_HIDE/PAY_DEFAULT goldens,
   validator goldens, confirm-gate goldens, description
