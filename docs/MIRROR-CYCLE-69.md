@@ -19,12 +19,15 @@
 
 ## Remote heads (re-read fresh this cycle, authenticated GitHub API route)
 
-- mac: remote **`TBD`** (code commit; parent `4651211b59980957c81c5388919e15f8348423fb`,
-  the cycle-67 note-shas head — tree verified == local parent tree
-  before the push, per the push-race rule). Local parent
-  `6ba15fd` (cycle-67 note-shas) — the sha difference is the PAT
-  Git Database API route recreating commits (new timestamps);
-  content is identical.
+- mac: remote **`6b2e3c36526900b36eb9379bf89bd2605dd8a1e8`** (code commit;
+  parent `4651211b59980957c81c5388919e15f8348423fb`, the cycle-67
+  note-shas head — tree verified == local parent tree before the
+  push, per the push-race rule; ref updated directly, no 422).
+  Local code commit `8a65e786973f583c3ac7bfe05c7007caeca6260d` — the
+  sha difference is the PAT Git Database API route recreating
+  commits (new timestamps); content is identical (tree
+  `1724cb01b2c0cd79cb58e7b657b1827c92600ed6` on both sides,
+  verified by independent readback after the push).
 - Android: `af0f1b4a29d878d087866937ecc170279cbea5da` (Phase 5
   voice, landed; unchanged since session 270).
 - base: `f251ca87` — unchanged (U-67 still IN PROGRESS; no voice
@@ -105,9 +108,10 @@
 ## Verification
 
 - Cycle-69 macOS voice vectors
-  (`hidden_files/cycle69-macos-voice-vectors.py`): **TBD passed /
-  TBD failed / TBD pending** (plain run; `--landed` run after the
-  push: TBD).
+  (`hidden_files/cycle69-macos-voice-vectors.py`): **201 passed /
+  0 failed / 4 pending** (plain run; the 4 pending are the
+  `--landed` checks, by design pre-push). `--landed` run after the
+  record commit: **TBD**.
   R1: VoiceSignalingTest 17 + VoiceSessionTest 22 sims +
   VoiceModerationTest 11 transliterated. R2: trunk pins from the
   committed remote snapshot `af0f1b4a` (blob SHAs re-verified).
