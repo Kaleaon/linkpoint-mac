@@ -243,6 +243,9 @@ session (base-seed write, F-C66-4).
   ref PATCHed 200; remote head + tree + parent re-verified after
   the push (gh_head.py + commit readback).
 - This record's push shas were filled in by a follow-up record
-  commit (see below).
+  commit: local `c4262f6` → remote
+  `fd43869ea3d0c120e388dac021d21bfb090ea5d1`, tree `0c228d23`
+  verified equal, parent `f42e4fd4`, ref PATCHed 200, remote head
+  re-verified after — final remote main `fd43869e`.
 - Tracking entry logged on goal_a00b6e7ea298; run note in
   ~/memory/2026-12-02.md.
