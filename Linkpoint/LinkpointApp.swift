@@ -299,6 +299,18 @@ struct LinkpointApp: App {
     // `applySettings` pushes them on attach.
     @StateObject private var gameControlStore = MacGameControlSettingsStore()
     @StateObject private var gameControlAdapter = MacGameControlSessionAdapter()
+    // The world-input settings (mirror cycle 78, PR #17
+    // a11y + input focus): the store at the app level for
+    // the same reason as the game-control one — so the
+    // Settings window's CONTROLS pane reads the same object
+    // the world view applies on attach. There is no adapter
+    // yet (no world view exists to attach one to), so the
+    // pane's values persist only — the LOD precedent — and
+    // the focus controller picks them up when the world
+    // view lands. The store's account follows the login
+    // (see the onChange below); signed out it holds the
+    // viewer defaults and writes nothing.
+    @StateObject private var worldInputStore = MacWorldInputSettingsStore()
     // The viewer mode (U-56, mirror cycle 61): the mode store +
     // adapter, at the app level for the same reason as the AO
     // ones — so the Settings window's VIEWER MODE pane reads the
@@ -493,6 +505,11 @@ struct LinkpointApp: App {
                 gameControlStore.setAccount(newValue)
                 gameControlAdapter.setAccount(newValue)
                 gameControlAdapter.applySettings(gameControlStore.settings)
+                // The world-input settings follow the same login
+                // (mirror cycle 78): the store points at the new
+                // account. There is no adapter to push into yet
+                // — the world view picks the values up on attach.
+                worldInputStore.setAccount(newValue)
                 // The viewer mode follows the same login (U-56,
                 // mirror cycle 61): the store points at the new
                 // account, and the session cycle loads that
@@ -1069,6 +1086,28 @@ struct LinkpointApp: App {
                     gameControlAdapter.applySettings(gameControlStore.settings)
                 }
                 .tabItem { Text("Game Controller") }
+                // The CONTROLS pane (mirror cycle 78, PR #17
+                // world HUD a11y + input focus): the input-split
+                // toggles (keyboard / controller on-off), the
+                // sensitivity + axes sliders, the invert toggles,
+                // and the two pointer-split options (capture on
+                // world drag, Escape releases capture).
+                // Keyboard-first, per-account persistence. The
+                // pane reads the app-level world-input store; its
+                // onChange is the session cycle's push seam (the
+                // LOD `lodFactor` pattern): until the world view
+                // exists the settings persist only, and the focus
+                // controller picks them up on attach.
+                MacWorldInputSettingsView(store: worldInputStore, onChange: { _ in
+                    // The session cycle's apply path: the focus
+                    // controller reads the store when the world
+                    // view attaches. Until then the closure body
+                    // is intentionally empty.
+                })
+                .onAppear {
+                    worldInputStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Controls") }
                 // The VIEWER MODE pane (mirror cycle 61, U-56
                 // simplified / onboarding mode): the mode picker
                 // (Simplified / Extended), the draw distance and

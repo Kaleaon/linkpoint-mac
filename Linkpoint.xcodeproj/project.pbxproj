@@ -156,6 +156,9 @@
 		A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000ED /* MacPaymentModel.swift */; };
 		A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EE /* MacPaymentView.swift */; };
 		A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */; };
+		A1B2C3D400010001000000F0 /* MacWorldAccessibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F0 /* MacWorldAccessibility.swift */; };
+		A1B2C3D400010001000000F1 /* MacWorldInputFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F1 /* MacWorldInputFocus.swift */; };
+		A1B2C3D400010001000000F2 /* MacWorldInputSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F2 /* MacWorldInputSettings.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -324,6 +327,9 @@
 		A1B2C3D400030003000000ED /* MacPaymentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentModel.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EE /* MacPaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000F0 /* MacWorldAccessibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWorldAccessibility.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000F1 /* MacWorldInputFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWorldInputFocus.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000F2 /* MacWorldInputSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWorldInputSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
@@ -503,6 +509,9 @@
 				A1B2C3D400030003000000ED /* MacPaymentModel.swift */,
 				A1B2C3D400030003000000EE /* MacPaymentView.swift */,
 				A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */,
+				A1B2C3D400030003000000F0 /* MacWorldAccessibility.swift */,
+				A1B2C3D400030003000000F1 /* MacWorldInputFocus.swift */,
+				A1B2C3D400030003000000F2 /* MacWorldInputSettings.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 				A1B2C3D400030003000000E4 /* Info.plist */,
 			);
@@ -745,6 +754,9 @@
 				A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */,
 				A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */,
 				A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */,
+				A1B2C3D400010001000000F0 /* MacWorldAccessibility.swift in Sources */,
+				A1B2C3D400010001000000F1 /* MacWorldInputFocus.swift in Sources */,
+				A1B2C3D400010001000000F2 /* MacWorldInputSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
