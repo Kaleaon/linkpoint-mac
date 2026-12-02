@@ -151,22 +151,24 @@ the trunk): custom mode with an empty/invalid field leaves
 
 Vectors `cycle74-macos-vectors.py` (hidden_files): **95
 passed, 0 failed, 3 pending** in plain mode (run before
-the push); **TBD passed, TBD failed, TBD pending** with
-`--landed` after the push. Balance scanner over all 137 Swift
-files; pbxproj referentially validated (build files E2/E3 →
-file refs E2/E3; Info.plist ref E4, no build file; no duplicate
-definitions); OpenSim probe HTTP 404 (grid listening). No
-Xcode compile — Apple proof pending. No live-socket tests. No
-live teleport leg.
+the push); **97 passed, 0 failed, 1 pending** with
+`--landed` after the push (1 pending is R2.7 — the leg-start
+head pin, superseded by the push; remote head `9f185d91`,
+local `9ac5f33`, tree `9b42e104`, verified after the push).
+Balance scanner over all 137 Swift files; pbxproj
+referentially validated (build files E2/E3 → file refs E2/E3;
+Info.plist ref E4, no build file; no duplicate definitions);
+OpenSim probe HTTP 404 (grid listening). No Xcode compile —
+Apple proof pending. No live-socket tests. No live teleport leg.
 
 ## Landing
 
-- Code commit: TBD (remote TBD, local TBD, tree TBD)
-- Follow-up commit (fill landed counts): TBD
+- Code commit: `9f185d91` (remote), local `9ac5f33`, tree `9b42e104`
+- Follow-up commit (fill landed counts): this commit, on main directly after `9f185d91`
 - Remote head before push: `82f07775` (tree `09bcbe14`)
-- Remote head after push: TBD
-- Vectors: plain TBD / --landed TBD
-- Disk at close: TBD GB free (53 GB at leg start, below the
+- Remote head after push: `9f185d91`
+- Vectors: plain 95/0/3 / --landed 97/0/1
+- Disk at close: 54 GB free (53 GB at leg start, below the
   55 GB floor — source-only work, no downloads; already
   reported once, do not re-report)
 
