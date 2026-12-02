@@ -128,8 +128,10 @@ treatment. The cycle-71 seam files are unchanged.
 ## Verification
 
 Vectors: `hidden_files/cycle73-macos-vectors.py` — plain run
-76/0/3 ALL PASS (3 pending are the `--landed` checks), `--landed`
-run TBD (filled after the push). R1: adapter
+76/0/3 ALL PASS (3 pending are the `--landed` checks); `--landed`
+run 78/0/1 ALL PASS (1 pending is R2.7 — the leg-start head pin,
+superseded by the push; remote head `f8ae5dfc`, local `88bcd6a`,
+tree `c01686bf`, verified after the push). R1: adapter
 pins (track/stream ids, offer pair, ordered/not-negotiated,
 disposal order, MAXBUNDLE, listen-only, audio-mode N/A),
 diagnostics pins (schema fields, 60/50 caps, endpoint rule,
