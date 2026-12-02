@@ -124,6 +124,16 @@ struct LinkpointApp: App {
     // §6). Until then it holds no dialogs and the sheet never
     // opens: no live session, no grid dialog, no reply send.
     @StateObject private var dialogAdapter = MacScriptDialogAdapter()
+    // The Area Search adapter lives at the app level so the
+    // search floater reads the same object the session cycle
+    // attaches the live ViewerSession's searchArea / derender
+    // / blacklist verbs to once a session exists (U-51,
+    // mirror cycle 50). Until then it holds no results and
+    // the floater never searches: no live session, no region
+    // objects, no properties fetch. Its account follows the
+    // login (see the onChange below); signed out it holds an
+    // empty blacklist and writes nothing.
+    @StateObject private var areaSearchAdapter = MacAreaSearchSessionAdapter()
     // The voice-processing settings store lives at the app level
     // so the Settings window's pane reads the same object the
     // session cycle applies on connect. Its account follows the
@@ -244,6 +254,7 @@ struct LinkpointApp: App {
                 cameraModel.setAccount(newValue)
                 directorModel.setAccount(newValue)
                 minimapAdapter.setAccount(newValue)
+                areaSearchAdapter.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
@@ -318,6 +329,18 @@ struct LinkpointApp: App {
             MinimapView(adapter: minimapAdapter, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 560, height: 760)
+        // The Area Search window (U-51, mirror cycle 50): its
+        // own resizable desktop window — the search floater
+        // (query form, results list with teleport-to /
+        // derender / blacklist actions) + the Asset Blacklist
+        // manager — opened from the Window menu. The account
+        // comes from the login — nil until logged in, and the
+        // window says so rather than searching against
+        // nothing. The full Firestorm menu is NOT this chunk.
+        WindowGroup(id: "area-search") {
+            AreaSearchView(adapter: areaSearchAdapter, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 640, height: 720)
         // The voice-moderation window (U-62, mirror cycle 18):
         // its own resizable desktop window — the Nearby-voice
         // participant list with the "Moderation options" menu
@@ -774,6 +797,12 @@ struct LinkpointApp: App {
                 .keyboardShortcut("n", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the minimap window (U-79) — live markers, zoom, the waypoint row, and edge arrows. The M3 corner overlay over the 3D view is specified-not-built.")
+                Button("Area Search") {
+                    openWindow(id: "area-search")
+                }
+                .keyboardShortcut("a", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the Area Search window (U-51) — find objects in this region by name, owner, or description, with teleport-to, derender, and the Asset Blacklist manager.")
             }
         }
     }

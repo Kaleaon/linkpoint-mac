@@ -500,6 +500,29 @@ alpha; on-device tuning owed). No world view yet (no Filament
 Metal application, no `uGlow` in any material), so nothing
 blooms on screen. Vectors 109/109; no Xcode compile here.
 
+Dec 1, 2026 (mirror cycle 50, `docs/MIRROR-CYCLE-50.md`, spec in
+`docs/AREA-SEARCH-MACOS.md`): the U-51 Area Search + permanent
+derender shell side — the pure model (`AreaSearch.swift`: the
+floater's query with the core's defaults, the display hit with
+nil properties until fetched, name / distance / owner sort, and
+the per-account blacklist file
+`~/Library/Application Support/Linkpoint/AssetBlacklist/<account>/asset-blacklist-v1.txt`
+in the core's line format), the per-session adapter
+(`AreaSearchSessionAdapter.swift`: `searchArea` / per-row
+properties fetch / teleport-to via the core's region-name
+teleport / derender / underender / blacklist / unblacklist,
+saving the core's own `assetBlacklistText()` on every change,
+loading the file into the core on login — never clearing the
+blacklist on connect), and the resizable floater window
+(`AreaSearchView.swift`: query form, results list with the
+three actions + per-row fetch, and the Asset Blacklist
+manager). Window menu → Area Search (Ctrl+⌘+A); Return
+submits, Escape dismisses. Hiding stays two mechanisms
+(F289.1): session derender by object UUID, permanent blacklist
+by asset UUID — never swapped. A no-filter search fetches no
+properties for the region; terrain has no core exclusion
+(O-U51-1). Vectors 112/112; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

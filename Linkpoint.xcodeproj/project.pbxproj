@@ -92,6 +92,9 @@
 		A1B2C3D40001000100000086 /* Glow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000086 /* Glow.swift */; };
 		A1B2C3D40001000100000087 /* GlowSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000087 /* GlowSessionAdapter.swift */; };
 		A1B2C3D40001000100000088 /* GlowSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000088 /* GlowSettings.swift */; };
+		A1B2C3D40001000100000089 /* AreaSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000008A /* AreaSearch.swift */; };
+		A1B2C3D4000100010000008B /* AreaSearchSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000008C /* AreaSearchSessionAdapter.swift */; };
+		A1B2C3D4000100010000008D /* AreaSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000008E /* AreaSearchView.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -196,6 +199,9 @@
 		A1B2C3D40003000300000086 /* Glow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glow.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000087 /* GlowSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlowSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000088 /* GlowSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlowSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000008A /* AreaSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AreaSearch.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000008C /* AreaSearchSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AreaSearchSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000008E /* AreaSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AreaSearchView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -310,6 +316,9 @@
 				A1B2C3D40003000300000086 /* Glow.swift */,
 				A1B2C3D40003000300000087 /* GlowSessionAdapter.swift */,
 				A1B2C3D40003000300000088 /* GlowSettings.swift */,
+				A1B2C3D4000300030000008A /* AreaSearch.swift */,
+				A1B2C3D4000300030000008C /* AreaSearchSessionAdapter.swift */,
+				A1B2C3D4000300030000008E /* AreaSearchView.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -487,6 +496,9 @@
 				A1B2C3D40001000100000086 /* Glow.swift in Sources */,
 				A1B2C3D40001000100000087 /* GlowSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000088 /* GlowSettings.swift in Sources */,
+				A1B2C3D40001000100000089 /* AreaSearch.swift in Sources */,
+				A1B2C3D4000100010000008B /* AreaSearchSessionAdapter.swift in Sources */,
+				A1B2C3D4000100010000008D /* AreaSearchView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
