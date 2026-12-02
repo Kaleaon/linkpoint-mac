@@ -703,7 +703,7 @@ final class MacRenderSettingsStore: ObservableObject {
                 at: directory, withIntermediateDirectories: true)
             try JSONEncoder().encode(settings).write(to: settingsURL, options: .atomic)
         } catch {
-            NSLog("Linkpoint: could not save render settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("rendermode", "could not save render settings \(settingsURL.path)", error: error)
         }
     }
 
@@ -715,7 +715,7 @@ final class MacRenderSettingsStore: ObservableObject {
             try exceptions.serialize().write(
                 to: exceptionsURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save render exceptions %@: %@", exceptionsURL.path, error.localizedDescription)
+            MacLog.e("rendermode", "could not save render exceptions \(exceptionsURL.path)", error: error)
         }
     }
 }

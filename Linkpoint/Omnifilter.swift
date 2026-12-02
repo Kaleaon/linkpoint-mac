@@ -685,7 +685,7 @@ final class MacOmnifilterStore: ObservableObject {
                 to: fileURL, atomically: true, encoding: .utf8)
             loadError = nil
         } catch {
-            NSLog("Linkpoint: could not save omnifilter settings %@: %@", fileURL.path, error.localizedDescription)
+            MacLog.e("omnifilter", "could not save omnifilter settings \(fileURL.path)", error: error)
         }
     }
 }

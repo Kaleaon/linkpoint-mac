@@ -354,7 +354,7 @@ final class MacViewerModeStore: ObservableObject {
             try state.serialize().write(
                 to: stateURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save viewer-mode state %@: %@", stateURL.path, error.localizedDescription)
+            MacLog.e("viewermode", "could not save viewer-mode state \(stateURL.path)", error: error)
         }
     }
 }

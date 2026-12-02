@@ -610,7 +610,7 @@ final class MacGameControlSessionAdapter: ObservableObject {
             hapticEngine = engine
         } catch {
             hapticEngine = nil
-            NSLog("Linkpoint: could not start controller haptics: %@", error.localizedDescription)
+            MacLog.e("gamecontrol", "could not start controller haptics", error: error)
         }
     }
 
@@ -639,7 +639,7 @@ final class MacGameControlSessionAdapter: ObservableObject {
             let player = try engine.makePlayer(with: pattern)
             try player.start(atTime: CHHapticTimeImmediate)
         } catch {
-            NSLog("Linkpoint: controller rumble failed: %@", error.localizedDescription)
+            MacLog.e("gamecontrol", "controller rumble failed", error: error)
         }
     }
 

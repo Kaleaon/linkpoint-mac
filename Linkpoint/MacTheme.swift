@@ -335,7 +335,7 @@ final class MacAppearanceStore: ObservableObject {
             let data = try JSONEncoder().encode(settings)
             try data.write(to: settingsURL, options: .atomic)
         } catch {
-            NSLog("Linkpoint: could not save appearance settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("appearance", "could not save appearance settings \(settingsURL.path)", error: error)
         }
     }
 }

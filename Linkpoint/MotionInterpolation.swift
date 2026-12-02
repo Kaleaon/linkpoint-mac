@@ -517,7 +517,7 @@ final class MacMotionInterpolationSettingsStore: ObservableObject {
             try settings.serialize().write(
                 to: settingsURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save motion-interpolation settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("motion", "could not save motion-interpolation settings \(settingsURL.path)", error: error)
         }
     }
 }

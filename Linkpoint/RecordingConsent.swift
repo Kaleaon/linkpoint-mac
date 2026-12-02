@@ -251,7 +251,7 @@ final class MacRecordingConsentStore: ObservableObject {
             try consent.serialize().write(
                 to: consentURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save recording consent %@: %@", consentURL.path, error.localizedDescription)
+            MacLog.e("recording", "could not save recording consent \(consentURL.path)", error: error)
         }
     }
 }

@@ -3,8 +3,15 @@
 **Date:** 2026-12-01
 **Target:** Joe's Dec 1, 2026 order — automated bug/log reporting on
 every format, sent to Tinker immediately.
-**Core:** LANDED in linkpoint-base remote main `1acf07fd` (local
-base-seed HEAD `9ab9dd4`, tree == remote; record commit).
+**Core:** LANDED in linkpoint-base remote main `f251ca87`
+(current main head, verified this cycle via the GitHub API:
+all four diagnostics blobs at
+`src/commonMain/kotlin/app/linkpoint/core/diagnostics/` match
+the staged copy blob-for-blob — LogBuffer `4f8844fe…`,
+BugReport `616fe5de…`, ReportRedactor `45d6ad58…`,
+DiagnosticsReporter `fd98df51…`). Cycle 34 quoted
+`1acf07fd` / local `9ab9dd4` for the same content; re-anchored
+cycle 64.
 **Spec:** Android-goal
 `hidden_files/bug-reporting-spec.md` (read in full first).
 **Repo:** Kaleaon/linkpoint-mac, local
@@ -18,9 +25,11 @@ repo/subagent; nothing here is iOS code.
 
 ## §1 What the core package is (read-only reference)
 
-`app.linkpoint.core.diagnostics` at base `9ab9dd4` (remote main
-`1acf07fd`), four files, all read-only from this cycle (base-seed
-NOT touched — U-67 in flight there, Session 2 flag blocks
+`app.linkpoint.core.diagnostics` at base `f251ca87` (remote main
+head; real path
+`src/commonMain/kotlin/app/linkpoint/core/diagnostics/`),
+four files, all read-only from this cycle (base-seed NOT
+touched — U-67 in flight there, Session 2 flag blocks
 base-seed ops):
 
 | Core file | What it is | Pins |
@@ -80,10 +89,29 @@ base-seed ops):
   store maps any character outside `[A-Za-z0-9._-]` to `_`, so a
   hostile or malformed id can never escape `bug-reports/` via
   `../`.
-- **D-DIAG-7 — The shell has no log call sites to migrate.**
-  Zero `print(` in this tree: the `MacLog` facade IS the route,
-  and call sites adopt `MacLog.i/w/e` as they are written. No
-  existing line was re-routed because none exists.
+- **D-DIAG-7 — The shell's log call sites ARE migrated
+  (corrected cycle 64).** Cycle 34 claimed "no log call sites
+  to migrate" because it counted only `print(` (zero in the
+  tree). That was wrong: 23 `NSLog` error/warning sites existed
+  — 18 settings-save failures, 3 dropped remap entries, 2
+  haptics failures — and none reached the report buffer, which
+  is exactly the Nov 30 lesson this spec exists to fix. Cycle
+  64 routed all 23 through `MacLog` (D-DIAG-11); zero `NSLog(`
+  / `print(` remain. `MacLog` mirrors every line to `os.Logger`
+  too, so platform logging is preserved, not replaced.
+- **D-DIAG-11 — NSLog → MacLog mapping (cycle 64).** Save
+  failures and haptics failures become `MacLog.e(tag, message,
+  error: error)` (the `Error` overload, so the error text lands
+  in the buffer); dropped remap entries become `MacLog.w(
+  "remap", …)`. Tags are the feature's short name (`camera`,
+  `cmdline`, `director`, `gamecontrol`, `language`,
+  `accessibility`, `appearance`, `macro`, `motion`,
+  `omnifilter`, `recording`, `rendermode`, `textmode`,
+  `viewermode`, `voice`, `remap`). No message text changed
+  meaning — only the sink changed, from NSLog-only to
+  buffer + `os.Logger`. File paths in messages are app-owned
+  settings paths, never credentials (the redactor strips
+  secret-shaped assignments anyway).
 - **D-DIAG-8 — `sortedKeys` JSON.** Reports are encoded with
   sorted keys so one report file diffs cleanly against another;
   the collector parses by key, not order, so this is wire-safe.
@@ -126,6 +154,13 @@ entitlements-unchanged. Balance + pbxproj:
 `hidden_files/test-vectors/cycle34-macos-check.py` (same logic
 as cycle 33's).
 
+Cycle 64 adds
+`hidden_files/test-vectors/cycle64-macos-diagnostics-nslog-vectors.py`:
+zero `NSLog(` / `print(` in the tree; all 23 migrated sites
+pinned by file + tag + message; every error site passes
+`error: error` (the `Error` overload); core blob SHAs at base
+`f251ca87` recorded; `Diagnostics.swift` header re-anchored.
+
 ## §6 Open items (O-DIAG-1…)
 
 - **O-DIAG-1 — FIRST XCODE BUILD pins:** the `MacLog` `os.Logger`
@@ -149,10 +184,12 @@ as cycle 33's).
   `center.setContext` (grid / region / avatar name) on login;
   today the flush-after-login hook is wired but no context is
   set (no live session exists yet).
-- **O-DIAG-5 — Log adoption:** shell call sites adopt
-  `MacLog.i/w/e` as they are written (D-DIAG-7); a sweep that
-  re-routes any future `print(` call sites belongs to the session
-  that adds them.
+- **O-DIAG-5 — Log adoption (partially closed cycle 64):**
+  all 23 pre-existing `NSLog` sites now route through
+  `MacLog.i/w/e` (D-DIAG-11); new call sites adopt `MacLog`
+  as they are written, and a sweep that re-routes any future
+  `NSLog(` / `print(` call site belongs to the session that
+  adds it.
 - **O-DIAG-6 — Vercel deploy:** the ingest function itself
   (`~/workspace/linkpoint-reports/api/report.js`) is a queued
   follow-up, not this cycle's work. Do NOT attempt it here.

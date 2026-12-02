@@ -4,7 +4,7 @@ import os
 // MARK: - Automated bug / log reporting — macOS shell side (Joe's order, Dec 1, 2026)
 //
 // The diagnostics core package LANDED in linkpoint-base remote main
-// `1acf07fd` (local base-seed HEAD `9ab9dd4`; spec:
+// `f251ca87` (blob-SHA verified against the staged copy, cycle 64; spec:
 // Android-goal `hidden_files/bug-reporting-spec.md`). This file is
 // the Swift mirror of that core surface, translated to macOS
 // parameters — never an iOS copy, never the Kotlin form:
@@ -22,7 +22,10 @@ import os
 //   * The core pins are quoted file:line throughout so the first
 //     Xcode build (and the later framework delegation) can check
 //     them: `LogBuffer.kt`, `BugReport.kt`, `ReportRedactor.kt`,
-//     `DiagnosticsReporter.kt` at base `9ab9dd4`.
+//     `DiagnosticsReporter.kt` at
+//     `src/commonMain/kotlin/app/linkpoint/core/diagnostics/`
+//     at base `f251ca87` (cycle 34 quoted `1acf07fd` / `9ab9dd4`
+//     for the same content — re-anchored cycle 64).
 //
 // Transport honesty (spec §Transport, corrected Dec 1): the
 // default endpoint is the PUBLIC Vercel ingest URL — a bare URL,
@@ -43,13 +46,16 @@ import os
 // core's exact `"I/<tag>: <message>"` (`LogBuffer.kt:55-58`) so a
 // report's logTail reads identically whichever shell wrote it.
 //
-// The shell has NO log call sites yet (zero `print(` in this tree)
-// — the facade IS the route: every shell log line goes through
+// The facade IS the route: every shell log line goes through
 // `MacLog` from here on, and each line is ALSO mirrored to the
 // platform log (`os.Logger`, subsystem `com.linkpoint.mac`) so the
 // buffer is the report's source, not a replacement for the
 // on-disk/platform log (the core's own rule, `LogBuffer.kt`
-// header).
+// header). Cycle 34 claimed "no log call sites yet" — that was
+// wrong: 23 `NSLog` error/warning sites existed (settings-save
+// failures, dropped remap entries, haptics failures) and never
+// reached the buffer. Cycle 64 routed all 23 through `MacLog`
+// (D-DIAG-11); zero `NSLog(` / `print(` remain in this tree.
 
 final class MacLogBuffer {
     static let capacity = 300

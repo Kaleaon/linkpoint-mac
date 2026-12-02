@@ -220,7 +220,7 @@ final class TextModeSettingsStore: ObservableObject {
             try settings.serialize().write(
                 to: settingsURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save text-mode settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("textmode", "could not save text-mode settings \(settingsURL.path)", error: error)
         }
     }
 }

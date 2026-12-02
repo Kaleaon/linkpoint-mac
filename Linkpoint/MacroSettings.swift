@@ -234,7 +234,7 @@ final class MacroSettingsStore: ObservableObject {
             // of a UI action. The file is app-owned data, not a
             // credential — a failed save is a bug to surface, not
             // a secret to hide.
-            NSLog("Linkpoint: could not save macro script %@: %@", scriptURL.path, error.localizedDescription)
+            MacLog.e("macro", "could not save macro script \(scriptURL.path)", error: error)
         }
     }
 
@@ -283,7 +283,7 @@ final class MacroSettingsStore: ObservableObject {
             try settings.serialize().write(
                 to: settingsURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save macro settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("macro", "could not save macro settings \(settingsURL.path)", error: error)
         }
     }
 }

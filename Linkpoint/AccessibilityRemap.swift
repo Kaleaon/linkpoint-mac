@@ -333,11 +333,11 @@ final class MacControllerMappingsStore: ObservableObject {
         let known = Set(MacKeyboardAction.avatarActions.map(\.label))
         for (label, key) in decoded.keyboard {
             guard known.contains(label) else {
-                NSLog("Linkpoint: dropping unknown remap label %@", label)
+                MacLog.w("remap", "dropping unknown remap label \(label)")
                 continue
             }
             guard !key.isEmpty else {
-                NSLog("Linkpoint: dropping empty remap key for %@", label)
+                MacLog.w("remap", "dropping empty remap key for \(label)")
                 continue
             }
             keyboard[label] = key
@@ -345,7 +345,7 @@ final class MacControllerMappingsStore: ObservableObject {
         var holdToggle: [String: String] = [:]
         for (label, mode) in decoded.holdToggle {
             guard known.contains(label), mode == "hold" || mode == "toggle" else {
-                NSLog("Linkpoint: dropping unknown hold/toggle entry %@", label)
+                MacLog.w("remap", "dropping unknown hold/toggle entry \(label)")
                 continue
             }
             holdToggle[label] = mode
@@ -361,7 +361,7 @@ final class MacControllerMappingsStore: ObservableObject {
             let data = try JSONEncoder().encode(mappings)
             try data.write(to: mappingsURL, options: .atomic)
         } catch {
-            NSLog("Linkpoint: could not save controller mappings %@: %@", mappingsURL.path, error.localizedDescription)
+            MacLog.e("remap", "could not save controller mappings \(mappingsURL.path)", error: error)
         }
     }
 }

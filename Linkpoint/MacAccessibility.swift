@@ -337,7 +337,7 @@ final class MacAccessibilitySettingsStore: ObservableObject {
             try settings.serialize().write(
                 to: settingsURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save accessibility settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("accessibility", "could not save accessibility settings \(settingsURL.path)", error: error)
         }
     }
 }

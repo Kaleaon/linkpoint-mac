@@ -425,7 +425,7 @@ final class MacLanguagePreferenceStore: ObservableObject {
             try preference.serialize().write(
                 to: preferenceURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save language preference %@: %@", preferenceURL.path, error.localizedDescription)
+            MacLog.e("language", "could not save language preference \(preferenceURL.path)", error: error)
         }
     }
 }

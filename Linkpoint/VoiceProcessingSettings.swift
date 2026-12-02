@@ -269,7 +269,7 @@ final class MacVoiceProcessingSettingsStore: ObservableObject {
             try settings.serialize().write(
                 to: settingsURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save voice-processing settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("voice", "could not save voice-processing settings \(settingsURL.path)", error: error)
         }
     }
 }

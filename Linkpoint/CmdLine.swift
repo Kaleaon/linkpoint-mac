@@ -295,7 +295,7 @@ final class MacCmdLineStore: ObservableObject {
             try settings.serialize().write(
                 to: settingsURL, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("Linkpoint: could not save cmdline settings %@: %@", settingsURL.path, error.localizedDescription)
+            MacLog.e("cmdline", "could not save cmdline settings \(settingsURL.path)", error: error)
         }
     }
 }

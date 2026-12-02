@@ -1728,7 +1728,7 @@ final class MacDirectorStore: ObservableObject {
             try data.write(to: url, options: .atomic)
             return true
         } catch {
-            NSLog("Linkpoint: could not save Director track %@: %@", url.path, error.localizedDescription)
+            MacLog.e("director", "could not save Director track \(url.path)", error: error)
             return false
         }
     }
