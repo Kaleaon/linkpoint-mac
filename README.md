@@ -435,6 +435,28 @@ send. The seven export spellings the construction uses
 UNCONFIRMED for the first Xcode build. `connect()` is still the
 session cycle's work.
 
+Dec 1, 2026 (mirror cycle 43, `docs/MIRROR-CYCLE-43.md`, spec in
+`docs/ACCESSIBILITY-MACOS.md`): the U-74 accessibility pack shell
+side — the Settings window's ACCESSIBILITY pane (13th tab): text
+size (System / Large / Extra Large, 1.0 / 1.25 / 1.50 — macOS has
+no Dynamic Type, so the shell multiplier is the mechanism),
+colourblind preset (Off / Protanopia / Deuteranopia / Tritanopia,
+one Okabe-Ito cue mapping for all three, resolved at the
+`MacResolvedTheme` adapter level), high contrast disabled (no
+Ktheme variant minted), reduce motion live (fresh-install value
+from the macOS system setting), the keyboard remap editor (14
+Avatar-mode actions, exact `GameControlAction` labels, hold↔toggle
+column, Swap/Replace/Cancel conflict banner, JSON mappings file,
+diffs only — live as an editor, the effect gated on the keyboard
+movement handler), comfort field of view (Standard only, writes
+60° into the active camera preset; Narrow unpinned), and the
+honest captions + screen-reader rows (captions never a toggle —
+no audio tap; VoiceOver + U-60 text mode is the screen-reader
+half). No M2 host renders a cue yet on macOS (no chat view) — the
+preset applies per cue as its host lands. The base half does not
+exist yet (no queue item); the session push and the Director
+smoothing gate land with it.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
