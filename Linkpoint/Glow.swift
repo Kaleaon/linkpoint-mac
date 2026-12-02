@@ -368,3 +368,27 @@ func macResolveGlowBloom(
         blendAdditive: true
     )
 }
+
+// MARK: - Clamping helpers (file-local)
+//
+// `Glow.swift` clamps floats and ints (`strength` into 0...1, the
+// resolution power into 0...30, the levels into Filament's 3...12).
+// The tree's only other `clamped(to:)` helpers are `private
+// extension`s — Float in `PunctualLight.swift`, Double in
+// `WaterGlint.swift` — so they are invisible here, and there is no
+// Int version anywhere in the repo; without these the file does not
+// compile. Found by the cycle-46 verification: the vectors
+// transliterate the formulas in Python and the balance scanner only
+// counts delimiters, so neither caught the missing symbols. Each
+// file defines its own, per the tree's pattern.
+private extension Float {
+    func clamped(to range: ClosedRange<Float>) -> Float {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}
+
+private extension Int {
+    func clamped(to range: ClosedRange<Int>) -> Int {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}
