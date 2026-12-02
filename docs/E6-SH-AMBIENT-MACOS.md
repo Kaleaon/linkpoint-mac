@@ -124,7 +124,7 @@ commit `6db0651`, 4 files, +58/−2):
 | Scene ambient → `Lighting.ambient` → IBL intensity + reflections fingerprint | RAW sky ambient by day (`Sky.ambient`); `moonAmbient` by night | The viewer's AMBIENT uniform is raw (`getTotalAmbient()`); the probe scale is unraised |
 | Water `uSurfaceAmbient` (surface + underwater variants) | RAISED `sunAmbient` by day; `moonAmbient` by night | The trunk's flat analogue of the viewer's raised `amblit` for water; exact pow/0.57 shaping NOT reproduced — recorded deviation |
 | SH irradiance colours | NO ambient term | `irradianceGenF` has no ambient/cloud term; the viewer has no SH builder at all |
-| Lit materials (analytic `amblit`) | RESOLVER LANDED (mirror cycle 57, `docs/AMBLIT-MACOS.md`) — material wiring is the next chunk | Session 260 DECIDED the Filament expression in design §6; the macOS resolver + session adapter landed in cycle 57, the `.mat` wiring follows after Android session 262 |
+| Lit materials (analytic `amblit`) | RESOLVER + WIRING LANDED (mirror cycles 57 + 59, `docs/AMBLIT-MACOS.md`) — the `.mat` sources + Filament calls wait on the world-view chunk | Session 260 DECIDED the Filament expression in design §6; the macOS resolver + session adapter landed in cycle 57, the wiring (`reamblit` bind + per-fragment term + `iblIntensity` consequence + probe-scale-aware fingerprint) landed in cycle 59 from the trunk's session-262 wiring |
 
 ## What this cycle landed (macOS shell)
 
@@ -273,7 +273,7 @@ can pick it up without re-deriving it. None of it is faked as
 done:
 
 1. **The analytic `amblit` term for LIT materials — DECIDED,
-   wiring owed.** Session 260 (design §6, spec-capture
+   resolver LANDED (cycle 57), wiring LANDED (cycle 59).** Session 260 (design §6, spec-capture
    browser-task:b4e4cbd9, 00:02–00:18 CST Dec 2; pinned
    cf58687) settled what session 259 left open: the viewer
    does NOT feed objects amblit AND probe additively — it
@@ -358,7 +358,7 @@ done:
    not overwrite it. Classic mode: the trunk is non-classic
    only; the resolver keeps the classic RGB path for the
    record/mirror shells.
-3. **Consequence for the macOS IBL wiring:**
+3. **Consequence for the macOS IBL wiring — LANDED (cycle 59).**
    `DynamicSH.iblIntensity(ambient)` — the Lumiya luminance×4
    rule — is SUPERSEDED by the probe-scale rule (intensity =
    s² at the IndirectLight; the noon SH coefficients themselves
@@ -366,16 +366,21 @@ done:
    intensity + reflections fingerprint change, and the noon
    brightness calibration must be re-checked on device, not
    assumed). `Sky` gains `reflectionProbeAmbiance` (absent key
-   → 1.0 auto-adjust). The macOS world-view chunk must wire
-   the probe-scale rule, not the old luminance rule, once the
-   trunk's material wiring lands. The trunk mapping so far is
-   pure core `Amblit.kt` (`tmpAmbient` / `amblitRaw` /
+   → 1.0 auto-adjust) — still a base follow-up: the base has no
+   such field yet, so the macOS adapter feeds the asset value
+   (nil → 1.0) until then. The macOS mirror is
+   `macIblIntensity` + `macIblFingerprint`
+   (`Linkpoint/AmblitMaterial.swift`, cycle 59), wired from the
+   trunk's session-262 landing; the trunk mapping is pure core
+   `Amblit.kt` (`tmpAmbient` / `amblitRaw` /
    `ambientLightingFactor` / `amblitGreyPerFrame` + classic RGB
    / `probeMixWeights` / `mixAmblitProbe` /
-   `probeScaleForAsset`) + `AmblitTest`; material wiring is the
-   next chunk. The macOS mirror of the material wiring is a
-   LATER cycle, after the trunk lands it — this cycle records
-   the decision, it does not implement it.
+   `probeScaleForAsset` / `resolveBind`) + `DynamicSH.iblIntensity`
+   + `DynamicSH.fingerprint` + `Materials.reamblit` +
+   `AmblitTest` / `DynamicSHTest` / `AmblitMaterialTest`. What
+   still waits on the world-view chunk: the `.mat` sources, the
+   Filament `setParameter` calls, the IndirectLight intensity
+   application, and the live leg.
 4. **Base E-6 landing.** The base `RegionEnvironment`
    `ambientColor` getter still returns the raised value
    (pre-E-6, see §Base above) and base `SkyState` still has no
@@ -387,8 +392,9 @@ done:
    the one Filament `DIRECTIONAL` light, the water material
    feeds (`uLightColor` / `uLightDir` / `uSurfaceAmbient` from
    the same state each sync), and the IndirectLight intensity
-   from `sceneAmbient` (luminance rule until remainder item 3
-   wires in).
+   from `sceneAmbient` (probe-scale rule since remainder item 3
+   landed in cycle 59 — `macIblIntensity`; the world-view
+   application is still pending).
 
 ## Verification performed
 
@@ -432,10 +438,14 @@ done:
   chunk** (remainder item 4 above) — the macOS renderer cannot
   consume a `lightDiffuse` / raw ambient the framework does
   not yet export.
-- **Amblit material wiring** (remainder items 1–3) — the
-  Filament expression is DECIDED, the trunk's material wiring
-  is the next chunk, the macOS mirror follows after it lands.
-  Do not wire it from this doc alone.
+- **Amblit material wiring** (remainder items 1–3) — LANDED in
+  mirror cycle 59 (`Linkpoint/AmblitMaterial.swift` + doc
+  §Wiring in `docs/AMBLIT-MACOS.md`). What still waits on the
+  world-view chunk: the `.mat` sources, the Filament
+  `setParameter` calls, the IndirectLight intensity
+  application, and the live leg. Do not wire it from this doc
+  alone — the world view must confirm the FIRST XCODE BUILD
+  pins in `AmblitMaterial.swift`.
 - **No live session yet** — `ViewerSession.connect` is the
   session cycle's work; until it lands, no environment sync
   reaches the shell and the ambient state stays a shape + spec.

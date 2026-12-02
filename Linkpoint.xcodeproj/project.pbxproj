@@ -112,6 +112,7 @@
 		A1B2C3D400010001000000AB /* GameControlSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000AC /* GameControlSessionAdapter.swift */; };
 		A1B2C3D400010001000000AD /* GameControlSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000AE /* GameControlSettingsView.swift */; };
 		A1B2C3D400010001000000AF /* Amblit.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000B0 /* Amblit.swift */; };
+		A1B2C3D400010001000000B3 /* AmblitMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000B4 /* AmblitMaterial.swift */; };
 		A1B2C3D400010001000000B1 /* AmblitSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000B2 /* AmblitSessionAdapter.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -237,6 +238,7 @@
 		A1B2C3D400030003000000AC /* GameControlSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameControlSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000AE /* GameControlSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameControlSettingsView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000B0 /* Amblit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Amblit.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000B4 /* AmblitMaterial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmblitMaterial.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000B2 /* AmblitSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmblitSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
@@ -372,6 +374,7 @@
 				A1B2C3D400030003000000AC /* GameControlSessionAdapter.swift */,
 				A1B2C3D400030003000000AE /* GameControlSettingsView.swift */,
 				A1B2C3D400030003000000B0 /* Amblit.swift */,
+				A1B2C3D400030003000000B4 /* AmblitMaterial.swift */,
 				A1B2C3D400030003000000B2 /* AmblitSessionAdapter.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
@@ -570,6 +573,7 @@
 				A1B2C3D400010001000000AB /* GameControlSessionAdapter.swift in Sources */,
 				A1B2C3D400010001000000AD /* GameControlSettingsView.swift in Sources */,
 				A1B2C3D400010001000000AF /* Amblit.swift in Sources */,
+				A1B2C3D400010001000000B3 /* AmblitMaterial.swift in Sources */,
 				A1B2C3D400010001000000B1 /* AmblitSessionAdapter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

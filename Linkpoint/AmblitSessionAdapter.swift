@@ -34,15 +34,25 @@ import simd
 //     probe scale: the CPU resolver owns the mix) — spelled
 //     against the generated `LinkpointBase-Swift.h` header and
 //     the world view's `.mat` parameter blocks, never guessed
-//     from the Android JNI spellings;
+//     from the Android JNI spellings. The wiring itself landed
+//     in mirror cycle 59 (`Linkpoint/AmblitMaterial.swift` —
+//     `MacLitAmblitMaterials.reamblit`, `macAmblitTerm`,
+//     `macIblIntensity`, `macIblFingerprint`); the `.mat`
+//     sources still land with the world-view chunk, and the doc
+//     (`docs/AMBLIT-MACOS.md` §Wiring) carries the verbatim
+//     GLSL to pin against.
 //   * the IndirectLight intensity application: the world view
-//     multiplies its base intensity (the probe-scale rule,
-//     superseding the Lumiya luminance×4 rule — design §6, E-6
-//     remainder) by `probeWeight` (s² in the normal [0, 1]
-//     range, the raw scale above 1, 0 below 0) and rebuilds
-//     the reflections fingerprint on the same sync, so the
-//     intensity and the fingerprint can never disagree about
-//     the mix;
+//     takes its intensity from `macIblIntensity(ambient,
+//     probeScale)` (`AmblitMaterial.swift`, cycle 59 — the
+//     probe-scale rule, superseding the Lumiya luminance×4
+//     rule: base × s² probe weight, clamp [0, 4.0], no 0.05
+//     floor on the result) and rebuilds the reflections
+//     fingerprint with `macIblFingerprint` on the same sync,
+//     so the intensity and the fingerprint can never disagree
+//     about the mix. `indirectLightProbeWeight` below stays as
+//     the s² weight for any call site that multiplies a base
+//     intensity itself — it must agree with `macIblIntensity`
+//     because both read the same `probeMixWeights`;
 //   * the `postLightingColor` accumulation order: the amblit
 //     term ACCUMULATES (`+=`) into `postLightingColor` AFTER
 //     the projector block's plain `=` — it must never
@@ -51,9 +61,14 @@ import simd
 //     The trunk's shader contract is
 //     `material.postLightingColor += vec4(amblitTerm, 0.0);`
 //     with `amblitTerm = uAmblitGrey * amblitFactor *
-//     uAmblitWeight * baseColor / π` — the macOS `.mat` files
-//     carry the same shape when the material wiring lands
-//     (next chunk, after Android session 262);
+//     uAmblitWeight * baseColor / π` — the macOS shell mirrors
+//     it in `macAmblitTerm` (`AmblitMaterial.swift`, cycle 59),
+//     and the `.mat` sources carry the same shape when they
+//     land with the world-view chunk. The masked sibling's
+//     fog-hook ordering vs `postLightingColor` is the s246
+//     open flag (the trunk's masked `.mat` puts the amblit
+//     accumulation before the fog hook — same slot as the
+//     projector term, no new question).
 //   * the noon brightness calibration is re-checked on device
 //     after the wiring — the `iblIntensity` rule changes, so
 //     the noon look is NOT assumed from the pre-amblit pins.

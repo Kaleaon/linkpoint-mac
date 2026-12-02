@@ -680,6 +680,32 @@ masked sibling, `reamblit` bind, `iblIntensity` consequence) is
 the next chunk, after Android session 262 lands it. Vectors run
 before the push; no Xcode compile here.
 
+Dec 2, 2026 (mirror cycle 59, `docs/MIRROR-CYCLE-59.md`, spec in
+`docs/AMBLIT-MACOS.md` §Wiring): the E-6 remainder — the amblit
+material wiring, against the Android trunk landing (remote main
+`f2016b31`, session 262). The Swift mirror of the wiring surface
+(`AmblitMaterial.swift`: `MacAmblitMaterialParams` + the
+`MacAmblitApply` conversion, `macAmblitTerm` — the per-fragment
+term, verbatim shader math — `MacLitAmblitMaterials.reamblit`
+(the `Materials.reamblit` half, lit + lit-masked instances,
+per-session, unconditional on the IBL flag),
+`macIblIntensity` — the Lumiya base × s² probe weight, the old
+0.05 result floor gone — and `macIblFingerprint`, the
+probe-scale-aware rebuild fingerprint with wrapping arithmetic
+and half-up quantize), plus the adapter banner updated (the
+wiring is no longer the "next chunk") and the `.mat` parameter
+block + accumulation block pinned verbatim in the doc (the
+trunk's `prim_lit.mat` / `prim_lit_mask.mat` at `4e0e4e8` is the
+pinned material source — no `.mat` files in this repo). The
+−0.0 probeWeight trap is a non-issue in Swift (`Float ==`
+treats −0.0 == 0.0); the masked sibling's fog-hook ordering
+vs `postLightingColor` stays the s246 open flag, carried. The
+`.mat` sources, the Filament `setParameter` calls, the
+IndirectLight intensity application, and the live leg wait on
+the world-view chunk; `Sky.reflectionProbeAmbiance` is still a
+base follow-up (probeScale defaults 1.0 until then). Vectors
+run before the push; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

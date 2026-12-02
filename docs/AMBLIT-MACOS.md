@@ -123,6 +123,140 @@ value in the file; the "13" is the capture note's count, not
 the file's. No value in the file disagrees with the
 recomputation.
 
+## What cycle 59 landed (macOS shell) — the material wiring
+
+Mirror cycle 59 (Dec 2, 2026): the trunk's session-262 wiring
+(Kaleaon/Linkpoint-Android remote `f2016b31`, local `4e0e4e8`;
+capture note in the Android goal's
+`hidden_files/amblit-wiring-s262.md`). The resolver landed in
+cycle 57; this cycle lands the wiring piece — `resolveBind` +
+`uAmblit` uniforms + bind + `iblIntensity` consequence +
+probe-scale-aware fingerprint. Trunk surface wired against
+(read at local `4e0e4e8` via `git show`): `Materials.reamblit`
+(`app/.../world/Materials.kt:438`),
+`DynamicSH.iblIntensity` (`core/.../env/DynamicSH.kt:268`),
+`DynamicSH.fingerprint` (`DynamicSH.kt`, SH quantum 0.002,
+intensity quantum 0.01), `IndirectLightManager.update`
+(probeScale, `IndirectLightManager.kt:66`),
+`ReflectionsManager.update` (probe-scale fingerprint,
+`ReflectionsManager.kt:73`), `WorldRenderer.syncEnvironment`
+(`reamblit` after `relight`, `WorldRenderer.kt:887`),
+`prim_lit.mat` + `prim_lit_mask.mat` (three uniforms +
+accumulation block), `AmblitMaterialTest` (5 tests),
+`DynamicSHTest.iblIntensityCarriesTheProbeWeight`,
+`AmblitTest` resolveBind ×3, `Sky.reflectionProbeAmbiance`
+(`Environment.kt:57`).
+
+- `Linkpoint/AmblitMaterial.swift` (new) — the Swift mirror of
+  the whole wiring surface:
+  - `MacAmblitMaterialParams` (grey / lightDirection / weight)
+    + `macAmblitMaterialParams(apply:)` — the one conversion
+    from the adapter's `MacAmblitApply`, so the call site cannot
+    bind a grey to a different weight. `probeWeight` is NOT a
+    material uniform: it rides the IndirectLight intensity.
+  - `macAmblitFactor` / `macAmblitTerm` — the per-fragment term,
+    verbatim shader math: `grey × (1 − (min(|dot|, 1) × 0.5)²) ×
+    weight × baseColor/π`, in Float precision (the shader's).
+  - `MacAmblitMaterialBackend` protocol +
+    `MacLitAmblitMaterials` — the `Materials.reamblit` half:
+    one call pushes the three uniforms into every lit +
+    lit-masked instance; `currentParams` / `isBound` / `reset()`
+    mirror the projector binding holder. Per-SESSION, not
+    per-window; the world view drives `reamblit` on the ~1/s
+    environment cadence from the adapter's `syncAmblit` result,
+    right after the relight step, unconditional on the
+    dynamic-sky IBL flag. Instances created after a bind start
+    with the material defaults (grey 0, weight 0 — the additive
+    vanishes) until the next sync.
+  - `macIblIntensity(ambient:probeScale:)` — the
+    `DynamicSH.iblIntensity(ambient, probeScale)` mirror:
+    Lumiya luminance×4 base (clamped [0.05, 4.0]) times the
+    probe weight, clamped [0, 4.0]. The old 0.05 floor on the
+    RESULT is gone: at s = 0 the intensity is 0.0.
+  - `macIblFingerprint(sh:intensity:)` — the
+    `DynamicSH.fingerprint` mirror (SH quantum 0.002, intensity
+    quantum 0.01, absolute — the trunk's deliberate deviation
+    from Lumiya's relative step). Wrapping arithmetic (`&*` /
+    `&+`): the trunk's Kotlin `Long` wraps on overflow; Swift
+    traps by default. `macIblQuantize` spells out Kotlin
+    `Math.round` (half-up, `floor(x + 0.5)`) — Swift
+    `.rounded()` is half-away-from-zero and differs at exactly
+    .5 on negative values.
+- `Linkpoint/AmblitSessionAdapter.swift` — the FIRST XCODE
+  BUILD banner updated: the wiring is no longer "next chunk"
+  (the cycle-57 banner said so); the three uniform spellings,
+  the `postLightingColor` accumulation order, and the
+  IndirectLight intensity application now point at
+  `AmblitMaterial.swift`. The `Sky.reflectionProbeAmbiance`
+  pin stays a base follow-up (follow-up 2 below).
+- `Linkpoint.xcodeproj/project.pbxproj` — `AmblitMaterial.swift`
+  in the group and the Sources phase (ids `B3`/`B4`, the next
+  pair after Amblit `AF`/`B0`, adapter `B1`/`B2`).
+- `docs/AMBLIT-MACOS.md` — this section + the wiring spec (§Wiring
+  below) + vectors 21–31.
+- `docs/E6-SH-AMBIENT-MACOS.md` — the remainder now records the
+  wiring as LANDED (this cycle); remainder items 1–3 closed.
+- `docs/MIRROR-CYCLE-59.md` — the cycle record.
+- `README.md` — the cycle-59 entry.
+
+## Wiring (§Wiring) — the pinned material source
+
+The macOS repo carries NO `.mat` files (same as the glow chunk:
+the `.mat` sources land with the world-view chunk, which owns
+the Filament material build). The pinned material source is the
+trunk's `prim_lit.mat` / `prim_lit_mask.mat` at committed
+`4e0e4e8` (the macOS renderer uses the same compiled `.filamat`
+set as Android) — the parameter block and the accumulation
+block below are verbatim from that commit, and the cycle-59
+vectors script pins them line for line (the trunk's
+`AmblitMaterialTest` 5/5 transliterated).
+
+Parameter block (both lit materials; the masked sibling's block
+ends at its `uEyePos` line, the lit one's at `uProjMap`):
+
+```
+        { type : float,  name : uAmblitGrey },
+        { type : float3, name : uAmblitLightDir },
+        { type : float,  name : uAmblitWeight }
+```
+
+Accumulation block (after the projector block's plain `=`):
+
+```
+        float amblitDot = min(abs(dot(material.normal, materialParams.uAmblitLightDir)), 1.0) * 0.5;
+        float amblitFactor = 1.0 - amblitDot * amblitDot;
+        vec3 amblitTerm = materialParams.uAmblitGrey * amblitFactor * materialParams.uAmblitWeight
+            * (material.baseColor.rgb / 3.14159265);
+        material.postLightingColor += vec4(amblitTerm, 0.0);
+```
+
+Rules the block pins (the trunk's `AmblitMaterialTest`):
+
+- Both lit materials declare all three uniforms; NO
+  `uAmblitProbeScale` exists anywhere (the mix weight is
+  precomputed on the CPU — the shader stays dumb).
+- The accumulation comes AFTER the projector assignment
+  (`material.postLightingColor = vec4(projDiffuse + projAmb,
+  1.0);`) and `postLightingColor` is assigned exactly once
+  (the projector) — nothing overwrites the slot.
+- The normal factor is the viewer's `ambientLighting`
+  (min(|dot|, 1) × 0.5, squared, 1 − that) on the (already
+  normal-mapped) `material.normal`; the term is grey × factor
+  × weight × baseColor/π.
+- The block touches neither `material.emissive` (never trips
+  bloom) nor `material.ambientOcclusion` (already carries the
+  ORM occlusion) — it only touches `postLightingColor`.
+- The unlit materials (`prim.mat`, `prim_blend.mat`) carry no
+  `uAmblit` at all — fullbright faces stay untouched.
+
+Fog-hook ordering (s246 open flag, CARRIED, not closed): in
+the trunk's `prim_lit_mask.mat` the amblit accumulation (:305)
+sits BEFORE the water-fog hook (:308), in the same slot as the
+projector term — so the amblit term rides the same ordering
+question as the projector term and adds no new one. The first
+Xcode build must confirm the fog hook reads
+`postLightingColor` after both.
+
 ## What this cycle landed (macOS shell)
 
 - `Linkpoint/Amblit.swift` (new) — the Swift mirror of the
@@ -311,7 +445,97 @@ adapter vectors. Grey values use the trunk's
 20. **No material wiring in this chunk:** no `.mat` file is
     touched, no `uAmblit` uniform is bound in Swift, no
     `setParameter` call for an amblit uniform exists in the
-    tree. The wiring is the follow-up (§Follow-up).
+    tree. The wiring is the follow-up (§Follow-up). — SUPERSEDED
+    by cycle 59: the wiring landed (vectors 21–31 below); this
+    vector is kept as the cycle-57 record, not the current state.
+
+## Test vectors, cycle 59 — the material wiring
+
+From Android `4e0e4e8` (`AmblitMaterialTest` 5/5,
+`DynamicSHTest.iblIntensityCarriesTheProbeWeight`,
+`AmblitTest` resolveBind ×3 — the last three re-confirmed here,
+per the cycle-59 brief). Tolerances 1e-3 for the Float
+intensity pins (the trunk's own tolerance), 1e-12 for the
+Double resolveBind goldens, exact for the shader-source pins.
+
+21. **Both lit materials declare the three uniforms** (trunk
+    `prim_lit.mat` + `prim_lit_mask.mat` at `4e0e4e8`):
+    `{ type : float,  name : uAmblitGrey }`,
+    `{ type : float3, name : uAmblitLightDir }`,
+    `{ type : float,  name : uAmblitWeight }` — and NO
+    `uAmblitProbeScale` in either file. The macOS mirror is
+    `MacAmblitMaterialParams` (grey / lightDirection / weight)
+    + the doc §Wiring parameter block, verbatim.
+22. **The term accumulates after the projector assignment:**
+    `material.postLightingColor = vec4(projDiffuse + projAmb,
+    1.0);` comes first, `material.postLightingColor +=
+    vec4(amblitTerm, 0.0);` after it, in both lit materials —
+    and `postLightingColor =` appears exactly once per file
+    (the projector). The macOS mirror is `macAmblitTerm`,
+    added by the caller into `postLightingColor` (`+=`).
+23. **The term uses the viewer normal factor + baseColor/π:**
+    `float amblitDot = min(abs(dot(material.normal,
+    materialParams.uAmblitLightDir)), 1.0) * 0.5;`,
+    `float amblitFactor = 1.0 - amblitDot * amblitDot;`,
+    `vec3 amblitTerm = materialParams.uAmblitGrey *
+    amblitFactor * materialParams.uAmblitWeight` +
+    `(material.baseColor.rgb / 3.14159265)`. Numerics (Float):
+    normal ⊥ lightDir, grey 0.06071076308473411, weight 1,
+    baseColor (0.5, 0.5, 0.5) → term ≈ 0.009663 per channel
+    (grey × 1.0 × 1 × 0.5/π); normal ∥ lightDir → factor 0.75,
+    term ≈ 0.007247; weight 0 → exactly 0.
+24. **The term is neither emissive nor occlusion:** the block
+    between `float amblitDot = ` and the `+=` line contains
+    neither `material.emissive` nor
+    `material.ambientOcclusion`, in either lit material.
+25. **Unlit materials carry no amblit term:** `prim.mat` and
+    `prim_blend.mat` at `4e0e4e8` contain no `uAmblit`.
+26. **`macIblIntensity` pins** (trunk `DynamicSHTest`,
+    ambient (0.35, 0.38, 0.45), base 1.514704): s = 1 →
+    1.5147; s = 0.5 → 0.3787 (a quarter); s = 0 → 0.0 exactly
+    (the old 0.05 floor is GONE); s = 2 → 3.0294; s = 3 → 4.0
+    (upper clamp); s = −0.5 → 0.0; night ambient (0.02, 0.02,
+    0.05) at s = 0.5 → 0.0222. The base clamp [0.05, 4.0]
+    still applies BEFORE the probe weight: ambient (0, 0, 0)
+    at s = 1 → 0.05.
+27. **Probe-scale-aware fingerprint:** `macIblFingerprint`
+    with the same SH at the s = 1 intensity vs the s = 0.5
+    intensity differs (a probe-scale move rebuilds); the same
+    inputs give the same fingerprint (deterministic); the
+    intensity quantum is 0.01 absolute (an intensity move of
+    0.005 does NOT move the fingerprint, a move of 0.02
+    does). Wrapping arithmetic: the function uses `&*` / `&+`
+    (the trunk's Kotlin `Long` wraps; Swift traps by default).
+28. **`reamblit` holder:** `MacLitAmblitMaterials.reamblit`
+    stores the converted params (`grey` / `lightDirection` /
+    `weight` from the apply — `probeWeight` is NOT a material
+    param) and calls the backend once with them; `isBound` is
+    false before the first call and true after; `reset()`
+    clears without touching the backend. A second `reamblit`
+    with an unchanged apply is the caller's choice to make —
+    the gating lives in the adapter's `syncAmblit` (nil when
+    unchanged), not here.
+29. **Negative-zero probeWeight is a non-issue in Swift:**
+    the trunk's trap (Kotlin data-class `==` / `Double.equals`
+    treats −0.0 ≠ 0.0) does not transfer — Swift `Float ==`
+    treats −0.0 == 0.0, so the adapter's `apply != appliedBind`
+    gating can never diverge on a −0.0 probe weight. Recorded
+    so a future port does not re-introduce the Kotlin trap.
+30. **The 3 resolveBind vectors re-confirmed** (cycle-57
+    vectors 14–16, recomputed here against the trunk's
+    `4e0e4e8` tests): default sky (0.25, cs 0.2699, s = 1.0)
+    → grey 0.06071076308473411, weights 0/1; s = 0 → (1, 0),
+    s = 0.5 → (0.5, 0.25), s = 2 → (0, 2.0), s = −0.5 → (1,
+    0); grey equals `amblitGreyPerFrame` for ambient (0.1,
+    0.5, 0.9), cs 0.5, s = 0.5. `MacAmblit.resolveBind` is
+    unchanged since cycle 57 (no diff in `Amblit.swift`).
+31. **Adapter banner is no longer stale:** the
+    `AmblitSessionAdapter.swift` FIRST XCODE BUILD banner no
+    longer says the material wiring is the "next chunk" — it
+    points at `AmblitMaterial.swift` (cycle 59). The
+    `Sky.reflectionProbeAmbiance` pin stays a base follow-up
+    (the base has no such field yet — probeScale defaults 1.0
+    until then; recorded as a base follow-up, not faked).
 
 `MacAmblit.resolveBind` implements exactly the trunk's
 `resolveBind` over the caller's values; vectors 1–16 are
@@ -330,9 +554,18 @@ script runs.
   functions + both structs + six constants); every pinned
   value in `AmblitTest.kt` recomputed independently in Python
   (the vectors script's T2) and matched to 1e-12.
+- **Cycle 59 wiring verification:** `AmblitMaterial.swift`
+  checked against the trunk `4e0e4e8` wiring surface function
+  by function (`Materials.reamblit`, `DynamicSH.iblIntensity`,
+  `DynamicSH.fingerprint`, both `.mat` sources,
+  `AmblitMaterialTest` 5/5, the `iblIntensity` probe-scale
+  test, the three `resolveBind` tests); every pinned value
+  recomputed independently in Python (the cycle-59 vectors
+  script's T2) and matched; the 3 resolveBind vectors
+  re-confirmed (cycle-57 vectors 14–16, unchanged source).
 - **Vectors:** `hidden_files/cycle57-macos-amblit-vectors.py`
   (Apple goal) — run before the push; see the cycle record for
-  the count.
+  the count. Cycle 59: `hidden_files/cycle59-macos-amblit-wiring-vectors.py`.
 - **Project file:** the two new Swift files added to the group
   and the Sources phase (ids `AF`/`B0`, `B1`/`B2`); pbxproj
   referentially validated (all ids resolve; disk == project).
@@ -357,19 +590,22 @@ Recorded here so the next cycle — or the mirror coordinator —
 can pick it up without re-deriving it. None of it is faked as
 done:
 
-1. **Material wiring — the next mirror target once Android
-   session 262 lands it.** The trunk's session-262 work
-   (in the local Android tree only at this cycle, NOT on
-   remote main `36412dcf`): `uAmblitGrey` /
-   `uAmblitLightDir` / `uAmblitWeight` in `prim_lit.mat` +
-   masked sibling, accumulating into `postLightingColor`
-   (`+=`) after the projector block; `EnvironmentRenderer`
-   bind via `Materials.reamblit` from `syncEnvironment`;
-   `DynamicSH.iblIntensity(ambient, probeScale)` — the
-   Lumiya base × `probeMixWeights(probeScale).probeWeight`;
-   `Sky.reflectionProbeAmbiance` (parse, lerp, default 1.0).
-   The macOS mirror follows after it lands on the trunk —
-   this cycle records the contract, it does not implement it.
+1. **Material wiring — LANDED in mirror cycle 59.** The trunk's
+   session-262 work (`uAmblitGrey` / `uAmblitLightDir` /
+   `uAmblitWeight` in `prim_lit.mat` + masked sibling,
+   accumulating into `postLightingColor` (`+=`) after the
+   projector block; `EnvironmentRenderer` bind via
+   `Materials.reamblit` from `syncEnvironment`;
+   `DynamicSH.iblIntensity(ambient, probeScale)` — the Lumiya
+   base × `probeMixWeights(probeScale).probeWeight`;
+   `Sky.reflectionProbeAmbiance` (parse, lerp, default 1.0))
+   is mirrored in `Linkpoint/AmblitMaterial.swift`
+   (`MacAmblitMaterialParams` + `macAmblitTerm` +
+   `MacLitAmblitMaterials.reamblit` + `macIblIntensity` +
+   `macIblFingerprint`; doc §Wiring above carries the verbatim
+   GLSL). What still waits on the world-view chunk: the `.mat`
+   sources themselves, the Filament `setParameter` calls, the
+   IndirectLight intensity application, and the live leg.
 2. **Base `Sky.reflectionProbeAmbiance` landing.** Until the
    base framework exports it, the macOS adapter takes the
    asset value as a fed parameter (nil → 1.0 auto-adjust).
@@ -390,10 +626,13 @@ done:
   this repo has been compiled. The first Xcode build must
   confirm the items in `AmblitSessionAdapter.swift`'s FIRST
   XCODE BUILD banner plus the cycle-1/2 items.
-- **Amblit material wiring** (follow-up item 1) — the Filament
-  expression is DECIDED and the resolver is landed; the
-  trunk's material wiring is the next chunk, the macOS mirror
-  follows after it lands. Do not wire it from this doc alone.
+- **Amblit material wiring** (follow-up item 1) — LANDED in
+  mirror cycle 59 (`AmblitMaterial.swift` + doc §Wiring). What
+  still waits on the world-view chunk: the `.mat` sources
+  themselves, the Filament `setParameter` calls, the
+  IndirectLight intensity application, and the live leg. Do
+  not wire it from this doc alone — the world view must confirm
+  the FIRST XCODE BUILD pins in `AmblitMaterial.swift`.
 - **Base E-6 + E-1 landings are still the blocker for the
   renderer chunk** — the macOS renderer cannot consume a
   `lightDiffuse` / raw ambient / probe scale the framework
