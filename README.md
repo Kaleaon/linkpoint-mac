@@ -612,6 +612,29 @@ remainder is DECIDED in design §6 (session 260: diffuse IBL =
 the next chunk, after the trunk lands it. Vectors run before the
 push; no Xcode compile here.
 
+Dec 2, 2026 (mirror cycle 55, `docs/MIRROR-CYCLE-55.md`, spec in
+`docs/U54-CHAT-HISTORY-MACOS.md`): the U-54 cross-device chat
+history shell side, against the base core landing (remote main
+`e014f7cc`, suite 1004; core read from remote main `f251ca87`).
+The Swift mirror of the core model (`ChatHistory.swift`:
+UUIDv1 keys in Cassandra order, conversation id = min-UUID +
+"_" + max-UUID, `created_at` normalization, CSV format, dedup
+windows receipt −5/+60 s, local ±59 s, sent exact, merge by
+service id, interleave service-first on ties), the shell-owned
+per-resident CSV archive under `~/Library/Application
+Support/Linkpoint/ChatHistory/<account>/` (`chat_service_<uuid>.csv`,
+oldest-first on disk, torn tail dropped, known ids skipped),
+the session adapter over `ViewerSession.chatHistoryStore` /
+`requestChatHistory` / `chatHistoryEntries` (1 s polling, "Load
+older", archive persistence from the core store's rows — never
+from display lines), and the history window (resizable desktop
+window, Chat menu ⌃⌘H, conversation picker, search ⌘F,
+keyboard-first ↑/↓, Escape closes, History-tagged service rows,
+transcript-consent toggle). On the local OpenSim the caps-absent
+leg holds: nothing is fetched, 0 `PersistentChat` URLs, and the
+window says so. Vectors run before the push; no Xcode compile
+here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

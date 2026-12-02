@@ -124,6 +124,16 @@ struct LinkpointApp: App {
     // §6). Until then it holds no dialogs and the sheet never
     // opens: no live session, no grid dialog, no reply send.
     @StateObject private var dialogAdapter = MacScriptDialogAdapter()
+    // The chat-history adapter lives at the app level so the
+    // history window reads the same object the session cycle
+    // attaches the live ViewerSession's chatHistoryStore /
+    // requestChatHistory / chatHistoryEntries to once a session
+    // exists (U-54, mirror cycle 55). Until then it holds no
+    // lines and the window shows the no-session state: no live
+    // session, no service rows, no fetch. Its account follows
+    // the login (see the onChange below); signed out it holds
+    // no archive and writes nothing.
+    @StateObject private var chatHistoryAdapter = MacChatHistorySessionAdapter()
     // The Area Search adapter lives at the app level so the
     // search floater reads the same object the session cycle
     // attaches the live ViewerSession's searchArea / derender
@@ -284,6 +294,7 @@ struct LinkpointApp: App {
                 directorModel.setAccount(newValue)
                 minimapAdapter.setAccount(newValue)
                 areaSearchAdapter.setAccount(newValue)
+                chatHistoryAdapter.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
@@ -439,6 +450,23 @@ struct LinkpointApp: App {
             OmnifilterEditorView(store: omnifilterStore, model: omnifilterEditorModel, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 720, height: 560)
+        // The chat-history window (U-54, mirror cycle 55): its
+        // own resizable desktop window — the stitched
+        // conversation for one resident (service rows the live
+        // flow does not already cover, interleaved with this
+        // login's live 1:1 messages by timestamp, oldest-first)
+        // with search, a "Load older" page button, and the
+        // transcript-consent toggle — opened from the Chat menu
+        // or the session screen. The account comes from the
+        // login — nil until logged in, and the window says so
+        // rather than showing history against nothing; on a grid
+        // without the caps (the local OpenSim) it says nothing
+        // was fetched. The per-resident CSV archive is the
+        // durable half and is read back after login.
+        WindowGroup(id: "chat-history") {
+            ChatHistoryView(adapter: chatHistoryAdapter, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 680, height: 720)
         // The create-account window (U-64, mirror cycle 20): its
         // own resizable desktop window — a WKWebView hosting
         // Linden's JoinURL page with the SLapp bridge interceptor
@@ -905,6 +933,12 @@ struct LinkpointApp: App {
                 .keyboardShortcut("a", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the Area Search window (U-51) — find objects in this region by name, owner, or description, with teleport-to, derender, and the Asset Blacklist manager.")
+                Button("Chat History") {
+                    openWindow(id: "chat-history")
+                }
+                .keyboardShortcut("h", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the chat-history window (U-54) — the stitched conversation for one resident: service rows interleaved with this login's live 1:1 messages, with search and Load older. On a grid without the history caps it says nothing was fetched.")
             }
         }
     }
