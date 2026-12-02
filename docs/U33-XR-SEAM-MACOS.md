@@ -9,7 +9,7 @@ mirrors the DESIGN spec in macOS parameters, and cycle 72 re-verifies
 against the landed trunk. The design is the mirror's authority here
 (cycle-14 precedent: design lands first, code follows).
 
-## What landed (5 files, +TBD/−0 — filled at push)
+## What landed (5 files, +504/−0)
 
 - `Linkpoint/MacXrCameraRig.swift` (new): head pose → per-eye views
   (`XrCameraRig`) + `fovToProjection` / symmetric projection. Identity
@@ -96,7 +96,7 @@ asymmetric, state-machine legal/illegal edges, probe Absent);
 R2 pins design §9 literals; R3 landed-Swift checks + balance
 scanner over all Swift files + scanner self-tests; R4 pbxproj
 referential validation (no duplicate ids) + tree discipline;
-R5 OpenSim HTTP 404. Plain run TBD/0/TBD; --landed TBD/0/0
+R5 OpenSim HTTP 404. Plain run 70/0/3; --landed TBD/0/0
 (filled at push). No Xcode compile on this VM — Apple proof pending.
 
 ## Pending (not this cycle)
