@@ -281,6 +281,21 @@ struct LinkpointApp: App {
     // `applySettings` pushes them on attach.
     @StateObject private var gameControlStore = MacGameControlSettingsStore()
     @StateObject private var gameControlAdapter = MacGameControlSessionAdapter()
+    // The viewer mode (U-56, mirror cycle 61): the mode store +
+    // adapter, at the app level for the same reason as the AO
+    // ones — so the Settings window's VIEWER MODE pane reads the
+    // same objects the session cycle applies on connect (design
+    // §14, U-56). The store's account follows the login (see
+    // the onChange below); signed out it holds the fresh default
+    // (Simplified, first run pending) and writes nothing. The
+    // adapter is attached by the session cycle when a session
+    // exists (see `MacViewerModeSessionAdapter.attach`); until
+    // then the pane's picker persists only — the LOD precedent
+    // — and `loadStored` pushes the stored file on attach.
+    // The adapter also owns the first-run onboarding sheet the
+    // session screen presents after login.
+    @StateObject private var viewerModeStore = MacViewerModeStore()
+    @StateObject private var viewerModeAdapter = MacViewerModeSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -298,7 +313,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -349,6 +364,17 @@ struct LinkpointApp: App {
                 gameControlStore.setAccount(newValue)
                 gameControlAdapter.setAccount(newValue)
                 gameControlAdapter.applySettings(gameControlStore.settings)
+                // The viewer mode follows the same login (U-56,
+                // mirror cycle 61): the store points at the new
+                // account, and the session cycle loads that
+                // account's file into the core on the next attach
+                // (`loadStored`) — the adapter itself loads
+                // nothing on an account switch, so the old
+                // account's mode is never served to the new login.
+                // The first-run flag the core clears on login is
+                // persisted back by the session cycle's
+                // `refreshAfterLogin` + `saveCoreText` call.
+                viewerModeStore.setAccount(newValue)
                 // Flush after login (spec §Shell duties 3): a
                 // queued report from a crashed run goes out once
                 // the viewer is back on the grid — never before
@@ -787,7 +813,12 @@ struct LinkpointApp: App {
                 // sensitivity, per-axis dead zones + inversion,
                 // send-to-server, per-action rumble, sit
                 // target, live status + axis readout, default
-                // button map.
+                // button map. The VIEWER MODE pane (mirror cycle
+                // 61, U-56) is the sixteenth: the Simplified /
+                // Extended picker, the draw distance and camera
+                // tuning the active mode carries, the first-run
+                // status, and the grid's first_login flag shown
+                // separately from the install flag.
                 PhotoToolsSettingsView(store: photoStore, adapter: poserAdapter, onChange: { settings in
                     poserAdapter.applyPhotoSettings(settings)
                 })
@@ -820,6 +851,25 @@ struct LinkpointApp: App {
                     gameControlAdapter.applySettings(gameControlStore.settings)
                 }
                 .tabItem { Text("Game Controller") }
+                // The VIEWER MODE pane (mirror cycle 61, U-56
+                // simplified / onboarding mode): the mode picker
+                // (Simplified / Extended), the draw distance and
+                // camera tuning the active mode carries, the
+                // first-run status, and the grid's first_login
+                // flag shown separately from the install flag.
+                // Keyboard-first, per-account persistence. The
+                // pane reads the app-level viewer-mode store +
+                // adapter; its onChange is the session cycle's
+                // push seam (the LOD `lodFactor` pattern): until
+                // a session exists the mode persists only, and
+                // `loadStored` pushes it on attach.
+                ViewerModeSettingsView(store: viewerModeStore, onChange: { state in
+                    viewerModeAdapter.setMode(state.mode)
+                }, loginFirstLogin: loginViewModel.session?.firstLogin)
+                .onAppear {
+                    viewerModeStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Viewer Mode") }
             }
         }
         .commands {
@@ -1005,18 +1055,34 @@ struct LinkpointApp: App {
                 .keyboardShortcut("a", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the Area Search window (U-51) — find objects in this region by name, owner, or description, with teleport-to, derender, and the Asset Blacklist manager.")
-                Button("Chat History") {
-                    openWindow(id: "chat-history")
+                // The Chat History entry is hidden in Simplified
+                // mode (U-56, mirror cycle 61): Chat History is
+                // the Communicate menu's core (1:1 DM history),
+                // and Scenegate drops Communicate whole in
+                // Simplified. The menu bar re-renders live, so
+                // the entry returns at once when the mode flips
+                // to Extended — no restart.
+                if !MacViewerModeWindowEntry.chatHistory.isHidden(in: viewerModeStore.state.mode) {
+                    Button("Chat History") {
+                        openWindow(id: "chat-history")
+                    }
+                    .keyboardShortcut("h", modifiers: [.control, .command])
+                    .disabled(loginViewModel.session == nil)
+                    .help("Open the chat-history window (U-54) — the stitched conversation for one resident: service rows interleaved with this login's live 1:1 messages, with search and Load older. On a grid without the history caps it says nothing was fetched.")
                 }
-                .keyboardShortcut("h", modifiers: [.control, .command])
-                .disabled(loginViewModel.session == nil)
-                .help("Open the chat-history window (U-54) — the stitched conversation for one resident: service rows interleaved with this login's live 1:1 messages, with search and Load older. On a grid without the history caps it says nothing was fetched.")
-                Button("Live Material Editor") {
-                    openWindow(id: "live-material-editor")
+                // The Live Material Editor entry is hidden in
+                // Simplified mode (U-56, mirror cycle 61): material
+                // editing is a build tool, and Scenegate drops
+                // Build whole in Simplified. Same live re-render
+                // as Chat History above — no restart.
+                if !MacViewerModeWindowEntry.liveMaterialEditor.isHidden(in: viewerModeStore.state.mode) {
+                    Button("Live Material Editor") {
+                        openWindow(id: "live-material-editor")
+                    }
+                    .keyboardShortcut("e", modifiers: [.control, .command])
+                    .disabled(loginViewModel.session == nil)
+                    .help("Open the live material editor (design §6, Phase 4 shell) — the separate single-instance live_material_editor floater: merged render material per face, every control commit sends immediately, no Apply/OK. Needs a session and a resolved face; object selection is a separate chunk, so the target is typed in until it lands.")
                 }
-                .keyboardShortcut("e", modifiers: [.control, .command])
-                .disabled(loginViewModel.session == nil)
-                .help("Open the live material editor (design §6, Phase 4 shell) — the separate single-instance live_material_editor floater: merged render material per face, every control commit sends immediately, no Apply/OK. Needs a session and a resolved face; object selection is a separate chunk, so the target is typed in until it lands.")
             }
         }
     }

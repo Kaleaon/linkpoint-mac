@@ -734,6 +734,33 @@ selection model is invented (objectId+side are typed in until
 object selection lands) and the Object tab is a later chunk.
 Vectors run before the push; no Xcode compile here.
 
+Dec 2, 2026 (mirror cycle 61, `docs/MIRROR-CYCLE-61.md`, spec in
+`docs/U56-MACOS.md`): U-56 Simplified / onboarding mode, against
+the core landing in linkpoint-base remote main `116c08f4f` (suite
+1028 → 1043) — the first U-56 mirror. The Swift mirror of the
+whole core surface (`ViewerMode.swift`: `MacViewerMode` with
+parse-fails-open-to-Extended and fresh-install default Simplified,
+`MacModeDefaults` with Simplified 64 m / mouselook avatar visible /
+rear (-2.0, 0, -0.4) / scale 1.3 and Extended 128 m / hidden /
+(-3.0, 0, 0.75) / 1.0, `MacViewerModeState` with serialize/parse in
+the core's exact `linkpoint-viewer-mode v1` format, the per-account
+`MacViewerModeStore` under Application Support), the session
+adapter (`ViewerModeSessionAdapter.swift`: attach, `loadStored`,
+`setMode`, `viewerModeText`, `refreshAfterLogin`, the first-run
+onboarding flag, the grid's `first_login` read separately), the
+first-run onboarding sheet (`ViewerModeView.swift`: Return continues
+in Simplified, Switch to Extended flips through the adapter, Escape
+dismisses keeping Simplified — dismissal never clears the flag),
+the VIEWER MODE Settings pane (sixteenth), the Window-menu trim
+(Live Material Editor + Chat History leave the menu in Simplified,
+everything else stays — Scenegate's Build/Communicate drop, mapped,
+with the live re-render deviation stated), and the mode +
+draw-distance status line on the session screen. The core pins were
+verified per file against remote base main `f251ca87` (both
+`ViewerMode.kt` and `ViewerSession.kt` blob SHAs match the remote
+exactly). No camera model faked: the first-person default is U-61.
+Vectors run before the push; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

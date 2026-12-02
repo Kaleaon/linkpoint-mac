@@ -117,6 +117,9 @@
 		A1B2C3D400010001000000B5 /* MaterialEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000B6 /* MaterialEditor.swift */; };
 		A1B2C3D400010001000000B7 /* MaterialEditorSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000B8 /* MaterialEditorSessionAdapter.swift */; };
 		A1B2C3D400010001000000B9 /* MaterialEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000BA /* MaterialEditorView.swift */; };
+		A1B2C3D400010001000000BB /* ViewerMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000BC /* ViewerMode.swift */; };
+		A1B2C3D400010001000000BD /* ViewerModeSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000BE /* ViewerModeSessionAdapter.swift */; };
+		A1B2C3D400010001000000BF /* ViewerModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000C0 /* ViewerModeView.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -246,6 +249,9 @@
 		A1B2C3D400030003000000B6 /* MaterialEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialEditor.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000B8 /* MaterialEditorSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialEditorSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000BA /* MaterialEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialEditorView.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000BC /* ViewerMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerMode.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000BE /* ViewerModeSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerModeSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000C0 /* ViewerModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerModeView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -385,6 +391,9 @@
 				A1B2C3D400030003000000B6 /* MaterialEditor.swift */,
 				A1B2C3D400030003000000B8 /* MaterialEditorSessionAdapter.swift */,
 				A1B2C3D400030003000000BA /* MaterialEditorView.swift */,
+				A1B2C3D400030003000000BC /* ViewerMode.swift */,
+				A1B2C3D400030003000000BE /* ViewerModeSessionAdapter.swift */,
+				A1B2C3D400030003000000C0 /* ViewerModeView.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -587,6 +596,9 @@
 				A1B2C3D400010001000000B5 /* MaterialEditor.swift in Sources */,
 				A1B2C3D400010001000000B7 /* MaterialEditorSessionAdapter.swift in Sources */,
 				A1B2C3D400010001000000B9 /* MaterialEditorView.swift in Sources */,
+				A1B2C3D400010001000000BB /* ViewerMode.swift in Sources */,
+				A1B2C3D400010001000000BD /* ViewerModeSessionAdapter.swift in Sources */,
+				A1B2C3D400010001000000BF /* ViewerModeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

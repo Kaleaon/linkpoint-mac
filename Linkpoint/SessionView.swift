@@ -23,6 +23,15 @@ struct SessionView: View {
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
     @ObservedObject var dialogAdapter: MacScriptDialogAdapter
     @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
+    // The viewer mode (U-56, mirror cycle 61): the store is the
+    // persistence owner (the Settings pane writes it) and the
+    // adapter is the session surface (the session cycle attaches
+    // the live ViewerSession to it and loads the stored file).
+    // The session screen presents the adapter's first-run
+    // onboarding sheet and shows the mode's draw distance — it
+    // never invents a mode of its own.
+    @ObservedObject var viewerModeStore: MacViewerModeStore
+    @ObservedObject var viewerModeAdapter: MacViewerModeSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -63,6 +72,15 @@ struct SessionView: View {
                     Text("Welcome — the grid reports this as the account's first login.")
                         .foregroundStyle(.secondary)
                 }
+                // Viewer mode (U-56, mirror cycle 61): the active
+                // mode and the draw distance the sim streams
+                // against, as the session holds them — or the
+                // stored value while no session is attached. The
+                // grid's first_login line above is the grid's
+                // flag; the install first-run flag lives in the
+                // Settings pane, and the two are never conflated.
+                Text(viewerModeStatusLine)
+                    .foregroundStyle(.secondary)
                 if !session.gridMessage.isEmpty {
                     Text(session.gridMessage)
                         .foregroundStyle(.secondary)
@@ -182,6 +200,7 @@ struct SessionView: View {
                     moderationAdapter.resetOnDisconnected()
                     dialogAdapter.resetOnDisconnected()
                     minimapAdapter.resetOnDisconnected()
+                    viewerModeAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -197,5 +216,27 @@ struct SessionView: View {
         ) {
             ScriptDialogSheetView(adapter: dialogAdapter)
         }
+        // The first-run onboarding sheet (U-56, mirror cycle 61):
+        // presented by the adapter when the loaded state still
+        // has firstRun; dismissing it never clears the flag —
+        // only the successful login does. The sheet offers the
+        // mode choice itself (Simplified kept by default).
+        .sheet(isPresented: $viewerModeAdapter.showOnboarding) {
+            ViewerModeOnboardingView(
+                store: viewerModeStore,
+                adapter: viewerModeAdapter,
+                loginFirstLogin: viewModel.session?.firstLogin)
+        }
+    }
+
+    /// One honest line for the viewer mode: the mode the live
+    /// session holds and the draw distance it streams at — or
+    /// the stored mode while no session is attached. Never
+    /// claims a live mode the session has not driven.
+    private var viewerModeStatusLine: String {
+        if let mode = viewerModeAdapter.currentMode {
+            return "Viewer mode: \(mode.displayName) — draw distance \(Int(mode.defaults.drawDistanceMeters)) m."
+        }
+        return "Viewer mode: \(viewerModeStore.state.mode.displayName) (stored — no session connected)."
     }
 }
