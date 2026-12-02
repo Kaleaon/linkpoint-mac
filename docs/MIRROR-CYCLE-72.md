@@ -107,15 +107,20 @@ is likewise a deliberate translation of the same state table.
 - Code commit (remote): `b05b253d18cb0752edb210a2624e48a5ad76a88b`
   (local `314fe40264ac8e78dc6558f6bb8183b0c1b8378c`, tree
   `7fd700e7be18450f4507095382dfc7236b0463aa`, parent `6cce441c`)
-- Record commit (remote): TBD
-- Follow-up commit (remote): TBD
+- Record commit (remote): `55623e1015ffe65bc9027412bdde3885909e829b`
+  (local `4133848965343eb3905a9d9500484b22994ac6bd`, tree
+  `45fec5131285c4802a6719a4e08151306c2d12dd`, parent `b05b253d`)
+- Follow-up commit (remote): this commit — it fills the --landed
+  counts below; its sha is the remote HEAD (see the head readback
+  in the Apple STATE.md entry).
 
 ## Verification
 
 Vectors `hidden_files/cycle71-macos-xr-seam-vectors.py` (Apple
-goal): plain 75/1/3 (single failure R5 — OpenSim grid down,
-environmental, confirmed twice; service `opensim` inactive, port
-9000 refusing connections); --landed TBD. No Xcode compile on this VM —
+goal): plain 75/1/3 (single failure R5 — OpenSim grid down at
+plain-run time, environmental, confirmed twice; service `opensim`
+inactive, port 9000 refusing connections; the grid answered HTTP
+404 again by the --landed run); --landed 79/0/0 ALL PASS. No Xcode compile on this VM —
 Apple proof pending. No macOS XR runtime decided; the probe stays
 runtime-agnostic. No native bridge/session/swapchain/device leg.
 No live session attach (`MacViewerSession` has no connect() yet).

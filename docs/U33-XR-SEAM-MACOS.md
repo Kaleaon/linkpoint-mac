@@ -98,8 +98,10 @@ scanner over all Swift files + scanner self-tests; R4 pbxproj
 referential validation (no duplicate ids) + tree discipline;
 R5 OpenSim HTTP 404. Plain run 70/0/3; --landed 73/0/0 ALL PASS.
 No Xcode compile on this VM — Apple proof pending. Cycle 72:
-plain run 75/1/3 (single failure R5, OpenSim down — environmental);
---landed TBD after the push (see docs/MIRROR-CYCLE-72.md).
+plain run 75/1/3 (single failure R5, OpenSim down — environmental,
+grid back to HTTP 404 by the --landed run);
+--landed 79/0/0 ALL PASS after the follow-up push
+(see docs/MIRROR-CYCLE-72.md).
 
 ## Cycle 72 re-verification (trunk 94a86e5)
 
