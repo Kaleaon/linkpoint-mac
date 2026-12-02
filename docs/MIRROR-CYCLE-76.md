@@ -181,12 +181,16 @@ Tree: 140 → 145 Swift files.
 
 ## Shas
 
-- Code commit: TBD (remote), local TBD, tree TBD,
-  parent = remote head `b43f0b9aaf781ec831e52b1ffe3b2a89df7b2f18`
+- Code commit: `17076b91f705008e8dd18732a2a34165b770f16d`
+  (remote), local
+  `85cd0eba00c68e6634c2fc20b2d69c00edae95de`, tree
+  `d49be03e2b6ffb3bcd7eb31b796939b9d004da63`, parent =
+  remote head `b43f0b9aaf781ec831e52b1ffe3b2a89df7b2f18`
   re-read fresh immediately before pushing; remote head
   tree `c6a50c440c8d48ab8bc6dd7b286007daa1e3ac5c` == local
   parent tree.
-- Record commit (fill landed counts): TBD.
+- Record commit (fill landed counts): this commit, on main
+  directly after `17076b91f705008e8dd18732a2a34165b770f16d`.
 
 ## Trunk blobs (all fifteen, from committed remote `93fcd098`)
 
@@ -214,7 +218,10 @@ Tree: 140 → 145 Swift files.
   currently holds iOS cycle-73 content and the parallel
   iOS leg may use it; clobbering it would race. Flagged
   for the coordinator to resolve the shared-vectors.py
-  question): plain TBD; `--landed` TBD.
+  question): plain **131 passed, 0 failed, 4 pending**
+  (the 4 pends are the --landed checks); `--landed`:
+  re-run after the record push — the authoritative
+  counts are in the coordinator's report + the daily log.
 - R1: Python mirrors of the Swift update semantics
   (run parse / installed-run / asset pick /
   availability matrix / release-JSON parse incl.
@@ -294,8 +301,10 @@ Tree: 140 → 145 Swift files.
 
 ## Gate note for the 20-min loop
 
-Remote mac head is now TBD (cycle-76 record); the code
-commit is TBD. Remote Android head `9bceeccf` (the
+Remote mac head is now
+`17076b91f705008e8dd18732a2a34165b770f16d` (cycle-76 code);
+the record (this commit) follows directly after it.
+Remote Android head `9bceeccf` (the
 cycle-76 target `93fcd098` is its ancestor); remote
 base head `f251ca87` (U-67 still IN PROGRESS, NOT
 landed). Re-read remote heads before any push, per the

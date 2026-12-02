@@ -200,8 +200,11 @@ is Joe-gated (no live update leg this cycle).
 
 Vectors `hidden_files/cycle74-macos-vectors.py`
 (contents rewritten for cycle 76 — the file name is
-reused, no new script file). Plain run: TBC. `--landed`
-run: TBC. No Xcode compile — Apple proof pending. No
+reused, no new script file). Plain run: **131 passed, 0
+failed, 4 pending** (the 4 pends are the --landed
+checks). `--landed` run: re-run after the record push —
+the authoritative counts are in the coordinator's report
++ the daily log. No Xcode compile — Apple proof pending. No
 live update leg — vectors only. No live-socket MockGrid
 tests. Local OpenSim probe only at
 `http://127.0.0.1:9000/` (HTTP 404 = grid listening).
