@@ -523,6 +523,23 @@ by asset UUID — never swapped. A no-filter search fetches no
 properties for the region; terrain has no core exclusion
 (O-U51-1). Vectors 112/112; no Xcode compile here.
 
+Dec 1, 2026 (mirror cycle 51, `docs/MIRROR-CYCLE-51.md`, spec in
+`docs/GLOW-BLOOM-MACOS.md` §11): the E-5 remainder —
+emissive-alpha + PASS_GLOW, extending the cycle-45 glow/bloom
+base. The pure resolvers (`Glow.swift`: `macIsGlowFace` —
+`!isAlpha && glowOn && glow > 0`; `macGlowAlphaByte` — the
+`(S32)` truncation, 0.5 encodes as 127; `macCanRenderAsMaskGlowLeg`
+— `glow == 0`), and the lit routing (`LitMaterial.swift`:
+`macLitVariant` — glowing OPAQUE faces stay lit with the
+`uGlow` emissive additive, glowing MASK faces go UNLIT where
+`prim_blend` already carries `uGlow`, BLEND unchanged,
+fullbright still UNLIT; `macLitInstanceKey` — the lit-instance
+key with the TE glow first, the MAP_EMISSIVE batching
+analogue). The glTF MASK glow-draw question stays open as the
+viewer's own unverified corner (O-GLOW-7) — recorded, not
+guessed. No world view yet, so no `.mat` has been compiled and
+nothing blooms on screen. Vectors 114/114; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

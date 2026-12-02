@@ -59,20 +59,35 @@ import simd
 //
 // Object side: a face registers into PASS_GLOW (or PASS_GLTF_GLOW)
 // when `!is_alpha && sRenderGlow && te->getGlow() > 0.f`
-// (`llvovolume.cpp:6941–6948`) — glow does NOT need fullbright.
-// The TE glow becomes the alpha of the per-vertex emissive
-// attribute (`LLColor4U(0, 0, 0, glow)`, `llface.cpp:2133–2151`,
+// (`llvovolume.cpp:6940–6950`, in `genDrawInfo`; `PASS_GLTF_GLOW`
+// `:6944` when `gltf_mat`, `PASS_GLOW` `:6948` otherwise) — glow
+// does NOT need fullbright. The normal pass is registered FIRST in
+// the same loop iteration, so a glowing opaque face renders in BOTH
+// passes and lit shading is preserved; `is_alpha` faces get no glow
+// pass. The TE glow becomes the alpha of the per-vertex emissive
+// attribute (`LLColor4U(0, 0, 0, glow)`, `llface.cpp:2133–2171`,
 // glow scaled 0–255), and `rebuildGeom`
-// (`llvovolume.cpp:5917–5920`) adds MAP_EMISSIVE to every vertex
-// mask when any TE glows, to preserve batching. The PBR opaque
-// path does NOT consume TE glow: `pbropaqueV.glsl` has no emissive
-// vertex input and `pbropaqueF.glsl:103–104/:119–120` emissive is
-// material `emissiveColor * emissiveMap` only (alpha 0) — TE glow's
-// rendering path is the separate glow pass, not the PBR emissive
-// output. (Which shader consumes the TYPE_EMISSIVE vertex alpha
-// into the final image alpha — candidates `gDeferredEmissiveProgram`
-// / `gPBRGlowProgram` — and the exact formula were NOT
-// line-verified at cf58687; recorded, not guessed.)
+// (`llvovolume.cpp:5917–5920`) only sets an `emissive` flag — the
+// `MAP_EMISSIVE` OR-ing into all eight vertex masks happens at
+// `:6127–6137`, to preserve batching. The PBR opaque path does NOT
+// consume TE glow: `pbropaqueV.glsl` has no emissive vertex input
+// and `pbropaqueF.glsl:103–104/:119–120` emissive is material
+// `emissiveColor * emissiveMap` only (alpha 0) — TE glow's rendering
+// path is the separate glow pass, not the PBR emissive output. The
+// `TYPE_EMISSIVE`-alpha → image-alpha formula is PINNED (session 258
+// spec-capture, browser-task:a4cc2a35): legacy
+// `gDeferredEmissiveProgram` writes `a = diffuse texture alpha ×
+// vertex alpha` (`emissiveF.glsl:36`) with an additive, alpha-only blend
+// (`lldrawpoolsimple.cpp:45–71`); PBR `gPBRGlowProgram` writes `frag
+// alpha = max-channel of emissiveColor × srgb(emissiveMap) × vertex
+// alpha` (`pbrglowF.glsl:57–61, :65–66`), drawn only for the
+// non-alpha-masked PBR pool (`lldrawpoolpbropaque.cpp:76–92`); alpha
+// faces are second-drawn into the alpha channel by the alpha pool
+// (`lldrawpoolalpha.cpp:832–846`). Tonemap passes alpha through and
+// the extract reads it (`glowExtractF.glsl:60–61`). NOT verified at
+// cf58687 (stated, not guessed): whether a registered glTF MASK
+// `PASS_GLTF_GLOW` is ever drawn — the trunk does not guess it, and
+// neither does this shell (see `LitMaterial.swift`).
 //
 // macOS mapping (Filament route DECIDED — the open design question
 // is closed): Filament 1.81's built-in bloom (`View.setBloomOptions`,
@@ -367,6 +382,65 @@ func macResolveGlowBloom(
         threshold: true,
         blendAdditive: true
     )
+}
+
+// MARK: - Emissive alpha + PASS_GLOW (design §6, E-5 remainder;
+// mirror cycle 51; Android trunk session 258, remote 8a01681a)
+//
+// The cycle-45 piece carried the post-process half (the bloom
+// options + the extract resolvers). The remainder is the object
+// half: which faces register into the glow pass, how the TE glow
+// is encoded, and which faces may still mask. The trunk mapping
+// is the Filament forward route: a glowing OPAQUE face stays on
+// the LIT material with the TE glow as an emissive additive (see
+// `LitMaterial.swift` — `uGlow`), so the fragment exceeds 1.0
+// and the bloom threshold fires; a glowing MASK face goes UNLIT,
+// where `prim_blend` already carries `uGlow` — the trunk
+// analogue of the alpha pool's second draw
+// (`lldrawpoolalpha.cpp:832–846`).
+
+/// The PASS_GLOW / PASS_GLTF_GLOW registration rule (design §6,
+/// E-5; session 258 spec-capture, browser-task:a4cc2a35; pinned
+/// official viewer cf58687, `llvovolume.cpp:6940–6950` in
+/// `genDrawInfo`): a face registers into the glow pass when it is
+/// not an alpha face, glow rendering is on, and its TE glow is
+/// positive. `isAlpha` is the viewer's `is_alpha` — the face's
+/// pool type is `POOL_ALPHA` (`:6626`), extended for Blinn-Phong
+/// transparency (`:6650–6652`) and set for glTF
+/// `ALPHA_MODE_BLEND` (`:6663–6664`). A glTF MASK face is NOT
+/// `is_alpha`, so it registers too — but whether that
+/// registration is ever drawn is UNVERIFIED (the PBR pool draws
+/// glow only for the non-alpha-masked implementation,
+/// `lldrawpoolpbropaque.cpp:83`; no other consumer was found), so
+/// the shell does not route a glowing mask through the lit path
+/// on this rule alone (see `LitMaterial.swift`). A Swift mirror
+/// of Android `isGlowFace`. The `glowOn` leg is the adapter's
+/// `glowOn` (`MacGlowSessionAdapter`) at the world-view call site.
+func macIsGlowFace(isAlpha: Bool, glowOn: Bool, glow: Float) -> Bool {
+    !isAlpha && glowOn && glow > 0
+}
+
+/// The TE glow as the `TYPE_EMISSIVE` vertex-attribute alpha
+/// (design §6, E-5; pinned `llface.cpp:2133–2171`,
+/// `rebuild_emissive`): `glow = (U8)llclamp((S32)(tep->getGlow()
+/// * 255), 0, 255)` — the `(S32)` cast truncates toward zero, so
+/// 0.5 encodes as 127, not 128. The attribute's RGB is `(0, 0,
+/// 0)`; only the alpha carries glow. A Swift mirror of Android
+/// `glowAlphaByte`.
+func macGlowAlphaByte(glow: Float) -> Int {
+    Swift.min(Swift.max(Int(glow * 255), 0), 255)
+}
+
+/// The glow leg of `LLFace::canRenderAsMask` (design §6, E-5;
+/// pinned `llface.cpp:1162`, glow test `:1192–1194`): "glowing
+/// masks are hard to implement - don't mask". The full rule has
+/// two more conjuncts — face alpha `== 1.0` and the texture being
+/// an alpha mask — which are caller-side; this pins the glow leg
+/// only. A face that fails it is routed to the alpha list instead
+/// (`llvovolume.cpp:5972–5994`). A Swift mirror of Android
+/// `canRenderAsMask` (the glow leg only — the name says so).
+func macCanRenderAsMaskGlowLeg(glow: Float) -> Bool {
+    glow == 0
 }
 
 // MARK: - Clamping helpers (file-local)

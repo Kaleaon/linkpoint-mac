@@ -62,21 +62,36 @@ per-face TE glow.
 
 Object side: a face registers into PASS_GLOW (or PASS_GLTF_GLOW)
 when `!is_alpha && sRenderGlow && te->getGlow() > 0.f`
-(`llvovolume.cpp:6941–6948`) — glow does NOT need fullbright.
-The TE glow becomes the alpha of the per-vertex emissive
-attribute (`LLColor4U(0, 0, 0, glow)`, `llface.cpp:2133–2151`,
-glow scaled 0–255), and `rebuildGeom`
-(`llvovolume.cpp:5917–5920`) adds MAP_EMISSIVE to every vertex
-mask when any TE glows, to preserve batching. The PBR opaque
-path does NOT consume TE glow: `pbropaqueV.glsl` has no emissive
-vertex input and `pbropaqueF.glsl:103–104/:119–120` emissive is
-material `emissiveColor * emissiveMap` only (alpha 0) — TE
-glow's rendering path is the separate glow pass, not the PBR
-emissive output. (Which shader consumes the TYPE_EMISSIVE
-vertex alpha into the final image alpha — candidates
-`gDeferredEmissiveProgram` / `gPBRGlowProgram` — and the exact
-formula were NOT line-verified at cf58687; recorded, not
-guessed.)
+(`llvovolume.cpp:6940–6950`, in `genDrawInfo`;
+`PASS_GLTF_GLOW` `:6944` when `gltf_mat`, `PASS_GLOW` `:6948`
+otherwise) — glow does NOT need fullbright. The normal pass is
+registered FIRST in the same loop iteration, so a glowing opaque
+face renders in BOTH passes and lit shading is preserved;
+`is_alpha` faces get no glow pass. The TE glow becomes the
+alpha of the per-vertex emissive attribute
+(`LLColor4U(0, 0, 0, glow)`, `llface.cpp:2133–2171`, glow scaled
+0–255), and `rebuildGeom` (`llvovolume.cpp:5917–5920`) only
+sets an `emissive` flag — the `MAP_EMISSIVE` OR-ing into all
+eight vertex masks happens at `:6127–6137`, to preserve
+batching. The PBR opaque path does NOT consume TE glow:
+`pbropaqueV.glsl` has no emissive vertex input and
+`pbropaqueF.glsl:103–104/:119–120` emissive is material
+`emissiveColor * emissiveMap` only (alpha 0) — TE glow's
+rendering path is the separate glow pass, not the PBR emissive
+output. The `TYPE_EMISSIVE`-alpha → image-alpha formula is
+PINNED (session 258 spec-capture, browser-task:a4cc2a35):
+legacy — `gDeferredEmissiveProgram` (`emissiveF.glsl:36`) `a =
+diffuse texture alpha × vertex alpha`, additive alpha-only
+blend (`lldrawpoolsimple.cpp:45–71`); PBR — `gPBRGlowProgram`
+(`pbrglowF.glsl:57–61`, `:65–66`) `frag alpha = max-channel of
+emissiveColor × srgb(emissiveMap) × vertex alpha`, drawn only
+for the non-alpha-masked PBR pool
+(`lldrawpoolpbropaque.cpp:76–92`); alpha faces second-drawn
+into the alpha channel by the alpha pool
+(`lldrawpoolalpha.cpp:832–846`). Tonemap passes alpha through
+(`postDeferredTonemap.glsl:56`, `:76`). NOT verified at
+cf58687 (stated, not guessed): whether a registered glTF MASK
+`PASS_GLTF_GLOW` is ever drawn — see §11 (O-GLOW-7).
 
 The trunk mapping (Filament route DECIDED): Filament 1.81's
 built-in bloom (`View.setBloomOptions`, `Options.h:271–383` at
@@ -172,6 +187,13 @@ found.
   reaches the image through the separate PASS_GLOW pass and
   the extract alpha, not through `pbropaqueF` emissive. The
   shell never wires TE glow into a material emissive term.
+  REFINED by the cycle-51 remainder (§11, D-GLOW-13/14): the
+  statement holds for the VIEWER's deferred PBR path, but the
+  Filament forward route expresses the same both-passes shape
+  as a `uGlow` emissive additive on the LIT material — the
+  additive is the forward analogue of the glow pass, not a
+  PBR emissive term, and it applies to glowing OPAQUE faces
+  only.
 
 ## 4. Pure resolvers (Glow.swift)
 
@@ -329,3 +351,114 @@ The public core clock accessor — `animationNow()` is private
 (`ViewerSession.kt:2861`) — renderer chunks only. Nothing in
 this leg reads the session clock, and no base file was touched
 (U-67 in flight in base-seed; flag-blocked).
+
+## 11. E-5 remainder — emissive alpha + PASS_GLOW (cycle 51)
+
+Target: the E-5 remainder landed on Linkpoint-Android remote
+main `8a01681a` (session 258, ~22:25 CST Dec 1, 2026; the
+local tree `b86dac8` is tree-identical to that remote commit,
+verified by tree-hash comparison). Design §6 carries the
+treatment ("Emissive-alpha + `PASS_GLOW` registration —
+CLOSED (session 258)"). This section is the macOS shell-side
+piece; it EXTENDS cycle 45 and does not redo it.
+
+### 11.1 The three pure resolvers (`Glow.swift`)
+
+- `macIsGlowFace(isAlpha:glowOn:glow:)` — the registration
+  rule, `!isAlpha && glowOn && glow > 0`
+  (`llvovolume.cpp:6940–6950`). A Swift mirror of Android
+  `isGlowFace`. The `glowOn` leg is the adapter's `glowOn`
+  (`MacGlowSessionAdapter`) at the world-view call site.
+- `macGlowAlphaByte(glow:)` — the TE glow as the
+  `TYPE_EMISSIVE` vertex-attribute alpha: `(U8)llclamp((S32)
+  (glow * 255), 0, 255)` (`llface.cpp:2143`). The `(S32)` cast
+  truncates toward zero, so 0.5 encodes as 127, not 128.
+  A Swift mirror of Android `glowAlphaByte`.
+- `macCanRenderAsMaskGlowLeg(glow:)` — the glow leg of
+  `canRenderAsMask`: `glow == 0` (`llface.cpp:1192–1194`).
+  The other two legs (face alpha `== 1.0`, texture is an
+  alpha mask) are caller-side. A Swift mirror of Android
+  `canRenderAsMask` (the glow leg only — the name says so).
+
+### 11.2 Lit routing (`LitMaterial.swift`, new)
+
+`MacLitVariant` (`.unlit` / `.opaque` / `.masked`) +
+`macLitVariant(fullbright:glow:blend:faceAlpha:alphaMode:)`
+— a Swift mirror of the trunk's `LitMaterial.litVariant`
+(session 258). Fullbright is always UNLIT. MASK with glow
+is UNLIT (the viewer routes it to the alpha list);
+MASK without glow is MASKED. BLEND is always UNLIT.
+OPAQUE is OPAQUE only when not blended and the face alpha
+is at least 0.99 (`macLitOpaqueAlphaThreshold`), else UNLIT
+— and a glowing opaque face STAYS opaque: the glow is an
+emissive additive, not an exclusion (the both-passes shape).
+
+- **D-GLOW-13 — Glowing opaque faces stay lit with a `uGlow`
+  emissive additive.** The lit fragment adds `emissive +=
+  c.rgb * uGlow` (`macGlowEmissiveAdditive(faceColor:glow:)`),
+  the trunk's `prim_lit.mat` line moved into
+  `material.emissive`, so the fragment exceeds 1.0 and the
+  Filament bloom threshold fires. Zero glow adds nothing.
+  The `.mat` text lands with the world-view chunk (the
+  shader language is the same on Metal).
+- **D-GLOW-14 — Glowing mask faces go UNLIT, never through
+  the masked lit variant.** The masked sibling
+  `prim_lit_mask.mat` declares NO `uGlow` (glowing masks
+  never reach it); `prim_blend` already carries `uGlow`, so
+  their glow survives via the alpha path — the trunk analogue
+  of the alpha pool's second draw
+  (`lldrawpoolalpha.cpp:832–846`). BLEND is unchanged
+  (UNLIT, `uGlow` already there).
+
+### 11.3 The lit-instance key (`LitMaterial.swift`)
+
+`MacLitFaceParameters` + `macLitInstanceKey(_:)` — a Swift
+mirror of the trunk's `Materials.faceLit` key, field for
+field in the trunk's order, with the TE glow FIRST. The
+`MAP_EMISSIVE` batching analogue
+(`llvovolume.cpp:6127–6137`): a glowing face must never
+share a lit instance with a non-glowing one, or the glow
+would leak. The key's identity contract — same key, same
+rendered face — is verified by the vectors (T5). Texture
+identity in the key is the asset UUID (the shell carries
+UUIDs); the trunk keys on the Filament native object handle,
+which the world view resolves from the UUID when it creates
+the instance. The cache itself lives in the world view (the
+trunk's `Materials.litInstances`); the masked sibling has
+its own key with no `uGlow` parameter.
+
+- **D-GLOW-15 — The glow leg is part of the lit-instance
+  key.** Any face parameter that differs must change the
+  key; glow is first, so a glow change always re-keys.
+
+### 11.4 The open corner (O-GLOW-7)
+
+- **O-GLOW-7 — Whether a registered glTF MASK
+  `PASS_GLTF_GLOW` is ever drawn.** Registered at
+  `llvovolume.cpp:6944`, but the PBR pool draws glow only
+  for the non-alpha-masked implementation
+  (`lldrawpoolpbropaque.cpp:76–92`) and no other consumer
+  was found at cf58687. The trunk does not guess it, and
+  neither does this shell: a glowing mask is UNLIT on the
+  `canRenderAsMask` failure alone, never on the
+  registration rule. If the viewer ever gains a proven draw
+  consumer, the routing follows it.
+
+### 11.5 Verification (cycle 51)
+
+Vectors `cycle51-macos-glow-remainder-vectors.py` (script at
+`~/workspace/goals/linkpoint-viewer-for-apple-platforms-continual-development/hidden_files/`):
+counts reported in `docs/MIRROR-CYCLE-51.md`. Coverage: the
+three resolvers (formulas + numerics, incl. the 0.5 → 127
+truncation); the lit-variant truth table (fullbright / mask
+± glow / blend / opaque ± blend ± alpha); the `uGlow`
+additive numerics; the instance key (glow re-keys, identical
+params share a key, trunk field order); the traps (no glTF
+MASK glow-draw guess, no TYPE_EMISSIVE-as-PBR-emissive
+wiring, no Filament import, no base-seed touch); the pbxproj
+(LitMaterial.swift in Sources + group, ids 8F/90, disk ==
+project, 88 Swift files); the Swift balance with the proper
+scanner; the spec + README entries; OpenSim liveness probe
+(HTTP 404 = grid listening). No Xcode compile here — Apple
+proof pending (O-GLOW-1, unchanged). No live session leg
+(the shell has no live `ViewerSession` yet).
