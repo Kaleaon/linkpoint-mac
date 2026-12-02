@@ -221,6 +221,18 @@ struct LinkpointApp: App {
     // session exists — so the pane's onChange persists only
     // until then.
     @StateObject private var glowSettingsStore = MacGlowSettingsStore()
+    // The animation-override store + adapter live at the app level
+    // so the Settings window's ANIMATION OVERRIDE pane reads the
+    // same objects the session cycle applies on connect (design
+    // §14, U-52 — mirror cycle 52). The store's account follows
+    // the login (see the onChange below); signed out it holds the
+    // viewer defaults and writes nothing. The adapter is attached
+    // by the session cycle when a session exists (see
+    // `MacAnimationOverrideSessionAdapter.attach`); until then the
+    // pane's toggle and set picker persist only — the LOD
+    // precedent — and `applySettings` pushes them on attach.
+    @StateObject private var aoStore = AnimationOverrideSettingsStore()
+    @StateObject private var aoAdapter = MacAnimationOverrideSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -260,6 +272,15 @@ struct LinkpointApp: App {
                 languagePreferenceStore.setAccount(newValue)
                 omnifilterStore.setAccount(newValue)
                 cmdLineStore.setAccount(newValue)
+                aoStore.setAccount(newValue)
+                aoAdapter.setAccount(newValue)
+                // The AO selection follows the account switch at
+                // once (same closure): the adapter's mirror was
+                // cleared by setAccount, so applySettings loads
+                // the new account's selected set into the core
+                // and applies its enabled flag — the core never
+                // serves the old account's set to the new login.
+                aoAdapter.applySettings(aoStore.settings)
                 // Flush after login (spec §Shell duties 3): a
                 // queued report from a crashed run goes out once
                 // the viewer is back on the grid — never before
@@ -618,6 +639,26 @@ struct LinkpointApp: App {
                     // until that wiring lands.
                 })
                 .tabItem { Text("Glow") }
+                // The ANIMATION OVERRIDE pane (mirror cycle 52,
+                // U-52 built-in multi-track AO): the enable
+                // toggle, the set picker, next/previous-stand
+                // cycling, and the current-state + playing
+                // read-out. Keyboard-first, per-account
+                // persistence. The pane reads the app-level AO
+                // store + adapter; its onChange is the session
+                // cycle's push seam (the LOD `lodFactor`
+                // pattern): until a session exists the selection
+                // persists only, and `applySettings` pushes it
+                // on attach.
+                AnimationOverrideSettingsView(store: aoStore, adapter: aoAdapter, onChange: { settings in
+                    aoAdapter.applySettings(settings)
+                })
+                .onAppear {
+                    aoStore.setAccount(loginViewModel.session?.fullName)
+                    aoAdapter.setAccount(loginViewModel.session?.fullName)
+                    aoAdapter.applySettings(aoStore.settings)
+                }
+                .tabItem { Text("Animation Override") }
             }
         }
         .commands {

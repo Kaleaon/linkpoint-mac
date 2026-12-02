@@ -540,6 +540,28 @@ viewer's own unverified corner (O-GLOW-7) — recorded, not
 guessed. No world view yet, so no `.mat` has been compiled and
 nothing blooms on screen. Vectors 114/114; no Xcode compile here.
 
+Dec 1, 2026 (mirror cycle 52, `docs/MIRROR-CYCLE-52.md`, spec in
+`docs/ANIMATION-OVERRIDE-MACOS.md`): the U-52 built-in
+multi-track Animation Override shell side, against the core
+half landed in linkpoint-base Nov 30 (remote main `33a45459`,
+suite 955; live legs A+C green). The model mirror
+(`AnimationOverride.swift`: the 26-state table with remap ids
+and ZHAO-II alternates, the 37-UUID built-in table, the folder
+encodings `:SO`/`:SM`/`:DM` + `:CT`/`:CY`/`:RN` + `:TR`/`:OR`,
+the cycle off-by-one — first play is step 1 — and uniform
+random with repeats), the session adapter
+(`AnimationOverrideSessionAdapter.swift`: enable/disable,
+select set, update state, cycle next/previous, reassert Always,
+current-state + playing read-out, per-account set files in the
+core's LLSD form under
+`~/Library/Application Support/Linkpoint/AnimationOverride/<account>/`
+— no Swift LLSD writer, the one-format-owner rule), and the
+minimal set picker (`AnimationOverrideSettings.swift`: enable
+toggle, set picker, Previous/Next stand, now-playing read-out —
+the fifteenth Settings pane, keyboard-first, per-account). The
+editor/floater + ZHAO-II import + Firestorm-set reading are
+follow-up. Vectors 336/336; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
