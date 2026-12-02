@@ -46,7 +46,7 @@ Spec: `docs/WORLD-INPUT-A11Y-MACOS.md` (Android surface table with file:line pin
 
 ## Verification
 
-- Vectors: `cycle74-macos-vectors.py` (Apple goal hidden_files, contents rewritten for cycle 78; fixed name kept) — plain run: **103 passed, 0 failed, 6 pending** (the 6 are --landed-only checks, pending by design) · --landed run: (counts filled in the follow-up commit).
+- Vectors: `cycle74-macos-vectors.py` (Apple goal hidden_files, contents rewritten for cycle 78; fixed name kept) — plain run: **103 passed, 0 failed, 6 pending** (the 6 are --landed-only checks, pending by design) · --landed run: **107 passed, 0 failed, 2 pending** (the 2 are by-design pends: R2.10 and R4.7 defer to R6 / R4.8–R4.9 in --landed mode).
 - Vectors run 1 caught a real bug before the push: the HUD node builder projected prim corners at ±scale/4 (corner offsets ±0.5 applied to half-extents) instead of the trunk's ±scale/2 — fixed in `MacWorldAccessibility.swift` (`cornerOffsets` −0.5/0.5 → −1.0/1.0) and in the Python mirror; the scene builder already used ±1.
 - Swift balance scanner over all 151 Swift files: pass.
 - OpenSim probe `http://127.0.0.1:9000/`: HTTP 404 (grid listening).
