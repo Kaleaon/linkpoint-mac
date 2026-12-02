@@ -125,6 +125,10 @@
 		A1B2C3D400010001000000C5 /* RenderModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000C6 /* RenderModeView.swift */; };
 		A1B2C3D400010001000000C8 /* ObjectMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000C9 /* ObjectMedia.swift */; };
 		A1B2C3D400010001000000CA /* ObjectMediaSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000CB /* ObjectMediaSessionAdapter.swift */; };
+		A1B2C3D400010001000000CC /* MediaPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000CD /* MediaPlayback.swift */; };
+		A1B2C3D400010001000000CE /* MediaPlaybackSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000CF /* MediaPlaybackSessionAdapter.swift */; };
+		A1B2C3D400010001000000D0 /* MediaTextureRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D1 /* MediaTextureRegistry.swift */; };
+		A1B2C3D400010001000000D2 /* MediaPlaybackSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000D3 /* MediaPlaybackSettings.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -262,6 +266,10 @@
 		A1B2C3D400030003000000C6 /* RenderModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderModeView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000C9 /* ObjectMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectMedia.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000CB /* ObjectMediaSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectMediaSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000CD /* MediaPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlayback.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000CF /* MediaPlaybackSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlaybackSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D1 /* MediaTextureRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTextureRegistry.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000D3 /* MediaPlaybackSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlaybackSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -409,6 +417,10 @@
 				A1B2C3D400030003000000C6 /* RenderModeView.swift */,
 				A1B2C3D400030003000000C9 /* ObjectMedia.swift */,
 				A1B2C3D400030003000000CB /* ObjectMediaSessionAdapter.swift */,
+				A1B2C3D400030003000000CD /* MediaPlayback.swift */,
+				A1B2C3D400030003000000CF /* MediaPlaybackSessionAdapter.swift */,
+				A1B2C3D400030003000000D1 /* MediaTextureRegistry.swift */,
+				A1B2C3D400030003000000D3 /* MediaPlaybackSettings.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -619,6 +631,10 @@
 				A1B2C3D400010001000000C5 /* RenderModeView.swift in Sources */,
 				A1B2C3D400010001000000C8 /* ObjectMedia.swift in Sources */,
 				A1B2C3D400010001000000CA /* ObjectMediaSessionAdapter.swift in Sources */,
+				A1B2C3D400010001000000CC /* MediaPlayback.swift in Sources */,
+				A1B2C3D400010001000000CE /* MediaPlaybackSessionAdapter.swift in Sources */,
+				A1B2C3D400010001000000D0 /* MediaTextureRegistry.swift in Sources */,
+				A1B2C3D400010001000000D2 /* MediaPlaybackSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

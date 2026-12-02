@@ -177,6 +177,22 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// until base follow-up 1 lands the producer there too).
     private var appliedIds: [UUID: [UUID]] = [:]
 
+    /// The applied per-face media entries per object, by full id
+    /// — the shell-side `SimObject.mediaEntries` (the trunk's
+    /// `SceneStore.applyObjectMedia` stores them parallel to the
+    /// ids, `SceneStore.kt:53-54`). The playback adapter reads
+    /// these for `startObjectMedia` and for the
+    /// `onMediaLocationChanged` entry lookup; the producer never
+    /// plays them itself.
+    private var appliedEntries: [UUID: [MacMediaEntry?]] = [:]
+
+    /// Called whenever entries are applied for an object (the
+    /// apply arm and the pending arm alike): the playback adapter
+    /// installs this hook at attach so freshly applied entries
+    /// start impls (`startObjectMedia`). Nil until the playback
+    /// adapter attaches — the producer works the same without it.
+    var onEntriesApplied: ((UUID, [MacMediaEntry?]) -> Void)?
+
     /// Per-face media for objects not yet known — applied when
     /// the Full update arrives, like the material overrides
     /// (the trunk's `SceneStore.pendingMedia`,
@@ -256,6 +272,7 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
         versions.removeAll()
         knownOrder.removeAll()
         appliedIds.removeAll()
+        appliedEntries.removeAll()
         pending.removeAll()
         lastFetched.removeAll()
         cooldownUntil.removeAll()
@@ -267,6 +284,23 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// Objects in this region carrying a media version string.
     var mediaObjectCount: Int { versions.count }
 
+    /// The full ids the version table knows — the shell's scene
+    /// snapshot for the playback adapter's prune rule (the trunk
+    /// prunes impls against `scene.snapshot()`,
+    /// `ViewerSession.kt:434`; the shell's snapshot is this
+    /// table, since base `SimObject` carries no `mediaVersion`
+    /// yet).
+    var knownObjectIds: Set<UUID> { Set(versions.keys) }
+
+    /// The applied per-face media entries for `fullId`, in face
+    /// order — the shell-side `SimObject.mediaEntries`. Nil until
+    /// a cap response has been applied for the object. The
+    /// playback adapter reads these for `startObjectMedia` and
+    /// for the `onMediaLocationChanged` entry lookup.
+    func appliedEntries(for fullId: UUID) -> [MacMediaEntry?]? {
+        appliedEntries[fullId]
+    }
+
     /// Objects with applied per-face media texture ids.
     var fetchedCount: Int { appliedIds.count }
 
@@ -277,8 +311,8 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// in this region carry media, how many have fetched entries,
     /// how many responses wait for their object — or that no
     /// session is attached. Never claims a fetch the adapter has
-    /// not performed, and never claims a texture is playing —
-    /// playback is the next chunk, not this one.
+    /// not performed; playback has its own line (the playback
+    /// adapter's `statusLine`, mirror cycle 67).
     var statusLine: String {
         guard isConnected else {
             return "Object media: no session connected — media versions are not tracked."
@@ -310,6 +344,7 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
             versions.removeValue(forKey: fullId)
             knownOrder.removeAll { $0 == fullId }
             appliedIds.removeValue(forKey: fullId)
+            appliedEntries.removeValue(forKey: fullId)
             pending.removeValue(forKey: fullId)
             return
         }
@@ -350,12 +385,38 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
 
     /// The shared apply behind `applyObjectMedia` and the
     /// pending arm of `noteFullUpdate`: rebuild the ids from the
-    /// entries against the ids already held, and record the
-    /// version the entries belong to.
+    /// entries against the ids already held, store the entries
+    /// parallel to them (the trunk's `SimObject.mediaEntries`,
+    /// `SceneStore.kt:53-54`), record the version the entries
+    /// belong to, and tell the playback adapter (if attached) so
+    /// it can start the impls.
     private func applyMediaTo(fullId: UUID, entries: [MacMediaEntry?], version: String) {
         appliedIds[fullId] = MacObjectMedia.mediaTextureIdsFor(
             entries: entries, previous: appliedIds[fullId] ?? [])
+        appliedEntries[fullId] = entries
         versions[fullId] = version
+        onEntriesApplied?(fullId, entries)
+    }
+
+    /// Apply one ObjectMediaNavigate cap response (the trunk's
+    /// `postMediaNavigate`, `ViewerSession.kt:389-410`): the
+    /// response's version must be strictly newer than the last
+    /// one fetched for the object — otherwise the response is a
+    /// re-delivery and is dropped. On success the entries apply
+    /// through the normal path (so the playback adapter's hook
+    /// fires and the impls re-sync) and the last-fetched version
+    /// advances. Returns false when there is no version to apply
+    /// against (the object left the table) or the response is not
+    /// newer — the caller keeps the current entry either way.
+    @discardableResult
+    func applyNavigateResponse(fullId: UUID, entries: [MacMediaEntry?], version: MacMediaVersion?) -> Bool {
+        guard let versionRaw = versions[fullId] else { return false }
+        let fetched = version ?? MacObjectMedia.parseMediaVersion(versionRaw)
+        guard let fetched else { return false }
+        guard MacObjectMedia.isNewerVersion(fetched: fetched, lastFetched: lastFetched[fullId]) else { return false }
+        lastFetched[fullId] = fetched
+        applyObjectMedia(fullId: fullId, entries: entries, version: versionRaw)
+        return true
     }
 
     // MARK: - Batch selection + fetch (the ViewerSession half)

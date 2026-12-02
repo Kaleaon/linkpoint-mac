@@ -48,6 +48,13 @@ struct SessionView: View {
     // claims a fetch the adapter has not performed, and never
     // claims a texture is playing.
     @ObservedObject var objectMediaAdapter: MacObjectMediaSessionAdapter
+    // Object-media playback (design §6, Phase 5, mirror cycle
+    // 67): the adapter is the session surface for the impl
+    // registry + frame queue + controls. The session screen shows
+    // its one-line read-out — it never claims a frame was drawn:
+    // the renderer cycle owns the drain, and no decoder exists
+    // yet.
+    @ObservedObject var mediaPlaybackAdapter: MacMediaPlaybackSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -112,9 +119,15 @@ struct SessionView: View {
                 // media, how many have fetched entries, how many
                 // responses wait for their object — or that no
                 // session is attached. Never claims a fetch the
-                // adapter has not performed, and never claims a
-                // texture is playing — playback is the next chunk.
+                // adapter has not performed.
                 Text(objectMediaAdapter.statusLine)
+                    .foregroundStyle(.secondary)
+                // Object-media playback (design §6, Phase 5,
+                // mirror cycle 67): how many media faces have
+                // impls, how many are playing, how many frames
+                // wait for the renderer — or that no session is
+                // attached. Never claims a frame was drawn.
+                Text(mediaPlaybackAdapter.statusLine)
                     .foregroundStyle(.secondary)
                 if !session.gridMessage.isEmpty {
                     Text(session.gridMessage)
@@ -238,6 +251,7 @@ struct SessionView: View {
                     viewerModeAdapter.resetOnDisconnected()
                     renderModeAdapter.resetOnDisconnected()
                     objectMediaAdapter.resetOnDisconnected()
+                    mediaPlaybackAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

@@ -823,6 +823,39 @@ texture are session 267's in-flight Android chunk, explicitly
 not mirrored. Vectors run before the push; no Xcode compile
 here.
 
+Dec 2, 2026 (mirror cycle 67, `docs/MIRROR-CYCLE-67.md`, spec in
+`docs/OBJECT-MEDIA-PLAYBACK-MACOS.md`): Phase 5 ObjectMedia
+playback, the second ObjectMedia mirror — against the trunk
+landing in Linkpoint-Android remote main `5c7f4e60` (sessions
+267/268/269, tree `62bbec66`), not linkpoint-base: base remote
+main `f251ca87` has none of it (no playback surface, no
+ObjectMediaNavigate in `Caps.WANTED`, no auto-play constructor
+params, no `mediaEntries` field). The Swift mirror of the whole
+trunk playback surface (`MediaPlayback.swift`: the pure resolver
++ impl state machine + frame type — `MediaPlaybackTest` 27/27
+transliterated in the vectors; `MediaPlaybackSessionAdapter.swift`:
+the impl registry, the 256-bounded frame queue, play/pause/stop/
+seek/navigate, onMediaLocationChanged with bounce-back / Allowed /
+Failed, the ObjectMediaNavigate cap post seam, startObjectMedia +
+prune + connect/region-switch clear; `MediaTextureRegistry.swift`:
+the media-texture registry semantics — register on first frame,
+background-colour fill, dirty-rect upload, 30 s prune, media-first
+lookup, pure bookkeeping with the Metal upload left to the
+renderer cycle; `MediaPlaybackSettings.swift`: the two auto-play
+flags, both default true, in UserDefaults under the trunk's key
+names, with the Media tab of the Settings window), the s267
+PERM_ALL correction to the producer (`MacMediaEntry` perms
+default 0x07, `parseEntry` uses `intOr`), the producer's
+playback seam (`appliedEntries`, `onEntriesApplied`,
+`applyNavigateResponse`), the app-level wiring plus the session
+screen's playback status line, and the pbxproj ids CC/CD, CE/CF,
+D0/D1, D2/D3. The land order is recorded, not hidden: (1) base
+ObjectMedia, (2) the cycle-63 producer leg, (3) this playback
+leg, (4) the base playback half (new base follow-up 4). No live
+playback leg, no video decoding yet (the CEF/libvlc plugin is
+not in the trunk), no Metal texture created by this cycle.
+Vectors run before the push; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

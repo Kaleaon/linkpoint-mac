@@ -312,6 +312,19 @@ struct LinkpointApp: App {
     // nothing — the version table fills only from Full updates,
     // which need the base decode half first.
     @StateObject private var objectMediaAdapter = MacObjectMediaSessionAdapter()
+    // Object-media playback (design §6, Phase 5, mirror cycle
+    // 67): the adapter is the session surface for the impl
+    // registry + frame queue + controls (the session cycle
+    // attaches the live ViewerSession + the base-backed navigate
+    // transport to it). The store is the persistence owner for
+    // the two auto-play flags (the Settings pane writes it); the
+    // app applies the stored settings to the adapter on change
+    // and on attach, and attaches the producer so freshly applied
+    // entries start impls. Until then it tracks nothing — impls
+    // exist only for faces with media, which need the producer
+    // half first.
+    @StateObject private var mediaPlaybackStore = MacMediaPlaybackSettingsStore()
+    @StateObject private var mediaPlaybackAdapter = MacMediaPlaybackSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -329,7 +342,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -412,6 +425,13 @@ struct LinkpointApp: App {
             // Flush at launch (spec §Shell duties 3): queued
             // reports from a crashed run go out first.
             .task {
+                // The playback adapter reads entries from the
+                // producer (mirror cycle 67): attach once here —
+                // both calls are idempotent, so a re-run of this
+                // task (login/session view swap) re-attaches the
+                // same pair and re-applies the same settings.
+                mediaPlaybackAdapter.attachProducer(objectMediaAdapter)
+                mediaPlaybackAdapter.applySettings(mediaPlaybackStore.settings)
                 await diagnosticsCenter.flushIfEnabled()
             }
             // The appearance store is the environment for the whole
@@ -916,6 +936,20 @@ struct LinkpointApp: App {
                     renderModeStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Render Mode") }
+                // Object-media auto-play (design §6, Phase 5
+                // playback, mirror cycle 67): the two flags the
+                // entry's auto_play ANDs with. Per-install
+                // (UserDefaults), not per-account — the trunk's
+                // Prefs is one SharedPreferences per install.
+                // The onChange is the session cycle's push seam
+                // (the U-56 precedent): until a session exists
+                // the settings persist only, and `applySettings`
+                // pushes them into the playback adapter on change
+                // and on attach.
+                MediaPlaybackSettingsView(store: mediaPlaybackStore, onChange: { settings in
+                    mediaPlaybackAdapter.applySettings(settings)
+                })
+                .tabItem { Text("Media") }
             }
         }
         .commands {

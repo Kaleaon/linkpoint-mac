@@ -30,8 +30,10 @@ import Foundation
 // session half — the version table, the pending cache, the batch
 // selection, the cap fetch — lives in
 // `ObjectMediaSessionAdapter.swift`. Playback (video frame updates
-// into the texture) is session 267's in-flight Android chunk and is
-// NOT mirrored here.
+// into the texture, the impl state machine, the controls) is
+// mirrored in `MediaPlayback.swift` +
+// `MediaPlaybackSessionAdapter.swift` (mirror cycle 67) — the
+// producer adapter feeds it entries through `onEntriesApplied`.
 //
 // FIRST XCODE BUILD / BASE FOLLOW-UP — what this file does NOT do:
 // the decode half is base-side. Base `SimObject` (linkpoint-base
@@ -77,8 +79,15 @@ struct MacMediaEntry: Equatable {
     var firstClickInteract: Bool = false
     var whitelistEnable: Bool = false
     var whitelist: [String] = []
-    var permsInteract: Int = 0
-    var permsControl: Int = 0
+    /// Interact/control permissions as a PERM_* bitmask
+    /// (`llmediaentry.h:326–336`). Default PERM_ALL (0x07): the
+    /// viewer's `LLMediaEntry` ctor sets mPermsInteract /
+    /// mPermsControl to PERM_ALL — a fresh entry allows everyone
+    /// until the sim says otherwise (the trunk's s267 change,
+    /// `ObjectMedia.kt` — the cycle-63 mirror defaulted these to
+    /// 0, which the trunk corrected when playback landed).
+    var permsInteract: Int = MacMediaPlayback.permAll
+    var permsControl: Int = MacMediaPlayback.permAll
 }
 
 /// A parsed media-version string: the `x-mv:` version plus the
@@ -158,6 +167,24 @@ enum MacObjectMedia {
         }
     }
 
+    /// An int field, defaulting to `default` when the key is
+    /// absent (the viewer's ctor default, not 0 — the trunk's
+    /// `intOr`, `ObjectMedia.kt`, s267). Used for the perms
+    /// fields, whose viewer default is PERM_ALL.
+    static func intOr(_ value: Any?, default: Int) -> Int {
+        // A Swift Bool bridges to NSNumber, so the Bool case must
+        // come first: the trunk's `intOr` returns the default for
+        // a Boolean (Kotlin `is Number` is false for Boolean),
+        // where the trunk's plain `int` returns 0 for one (D63.6).
+        if value is Bool { return `default` }
+        switch value {
+        case nil: return `default`
+        case let n as NSNumber: return n.intValue
+        case let s as String: return Int(s) ?? `default`
+        default: return `default`
+        }
+    }
+
     /// The trunk's `str` coercion (`ObjectMedia.kt:85`): a string
     /// as-is, anything else the empty string.
     static func stringValue(_ value: Any?) -> String {
@@ -184,8 +211,8 @@ enum MacObjectMedia {
             firstClickInteract: boolValue(map["first_click_interact"] ?? nil),
             whitelistEnable: boolValue(map["whitelist_enable"] ?? nil),
             whitelist: ((map["whitelist"] ?? nil) as? [Any?])?.compactMap { $0 as? String } ?? [],
-            permsInteract: intValue(map["perms_interact"] ?? nil),
-            permsControl: intValue(map["perms_control"] ?? nil))
+            permsInteract: intOr(map["perms_interact"] ?? nil, default: MacMediaPlayback.permAll),
+            permsControl: intOr(map["perms_control"] ?? nil, default: MacMediaPlayback.permAll))
     }
 
     /// Parse the ObjectMedia cap response: the
