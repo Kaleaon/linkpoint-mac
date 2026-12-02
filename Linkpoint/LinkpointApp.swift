@@ -334,6 +334,23 @@ struct LinkpointApp: App {
     // half first.
     @StateObject private var mediaPlaybackStore = MacMediaPlaybackSettingsStore()
     @StateObject private var mediaPlaybackAdapter = MacMediaPlaybackSessionAdapter()
+    // Streaming cache (mirror cycle 75): the settings store
+    // lives at the app level so the Settings window's CACHE
+    // pane reads the same object the session cycle applies —
+    // the store is the persistence owner (the Settings pane
+    // writes it); the manager + streaming controller are the
+    // live objects, constructed in init() from the STORED
+    // settings (not the defaults — constructing at the
+    // default 2 GiB and applying later would trim a larger
+    // stored cache down on launch). The manager's streaming
+    // bucket is external (the controller's bytes, via the
+    // provider closures — the trunk's AssetCacheManager
+    // external-provider seam). Per-account root reconfigure
+    // on login is the session cycle's wiring (see
+    // docs/CACHE-MACOS.md) — until then the default root.
+    @StateObject private var cacheSettingsStore = MacCacheSettingsStore()
+    private let cacheManager: MacAssetCacheManager
+    private let streamingCacheController: MacStreamingCacheController
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -343,6 +360,29 @@ struct LinkpointApp: App {
         // `bug-reports/`, and chained to the previous handler.
         MacDiagnosticsCrashHandler.install(center: MacDiagnosticsCenter.shared)
         MacLog.i("app", "Linkpoint starting.")
+        // Streaming cache (mirror cycle 75): construct the
+        // live objects from the stored settings (see above).
+        let storedCache = MacCacheSettingsStore.load(from: .standard)
+        let totalBytes = Int64(storedCache.totalLimitMb) * MacAssetCacheManager.bytesPerMiB
+        let controller = MacStreamingCacheController(
+            rootDir: MacCachePaths.defaultRootDirectory(),
+            streamingLimitBytes: totalBytes * 25 / 100,
+            downloadsLimitBytes: totalBytes * 10 / 100,
+            streamingEnabled: storedCache.isBucketEnabled(.streaming),
+            downloadsEnabled: storedCache.isBucketEnabled(.downloads))
+        let manager = MacAssetCacheManager(
+            rootDir: MacCachePaths.defaultRootDirectory(),
+            totalLimitBytes: totalBytes,
+            externalBytesProvider: { bucket in
+                bucket == .streaming ? controller.streamingBytesUsed() : 0
+            },
+            externalEntryCountProvider: { _ in 0 },
+            externalClearer: { bucket in
+                if bucket == .streaming { controller.clearStreamingCache() }
+            })
+        storedCache.apply(to: manager, controller: controller)
+        self.streamingCacheController = controller
+        self.cacheManager = manager
     }
 
     // MARK: - External SLurl deep links (mirror cycle 74)
@@ -764,13 +804,38 @@ struct LinkpointApp: App {
                 })
                 .tabItem { Text("Shadows") }
                 // The NETWORK pane (U-69 streaming, mirror cycle
-                // 28): display-only in M2 — Maximum Bandwidth
-                // DISABLED (no base throttle), Disk Cache
-                // Capacity "—" (no base budget published yet).
-                // The view takes no store and has no onChange:
-                // nothing here writes a file.
-                NetworkSettingsView()
+                // 28): Maximum Bandwidth DISABLED (no base
+                // throttle); Disk Cache Capacity now shows the
+                // stored cache budget (mirror cycle 75 — the
+                // persistent-cache claim landed at shell level),
+                // read-only from the cache store. The CACHE pane
+                // is where the budget is set.
+                NetworkSettingsView(cacheStore: cacheSettingsStore)
                 .tabItem { Text("Network") }
+                // The CACHE pane (mirror cycle 75): total budget
+                // slider + presets, per-bucket toggles + Clear,
+                // Clear All, and the Keychain saved-passwords
+                // panel. The pane reads the app-level cache store
+                // + manager + streaming controller; the saved
+                // password count comes from the login view
+                // model's saved accounts that hold a Keychain
+                // hash, and clearing removes the hashes only
+                // (profiles stay).
+                CacheSettingsView(
+                    store: cacheSettingsStore,
+                    manager: cacheManager,
+                    controller: streamingCacheController,
+                    savedPasswordCount: { [loginViewModel] in
+                        loginViewModel.savedAccounts.filter { account in
+                            MacKeychainStore.passwordHash(account: account.fullName) != nil
+                        }.count
+                    },
+                    onClearSavedPasswords: { [loginViewModel] in
+                        for account in loginViewModel.savedAccounts {
+                            MacKeychainStore.removePasswordHash(account: account.fullName)
+                        }
+                    })
+                .tabItem { Text("Cache") }
                 // The CHAT pane (U-65 Omnifilter + CmdLine,
                 // mirror cycle 30): the two master toggles +
                 // the CmdLine word list + the link into the

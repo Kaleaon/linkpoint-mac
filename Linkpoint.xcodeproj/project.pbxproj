@@ -145,6 +145,9 @@
 		A1B2C3D400010001000000E1 /* MacAutoBugReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E1 /* MacAutoBugReporter.swift */; };
 		A1B2C3D400010001000000E2 /* MacSlurlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E2 /* MacSlurlParser.swift */; };
 		A1B2C3D400010001000000E3 /* MacSlurlDeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E3 /* MacSlurlDeepLink.swift */; };
+		A1B2C3D400010001000000E5 /* MacDiskCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E5 /* MacDiskCache.swift */; };
+		A1B2C3D400010001000000E6 /* MacStreamingCacheController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E6 /* MacStreamingCacheController.swift */; };
+		A1B2C3D400010001000000E7 /* MacCacheSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E7 /* MacCacheSettings.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -302,6 +305,9 @@
 		A1B2C3D400030003000000E1 /* MacAutoBugReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAutoBugReporter.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E2 /* MacSlurlParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSlurlParser.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E3 /* MacSlurlDeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSlurlDeepLink.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000E5 /* MacDiskCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDiskCache.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000E6 /* MacStreamingCacheController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacStreamingCacheController.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000E7 /* MacCacheSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCacheSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
@@ -470,6 +476,9 @@
 				A1B2C3D400030003000000E1 /* MacAutoBugReporter.swift */,
 				A1B2C3D400030003000000E2 /* MacSlurlParser.swift */,
 				A1B2C3D400030003000000E3 /* MacSlurlDeepLink.swift */,
+				A1B2C3D400030003000000E5 /* MacDiskCache.swift */,
+				A1B2C3D400030003000000E6 /* MacStreamingCacheController.swift */,
+				A1B2C3D400030003000000E7 /* MacCacheSettings.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 				A1B2C3D400030003000000E4 /* Info.plist */,
 			);
@@ -701,6 +710,9 @@
 				A1B2C3D400010001000000E1 /* MacAutoBugReporter.swift in Sources */,
 				A1B2C3D400010001000000E2 /* MacSlurlParser.swift in Sources */,
 				A1B2C3D400010001000000E3 /* MacSlurlDeepLink.swift in Sources */,
+				A1B2C3D400010001000000E5 /* MacDiskCache.swift in Sources */,
+				A1B2C3D400010001000000E6 /* MacStreamingCacheController.swift in Sources */,
+				A1B2C3D400010001000000E7 /* MacCacheSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

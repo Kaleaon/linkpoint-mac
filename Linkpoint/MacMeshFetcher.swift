@@ -27,6 +27,19 @@ import Foundation
 // capability call in; this class owns only the once-per-id
 // guard and the completion bookkeeping.
 //
+// DISK CACHE (mirror cycle 75 — the trunk's `AssetFetcher.kt`
+// cache integration at remote `5de41303`, blob
+// `befcb29ea4fae10fdf62c45f8fd0e34f59ae24f1`): the fetcher
+// takes an optional `MacDiskCache` (the manager's
+// `meshesAssets` bucket). `request(id)` serves `mesh_<id>`
+// from disk with zero downloads when the bytes are cached —
+// even with no capability yet — and stores fresh bytes after
+// a download. `clear()` drops the in-memory maps only; the
+// disk entries are the manager's job (`clearBucket` /
+// `clearAll`). A corrupt disk entry is dropped on read by
+// `MacDiskCache.get`, so a bad `.dat` file reads as a miss,
+// never as a failed mesh.
+//
 // Threading: a plain final class guarded by one `NSLock`. The
 // download completion arrives on the downloader's thread, and
 // `peek` may be called from the world view's frame callback —
@@ -103,6 +116,11 @@ final class MacMeshFetcher {
 
     private let startDownload: DownloadStarter
     private let decode: Decoder
+    /// The optional persistent disk cache (the manager's
+    /// `meshesAssets` bucket). Nil until the session cycle
+    /// wires it — the fetcher works memory-only without it,
+    /// exactly as before.
+    private let diskCache: MacDiskCache?
     private let lock = NSLock()
     /// Raw asset bytes, downloaded once per id.
     private var downloads: [UUID: DownloadState] = [:]
@@ -111,9 +129,16 @@ final class MacMeshFetcher {
     private var decoded: [MacMeshCacheKey: Result<MacDecodedMesh, Error>] = [:]
     private var _downloadStartCount = 0
 
-    init(startDownload: @escaping DownloadStarter, decode: @escaping Decoder) {
+    init(startDownload: @escaping DownloadStarter, decode: @escaping Decoder, diskCache: MacDiskCache? = nil) {
         self.startDownload = startDownload
         self.decode = decode
+        self.diskCache = diskCache
+    }
+
+    /// The disk cache key for an asset id (trunk
+    /// `AssetFetcher`: `mesh_<id>`).
+    static func diskCacheKey(for id: UUID) -> String {
+        "mesh_\(id.uuidString)"
     }
 
     /// Downloads started so far — the download-once diagnostic
@@ -157,10 +182,27 @@ final class MacMeshFetcher {
     /// bytes land. Returns false when no download starter can
     /// serve this id (no capability yet — the trunk returns
     /// null in the same case).
+    ///
+    /// DISK CACHE (cycle 75): when the bytes for `id` are
+    /// already on disk, they are stored as done WITHOUT
+    /// starting a download (`downloadStartCount` does not
+    /// move) — a cached mesh costs zero HTTP calls even with
+    /// no capability yet, the trunk's
+    /// `cap == null && diskCache.contains` rule. Fresh bytes
+    /// are stored to disk on download completion.
     @discardableResult
     func request(id: UUID) -> Bool {
         lock.lock()
         if downloads[id] != nil {
+            lock.unlock()
+            return true
+        }
+        if let cached = diskCache?.get(Self.diskCacheKey(for: id)) {
+            downloads[id] = .done(.success(cached))
+            let key = MacMeshCacheKey(id: id, lod: nil)
+            if decoded[key] == nil {
+                decoded[key] = Result { try decode(cached, nil) }
+            }
             lock.unlock()
             return true
         }
@@ -177,6 +219,7 @@ final class MacMeshFetcher {
             // nothing in `decoded` — `failure(id)` reports it
             // from `downloads` instead.
             if let bytes = try? result.get() {
+                self.diskCache?.put(Self.diskCacheKey(for: id), data: bytes)
                 let key = MacMeshCacheKey(id: id, lod: nil)
                 if self.decoded[key] == nil {
                     self.decoded[key] = Result { try self.decode(bytes, nil) }

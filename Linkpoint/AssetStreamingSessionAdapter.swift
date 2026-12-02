@@ -399,33 +399,31 @@ struct StreamingDiagnosticsView: View {
 //
 // M2 SHAPE (spec §6/§9): NO new rows — the Maximum Bandwidth
 // row stays DISABLED (settings spec G8 — no base throttle
-// exists) and the Disk Cache Capacity row shows "—" (no base
-// budget is published yet — cache spec K4: a displayed
-// budget, not an enforced store). The bandwidth row's honest
-// line gains the streaming pointer sentence (§9); the Cache
-// screen's pointer lives on the STREAMING card (macOS has no
-// Cache screen yet — the pointer is recorded there, not
-// silently dropped). The view takes NO store and has NO
-// onChange: nothing here can write a file, stage a value, or
-// claim a save — a disabled control that writes a settings
-// file is a fake control (the voice-processing precedent,
-// D-VPS; the motion-smoothing pane's shape). When the
-// bandwidth-adaptation claim lands, this pane gains the
-// store + onChange and the row enables; the card gains a
-// rate row with it (spec §5.3) — both are that claim's UI,
-// not this cycle's.
+// exists). The Disk Cache Capacity row shows the stored cache
+// budget (mirror cycle 75 — the persistent-cache claim landed
+// at shell level: `MacDiskCache` + `MacAssetCacheManager` +
+// the CACHE pane own the budget now; the row is display-only
+// here, read from the cache store — the pane still takes no
+// onChange and writes no file). When the base cache claim
+// lands, the row shows the base-published budget instead;
+// until then the shell store is the honest value.
+//
+// The view takes the cache store read-only: it displays the
+// stored limit and points at the CACHE pane for changes.
 
 struct NetworkSettingsView: View {
+    @ObservedObject var cacheStore: MacCacheSettingsStore
+
     var body: some View {
         Form {
             Section("Network") {
                 TextField("Maximum Bandwidth", text: .constant("—"))
                     .disabled(true)
                     .help("The viewer's Maximum Bandwidth (kbps). Disabled — no base throttle exists yet, so there is nothing honest to set.")
-                TextField("Disk Cache Capacity", text: .constant("—"))
+                TextField("Disk Cache Capacity", text: .constant(MacAssetCacheManager.formatMbBudget(cacheStore.settings.totalLimitMb)))
                     .disabled(true)
-                    .help("The viewer's Disk Cache Capacity. No disk-cache budget is published by the base yet — the row shows the budget when the persistent-cache claim lands.")
-                Text("Maximum Bandwidth stays DISABLED — the streaming card on Diagnostics · 5020 shows the queue until the bandwidth-adaptation claim lands (U-69 §5.3).")
+                    .help("The viewer's Disk Cache Capacity — the stored total cache budget. Set it on the CACHE pane; the base publishes no budget yet, so the shell store is the value.")
+                Text("Maximum Bandwidth stays DISABLED — the streaming card on Diagnostics · 5020 shows the queue until the bandwidth-adaptation claim lands (U-69 §5.3). Disk Cache Capacity is set on the CACHE pane (mirror cycle 75).")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Text("No rate, no ETA, no percentage anywhere — the streaming card shows bytes downloaded this session only. A rate computed from two polls by the shell would be an invention, not a measurement.")
@@ -434,7 +432,7 @@ struct NetworkSettingsView: View {
             }
 
             Section {
-                Text("Display only in M2: the bandwidth row is disabled and the cache row has no value — no settings file is written, and the section reports streaming false until the priority queue lands. \(macStreamingCachePointerLine)")
+                Text("Display only in M2: the bandwidth row is disabled and the cache row shows the stored budget — no settings file is written by this pane, and the section reports streaming false until the priority queue lands. \(macStreamingCachePointerLine)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } footer: {
