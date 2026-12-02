@@ -104,9 +104,16 @@ public enum MacXrCameraRig {
 
     /// Rotates vector `v` by quaternion `q` ([x, y, z, w]).
     /// v' = v + 2 · cross(q.xyz, cross(q.xyz, v) + w · v).
+    /// `q` is normalised first, so a non-unit quaternion still rotates
+    /// correctly, and a zero-norm quaternion is the identity — the
+    /// trunk `XrCameraRig.rotateVector` rule (cycle 72: this file
+    /// previously rotated with the raw quaternion, which is wrong for
+    /// non-unit quaternions with a non-zero xyz part).
     public static func rotate(_ v: [Double], by q: [Double]) -> [Double] {
         precondition(v.count == 3 && q.count == 4, "rotate needs a 3-vector and a 4-quaternion")
-        let qx = q[0], qy = q[1], qz = q[2], qw = q[3]
+        let norm = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).squareRoot()
+        guard norm >= 1e-9 else { return v }
+        let qx = q[0] / norm, qy = q[1] / norm, qz = q[2] / norm, qw = q[3] / norm
         // t = cross(q.xyz, v) + w * v
         let tx = qy * v[2] - qz * v[1] + qw * v[0]
         let ty = qz * v[0] - qx * v[2] + qw * v[1]

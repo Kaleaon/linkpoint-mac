@@ -97,12 +97,73 @@ R2 pins design §9 literals; R3 landed-Swift checks + balance
 scanner over all Swift files + scanner self-tests; R4 pbxproj
 referential validation (no duplicate ids) + tree discipline;
 R5 OpenSim HTTP 404. Plain run 70/0/3; --landed 73/0/0 ALL PASS.
-No Xcode compile on this VM — Apple proof pending.
+No Xcode compile on this VM — Apple proof pending. Cycle 72:
+plain run 75/1/3 (single failure R5, OpenSim down — environmental);
+--landed TBD after the push (see docs/MIRROR-CYCLE-72.md).
+
+## Cycle 72 re-verification (trunk 94a86e5)
+
+Re-verified against committed trunk `94a86e5` (local Android,
+Dec 2, 2026, 11:51 CST; remote Android main still `aee881cb`).
+Rig math, projection, state machine, probe shapes all agree with
+the trunk. Drift closed this cycle:
+
+1. **flatEyeViews — CONFIRMED, no change.** The trunk STILL
+   returns `view to view` (one shared `EyeView` instance); the
+   aliasing observation was NOT fixed. Swift structs are value
+   types — `MacXrEyeView` and its `[Double]` fields are copied on
+   assignment — so the macOS flat mode has no aliasing: mutating
+   `left.eye` cannot mutate `right.eye`. The behaviour is NOT
+   changed to match a Kotlin aliasing hazard.
+2. **ERROR-latch reading — PINNED, no behaviour change.** Trunk
+   KDoc (`XrSession.kt:59-60`): "Anything else throws
+   `IllegalStateException`. A probe that throws is latched as
+   `ERROR` (with `lastError`) instead of propagating." The reading:
+   a *failed transition* is a legal transition attempted that
+   fails internally (the probe throwing); illegal calls throw.
+   The Swift controller expresses this with its split API
+   (`beginProbe` / `probeSucceeded` / `probeFailed` + manual
+   `fail()`), because its probe protocol is non-throwing.
+3. **No 90° pitch test in the trunk suite — VECTORS ADDED.** The
+   90° pitch + 90° roll goldens from the cycle-71 parity spec are
+   now R1 checks T9/T10 in the vectors script.
+4. **Quaternion normalisation — FOUND + FIXED.** `rotate` did not
+   normalise the quaternion, unlike trunk `rotateVector`. Unit
+   quaternions agreed and `(0,0,0,2)`/zero-norm gave the identity
+   in both, but a scaled non-unit quaternion with a non-zero xyz
+   part rotated wrong (2× the 90° yaw gave forward (−3, 4, 0)
+   instead of (0, 1, 0)). `rotate` now normalises first;
+   zero-norm (< 1e-9) returns the vector unchanged — the trunk
+   rule, verbatim. Pinned by R1 T11a/T11b and R3.18.
+5. **No `lastError` carrier — REPORTED, not changed.** The trunk
+   latches the throwing probe's throwable in `lastError`;
+   `MacXrSessionController` has no `lastError` and its probe
+   protocol is non-throwing, so `fail()` is a manual any-state
+   edge. The fix belongs to bridge step 2, when a throwing native
+   probe exists.
+
+Minor guard-strictness notes (reported, not changed): the Swift
+rig does not carry the trunk's finite/non-empty-frustum/IPD
+preconditions; valid-input results agree (T5/T6 goldens match the
+trunk values exactly). `symmetricProjection` takes degrees vs the
+trunk's radians — a deliberate, documented translation. The
+split probe API (PROBING observable) vs the trunk's single
+`probeRuntime()` (PROBING transient) is likewise a deliberate
+translation of the same state table.
+
+Cycle 72 vectors: plain run 75/1/3 (single failure R5 — the
+OpenSim grid is DOWN: service `opensim` inactive, port 9000
+refusing connections, confirmed twice; was up at session 459b
+~12:05 CST; read-only probe per the brief, no restart attempted
+— environmental, not a seam failure). --landed run follows the
+push; see `docs/MIRROR-CYCLE-72.md`.
 
 ## Pending (not this cycle)
 
-- Cycle-72 trunk re-verification (landed `core/.../xr/` vs this
-  leg's three files — drift, if any, is a delta mirror).
+- Trunk push to Android remote main (session 274's) — this leg
+  verified against local `94a86e5`; re-check the remote tree once
+  it lands.
+- `lastError` carrier for the Swift controller (bridge step 2).
 - Native bridge step 2 (session + swapchain, swapchain images as
   Filament external render targets on Metal, controller profiles,
   in-headset UI) — device-gated, and the Metal graphics binding
