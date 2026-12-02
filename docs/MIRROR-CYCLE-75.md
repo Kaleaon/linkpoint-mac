@@ -202,8 +202,12 @@ file + file ref `...E3`, Info.plist ref `...E4`. Tree:
   for the coordinator to resolve the shared-vectors.py
   question): plain **92 passed, 0 failed, 4 pending**
   (the 4 pends are the --landed checks); `--landed`
-  TBD ALL PASS (run after the record push; counts filled
-  here by amend).
+  **95 passed, 0 failed, 1 pending** (1 pending is R2.7
+  — the leg-start head pin, superseded by the push;
+  remote head `62c3aafc5cf85eac837ac74f3ff5e82b17ae16d4`,
+  local `03e1185ab520775c106222a9e30afe094a49951a`, tree
+  `c4e24ee4c79557397a74416928c611556745b64a`, verified
+  after the record push).
 - R1: Python mirrors of the Swift cache semantics (LRU
   eviction, hashed filenames, bucket weights, 100 GiB
   scaling, CachingHttp bypass rules, slider curve,
@@ -273,10 +277,12 @@ file + file ref `...E3`, Info.plist ref `...E4`. Tree:
 
 ## Gate note for the 20-min loop
 
-Remote mac head is now `c2256990bee748d3edb4af8cd14e48f8ae47af1d`
-(cycle-75 code; record commit follows directly after it);
-remote Android head `5de41303` (the cycle-75 target);
-remote base head `f251ca87` (U-67 still IN PROGRESS, NOT
+Remote mac head is now `62c3aafc5cf85eac837ac74f3ff5e82b17ae16d4`
+(cycle-75 record); the amended record (this commit)
+follows directly after it. Code
+`c2256990bee748d3edb4af8cd14e48f8ae47af1d`; remote
+Android head `5de41303` (the cycle-75 target); remote
+base head `f251ca87` (U-67 still IN PROGRESS, NOT
 landed). Re-read remote heads before any push, per the
 push-race rule. The working mac tree is
 `~/workspace/linkpoint-repos-work/mac-seed` (140 Swift
