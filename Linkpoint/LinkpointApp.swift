@@ -260,6 +260,19 @@ struct LinkpointApp: App {
     @StateObject private var poserStore = PoserSettingsStore()
     @StateObject private var poserAdapter = MacPoserSessionAdapter()
     @StateObject private var photoStore = MacPhotoSettingsStore()
+    // The game controller (U-55, mirror cycle 56): the
+    // game-control store + adapter, at the app level for the same
+    // reason as the AO ones — so the Settings window's GAME
+    // CONTROLLER pane reads the same objects the session cycle
+    // applies on connect (design §14, U-55). The store's account
+    // follows the login (see the onChange below); signed out it
+    // holds the viewer defaults and writes nothing. The adapter
+    // is attached by the session cycle when a session exists (see
+    // `MacGameControlSessionAdapter.attach`); until then the
+    // pane's values persist only — the LOD precedent — and
+    // `applySettings` pushes them on attach.
+    @StateObject private var gameControlStore = MacGameControlSettingsStore()
+    @StateObject private var gameControlAdapter = MacGameControlSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -318,6 +331,16 @@ struct LinkpointApp: App {
                 poserAdapter.setAccount(newValue)
                 photoStore.setAccount(newValue)
                 poserAdapter.applyPhotoSettings(photoStore.settings)
+                // The game controller follows the same login
+                // (U-55, mirror cycle 56): the store + adapter
+                // point at the new account, and the settings are
+                // pushed into the core — but nothing is fed until
+                // the session cycle attaches the adapter to a
+                // live ViewerSession (see
+                // `MacGameControlSessionAdapter.attach`).
+                gameControlStore.setAccount(newValue)
+                gameControlAdapter.setAccount(newValue)
+                gameControlAdapter.applySettings(gameControlStore.settings)
                 // Flush after login (spec §Shell duties 3): a
                 // queued report from a crashed run goes out once
                 // the viewer is back on the grid — never before
@@ -739,6 +762,12 @@ struct LinkpointApp: App {
                 // LOD `lodFactor` pattern): until a session
                 // exists the setup persists only, and
                 // `applyPhotoSettings` pushes it on attach.
+                // The GAME CONTROLLER pane (mirror cycle 56,
+                // U-55) is the fifteenth: enable, default mode,
+                // sensitivity, per-axis dead zones + inversion,
+                // send-to-server, per-action rumble, sit
+                // target, live status + axis readout, default
+                // button map.
                 PhotoToolsSettingsView(store: photoStore, adapter: poserAdapter, onChange: { settings in
                     poserAdapter.applyPhotoSettings(settings)
                 })
@@ -748,6 +777,29 @@ struct LinkpointApp: App {
                     poserAdapter.applyPhotoSettings(photoStore.settings)
                 }
                 .tabItem { Text("Photo Tools") }
+                // The GAME CONTROLLER pane (mirror cycle 56, U-55
+                // game controller / joystick support): the enable
+                // toggle, the default-mode picker, sensitivity,
+                // per-axis dead zones + inversion, the
+                // send-to-server toggle, the per-action rumble
+                // toggles, the sit-target UUID field + Sit button,
+                // the live status + axis readout, and the default
+                // button map. Keyboard-first, per-account
+                // persistence. The pane reads the app-level
+                // game-control store + adapter; its onChange is
+                // the session cycle's push seam (the LOD
+                // `lodFactor` pattern): until a session exists
+                // the settings persist only, and `applySettings`
+                // pushes them on attach.
+                GameControlSettingsView(store: gameControlStore, adapter: gameControlAdapter, onChange: { settings in
+                    gameControlAdapter.applySettings(settings)
+                })
+                .onAppear {
+                    gameControlStore.setAccount(loginViewModel.session?.fullName)
+                    gameControlAdapter.setAccount(loginViewModel.session?.fullName)
+                    gameControlAdapter.applySettings(gameControlStore.settings)
+                }
+                .tabItem { Text("Game Controller") }
             }
         }
         .commands {

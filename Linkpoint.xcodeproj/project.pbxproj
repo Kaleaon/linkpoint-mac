@@ -107,6 +107,10 @@
 		A1B2C3D400010001000000A1 /* ChatHistoryArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000A2 /* ChatHistoryArchive.swift */; };
 		A1B2C3D400010001000000A3 /* ChatHistorySessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000A4 /* ChatHistorySessionAdapter.swift */; };
 		A1B2C3D400010001000000A5 /* ChatHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000A6 /* ChatHistoryView.swift */; };
+		A1B2C3D400010001000000A7 /* GameControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000A8 /* GameControl.swift */; };
+		A1B2C3D400010001000000A9 /* GameControlSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000AA /* GameControlSettings.swift */; };
+		A1B2C3D400010001000000AB /* GameControlSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000AC /* GameControlSessionAdapter.swift */; };
+		A1B2C3D400010001000000AD /* GameControlSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000AE /* GameControlSettingsView.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -226,6 +230,10 @@
 		A1B2C3D400030003000000A2 /* ChatHistoryArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHistoryArchive.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000A4 /* ChatHistorySessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHistorySessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000A6 /* ChatHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHistoryView.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000A8 /* GameControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameControl.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000AA /* GameControlSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameControlSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000AC /* GameControlSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameControlSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000AE /* GameControlSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameControlSettingsView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -355,6 +363,10 @@
 				A1B2C3D400030003000000A2 /* ChatHistoryArchive.swift */,
 				A1B2C3D400030003000000A4 /* ChatHistorySessionAdapter.swift */,
 				A1B2C3D400030003000000A6 /* ChatHistoryView.swift */,
+				A1B2C3D400030003000000A8 /* GameControl.swift */,
+				A1B2C3D400030003000000AA /* GameControlSettings.swift */,
+				A1B2C3D400030003000000AC /* GameControlSessionAdapter.swift */,
+				A1B2C3D400030003000000AE /* GameControlSettingsView.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -547,6 +559,10 @@
 				A1B2C3D400010001000000A1 /* ChatHistoryArchive.swift in Sources */,
 				A1B2C3D400010001000000A3 /* ChatHistorySessionAdapter.swift in Sources */,
 				A1B2C3D400010001000000A5 /* ChatHistoryView.swift in Sources */,
+				A1B2C3D400010001000000A7 /* GameControl.swift in Sources */,
+				A1B2C3D400010001000000A9 /* GameControlSettings.swift in Sources */,
+				A1B2C3D400010001000000AB /* GameControlSessionAdapter.swift in Sources */,
+				A1B2C3D400010001000000AD /* GameControlSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

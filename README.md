@@ -635,6 +635,30 @@ leg holds: nothing is fetched, 0 `PersistentChat` URLs, and the
 window says so. Vectors run before the push; no Xcode compile
 here.
 
+Dec 2, 2026 (mirror cycle 56, `docs/MIRROR-CYCLE-56.md`, spec in
+`docs/GAME-CONTROL-MACOS.md`): the U-55 game controller /
+joystick shell side, against the base core landing (remote main
+`a87bd38f`, suite 1028; core read from remote main `f251ca87`).
+The Swift mirror of the core model (`GameControl.swift`:
+canonical axes/buttons, semantic slots, calibration rule,
+trigger fan-out/merge, run hysteresis, default mode mappings
+verbatim, the full 32-bit AgentControl table with ALWAYS_RUN
+deleted — bit 19 is NUDGE_AT_POS), the per-account settings
+store under `~/Library/Application
+Support/Linkpoint/GameControl/<account>/` (sensitivity,
+per-axis dead zones + inversion, send-to-server, per-action
+rumble toggles, sit target UUID), the GameController-framework
+session adapter (60 Hz poll of the Extended Gamepad profile,
+SDL-convention normalisation, feed through
+`feedGameControlInput`, mode via `setGameControlMode`,
+Cursor-mode mouse feed, the one-shot misc dispatch the session
+does not consume, sit/stand one-pulse + `requestSitOnObject`,
+the GameControlEnabled gate read, CoreHaptics rumble on the
+default locality), and the Settings window's GAME CONTROLLER
+pane (fifteenth pane, keyboard-first). On the local OpenSim the
+gate stays closed and the controller drives the local avatar
+only. Vectors run before the push; no Xcode compile here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
