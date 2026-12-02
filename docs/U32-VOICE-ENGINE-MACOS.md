@@ -194,7 +194,7 @@ Python transliteration of all 8 trunk `VoiceApmConfigTest` tests
 (R1), trunk pins from the committed remote snapshot at `aee881cb`
 (R2), landed-Swift checks incl. the balance scanner over every Swift
 file in the tree (R3), pbxproj + tree discipline (R4), OpenSim leg
-(R5). Plain run: TBD; `--landed` run: TBD.
+(R5). Plain run: 56/0/3; `--landed` run: TBD.
 
 No Xcode compile on this VM — Apple proof pending. No live voice leg,
 no device, no framework on disk.

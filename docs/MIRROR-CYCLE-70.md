@@ -11,11 +11,10 @@ engine-boundary contract for the macOS WebRTC SDK.
 
 ## Result: LANDED + PUSHED
 
-Remote head now TBD (code commit TBD; local TBD).
-Chain: code TBD → record TBD → note-shas TBD (all pushes verified by
-independent gh.py readback: head + parent + tree).
+Remote head now b101402aacdac800ec788b4d89e055acb9d25ccd (code commit b101402aacdac800ec788b4d89e055acb9d25ccd; local cd562f88ed4c39f9790b288216e49aee6f3bb071).
+Chain: code b101402aacdac800ec788b4d89e055acb9d25ccd → record TBD → note-shas TBD (all pushes verified by independent gh.py readback: head + parent + tree).
 
-## What landed (TBD files, +TBD/−0)
+## What landed (5 files, +584/−0)
 
 - `Linkpoint/MacVoiceApmConfig.swift` (new): pure-Swift APM-plan
   resolver mirroring trunk `VoiceApmConfig` — settings → native APM
@@ -65,7 +64,7 @@ independent gh.py readback: head + parent + tree).
 ## Verification
 
 Vectors: `hidden_files/cycle70-macos-voice-engine-vectors.py` —
-plain TBD; `--landed` TBD after the final push.
+plain 56/0/3; `--landed` TBD after the final push.
 Balance scanner over all 130 Swift files; pbxproj referential
 validation; OpenSim HTTP 404. No Xcode compile — Apple proof pending.
 No live voice leg, no device, no framework on disk.
@@ -77,7 +76,7 @@ not apply; landed normally. No session-407 flag on mac-seed.
 
 ## Gate note for the 20-min loop
 
-Remote mac head is now TBD (was `3bf3b7eb` when this leg started);
+Remote mac head is now b101402aacdac800ec788b4d89e055acb9d25ccd (was `3bf3b7eb` when this leg started);
 other remotes at leg start: base `f251ca87`, Android `aee881cb`,
 pc `d823bf1e`, Apple `f795623c7`, linux `6778b64c` (coordinator's
 fresh read). Re-read remote heads before any push, per the
