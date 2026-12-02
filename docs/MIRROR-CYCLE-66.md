@@ -234,7 +234,15 @@ session (base-seed write, F-C66-4).
 
 ## Push
 
-- Code + docs pushed to Kaleaon/linkpoint-mac main: <sha + tree
-  verification to fill at push time>.
+- Code + docs pushed to Kaleaon/linkpoint-mac main: local `78b59d9`
+  → remote `f42e4fd41f0fbeef75527061006bc1d1c5a64bd4`, tree
+  `25d3550bc52b2be162abe9e731042416677ea184` verified equal on both
+  sides; parent remote head `2636ec2c` re-read fresh immediately
+  before pushing, its tree `ff3b14dd` == local parent `1dfe48a`'s
+  tree — no push race; ref-create 422'd as expected, existing main
+  ref PATCHed 200; remote head + tree + parent re-verified after
+  the push (gh_head.py + commit readback).
+- This record's push shas were filled in by a follow-up record
+  commit (see below).
 - Tracking entry logged on goal_a00b6e7ea298; run note in
   ~/memory/2026-12-02.md.
