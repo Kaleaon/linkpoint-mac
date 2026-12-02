@@ -761,6 +761,40 @@ verified per file against remote base main `f251ca87` (both
 exactly). No camera model faked: the first-person default is U-61.
 Vectors run before the push; no Xcode compile here.
 
+Dec 2, 2026 (mirror cycle 62, `docs/MIRROR-CYCLE-62.md`, spec in
+`docs/U57-MACOS.md`): U-57 Render-others-as / avatar-complexity
+management, against the core landing in linkpoint-base remote
+main `484ee96d` (verified an ancestor of remote main `f251ca87`)
+— the first U-57 mirror. The Swift mirror of the whole core
+decision surface (`RenderMode.swift`: `MacRenderComplexityMode`
+0/1/2, `MacVisualMuteSetting` 0/1/2, `MacRenderOthersMode` with
+all five Catznip modes, `MacRenderSettings` with all 19 fields
+and the official defaults, the pure decision functions
+`macIsTooComplex` / `macIsTooSlow` / `macIsVisuallyMuted` /
+`macComputeTooSlow` / `macShouldImpostor` /
+`macUpdateImpostorRendering` / `macDecideRender` /
+`macJellyColor` / `macComputeUpdatePeriod` /
+`macShouldNotifyRegion`, `MacRenderExceptions` in the core's
+exact `linkpoint-render-exceptions v1` format, the per-account
+`MacRenderSettingsStore` under Application Support, the
+warning-bar lines + visibility rank, and the draw-action
+mapping that says honestly the imposter billboard and the jelly
+tint cannot draw yet), the session adapter
+(`RenderModeSessionAdapter.swift`: attach, `applySettings` with
+all 19 fields, `loadStoredExceptions`, per-avatar setting verbs,
+`renderExceptionsText`, the ART-feed seam, `renderDecisionFor`,
+`complexityFor`, `reportedComplexityFor`, the region notice with
+its 300 s delay), the RENDER MODE Settings pane
+(`RenderModeView.swift`: mode picker, complexity + non-impostor
+steppers, render-time limit, friends + nearby toggles, the
+five-mode radio group, imposter / jelly toggles, the region
+report read-out — keyboard-first, seventeenth pane), the
+session screen's render-mode status line, and the pbxproj ids
+C1/C2, C3/C4, C5/C6. The ARC totals are the core's, never
+recomputed here; the animesh warning line is reused from cycle
+2, not duplicated. Vectors run before the push; no Xcode compile
+here.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

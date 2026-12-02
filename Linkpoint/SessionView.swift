@@ -32,6 +32,15 @@ struct SessionView: View {
     // never invents a mode of its own.
     @ObservedObject var viewerModeStore: MacViewerModeStore
     @ObservedObject var viewerModeAdapter: MacViewerModeSessionAdapter
+    // The render-others-as settings (U-57, mirror cycle 62): the
+    // store is the persistence owner (the Settings pane writes
+    // it) and the adapter is the session surface (the session
+    // cycle attaches the live ViewerSession to it and loads the
+    // stored files). The session screen shows the active mode
+    // and the over-limit count — it never invents a decision of
+    // its own.
+    @ObservedObject var renderModeStore: MacRenderSettingsStore
+    @ObservedObject var renderModeAdapter: MacRenderModeSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -80,6 +89,16 @@ struct SessionView: View {
                 // flag; the install first-run flag lives in the
                 // Settings pane, and the two are never conflated.
                 Text(viewerModeStatusLine)
+                    .foregroundStyle(.secondary)
+                // Render-others-as (U-57, mirror cycle 62): the
+                // active mode and how many avatars in this region
+                // are over the complexity limit, as the session
+                // holds them — or the stored settings while no
+                // session is attached. The warning bar itself
+                // lands with the world view; this line is the
+                // session screen's honest read-out of the same
+                // numbers.
+                Text(renderModeStatusLine)
                     .foregroundStyle(.secondary)
                 if !session.gridMessage.isEmpty {
                     Text(session.gridMessage)
@@ -201,6 +220,7 @@ struct SessionView: View {
                     dialogAdapter.resetOnDisconnected()
                     minimapAdapter.resetOnDisconnected()
                     viewerModeAdapter.resetOnDisconnected()
+                    renderModeAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -238,5 +258,21 @@ struct SessionView: View {
             return "Viewer mode: \(mode.displayName) — draw distance \(Int(mode.defaults.drawDistanceMeters)) m."
         }
         return "Viewer mode: \(viewerModeStore.state.mode.displayName) (stored — no session connected)."
+    }
+
+    /// One honest line for render-others-as: the mode the live
+    /// session holds and how many avatars in this region are over
+    /// the complexity limit — or the stored mode while no session
+    /// is attached. Never claims a live decision the session has
+    /// not driven, and never claims an imposter or a jelly is
+    /// drawn — the renderer cycle owns those draws.
+    private var renderModeStatusLine: String {
+        if let settings = renderModeAdapter.currentSettings {
+            if renderModeAdapter.overLimitCount > 0 {
+                return "Render others as: \(settings.othersMode.displayName) — \(renderModeAdapter.overLimitCount) avatar(s) over the complexity limit."
+            }
+            return "Render others as: \(settings.othersMode.displayName) — no avatar over the complexity limit."
+        }
+        return "Render others as: \(renderModeStore.settings.othersMode.displayName) (stored — no session connected)."
     }
 }

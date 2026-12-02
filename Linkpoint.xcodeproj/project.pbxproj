@@ -120,6 +120,9 @@
 		A1B2C3D400010001000000BB /* ViewerMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000BC /* ViewerMode.swift */; };
 		A1B2C3D400010001000000BD /* ViewerModeSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000BE /* ViewerModeSessionAdapter.swift */; };
 		A1B2C3D400010001000000BF /* ViewerModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000C0 /* ViewerModeView.swift */; };
+		A1B2C3D400010001000000C1 /* RenderMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000C2 /* RenderMode.swift */; };
+		A1B2C3D400010001000000C3 /* RenderModeSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000C4 /* RenderModeSessionAdapter.swift */; };
+		A1B2C3D400010001000000C5 /* RenderModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000C6 /* RenderModeView.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -252,6 +255,9 @@
 		A1B2C3D400030003000000BC /* ViewerMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerMode.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000BE /* ViewerModeSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerModeSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000C0 /* ViewerModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerModeView.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000C2 /* RenderMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderMode.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000C4 /* RenderModeSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderModeSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000000C6 /* RenderModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderModeView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
 		A1B2C3D40003000300000022 /* Linkpoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Linkpoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -394,6 +400,9 @@
 				A1B2C3D400030003000000BC /* ViewerMode.swift */,
 				A1B2C3D400030003000000BE /* ViewerModeSessionAdapter.swift */,
 				A1B2C3D400030003000000C0 /* ViewerModeView.swift */,
+				A1B2C3D400030003000000C2 /* RenderMode.swift */,
+				A1B2C3D400030003000000C4 /* RenderModeSessionAdapter.swift */,
+				A1B2C3D400030003000000C6 /* RenderModeView.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 			);
 			path = Linkpoint;
@@ -599,6 +608,9 @@
 				A1B2C3D400010001000000BB /* ViewerMode.swift in Sources */,
 				A1B2C3D400010001000000BD /* ViewerModeSessionAdapter.swift in Sources */,
 				A1B2C3D400010001000000BF /* ViewerModeView.swift in Sources */,
+				A1B2C3D400010001000000C1 /* RenderMode.swift in Sources */,
+				A1B2C3D400010001000000C3 /* RenderModeSessionAdapter.swift in Sources */,
+				A1B2C3D400010001000000C5 /* RenderModeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

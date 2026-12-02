@@ -296,6 +296,15 @@ struct LinkpointApp: App {
     // session screen presents after login.
     @StateObject private var viewerModeStore = MacViewerModeStore()
     @StateObject private var viewerModeAdapter = MacViewerModeSessionAdapter()
+    // The render-others-as settings (U-57, mirror cycle 62): the
+    // store is the persistence owner (the Settings pane writes
+    // it) and the adapter is the session surface (the session
+    // cycle attaches the live ViewerSession to it and loads the
+    // stored files). Until then the pane's controls persist
+    // only — the U-56 precedent — and `loadStoredExceptions` +
+    // `applySettings` push the stored values on attach.
+    @StateObject private var renderModeStore = MacRenderSettingsStore()
+    @StateObject private var renderModeAdapter = MacRenderModeSessionAdapter()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -313,7 +322,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -375,6 +384,15 @@ struct LinkpointApp: App {
                 // persisted back by the session cycle's
                 // `refreshAfterLogin` + `saveCoreText` call.
                 viewerModeStore.setAccount(newValue)
+                // The render settings follow the same login (U-57,
+                // mirror cycle 62): the store points at the new
+                // account, and the session cycle loads that
+                // account's files into the core on the next attach
+                // (`loadStoredExceptions` + `applySettings`) — the
+                // adapter itself loads nothing on an account
+                // switch, so the old account's settings are never
+                // served to the new login.
+                renderModeStore.setAccount(newValue)
                 // Flush after login (spec §Shell duties 3): a
                 // queued report from a crashed run goes out once
                 // the viewer is back on the grid — never before
@@ -870,6 +888,27 @@ struct LinkpointApp: App {
                     viewerModeStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Viewer Mode") }
+                // The RENDER MODE pane (mirror cycle 62, U-57
+                // render-others-as / avatar-complexity management):
+                // the complexity mode + cap, the non-impostor
+                // count, the render-time limit, the friends
+                // toggles, the nearby exceptions, the five-mode
+                // Render-Others-As switch, the imposter / jelly
+                // toggles, and the region report read-out.
+                // Keyboard-first, per-account persistence. The
+                // pane reads the app-level render-mode store +
+                // adapter; its onChange is the session cycle's
+                // push seam (the U-56 precedent): until a session
+                // exists the settings persist only, and
+                // `loadStoredExceptions` + `applySettings` push
+                // them on attach.
+                RenderModeSettingsView(store: renderModeStore, adapter: renderModeAdapter, onChange: { settings in
+                    renderModeAdapter.applySettings(settings)
+                })
+                .onAppear {
+                    renderModeStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Render Mode") }
             }
         }
         .commands {
