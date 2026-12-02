@@ -55,6 +55,13 @@ struct SessionView: View {
     // the renderer cycle owns the drain, and no decoder exists
     // yet.
     @ObservedObject var mediaPlaybackAdapter: MacMediaPlaybackSessionAdapter
+    // Confirmed L$ payments (mirror cycle 77): the adapter is
+    // the session surface for the balance, the payment modal,
+    // and the notices list. The session screen shows the
+    // balance pill — tappable, opening the balance & payments
+    // window — and never claims a balance the grid has not
+    // reported: "L$ —" until the first MoneyBalanceReply.
+    @ObservedObject var paymentAdapter: MacPaymentSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -236,6 +243,10 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("n", modifiers: [.control, .command])
                 .help("Open the minimap window (U-79) — live markers, zoom, the waypoint row, and edge arrows.")
+                Button(paymentAdapter.balance.map { "L$ \($0)" } ?? "L$ —") {
+                    paymentAdapter.openBalanceSheet()
+                }
+                .help("Open the L$ balance & payments window (mirror cycle 77) — live region balance and session payment notices; tapping a notice re-opens the payment modal for its target.")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -252,6 +263,7 @@ struct SessionView: View {
                     renderModeAdapter.resetOnDisconnected()
                     objectMediaAdapter.resetOnDisconnected()
                     mediaPlaybackAdapter.resetOnDisconnected()
+                    paymentAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

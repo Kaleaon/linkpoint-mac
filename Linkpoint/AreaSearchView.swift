@@ -20,6 +20,14 @@ import SwiftUI
 
 struct AreaSearchView: View {
     @ObservedObject var adapter: MacAreaSearchSessionAdapter
+    // The L$ payment adapter (mirror cycle 77): the per-row
+    // "Pay L$" action opens the confirmed-payment modal for
+    // that object. The view passes the hit's id, name, and
+    // already-resolved owner name; the adapter owns the draft
+    // and the pay-price load (which cannot run until the base
+    // half lands — F77-B1 — so the modal honestly shows the
+    // load-failed branch for objects today).
+    @ObservedObject var paymentAdapter: MacPaymentSessionAdapter
     var account: String?
 
     @Environment(\.dismiss) private var dismiss
@@ -214,6 +222,26 @@ struct AreaSearchView: View {
                         searchTask = Task { await adapter.fetchProperties(for: hit) }
                     }
                     .help("Fetch this object's name, owner, and description — one object, not the region.")
+                }
+                // Confirmed L$ payment (mirror cycle 77): opens
+                // the two-step payment modal for this object —
+                // never a single-click transfer. Disabled while
+                // the hit has no full id (a terse update before
+                // its full one), the same guard as Teleport and
+                // Derender. The owner name is the one Area
+                // Search already resolved; the owner id arrives
+                // with the base ObjectPropertiesFamily half
+                // (F77-B1), so the modal shows the hint until then.
+                if let objectId = UUID(uuidString: hit.id) {
+                    Button("Pay L$") {
+                        paymentAdapter.openPaymentModal(target: .inWorldObject(
+                            id: objectId,
+                            name: hit.displayName,
+                            localId: nil,
+                            ownerId: nil,
+                            ownerName: hit.ownerName))
+                    }
+                    .help("Pay L$ to this object — the confirmed two-step modal; nothing is sent on this click.")
                 }
                 if !hit.candidateAssetIds.isEmpty {
                     Menu("Blacklist…") {

@@ -161,6 +161,15 @@ struct LinkpointApp: App {
     // login (see the onChange below); signed out it holds an
     // empty blacklist and writes nothing.
     @StateObject private var areaSearchAdapter = MacAreaSearchSessionAdapter()
+    // The L$ payment adapter lives at the app level so the
+    // session screen, the Area Search window, and the balance
+    // window share one draft and one notices list — and so the
+    // session cycle can attach the live ViewerSession to it once
+    // a session exists (mirror cycle 77). Until then it opens
+    // in its honest not-connected state: the balance reads
+    // "L$ —", object pay prices cannot load (base follow-up
+    // F77-B1), and no transfer is ever sent.
+    @StateObject private var paymentAdapter = MacPaymentSessionAdapter()
     // The voice-processing settings store lives at the app level
     // so the Settings window's pane reads the same object the
     // session cycle applies on connect. Its account follows the
@@ -432,7 +441,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -449,6 +458,7 @@ struct LinkpointApp: App {
                 directorModel.setAccount(newValue)
                 minimapAdapter.setAccount(newValue)
                 areaSearchAdapter.setAccount(newValue)
+                paymentAdapter.setAccount(newValue)
                 chatHistoryAdapter.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
@@ -555,6 +565,22 @@ struct LinkpointApp: App {
                     onCancel: { slurlDeepLink.dismissPendingTeleport() },
                     onConfirm: { confirmSlurlTeleport() })
             }
+            // The confirmed L$ payment modal (mirror cycle 77):
+            // presented whenever the adapter holds a target — a
+            // resident from the session screen's balance pill or a
+            // notice tap, an object from Area Search's Pay L$
+            // action. The sheet is the modal; dismissing it
+            // discards the draft and sends nothing.
+            .sheet(item: $paymentAdapter.paymentTarget) { _ in
+                MacPaymentModalView(adapter: paymentAdapter)
+            }
+            // The L$ balance & payments window (mirror cycle 77):
+            // opened by the session screen's balance pill. Its
+            // notices are tappable — tapping one re-opens the
+            // payment modal for that notice's target.
+            .sheet(isPresented: $paymentAdapter.showBalanceSheet) {
+                MacBalanceAndPaymentsView(adapter: paymentAdapter)
+            }
             // The self-update gate (mirror cycle 76): the
             // throttled automatic check runs in the launch
             // task above; this modifier pops the update
@@ -620,7 +646,7 @@ struct LinkpointApp: App {
         // window says so rather than searching against
         // nothing. The full Firestorm menu is NOT this chunk.
         WindowGroup(id: "area-search") {
-            AreaSearchView(adapter: areaSearchAdapter, account: loginViewModel.session?.fullName)
+            AreaSearchView(adapter: areaSearchAdapter, paymentAdapter: paymentAdapter, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 720)
         // The voice-moderation window (U-62, mirror cycle 18):
