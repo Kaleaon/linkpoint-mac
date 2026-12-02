@@ -12,7 +12,7 @@ engine-boundary contract for the macOS WebRTC SDK.
 ## Result: LANDED + PUSHED
 
 Remote head now b101402aacdac800ec788b4d89e055acb9d25ccd (code commit b101402aacdac800ec788b4d89e055acb9d25ccd; local cd562f88ed4c39f9790b288216e49aee6f3bb071).
-Chain: code b101402aacdac800ec788b4d89e055acb9d25ccd → record dde19641566dca748ce24556467542c1a0182b30 → note-shas TBD (all pushes verified by independent gh.py readback: head + parent + tree).
+Chain: code b101402aacdac800ec788b4d89e055acb9d25ccd → record dde19641566dca748ce24556467542c1a0182b30 → note-shas 7656894cf6cd0e18de2e1f2412964bf527e7bc73 (all pushes verified by independent gh.py readback: head + parent + tree).
 
 ## What landed (5 files, +584/−0)
 
@@ -64,7 +64,9 @@ Chain: code b101402aacdac800ec788b4d89e055acb9d25ccd → record dde19641566dca74
 ## Verification
 
 Vectors: `hidden_files/cycle70-macos-voice-engine-vectors.py` —
-plain 56/0/3; `--landed` TBD after the final push.
+plain 56/0/3; `--landed` 59/0/0 (the pre-follow-up run was 58/1/0 with
+R4.9 alone failing on the two placeholders this commit removes; the
+final re-run after this push confirms 59/0/0).
 Balance scanner over all 130 Swift files; pbxproj referential
 validation; OpenSim HTTP 404. No Xcode compile — Apple proof pending.
 No live voice leg, no device, no framework on disk.
