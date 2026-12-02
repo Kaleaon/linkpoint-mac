@@ -12,7 +12,7 @@ engine-boundary contract for the macOS WebRTC SDK.
 ## Result: LANDED + PUSHED
 
 Remote head now b101402aacdac800ec788b4d89e055acb9d25ccd (code commit b101402aacdac800ec788b4d89e055acb9d25ccd; local cd562f88ed4c39f9790b288216e49aee6f3bb071).
-Chain: code b101402aacdac800ec788b4d89e055acb9d25ccd → record TBD → note-shas TBD (all pushes verified by independent gh.py readback: head + parent + tree).
+Chain: code b101402aacdac800ec788b4d89e055acb9d25ccd → record dde19641566dca748ce24556467542c1a0182b30 → note-shas TBD (all pushes verified by independent gh.py readback: head + parent + tree).
 
 ## What landed (5 files, +584/−0)
 
