@@ -10,8 +10,8 @@ parameters; cycle 72 re-verifies against the landed trunk.
 
 ## Result: LANDED + PUSHED
 
-Remote head now TBD (code commit 95a1c2e0ada43c119f746c327725a7be5dcfcf34; local f3f576fd801d3f2bd5b9221a3cede85bf7915d2c, tree 40ff2024c8a1ec49896158d8233cbab9328ebb30).
-Chain: code 95a1c2e0 → record TBD (filled at push; each push: remote
+Remote head now 01c04741141e354d05aa2a7890797dd3fd127d3c (record; code commit 95a1c2e0ada43c119f746c327725a7be5dcfcf34; local 03d97df6d639dd03d9ae53796541dacd41b5bf9c, tree 3ee6bc5dd758f500e20d186ad512cf005a146b81).
+Chain: code 95a1c2e0 → record 01c04741 → note-shas TBD (filled at push; each push: remote
 head re-read fresh immediately before, remote tree verified ==
 local parent tree, ref PATCHed, independent gh.py readback of head
 + parent + tree).
@@ -44,7 +44,7 @@ window, not a phone activity).
 ## Verification
 
 Vectors `hidden_files/cycle71-macos-xr-seam-vectors.py` — plain
-70/0/3; --landed TBD/0/0 ALL PASS after the final push. R1
+70/0/3; --landed 73/0/0 ALL PASS after the final push. R1
 transliterates the spec vectors (identity pose, 90° yaw, IPD split,
 flat mode, fovToProjection symmetric + asymmetric, state-machine
 legal/illegal edges, probe Absent); R2 pins design §9 literals;
@@ -59,7 +59,7 @@ never re-derived; no runtime behaviour invented (no device here);
 IPD split is fallback-only; no Cardboard/GVR anywhere. No macOS XR
 runtime decided (probe is runtime-agnostic). Base untouched (no
 base-side export needed; U-67 in flight there; base-seed flag
-honoured); no WORK-QUEUE claim. Disk TBD GB at close (below the
+honoured); no WORK-QUEUE claim. Disk 47 GB at close (below the
 55 GB floor; source-only, no downloads).
 
 ## Pending

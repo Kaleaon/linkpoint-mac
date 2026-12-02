@@ -96,8 +96,8 @@ asymmetric, state-machine legal/illegal edges, probe Absent);
 R2 pins design §9 literals; R3 landed-Swift checks + balance
 scanner over all Swift files + scanner self-tests; R4 pbxproj
 referential validation (no duplicate ids) + tree discipline;
-R5 OpenSim HTTP 404. Plain run 70/0/3; --landed TBD/0/0
-(filled at push). No Xcode compile on this VM — Apple proof pending.
+R5 OpenSim HTTP 404. Plain run 70/0/3; --landed 73/0/0 ALL PASS.
+No Xcode compile on this VM — Apple proof pending.
 
 ## Pending (not this cycle)
 
