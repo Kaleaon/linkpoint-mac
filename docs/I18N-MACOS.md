@@ -1,8 +1,12 @@
 # i18n — English / French / Japanese UI (U-63) — macOS shell side
 
-**Date:** 2026-12-01 (mirror cycle 24)
+**Date:** 2026-12-01 (mirror cycle 24); re-verified + drift-fixed
+2026-12-02 (mirror cycle 66 — see `docs/MIRROR-CYCLE-66.md`)
 **Target:** U-63 i18n (design §14), mirroring the core landing in
-linkpoint-base remote main `b72d1104` (local base-seed `821856c`).
+linkpoint-base remote main `f251ca87` (cycle-24 pin was `b72d1104`;
+local base-seed `9ab9dd4` carries byte-identical i18n blobs — only
+`LocaleApple.kt` differs there, and the shell now mirrors the
+remote CFLocale actual).
 **Repo:** Kaleaon/linkpoint-mac, local `~/workspace/linkpoint-repos-work/mac-seed`
 **Result:** LANDED — the macOS U-63 shell piece (see the cycle note
 `docs/MIRROR-CYCLE-24.md` for the push shas).
@@ -13,7 +17,7 @@ NO base work this cycle — U-63 is LANDED in the base (core side).
 base-seed NOT touched (U-64 in flight there, tree dirty,
 flag-blocked). No WORK-QUEUE claim (U-63's queue item is LANDED).
 
-Core surface consumed (base `core/i18n/`, remote main `b72d1104`):
+Core surface consumed (base `core/i18n/`, remote main `f251ca87`):
 
 - `StringKeys.kt` — the 346-key canonical inventory (`en` source
   text). Keys are stable identifiers; shells generate their
@@ -36,28 +40,38 @@ Core surface consumed (base `core/i18n/`, remote main `b72d1104`):
   first subtag. The ladder takes the available set as a parameter
   and never hardcodes three languages — German joins by being
   added, with no code change.
-- `ViewerSession.kt` — `resolvedLanguage()` (:2180),
-  `updateLanguagePreference()` (:2191 — sets the preference, sets
+- `ViewerSession.kt` — `resolvedLanguage()` (:2322),
+  `updateLanguagePreference()` (:2334 — sets the preference, sets
   the purge flag when the resolved language changes, launches the
   cap POST on the session scope), `loadLanguagePreference()`
-  (:2202), `languagePreferenceText()` (:2209),
-  `markLanguageCachePurged()` (:2212), `updateAgentLanguage()`
-  (:2226 — suspend; POSTs `{language, language_is_public}` to the
+  (:2344), `languagePreferenceText()` (:2351),
+  `markLanguageCachePurged()` (:2354), `updateAgentLanguage()`
+  (:2368 — suspend; POSTs `{language, language_is_public}` to the
   UpdateAgentLanguage cap after login / region change from
-  `startCaps` (:1005) and on preference change; returns false
+  `startCaps` (:1077) and on preference change; returns false
   when the region does not offer the cap or the POST fails; a
   failed POST is silent by design). [Correction, mirror cycle 27
   (K-LANG-3): the cycle-24 text here said "OpenSim 0.9.3.0 does
   not [offer the cap]" — STALE. The U-63 live leg proved OpenSim
   0.9.3.0 DOES offer `UpdateAgentLanguage` once requested (14
   caps; the old 13-cap baseline was a request gap). The stale
-  sentence lives on in the base-seed KDocs
-  (`ViewerSession.kt:2222–2223`); the KDoc fix is the main
-  session's (base-seed write, Session 2 flag), not this shell's.]
+  sentence lives on in the base KDoc
+  (`ViewerSession.kt:2363–2365`, the `updateAgentLanguage` KDoc
+  :2358–2367 — re-verified at its current position in mirror cycle
+  66, base remote main `f251ca87`); the KDoc fix is the main session's
+  (base-seed write, Session 2 flag), not this shell's.]
   `languagePreference` is a public `StateFlow<LanguagePreference>`
-  (:535-536).
-- `LocaleApple.kt:16` — the Apple actual for `systemLanguage()`:
-  `NSLocale.preferredLanguages.firstOrNull() ?? "en"`.
+  (:537-538).
+- `LocaleApple.kt` — the Apple actual for `systemLanguage()`:
+  the current locale's identifier from CoreFoundation
+  (`CFLocaleCopyCurrent` + `CFLocaleGetIdentifier`, `_` normalised
+  to `-`), with the KDoc's note that the Kotlin 2.4.21
+  `platform.Foundation` binding exposes `NSLocale` with no usable
+  members (Appetize CI, 2026-12-01) — which is why the actual
+  moved off `NSLocale.preferredLanguages`. [Cycle-66 correction:
+  the cycle-24 text here pinned the old `NSLocale` actual at
+  `LocaleApple.kt:16`; the remote actual is CFLocale now, and the
+  shell's `macSystemLanguage()` moved with it.]
   UNVERIFIED-ON-APPLE (no Xcode/macOS SDK in this sandbox).
 
 ## What landed
@@ -70,12 +84,15 @@ from the core files — never hand-transcribed — by
 (Apple goal). The generator asserts exactly 346 keys with en/fr/ja
 each and `{var}` parity across the three languages before writing;
 it fails loudly otherwise. Re-run it to regenerate after any core
-inventory change. `sourceLanguage: en`, `version: 1.0`, 354 keys
-total: 346 core + 8 macOS supplement keys.
+inventory change. `sourceLanguage: en`, `version: 1.0`, 357 keys
+total: 346 core + 11 macOS supplement keys (cycle 27 added three:
+honest lines + purge-pending; the cycle-24 "354 / 8" count is
+superseded).
 
-The eight `macos.language.*` supplement keys are the Language
+The eleven `macos.language.*` supplement keys are the Language
 pane's own chrome (title, picker label, System-language row + help,
-public-to-scripts toggle + help, purge-pending line, reset button).
+public-to-scripts toggle + help, purge-pending line, reset button,
+honest lines 1–2).
 There is no core inventory entry for a Settings pane's labels, so
 these live here with ENGLISH ONLY — fr/ja fall back to the English
 value (the core rule, and how String Catalogs behave when a
@@ -105,9 +122,13 @@ Framework-free (Foundation + SwiftUI only):
   `nativeName`, `supported` + `community`). The core is the
   authority; any drift is a bug in the mirror, and the vectors
   check every case in `LanguageResolverTest` against both.
-- `macSystemLanguage()` — `Locale.preferredLanguages.first ??
-  "en"`, the same source the core's Apple actual reads, so the
-  pane's resolved-language preview and the session agree.
+- `macSystemLanguage()` — `CFLocaleCopyCurrent` +
+  `CFLocaleGetIdentifier`, `_` → `-`, `"en"` fallback — the same
+  source the core's Apple actual reads, so the pane's
+  resolved-language preview and the session agree. [Cycle-66
+  correction: the cycle-24 text here pinned
+  `Locale.preferredLanguages.first`; the core actual moved to
+  CFLocale (see above) and this mirror moved with it.]
 - `MacLanguagePreferenceStore` — per-account file
   `~/Library/Application Support/Linkpoint/Language/<account>/language-preference.txt`
   (D56.5: shell owns the file, core owns the format). Init only

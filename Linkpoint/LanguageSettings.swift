@@ -5,9 +5,10 @@ import SwiftUI
 //
 // The shared core owns the shape, the resolve ladder, the grid code,
 // the UpdateAgentLanguage cap POST, and the locale seam
-// (linkpoint-base `core/i18n/` — read at base remote main b72d1104,
-// local base-seed 821856c "U-63 i18n - English / French / Japanese
-// UI (CORE side)"):
+// (linkpoint-base `core/i18n/` — read at base remote main f251ca87,
+// re-verified mirror cycle 66; local base-seed 9ab9dd4 carries
+// byte-identical i18n blobs — only `LocaleApple.kt` differs there,
+// and this file now mirrors the remote CFLocale actual):
 //
 //     LanguagePreference.kt  — `# linkpoint-language-preference v1`,
 //                              stored catalogue code, "default" = system
@@ -305,12 +306,28 @@ private extension String {
 }
 
 /// The macOS system language, from the same source the core's Apple
-/// actual reads (`NSLocale.preferredLanguages.firstOrNull` —
-/// `LocaleApple.kt:16`): the first preferred language, or `"en"`
-/// when there is none. The shell's resolved-language preview and
-/// the core's resolve therefore read the same value.
+/// actual reads (`CFLocaleCopyCurrent` — `LocaleApple.kt`, base
+/// remote main f251ca87): the current locale's identifier, `_`
+/// normalised to `-` (`en_US` → `en-US`), or `"en"` when there is
+/// none. The shell's resolved-language preview and the core's
+/// resolve therefore read the same value.
+///
+/// Cycle-66 correction: the core actual moved off
+/// `NSLocale.preferredLanguages` (the Kotlin 2.4.21 `platform.
+/// Foundation` binding exposes `NSLocale` with no usable members —
+/// Appetize CI, 2026-12-01) to CFLocale at the C layer, and this
+/// mirror moved with it; the old `Locale.preferredLanguages.first`
+/// spelling is gone. Swift ARC owns the `CFLocaleCopyCurrent`
+/// result, so no explicit `CFRelease` is needed here (the Kotlin
+/// actual releases it by hand — same object, different owner).
+/// TODO(first-Xcode-build): confirm the `CFLocaleGetIdentifier`
+/// Swift spelling (`CFString?` vs `CFString`) — the guards above
+/// accept either shape.
 func macSystemLanguage() -> String {
-    Locale.preferredLanguages.first ?? "en"
+    guard let locale = CFLocaleCopyCurrent() as CFLocale? else { return "en" }
+    guard let raw = CFLocaleGetIdentifier(locale) as CFString? else { return "en" }
+    let code = (raw as String).replacingOccurrences(of: "_", with: "-")
+    return code.isEmpty ? "en" : code
 }
 
 // MARK: - Persistence (per account, D56.5)
@@ -472,7 +489,7 @@ enum MacLanguagePushState: Equatable {
 /// starts nothing.
 ///
 /// The handler is the session cycle's seam to the core's
-/// `updateLanguagePreference` (U-63, `ViewerSession.kt:2191`) via
+/// `updateLanguagePreference` (U-63, `ViewerSession.kt:2334`) via
 /// `LinkpointBaseLanguageAdapter.applyPreference` — the core then
 /// launches the `updateAgentLanguage` cap POST itself when the
 /// resolved language changes, and sets the purge flag. It is a
@@ -482,7 +499,7 @@ enum MacLanguagePushState: Equatable {
 /// the handler from it and calls `pushOnLogin` once per login; the
 /// picker-flip path calls `pushNow`.
 ///
-/// Write order (the core's, `ViewerSession.kt:2191-2199`): a flip
+/// Write order (the core's, `ViewerSession.kt:2334-2343`): a flip
 /// with a live session → store key written, then the preference
 /// applied immediately (last-write-wins, never blocks on the
 /// network — the POST is launched on the session scope); a flip

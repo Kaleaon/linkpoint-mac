@@ -21,33 +21,33 @@ import Foundation
 //   * the `import` below and every `LinkpointBase.` qualification;
 //   * `LinkpointBase.LanguagePreference(language:languageIsPublic:
 //     purgeCacheOnNextStartup:)` — Kotlin data class
-//     (`LanguagePreference.kt:20`), three fields, defaults
+//     (`LanguagePreference.kt:21`), three fields, defaults
 //     `"default"` / `true` / `false` (defaults do NOT cross into
 //     Swift, so all three are passed explicitly here);
 //   * `session.updateLanguagePreference(preference:)` —
-//     (ViewerSession.kt:2191) — a plain (non-suspend) function: it
+//     (ViewerSession.kt:2334) — a plain (non-suspend) function: it
 //     sets the preference, sets the purge flag when the resolved
 //     language changes, and launches the cap POST on the session
 //     scope itself;
-//   * `session.loadLanguagePreference(text:)` (:2202) — takes a
+//   * `session.loadLanguagePreference(text:)` (:2344) — takes a
 //     nullable String; confirm the Swift spelling accepts nil;
-//   * `session.resolvedLanguage()` (:2180) — returns the resolved
+//   * `session.resolvedLanguage()` (:2322) — returns the resolved
 //     catalogue code for the current preference + this host's
 //     system language;
 //   * `session.languagePreference.value` — `StateFlow<
-//     LanguagePreference>` read (ViewerSession.kt:535-536); the
+//     LanguagePreference>` read (ViewerSession.kt:537-538); the
 //     `.value` read follows the text-mode adapter's
 //     `session.textModeSettings.value` pattern — confirm the
 //     StateFlow export spelling and that `.language` /
 //     `.languageIsPublic` / `.purgeCacheOnNextStartup` read as
 //     spelled here;
-//   * `session.languagePreferenceText()` (:2209) and
-//     `session.markLanguageCachePurged()` (:2212) — the purge-flag
+//   * `session.languagePreferenceText()` (:2351) and
+//     `session.markLanguageCachePurged()` (:2354) — the purge-flag
 //     pair (EXT-8308);
-//   * `session.updateAgentLanguage()` (:2226) is SUSPEND — the
+//   * `session.updateAgentLanguage()` (:2368) is SUSPEND — the
 //     core launches it from `updateLanguagePreference`
 //     (preference change) and from `startCaps` (login / region
-//     change, :1005). The shell calls it DIRECTLY only to force
+//     change, :1077). The shell calls it DIRECTLY only to force
 //     a re-POST after a public-only flip (D-U63-C4 — see
 //     `repostAgentLanguage`, below); no other shell path calls
 //     it. TODO(first-Xcode-build): confirm the suspend export
@@ -78,8 +78,12 @@ import LinkpointBase
 /// and never blocks on the network: `applyPreference` returns as
 /// soon as the core has the new preference — the POST is the
 /// session's work, and a failed POST is silent by design (the grid
-/// keeps the last language either way; OpenSim 0.9.3.0 does not
-/// offer the cap at all, so the POST is a no-op there).
+/// keeps the last language either way; a region that does not offer
+/// the cap returns false. OpenSim 0.9.3.0 DOES offer
+/// UpdateAgentLanguage once requested — the U-63 live leg proved
+/// it, so the POST is live there, not a no-op; the old "does not
+/// offer the cap" line was the stale K-LANG-3 claim, corrected in
+/// the docs in cycle 27 and here in cycle 66).
 ///
 /// Purge rule (EXT-8308): `markPurged` is called ONLY after the
 /// shell has actually purged its inventory-name cache. The macOS

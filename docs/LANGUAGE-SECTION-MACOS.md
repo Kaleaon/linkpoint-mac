@@ -5,7 +5,8 @@
 Windows loop session 184,
 `~/workspace/goals/linkpoint-viewer-for-windows-continual-development/hidden_files/language-section-spec.md`,
 661 lines, §§0–12, COMPLETE ~05:45 CST) — translated to macOS
-parameters. The U-63 core already landed in base (`b72d1104`) and
+parameters. The U-63 core already landed in base (`f251ca87`,
+re-verified mirror cycle 66) and
 was mirrored in cycle 24; this cycle mirrors the native-shell
 section spec, not the core.
 **Repo:** Kaleaon/linkpoint-mac, local `~/workspace/linkpoint-repos-work/mac-seed`
@@ -239,7 +240,9 @@ the UI — honest line 2 covers it.
   is CORE LANDED; the macOS piece landed in cycle 24; this cycle
   lands the shell section spec. Nothing further for macOS.
 - **K-LANG-7** (no locale-seam symbol, D-U63-C8): the shell reads
-  the host locale itself (`Locale.preferredLanguages`) and passes
+  the host locale itself (`CFLocaleCopyCurrent` — the same source
+  as the core's Apple actual; cycle 66 moved this off
+  `Locale.preferredLanguages` when the core actual moved) and passes
   the code in. No locale C-ABI call invented.
 - **K-LANG-8** (purge flag has no consumer on any shell yet):
   unchanged — the flag stays set until the inventory-name cache
