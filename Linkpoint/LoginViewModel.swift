@@ -60,6 +60,16 @@ final class LoginViewModel: ObservableObject {
     @Published var error: LoginError?
     @Published var session: SessionInfo?
 
+    // Terms of Service acceptance (mirror cycle 110, TPV): whether
+    // the user has explicitly accepted THIS grid's ToS in-app.
+    // Seeded from the per-grid store on init and on every grid
+    // change (`refreshTosAcceptance`); the login screen's checkbox
+    // writes it through `setTosAccepted`, which persists it at
+    // once. Accepting on one grid never accepts another — the
+    // store is keyed per grid (`MacTosAcceptanceStore`).
+    @Published var tosAccepted = false
+    private let tosAcceptance = MacTosAcceptanceStore()
+
     // MFA (B.3: a sheet attached to the login window, never a field
     // on the screen). `mfaHash` lets a later login skip the challenge.
     @Published var mfaToken = ""
@@ -76,6 +86,27 @@ final class LoginViewModel: ObservableObject {
         if let first = savedAccounts.first {
             selectSavedAccount(first)
         }
+        refreshTosAcceptance()
+    }
+
+    // MARK: - Terms of Service acceptance (mirror cycle 110, TPV)
+
+    /// Re-read this grid's acceptance from the store — called on
+    /// init, on every grid change (the view's `onChange(of: grid)`,
+    /// saved-account selection, custom-grid add), so the checkbox
+    /// always shows THIS grid's state (Android `LaunchedEffect
+    /// (gridKey)` parity, `LoginScreen.kt:157`).
+    func refreshTosAcceptance() {
+        tosAccepted = tosAcceptance.accepted(gridKey: MacTosAcceptanceStore.storageKey(for: grid))
+    }
+
+    /// The login screen's checkbox writes through here: persist at
+    /// once (so a crash after checking still counts), then publish.
+    /// Un-checking clears the stored acceptance for this grid and
+    /// re-blocks login (spec vector V7).
+    func setTosAccepted(_ accepted: Bool) {
+        tosAcceptance.setAccepted(accepted, gridKey: MacTosAcceptanceStore.storageKey(for: grid))
+        tosAccepted = accepted
     }
 
     // MARK: - Login
@@ -85,6 +116,7 @@ final class LoginViewModel: ObservableObject {
             && !firstName.trimmingCharacters(in: .whitespaces).isEmpty
             && !lastName.trimmingCharacters(in: .whitespaces).isEmpty
             && !password.isEmpty
+            && tosAccepted
     }
 
     // MARK: - U-64 account creation (design §14, mirror cycle 20)
@@ -167,7 +199,8 @@ final class LoginViewModel: ObservableObject {
                     password: password,
                     start: startLocation,
                     mfaToken: "",
-                    mfaHash: mfaHash)
+                    mfaHash: mfaHash,
+                    tosAccepted: tosAccepted)
                 loginSucceeded(info)
             } catch let loginError as LoginError {
                 loginFailed(loginError)
@@ -254,7 +287,8 @@ final class LoginViewModel: ObservableObject {
                     password: password,
                     start: startLocation,
                     mfaToken: mfaToken.replacingOccurrences(of: "\\s", with: "", options: .regularExpression),
-                    mfaHash: mfaHash)
+                    mfaHash: mfaHash,
+                    tosAccepted: tosAccepted)
                 loginSucceeded(info)
             } catch let loginError as LoginError {
                 loginFailed(loginError)
@@ -322,6 +356,8 @@ final class LoginViewModel: ObservableObject {
         // password is never re-entered and never persisted.
         password = MacKeychainStore.passwordHash(account: account.fullName) ?? ""
         rememberAccount = !password.isEmpty
+        // The grid just changed — re-read THIS grid's ToS acceptance.
+        refreshTosAcceptance()
     }
 
     func removeSavedAccount(_ account: SavedAccount) {
@@ -391,6 +427,8 @@ final class LoginViewModel: ObservableObject {
         customGrids.append(grid)
         persistCustomGrids()
         self.grid = grid
+        // The grid just changed — re-read THIS grid's ToS acceptance.
+        refreshTosAcceptance()
     }
 
     private func loadCustomGrids() {

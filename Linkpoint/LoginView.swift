@@ -9,7 +9,7 @@ import SwiftUI
 //   * Saved accounts are a source-list style list in the login
 //     window's sidebar area (B.3), not the iOS picker.
 //   * Tab order follows the visual order (grid → first name → last
-//     name → password → Create Account → Log In); Return submits; Escape dismisses
+//     name → password → ToS acceptance → Create Account → Log In); Return submits; Escape dismisses
 //     the add-grid sheet.
 //   * Mouse + keyboard first: every control is a real AppKit-backed
 //     SwiftUI control with a keyboard path — no touch targets, no
@@ -80,6 +80,13 @@ struct LoginView: View {
         .tint(appearance.resolved.primaryColor)
         .sheet(isPresented: $viewModel.showMFASheet) {
             mfaSheet
+        }
+        .onChange(of: viewModel.grid) { _, _ in
+            // The grid changed — re-read THIS grid's ToS acceptance
+            // (mirror cycle 110, TPV; Android `LaunchedEffect
+            // (gridKey)` parity). Accepting on one grid never
+            // accepts another.
+            viewModel.refreshTosAcceptance()
         }
         .onAppear {
             // Keyboard-first: the first field takes focus on open.
@@ -340,6 +347,43 @@ struct LoginView: View {
                 )
             }
 
+            // MARK: Terms of Service acceptance (mirror cycle 110, TPV)
+            //
+            // The trunk's `LoginScreen` ToS gate, translated: the
+            // grid's ToS link + an explicit acceptance checkbox,
+            // INLINE in the form (not a sheet, not a Settings
+            // pane — see MacTosAcceptance.swift for why). Login
+            // stays blocked until the user accepts THIS grid's
+            // terms; acceptance is persisted per grid and is the
+            // only source of the `agree_to_tos` assertion. The
+            // checkbox is a native `MacCheckboxRow` (Tab to
+            // focus, Space toggles) in Tab order after the
+            // password, before Log In. The ToS opens in the
+            // user's web browser, never in a viewer web frame
+            // (the G-U64-1 precedent).
+            Section("Terms of Service") {
+                if let termsUrl = viewModel.grid.termsUrl {
+                    Button("Read the \(viewModel.grid.label) Terms of Service") {
+                        _ = macOpenURLExternally(termsUrl)
+                    }
+                    .disabled(viewModel.isLoggingIn)
+                    .help("Open the \(viewModel.grid.label) Terms of Service in your web browser.")
+                } else {
+                    Text("Before logging in, read the Terms of Service published by \(viewModel.grid.label) on its website.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                MacCheckboxRow(
+                    title: "I agree to the Terms of Service of the grid I'm logging into",
+                    checked: Binding(
+                        get: { viewModel.tosAccepted },
+                        set: { viewModel.setTosAccepted($0) }
+                    ),
+                    summary: "Acceptance is saved for this grid only — accepting on one grid does not accept on another.",
+                    enabled: !viewModel.isLoggingIn
+                )
+            }
+
             if let error = viewModel.error {
                 Section {
                     Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
@@ -373,6 +417,19 @@ struct LoginView: View {
                     }
                     Spacer()
                 }
+            }
+
+            // MARK: Not-Linden-Lab disclosure (mirror cycle 110, TPV)
+            //
+            // The trunk's `login_linden_disclosure`, translated:
+            // the exact in-app string, verbatim, below Log In on
+            // every login screen — visible before login, never
+            // buried in a submenu. The same string sits in the
+            // Settings window's About pane (MacAboutSettingsView).
+            Section {
+                Text(MacLindenDisclosure.text)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             // MARK: Send bug report (mirror cycle 84, PR #20)

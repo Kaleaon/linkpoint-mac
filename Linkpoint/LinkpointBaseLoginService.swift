@@ -23,7 +23,21 @@ import Security
 //   * `Grid(key:label:loginUrl:)` / `Grid.companion.agni` etc. —
 //     Kotlin `data class Grid` + companion;
 //   * `LoginRequest(grid:username:password:start:mfaToken:mfaHash:
-//     deviceId:platformVersion:platform:)` — Kotlin data class;
+//     deviceId:platformVersion:platform:)` — Kotlin data class.
+//     TPV FOLLOW-UP (mirror cycle 110): base-seed head `9ab9dd4`
+//     has NO `viewerVersion` / `tosAccepted` / `criticalRead`
+//     fields on `LoginRequest` and no `termsUrl` on `Grid` —
+//     when base lands them (Android trunk `Login.kt:148-160`
+//     + `Grid.termsUrl`), pass `viewerVersion` (this file's
+//     property), `tosAccepted` (the `login(...)` parameter), and
+//     `criticalRead` (true only after a critical message was
+//     actually shown to the user for that grid, this session —
+//     the Android `criticalMessageSeenGridKey` pattern; no such
+//     state exists in the shell yet, add it when the field
+//     lands, do not invent it now) into the request here, and
+//     `termsUrl` into the base `Grid` construction.
+//     Until then the request construction below is unchanged —
+//     the shell must NOT work around the missing fields.
 //   * `LoginResult` property names and the Kotlin Int → Int32 mapping;
 //   * `LoginFailure` properties (`code`, `mfaRequired`, `message`,
 //     `gridMessage`) — Kotlin `class LoginFailure : Exception`.
@@ -48,6 +62,14 @@ final class LinkpointBaseLoginService: CoreLoginService {
     var deviceId: String { MacLoginParameters.deviceId }
     var platform: String { MacLoginParameters.platform }
     var platformVersion: String { MacLoginParameters.platformVersion }
+
+    /// The real build version of the running shell (the bundle's
+    /// marketing version — `MacLoginParameters.viewerVersion`).
+    /// FIRST XCODE BUILD + BASE FOLLOW-UP: base-seed head `9ab9dd4`
+    /// has no `viewerVersion` field on `LoginRequest`, so this
+    /// value is NOT sent yet — see the pin in
+    /// `CoreLoginService.swift` (`MacLoginParameters.viewerVersion`).
+    var viewerVersion: String { MacLoginParameters.viewerVersion }
 
     /// The `Http` the successful `login()` built, retained so the
     /// session is built on the same transport the login used (the
@@ -79,8 +101,21 @@ final class LinkpointBaseLoginService: CoreLoginService {
         password: String,
         start: String,
         mfaToken: String,
-        mfaHash: String
+        mfaHash: String,
+        tosAccepted: Bool
     ) async throws -> SessionInfo {
+        // TPV compliance (mirror cycle 110): never assert
+        // `agree_to_tos` on the user's behalf. The login screen
+        // presents the grid's Terms of Service and collects
+        // explicit acceptance first; this refusal is the
+        // defence-in-depth half (Android `ViewerHost` parity) —
+        // it fires before any login RPC is built, so no caller
+        // can bypass the screen's gate. NOTE the base half is
+        // still a follow-up: base-seed `buildParams` hardcodes
+        // `agree_to_tos = true` today (Login.kt:216), so the
+        // wire assertion only becomes honest when base lands the
+        // field — this guard is the shell refusing to even ask.
+        guard tosAccepted else { throw LoginError.termsRequired }
         // The base hashes the password itself (16-char truncation only
         // for Second Life servers; OpenSim takes the whole password).
         // A value that already looks hashed ("$1$" + md5) passes

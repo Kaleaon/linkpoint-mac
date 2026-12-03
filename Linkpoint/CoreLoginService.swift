@@ -25,6 +25,26 @@ import Foundation
 //       — platform is a PER-PLATFORM parameter: the "Android" default must
 //       NOT be carried to macOS verbatim (MESSAGE-DIGEST-SEAM-DESIGN §8).
 //       macOS passes platform "Mac OS X" (the official viewer's value).
+//       TPV GAP (mirror cycle 110 — base follow-up, NOT this shell):
+//       base-seed head 9ab9dd4 has NONE of the Android TPV fields —
+//       no `viewerVersion` / `tosAccepted` / `criticalRead` on
+//       `LoginRequest` (Login.kt:33-56), no `termsUrl` on `Grid`
+//       (Login.kt:11), and `buildParams` (Login.kt:201-217) still
+//       hardcodes `version = ViewerIdentity.VERSION`,
+//       `agree_to_tos = true`, `read_critical = true`, and
+//       `viewer_digest = md5Hex(ViewerIdentity.IDENTITY)`. The
+//       shell-side halves (real build version accessor, per-grid
+//       ToS gate + disclosure) land in this cycle; the wire only
+//       changes when base lands the fields — record it in
+//       docs/TPV-MACOS.md, do not work around it in the shell.
+//       REASONS null-check audit (cycle 110, Android follow-up
+//       7d63ca88): base-seed `describeFailure` (Login.kt:224-235)
+//       still has the OLD form — `known?.second ?: (gridMessage
+//       ?: "Login failed")` — the nullable dereference was
+//       introduced by Android 41e8d244's new critical branch,
+//       which base does not have; no fix is owed here, and the
+//       macOS `mapFailure` switch on `failure.code` (below)
+//       never dereferences a nullable lookup at all.
 //     data class LoginResult(agentId, sessionId, secureSessionId,
 //       circuitCode, simIp, simPort, seedCapability, firstName, lastName,
 //       regionX, regionY, message, buddies, inventoryRootId,
@@ -219,8 +239,23 @@ protocol CoreLoginService: AnyObject {
     /// The `platform_version` login field's value, from the running Mac.
     var platformVersion: String { get }
 
+    /// The real build version of the running shell (the bundle's
+    /// marketing version — `MacLoginParameters.viewerVersion`),
+    /// for the login `version` field once base lands it (see the
+    /// pin in `LinkpointBaseLoginService`). Today base
+    /// `buildParams` (base-seed `Login.kt:210`) still sends the
+    /// constant `ViewerIdentity.VERSION` — this property is the
+    /// shell-side half, ready to wire, not a claim that the wire
+    /// already carries it.
+    var viewerVersion: String { get }
+
     /// Log in through base `LoginClient.login`. Throws `LoginError`.
     /// `mfaToken` is empty except when answering an MFA challenge.
+    /// `tosAccepted` is the user's explicit in-app acceptance of
+    /// THIS grid's Terms of Service (mirror cycle 110, TPV): the
+    /// service refuses with `.termsRequired` — without calling the
+    /// login RPC — when it is false, so no caller can bypass the
+    /// login screen's gate (Android `ViewerHost` parity).
     func login(
         grid: LinkpointGrid,
         firstName: String,
@@ -228,7 +263,8 @@ protocol CoreLoginService: AnyObject {
         password: String,
         start: String,
         mfaToken: String,
-        mfaHash: String
+        mfaHash: String,
+        tosAccepted: Bool
     ) async throws -> SessionInfo
 
     /// The base's password hash ("$1$" + md5) for storage: truncated
@@ -269,6 +305,42 @@ enum MacLoginParameters {
     /// hardcoded string, so the grid sees the real host.
     static var platformVersion: String {
         ProcessInfo.processInfo.operatingSystemVersionString
+    }
+
+    /// The real build version of the running shell, for the login
+    /// `version` field (mirror cycle 110, TPV — Android
+    /// `BuildConfig.VERSION_NAME` parity, MIRROR-C110-ANDROID-SPEC
+    /// §1): the bundle's marketing version (`CFBundleShortVersion-
+    /// String`, the same source the Updates pane reads — see
+    /// `MacUpdateController.installedVersionName`), never a
+    /// hardcoded string. The fallback is base
+    /// `ViewerIdentity.VERSION` ("2.0.0", base-seed
+    /// `ViewerIdentity.kt:10`) — the same fallback base
+    /// `buildParams` uses today — and exists ONLY for a bundle
+    /// with no stamped version; a stamped build sends its stamp.
+    /// FIRST XCODE BUILD + BASE FOLLOW-UP: base-seed head
+    /// `9ab9dd4` has NO `viewerVersion` field on `LoginRequest`
+    /// (`Login.kt:33-56`) and `buildParams` (`Login.kt:201-217`)
+    /// still hardcodes `version = ViewerIdentity.VERSION`,
+    /// `agree_to_tos = true`, `read_critical = true`, and
+    /// `viewer_digest = md5Hex(ViewerIdentity.IDENTITY)` — so
+    /// today the wire still carries the constant, and this value
+    /// is NOT yet sent. Do NOT work around it in the shell (no
+    /// second login path, no param smuggling): when base lands
+    /// the Android `LoginRequest` fields (`viewerVersion`,
+    /// `tosAccepted`, `criticalRead` — trunk `Login.kt:148-160`)
+    /// and the `Grid.termsUrl` field, pass this value (and the
+    /// ToS / critical flags) into `LoginRequest` in
+    /// `LinkpointBaseLoginService.login`, in that file only.
+    static var viewerVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
+    }
+
+    /// The bundle's build number (`CFBundleVersion`), beside the
+    /// version on the About pane. Same source as
+    /// `MacUpdateController.installedBuild`.
+    static var buildNumber: String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
     }
 
     /// A stable per-install device id, kept in UserDefaults (it is

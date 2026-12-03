@@ -1306,6 +1306,18 @@ struct LinkpointApp: App {
                 // SharedPreferences per install).
                 MacUpdateSettingsView(controller: updateController)
                 .tabItem { Text("Updates") }
+                // The ABOUT pane (mirror cycle 110, TPV): the
+                // running build's real version + build number,
+                // the not-Linden-Lab disclosure (verbatim, the
+                // same string the login window shows), and the
+                // per-grid ToS acceptance state as it stands.
+                // Keyboard-first, no store of its own — it reads
+                // the version from the bundle and the acceptance
+                // from the login screen's store. The pane is a
+                // read-out, never a second gate: acceptance is
+                // given (and withdrawn) only on the login screen.
+                MacAboutSettingsView()
+                .tabItem { Text("About") }
             }
         }
         .commands {
