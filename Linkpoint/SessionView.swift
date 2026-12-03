@@ -62,6 +62,14 @@ struct SessionView: View {
     // window — and never claims a balance the grid has not
     // reported: "L$ —" until the first MoneyBalanceReply.
     @ObservedObject var paymentAdapter: MacPaymentSessionAdapter
+    // Group chat sessions, group notices, and pending offers
+    // (PR #5, mirror cycle 82): the adapter is the session
+    // surface for the groups list, the per-group transcripts,
+    // the notices, and the offers queue. The session screen
+    // shows the Groups button (opening the Groups window) and
+    // the one-line status — it never claims a group the grid
+    // has not sent.
+    @ObservedObject var groupChatAdapter: MacGroupChatSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -247,6 +255,11 @@ struct SessionView: View {
                     paymentAdapter.openBalanceSheet()
                 }
                 .help("Open the L$ balance & payments window (mirror cycle 77) — live region balance and session payment notices; tapping a notice re-opens the payment modal for its target.")
+                Button("Groups") {
+                    openWindow(id: "groups")
+                }
+                .keyboardShortcut("g", modifiers: [.control, .command])
+                .help("Open the Groups window (PR #5) — group chat sessions, group notices, and pending offer cards. \(groupChatAdapter.statusLine)")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -264,6 +277,7 @@ struct SessionView: View {
                     objectMediaAdapter.resetOnDisconnected()
                     mediaPlaybackAdapter.resetOnDisconnected()
                     paymentAdapter.resetOnDisconnected()
+                    groupChatAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

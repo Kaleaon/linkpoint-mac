@@ -151,6 +151,17 @@ struct LinkpointApp: App {
     // the login (see the onChange below); signed out it holds
     // no archive and writes nothing.
     @StateObject private var chatHistoryAdapter = MacChatHistorySessionAdapter()
+    // The group-chat adapter lives at the app level so the
+    // Groups window reads the same object the session cycle
+    // attaches the live ViewerSession's groups / chat /
+    // groupStore / offers flows to once a session exists
+    // (PR #5, mirror cycle 82). Until then it holds no groups
+    // and the window shows the no-session state: no live
+    // session, no group list, no notices, no offers. It holds
+    // no per-account state, so there is no setAccount — the
+    // session cycle owns attach, and Log Out owns detach (see
+    // `MacGroupChatSessionAdapter.attach`).
+    @StateObject private var groupChatAdapter = MacGroupChatSessionAdapter()
     // The Area Search adapter lives at the app level so the
     // search floater reads the same object the session cycle
     // attaches the live ViewerSession's searchArea / derender
@@ -453,7 +464,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -746,6 +757,19 @@ struct LinkpointApp: App {
             ChatHistoryView(adapter: chatHistoryAdapter, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 680, height: 720)
+        // The Groups window (PR #5, mirror cycle 82): group
+        // chat sessions as a desktop source-list / detail
+        // window, group notices as list / detail / compose, and
+        // interactive pending offer cards — keyboard-first
+        // (Tab order, Return to send, Escape to close). It reads
+        // the same group-chat adapter the session cycle attaches
+        // the live ViewerSession to once a session exists; until
+        // then it shows the no-session state. 900×640 fits the
+        // sidebar + transcript + notices panel without crowding.
+        WindowGroup(id: "groups") {
+            MacGroupChatView(adapter: groupChatAdapter)
+        }
+        .defaultSize(width: 900, height: 640)
         // The create-account window (U-64, mirror cycle 20): its
         // own resizable desktop window — a WKWebView hosting
         // Linden's JoinURL page with the SLapp bridge interceptor
@@ -1373,6 +1397,21 @@ struct LinkpointApp: App {
                     .keyboardShortcut("h", modifiers: [.control, .command])
                     .disabled(loginViewModel.session == nil)
                     .help("Open the chat-history window (U-54) — the stitched conversation for one resident: service rows interleaved with this login's live 1:1 messages, with search and Load older. On a grid without the history caps it says nothing was fetched.")
+                }
+                // The Groups entry (PR #5, mirror cycle 82):
+                // group chat sessions, group notices, and
+                // pending offer cards in one resizable desktop
+                // window. Same Communicate family as Chat
+                // History, so it shares the Simplified-mode
+                // hiding rule above — no restart when the mode
+                // flips to Extended.
+                if !MacViewerModeWindowEntry.groups.isHidden(in: viewerModeStore.state.mode) {
+                    Button("Groups") {
+                        openWindow(id: "groups")
+                    }
+                    .keyboardShortcut("g", modifiers: [.control, .command])
+                    .disabled(loginViewModel.session == nil)
+                    .help("Open the Groups window (PR #5) — group chat sessions as a source list with a keyboard-first transcript, group notices with attachment answers and .ics export, and interactive pending offer cards.")
                 }
                 // The Live Material Editor entry is hidden in
                 // Simplified mode (U-56, mirror cycle 61): material

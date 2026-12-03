@@ -404,6 +404,7 @@ final class MacViewerModeStore: ObservableObject {
 enum MacViewerModeWindowEntry: String, CaseIterable {
     case liveMaterialEditor
     case chatHistory
+    case groups
 
     /// True when this entry is hidden in the given mode.
     func isHidden(in mode: MacViewerMode) -> Bool {
