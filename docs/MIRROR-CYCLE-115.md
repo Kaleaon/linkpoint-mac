@@ -168,7 +168,7 @@ shared contract — the macOS `MacPaletteFamily.tagline` +
   docs/COLLAPSIBLE-PRESET-GROUPS-MACOS.md +
   docs/LAYOUT-PACKS-THEME-MACOS.md + README cycle-115
   sentence) — sha filled below after its push.
-- Record commit sha: (filled after push)
+- Record commit sha: 2fbd3d97d7549325c435f62b46af87c3d6d1599c
 
 ## Open items
 
