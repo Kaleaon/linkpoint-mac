@@ -182,11 +182,12 @@ Full text in `docs/WATER-PRIMS-MACOS.md`.
   remote head `98834b96` re-read fresh immediately before
   pushing; remote commit read back after the PATCH: parent
   `98834b96`, tree `9cbcd9f0`, 6 files).
-- Record: local `LOCAL_RECORD_SHA`, remote
-  `REMOTE_RECORD_SHA`, tree `TREE_RECORD_SHA` (parent = code
-  `REMOTE_CODE_SHA`; remote head re-read fresh immediately
-  before pushing; remote commit read back after the PATCH:
-  parent `REMOTE_CODE_SHA`, tree `TREE_RECORD_SHA`, 3 files).
+- Record: local `779e2360db42abda0cd384303b83a1aa82b316b6`, remote
+  `67094e349aa0fc183a8cab016f3591df865e90d6`, tree
+  `597588396246776305891f898d9535feb61a5bcf` (parent = code
+  `bf90b5b6`; remote head re-read fresh immediately before
+  pushing; remote commit read back after the PATCH: parent
+  `bf90b5b6`, tree `59758839`, 1 file).
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
 
