@@ -1040,6 +1040,20 @@ straight at the sun; the per-sync feed
 the sun direction beside it) rides every sync on the
 prim's underwater instance, and the region water never
 sets either uniform.
+The R/D/P refraction resolution landed Dec 3, 2026
+(mirror cycle 112, `docs/MIRROR-CYCLE-112.md`, spec in
+`docs/R-D-P-REFRACTION-MACOS.md`): the description's
+R/D/P keys plus the refraction scales a/b resolve into
+the plan the future screen-sample pass will consume
+(`MacWaterRefractionContract.swift`) — mode R (default
+SIMPLE, IOR eta 1/1.33), active offset scale a/b by eye
+side (EEP defaults 0.0299 / 0.2), depth D (default 1.0 m),
+dispersion P (channel scales 1+P / 1 / 1−P); the
+per-sync feed (`macWaterPrimRefractionPlan`, from the
+prim's already-resolved params) is the seam the pass
+calls every sync. Contract-only: no screen-sample pass
+and no `.mat` consumer on the trunk or on macOS yet, so
+nothing on screen changes.
 The TPV 3-gap fix landed Dec 3, 2026 (mirror cycle 110,
 `docs/MIRROR-CYCLE-110.md`, spec in `docs/TPV-MACOS.md`):
 a per-grid in-app Terms of Service acceptance gate on the
