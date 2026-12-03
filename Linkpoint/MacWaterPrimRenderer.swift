@@ -98,7 +98,16 @@ import simd
 // (`turbulence: p.turbulence ?? 0`, the macOS shape of the
 // trunk's `p.turbulence ?: 0f`); the region water never
 // sets it, and the underwater variant and the walls do
-// not consume it. The analytic four-wave fallback port
+// not consume it. The Y dynamic-waves gate landed in cycle 105
+// (`e32ae6d3`): `MacWaterDynamicWavesContract.swift`
+// pins `uDynamicWaves` (float, 0/1, default 1) — the wave-time gate in
+// both water.mat paths, Y = 0 freezing the wave field at its t = 0 shape
+// while the displacer wake keeps animating (it reads raw uTime) —
+// and `MacWaterPrimUniforms.make` below feeds it per sync
+// (`dynamicWaves: p.dynamicWaves == false ? 0 : 1`, the macOS shape of the
+// trunk's `if (p.dynamicWaves == false) 0f else 1f`); the region water
+// instance sets it to 1 explicitly at creation, and the underwater
+// variant does not consume it. The analytic four-wave fallback port
 // landed in cycle 97 (`20ed5243`, the same trunk commit
 // — D96-3, the Windows bridge has no analytic fallback
 // at all): `MacWaterAnalyticFallbackContract.swift`
@@ -270,6 +279,21 @@ struct MacWaterPrimUniforms: Equatable {
     /// small-wave weights, (1 + T) on the analytic slope —
     /// is pinned in `MacWaterTurbulenceContract`.
     var turbulence: Float
+    /// `uDynamicWaves` — the description's Y dynamic waves
+    /// (format §3, 0/1), resolved per sync in `make` as
+    /// `p.dynamicWaves == false ? 0 : 1` (cycle 105, trunk
+    /// `e32ae6d3`, the macOS shape of the trunk's
+    /// `if (p.dynamicWaves == false) 0f else 1f`). The
+    /// backend applies it onto the instance's
+    /// `uDynamicWaves` every sync; absent means 1 means
+    /// today's animated surface. Y = 0 freezes the wave
+    /// field at its t = 0 shape in BOTH water.mat paths
+    /// (the normal-mapped wave time and the analytic
+    /// phase are both gated) while the displacer wake
+    /// keeps animating — it reads raw uTime. The material
+    /// side of the gate is pinned in
+    /// `MacWaterDynamicWavesContract`.
+    var dynamicWaves: Float
     /// `uNormalScaleMap` — the description's wavelet normal scale.
     var normalScale: [Float]
     /// PBR glint (design §6, water bullet; session 249, E-4):
@@ -386,6 +410,7 @@ struct MacWaterPrimUniforms: Equatable {
             waveDirection1: wind.largeDirection,
             waveDirection2: wind.smallDirection,
             turbulence: p.turbulence ?? 0,
+            dynamicWaves: p.dynamicWaves == false ? 0 : 1,
             normalScale: p.waveletNormalScale,
             roughness: Float(rough),
             reflectionLod: Float(MacWaterGlint.probeLod(roughness: rough, levels: cubemapLevels)),
@@ -585,6 +610,11 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// is pinned in `MacWaterTurbulenceContract`); the region
     /// water instance never gets it, and the underwater
     /// instance and the walls never consume it.
+    /// `uniforms.dynamicWaves` goes onto `uDynamicWaves` here
+    /// (cycle 105, trunk `e32ae6d3` — the material-side gate
+    /// is pinned in `MacWaterDynamicWavesContract`); the region
+    /// water instance sets it to 1 explicitly at creation, and
+    /// the underwater instance and the walls never consume it.
     func applyWaterPrimUniforms(handle: Int, uniforms: MacWaterPrimUniforms)
     /// Remove the entity from the scene and destroy its entity,
     /// buffers, and BOTH material instances (the surface

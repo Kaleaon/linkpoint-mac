@@ -47,7 +47,15 @@ import simd
 // bound and the flag at 0 (the trunk's `init` block) — the
 // backend applies that at creation, so the analytic
 // `atmosphereColor` path is the reflection source until the
-// first reflections texture binds.
+// first reflections texture binds. The same creation-time
+// rule applies to the Y dynamic-waves gate (cycle 105,
+// trunk `e32ae6d3`): the backend sets `uDynamicWaves` to 1
+// explicitly when it creates the region water instance
+// (`MacWaterDynamicWavesContract.regionWaterDynamicWaves`)
+// — the region water has no description, so it is always
+// animated — rather than relying on the `.mat` default
+// (which matc's reflection does not expose). The prim water
+// sets it per sync instead (`MacWaterPrimRenderer`).
 //
 // The water.mat contract this bind serves is pinned in
 // `WaterReflectionEnvTest` (6 tests — see F93-4): the cubemap is

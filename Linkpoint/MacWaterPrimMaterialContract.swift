@@ -68,8 +68,11 @@ import simd
 //
 // The scroll computation (water.mat fragment, the
 // `uUseNormalMap > 0.5` branch, waterV/waterF recipe):
-// `float t = uTime * 0.5`, then three scrolling
-// coordinate sets per map, six fetches, each layer mixed
+// `float t = uTime * 0.5 * uDynamicWaves` (cycle 105, trunk
+// `e32ae6d3` — the Y dynamic-waves gate; Y = 1 reproduces
+// the cycle-95 phase time `uTime * 0.5` exactly, Y = 0
+// freezes the scroll at its t = 0 positions), then three
+// scrolling coordinate sets per map, six fetches, each layer mixed
 // current/next by `uWaterBlend`, combined
 // `(wave1 + wave2 * 0.4 + wave3 * 0.6) * 0.5`:
 // - bigWave:   `vWorld.xy * (0.04, 0.04) + uWaveDir1 * t * 0.055`
@@ -139,7 +142,11 @@ enum MacWaterPrimMaterialContract {
     static let normalScaleMapParameterName = "uNormalScaleMap"
 
     /// `t = uTime * 0.5` (water.mat fragment: the draw pool's
-    /// phase time is elapsed * 0.5).
+    /// phase time is elapsed * 0.5) — before the cycle-105 Y
+    /// gate; the gated time is `uTime * 0.5 * uDynamicWaves`
+    /// (`MacWaterDynamicWavesContract.gatedWaveTime`), and
+    /// `scrollOffset` / `scrollCoordinates` below take that
+    /// gate as a parameter (default 1 = today's phase time).
     static let timeFactor: Float = 0.5
     /// bigWave scroll coefficient (`uWaveDir1 * t * 0.055`).
     static let bigWaveCoefficient: Float = 0.055
@@ -184,36 +191,42 @@ enum MacWaterPrimMaterialContract {
 
     /// The scroll offset one direction contributes at
     /// `timeSeconds`: `direction * t * coefficient` with
-    /// `t = timeSeconds * 0.5`. W scales it through the
+    /// `t = timeSeconds * 0.5 * dynamicWaves`. W scales it through the
     /// direction's magnitude; O rotates it through the
-    /// direction; S = 0 freezes it (`t = 0`).
+    /// direction; S = 0 freezes it (`t = 0`); Y = 0 freezes
+    /// it too (`t = 0` — the wave-time gate, cycle 105),
+    /// while Y = 1 is today's offset exactly.
     static func scrollOffset(
         direction: SIMD2<Float>,
         timeSeconds: Float,
-        coefficient: Float
+        coefficient: Float,
+        dynamicWaves: Float = 1
     ) -> SIMD2<Float> {
-        direction * (timeSeconds * timeFactor) * coefficient
+        direction * (timeSeconds * timeFactor * dynamicWaves) * coefficient
     }
 
     /// The three scrolling texture coordinates for a
     /// fragment at `worldXY`, per the water.mat recipe.
     /// `timeSeconds` is the S-scaled time (`uTime`);
     /// `waveDirection1/2` are the resolved directions
-    /// (`uWaveDir1/2`). Pure — the backend applies these
+    /// (`uWaveDir1/2`); `dynamicWaves` is the Y gate
+    /// (cycle 105 — 0 freezes the scroll at its t = 0
+    /// positions, 1 is today's scroll). Pure — the backend applies these
     /// coords (or the offsets, equivalently) when it
     /// samples the bound normal map.
     static func scrollCoordinates(
         worldXY: SIMD2<Float>,
         timeSeconds: Float,
         waveDirection1: SIMD2<Float>,
-        waveDirection2: SIMD2<Float>
+        waveDirection2: SIMD2<Float>,
+        dynamicWaves: Float = 1
     ) -> ScrollCoordinates {
         ScrollCoordinates(
             bigWave: worldXY * bigWaveBaseScale
-                + scrollOffset(direction: waveDirection1, timeSeconds: timeSeconds, coefficient: bigWaveCoefficient),
+                + scrollOffset(direction: waveDirection1, timeSeconds: timeSeconds, coefficient: bigWaveCoefficient, dynamicWaves: dynamicWaves),
             littleA: worldXY * littleABaseScale
-                + scrollOffset(direction: waveDirection2, timeSeconds: timeSeconds, coefficient: littleACoefficient),
+                + scrollOffset(direction: waveDirection2, timeSeconds: timeSeconds, coefficient: littleACoefficient, dynamicWaves: dynamicWaves),
             littleB: worldXY * littleBBaseScale
-                + scrollOffset(direction: waveDirection1, timeSeconds: timeSeconds, coefficient: littleBCoefficient))
+                + scrollOffset(direction: waveDirection1, timeSeconds: timeSeconds, coefficient: littleBCoefficient, dynamicWaves: dynamicWaves))
     }
 }
