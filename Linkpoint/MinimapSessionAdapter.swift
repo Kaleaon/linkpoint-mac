@@ -211,6 +211,26 @@ final class MacMinimapSessionAdapter: ObservableObject {
     var waypoint: MacWaypoint? { waypointStore.waypoint }
     var hasWaypoint: Bool { waypointStore.hasWaypoint }
 
+    /// The current region's name, or nil before the first feed
+    /// (mirror cycle 81 — the map grid's centre label reads it).
+    var regionName: String? { lastFeed?.regionName }
+    /// The current region's handle, or nil before the first feed
+    /// (the map grid's coordinates derive from it via
+    /// `MinimapGeometry.gridCoords`).
+    var regionHandle: Int64? { lastFeed?.regionHandle }
+
+    /// The radar spatial summary for the nearby feed — Android
+    /// `RadarAccessibility.summarizeRadar` (PR #7), translated:
+    /// "Region radar: <N> avatars nearby, nearest <M> meters
+    /// <compass>". Read live by the minimap view and the
+    /// text-mode MARKERS section; empty (0 avatars) while
+    /// disconnected, so the views only show it when connected.
+    var radarSummary: String {
+        MacRadarAccessibility.summarizeRadar(
+            nearby: lastFeed?.nearby ?? [],
+            selfPosition: lastFeed?.selfPosition)
+    }
+
     /// ROTATE is M3-gated (no verified heading source) —
     /// always false in M2.
     var rotateEnabled: Bool { false }

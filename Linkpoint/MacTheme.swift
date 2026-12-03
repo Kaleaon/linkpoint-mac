@@ -14,15 +14,17 @@ import SwiftUI
 // WCAG matrix Android's `ThemeAndLayoutTest` asserts (4.5:1 text /
 // 3.0:1 chrome, 30 palettes × 8 layouts = 240 combinations).
 //
-// Cycle 80 note (mirror cycle 80, Dec 2, 2026): Android 1440e2c4
-// additionally enforces the ok/warn/info/badge status tokens to
-// ≥3.0:1 chrome against a THIRD surface (surf2 /
-// surfaceContainerHigh) and resolves accent-matched on-colours in
-// ThemedToolChrome. That change is INTENTIONALLY not applied here:
-// per the cycle-80 scope guard it is a PR #7 follow-up, recorded in
-// docs/MIRROR-CYCLE-80.md. This builder stays at the cycle-35
-// contract (status tokens enforced vs bg + surf only) until that
-// follow-up lands, so all 30 palettes resolve under one rule.
+// Cycle 81 note (mirror cycle 81, Dec 2, 2026): Android 1440e2c4
+// LANDED here (PR #7 follow-up) — the ok/warn/info/badge status
+// tokens are now enforced to ≥3.0:1 chrome against a THIRD surface
+// (surf2 / surfaceContainerHigh) via `statusToken`, and accent
+// chrome resolves its matched on-colour via
+// `MacResolvedTheme.onColorFor` (never `onPrimary` over a
+// non-primary accent). No palette token values changed: the trio
+// is builder-side, exactly as on Android (see the cycle-81 vectors
+// Part D / V4). The V4 raw values stand: aero pri vs bg 2.11,
+// solarpunk pri vs bg 2.49 — the builder lifts the resolved pri
+// to ≥3.0 chrome; the raw tokens are never edited.
 //
 // The fallback `?? .black` on a missing token is unreachable in
 // practice: the catalogue is compiled in and the vectors assert all
@@ -95,6 +97,33 @@ struct MacResolvedTheme: Equatable {
     var warnColor: Color { Color(macRGB: warn) }
     var infoColor: Color { Color(macRGB: info) }
     var badgeColor: Color { Color(macRGB: badge) }
+
+    /// The foreground token the theme pairs with `accent` when it
+    /// is one of the scheme's or Linkpoint's accent slots
+    /// (secondary / tertiary / error / ok / warn / info / badge).
+    /// Falls back to `onPrimary` for the primary slot and any
+    /// custom accent — Android `ColorScheme.onColorFor`
+    /// (`ThemedToolChrome.kt`, 1440e2c4), translated: macOS has
+    /// no Material 3 `ColorScheme`, so the resolved theme struct
+    /// carries the rule. Using the matched on-colour keeps panel
+    /// titles and active HUD-chip labels legible for every
+    /// palette × layout combination (onPrimary alone drops below
+    /// 2.4:1 on some accents). The if-chain is deliberate: a
+    /// `switch` over an `Equatable` struct would bind its cases
+    /// instead of comparing them.
+    /// No call sites on macOS yet — there is no ThemedToolChrome
+    /// port (the rule lands with the helper so the chrome cannot
+    /// be built without it).
+    func onColorFor(accent: MacRGB) -> MacRGB {
+        if accent == secondary { return onSecondary }
+        if accent == tertiary { return onTertiary }
+        if accent == error { return onError }
+        if accent == ok { return onOk }
+        if accent == warn { return onWarn }
+        if accent == info { return onInfo }
+        if accent == badge { return onBadge }
+        return onPrimary
+    }
 }
 
 extension Color {
@@ -169,10 +198,23 @@ enum MacThemeBuilder {
         let inverseOnSurface = MacColorContrast.bestOnColor(inverseSurface, preferred: rawBg, alternate: rawSurf)
         let inversePrimary = MacColorContrast.ensureMinContrast(pri, inverseSurface, minRatio: MacColorContrast.wcagAAChrome)
 
-        let ok = MacColorContrast.ensureMinContrastAgainstBoth(token("ok"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
-        let warn = MacColorContrast.ensureMinContrastAgainstBoth(token("warn"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
-        let info = MacColorContrast.ensureMinContrastAgainstBoth(token("info"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
-        let badge = MacColorContrast.ensureMinContrastAgainstBoth(token("bdg"), rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome)
+        // Status tokens are drawn as text and accents on
+        // elevated tool-panel containers, not only on bg/surf, so
+        // they must hold chrome contrast against the third
+        // surface too (surf2 == surfaceContainerHigh) — Android
+        // `statusToken` (`Theme.kt`, 1440e2c4; mirror cycle 81).
+        func statusToken(_ raw: MacRGB) -> MacRGB {
+            MacColorContrast.ensureMinContrast(
+                MacColorContrast.ensureMinContrastAgainstBoth(
+                    raw, rawBg, rawSurf, minRatio: MacColorContrast.wcagAAChrome),
+                rawSurf2,
+                minRatio: MacColorContrast.wcagAAChrome)
+        }
+
+        let ok = statusToken(token("ok"))
+        let warn = statusToken(token("warn"))
+        let info = statusToken(token("info"))
+        let badge = statusToken(token("bdg"))
         let onBadge = MacColorContrast.bestOnColor(badge, preferred: token("onbdg"), alternate: ink)
         let onOk = MacColorContrast.bestOnColor(ok, preferred: rawBg, alternate: ink)
         let onWarn = MacColorContrast.bestOnColor(warn, preferred: rawBg, alternate: ink)

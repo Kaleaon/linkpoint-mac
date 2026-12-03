@@ -161,6 +161,19 @@ struct LoginView: View {
 
     private var loginForm: some View {
         Form {
+            // The logo lockup (mirror cycle 81, PR #7): the
+            // LINKPOINT / SECONDLIFE COMMUNICATOR wordmark as
+            // composable Text nodes (never Canvas-drawn glyphs),
+            // sized from the window width with no font-scale
+            // division, wrapping instead of clipping at 200%
+            // text. The crystal mark above it is not rendered —
+            // there is no CrystalGeometry port on macOS yet
+            // (open item O81.1).
+            Section {
+                MacLinkpointLogoLockupView(resolved: appearance.resolved)
+                    .frame(maxWidth: .infinity)
+            }
+
             Section {
                 Picker("Grid", selection: $viewModel.grid) {
                     ForEach(LinkpointGrid.builtIn) { grid in

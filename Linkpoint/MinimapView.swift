@@ -58,6 +58,15 @@ struct MinimapView: View {
 
     @State private var selectedMarkerId: String?
     @State private var tapMessage = ""
+    /// The region-grid tile with keyboard focus (mirror cycle
+    /// 81, PR #7) — arrow keys move it; nil until the grid is
+    /// shown. The centre tile is the default focus target.
+    @FocusState private var focusedTile: MacMapGridAccessibility.Tile?
+    /// The grid tile the user last selected (Return / click) —
+    /// announced in the line below the grid. Selecting a tile
+    /// never sets a waypoint: a tile in another region has no
+    /// coordinates to aim at.
+    @State private var selectedTile: MacMapGridAccessibility.Tile?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -81,6 +90,13 @@ struct MinimapView: View {
                 Canvas { context, _ in
                     drawMap(into: &context, size: size, mapSize: mapSize, centre: centre)
                 }
+                // The canvas is ONE VoiceOver stop — the grid
+                // summary (PR #7, Android
+                // `mapGridSummarySemantics`): the 25 tiles do not
+                // announce individually here; the navigable grid
+                // below is their home.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(mapGridDescription)
                 .frame(width: size.width, height: size.height)
                 .onTapGesture { location in
                     setWaypointFromTap(location, size: size, mapSize: mapSize, centre: centre)
@@ -97,6 +113,27 @@ struct MinimapView: View {
             }
             .aspectRatio(1, contentMode: .fit)
             .frame(minWidth: 240, minHeight: 240)
+
+            // The 5x5 region grid (mirror cycle 81, PR #7): a
+            // REAL keyboard-navigable grid around the current
+            // region — 25 focusable tile buttons, arrow keys move
+            // focus between tiles, each tile labelled "Region
+            // <x>, <y>" (centre: "YOU — current region <name>").
+            // The canvas above is the visual map; this grid is
+            // the keyboard + VoiceOver path to it. Selecting a
+            // tile only announces it — a tile in another region
+            // has no coordinates, so it never sets a waypoint.
+            regionGridSection
+
+            // The radar spatial summary (mirror cycle 81, PR #7):
+            // the nearby feed as one line — count + nearest
+            // distance + compass bearing — visible and announced.
+            // Shown only while connected; disconnected, the
+            // "Log in and connect" line above already says so.
+            if adapter.isConnected {
+                Text(adapter.radarSummary)
+                    .accessibilityLabel(adapter.radarSummary)
+            }
 
             // Zoom (spec §4.2): three fixed spans, default
             // MEDIUM. A segmented picker is arrow-key operable
@@ -200,6 +237,102 @@ struct MinimapView: View {
         .navigationTitle("Minimap")
     }
 
+    // MARK: - Region grid (mirror cycle 81, PR #7)
+
+    /// The canvas's single VoiceOver stop: "5 by 5 region map
+    /// centered on current region <name>" (or coordinates when
+    /// the name has not arrived); the honest no-region line
+    /// before the first feed.
+    private var mapGridDescription: String {
+        guard let handle = adapter.regionHandle else {
+            return MacMapGridAccessibility.noRegionDescription
+        }
+        let coords = MinimapGeometry.gridCoords(handle: handle)
+        return MacMapGridAccessibility.formatMapGridDescription(
+            regionName: adapter.regionName, gridX: coords.x, gridY: coords.y)
+    }
+
+    /// The 5x5 region grid around the current region: 25
+    /// focusable tile buttons in a `Grid`, arrow keys moving
+    /// focus (up/down/left/right, clamped at the edges),
+    /// Return/click selecting a tile to announce it. The centre
+    /// tile is the current region ("YOU"). No region yet → the
+    /// honest line instead of a fake grid.
+    private var regionGridSection: some View {
+        Group {
+            if let handle = adapter.regionHandle {
+                let coords = MinimapGeometry.gridCoords(handle: handle)
+                let tiles = MacMapGridAccessibility.tilesAround(gridX: coords.x, gridY: coords.y)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(mapGridDescription)
+                        .font(.headline)
+                    Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                        ForEach(0..<MacMapGridAccessibility.gridSize, id: \.self) { row in
+                            GridRow {
+                                ForEach(tiles.filter { $0.row == row }, id: \.self) { tile in
+                                    Button {
+                                        selectedTile = tile
+                                    } label: {
+                                        Text(tile.isCentre ? MacMapGridAccessibility.centerBadgeLabel : "\(tile.gridX), \(tile.gridY)")
+                                            .font(.caption.monospaced())
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 4)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .focused($focusedTile, equals: tile)
+                                    .accessibilityLabel(MacMapGridAccessibility.tileLabel(tile: tile, regionName: adapter.regionName))
+                                    .help(tile.isCentre
+                                        ? "Current region — the centre of the 5 by 5 grid."
+                                        : "Region \(tile.gridX), \(tile.gridY). Selecting a tile only announces it — it never sets a waypoint.")
+                                }
+                            }
+                        }
+                    }
+                    .onKeyPress(.upArrow) {
+                        focusedTile = MacMapGridAccessibility.moveFocus(
+                            from: focusedTile ?? MacMapGridAccessibility.centreTile(gridX: coords.x, gridY: coords.y),
+                            direction: .up)
+                        return .handled
+                    }
+                    .onKeyPress(.downArrow) {
+                        focusedTile = MacMapGridAccessibility.moveFocus(
+                            from: focusedTile ?? MacMapGridAccessibility.centreTile(gridX: coords.x, gridY: coords.y),
+                            direction: .down)
+                        return .handled
+                    }
+                    .onKeyPress(.leftArrow) {
+                        focusedTile = MacMapGridAccessibility.moveFocus(
+                            from: focusedTile ?? MacMapGridAccessibility.centreTile(gridX: coords.x, gridY: coords.y),
+                            direction: .left)
+                        return .handled
+                    }
+                    .onKeyPress(.rightArrow) {
+                        focusedTile = MacMapGridAccessibility.moveFocus(
+                            from: focusedTile ?? MacMapGridAccessibility.centreTile(gridX: coords.x, gridY: coords.y),
+                            direction: .right)
+                        return .handled
+                    }
+                    .onAppear {
+                        // Keyboard-first: the centre tile takes
+                        // focus when the grid appears.
+                        if focusedTile == nil {
+                            focusedTile = MacMapGridAccessibility.centreTile(gridX: coords.x, gridY: coords.y)
+                        }
+                    }
+                    if let selectedTile {
+                        Text("Selected \(MacMapGridAccessibility.tileLabel(tile: selectedTile, regionName: adapter.regionName)) — no waypoint set from another region.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(mapGridDescription)
+            } else {
+                Text("Region grid — no region yet. Log in and connect to see the 5 by 5 region grid.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     // MARK: - Tap
 
     private func setWaypointFromTap(_ location: CGPoint, size: CGSize, mapSize: Double, centre: MacMapPoint) {
@@ -298,6 +431,29 @@ struct MinimapView: View {
             // Filled circle + white ring + YOU (§5.1).
             context.fill(Path(ellipseIn: CGRect(x: cg.x - 6, y: cg.y - 6, width: 12, height: 12)), with: .color(.yellow))
             context.stroke(Path(ellipseIn: CGRect(x: cg.x - 6, y: cg.y - 6, width: 12, height: 12)), with: .color(.white), lineWidth: 1.5)
+            // The centre-tile reticle (mirror cycle 81, PR #7):
+            // a halo ring + ink ring + four ticks around the self
+            // marker — Android's `map_center_reticle`, translated
+            // (halo white, ink yellow, ring 22% of the marker
+            // dot's neighbourhood, ticks to 1.55x the ring).
+            let reticleRadius: Double = 14
+            context.stroke(Path(ellipseIn: CGRect(x: cg.x - reticleRadius, y: cg.y - reticleRadius, width: reticleRadius * 2, height: reticleRadius * 2)), with: .color(.white), lineWidth: 3)
+            context.stroke(Path(ellipseIn: CGRect(x: cg.x - reticleRadius, y: cg.y - reticleRadius, width: reticleRadius * 2, height: reticleRadius * 2)), with: .color(.yellow), lineWidth: 1.5)
+            let tickInner = reticleRadius * 0.65
+            let tickOuter = reticleRadius * 1.55
+            let tickSegments: [(CGPoint, CGPoint)] = [
+                (CGPoint(x: cg.x - tickOuter, y: cg.y), CGPoint(x: cg.x - tickInner, y: cg.y)),
+                (CGPoint(x: cg.x + tickInner, y: cg.y), CGPoint(x: cg.x + tickOuter, y: cg.y)),
+                (CGPoint(x: cg.x, y: cg.y - tickOuter), CGPoint(x: cg.x, y: cg.y - tickInner)),
+                (CGPoint(x: cg.x, y: cg.y + tickInner), CGPoint(x: cg.x, y: cg.y + tickOuter)),
+            ]
+            for (start, end) in tickSegments {
+                var tick = Path()
+                tick.move(to: start)
+                tick.addLine(to: end)
+                context.stroke(tick, with: .color(.white), lineWidth: 3)
+                context.stroke(tick, with: .color(.yellow), lineWidth: 1.5)
+            }
             context.draw(Text("YOU").font(.caption.bold()), at: CGPoint(x: cg.x, y: cg.y + 16))
         case .friend:
             // Filled circle, the U-74 cue `#009E73`.
@@ -428,6 +584,11 @@ struct MinimapMarkersSectionView: View {
                 Text("No markers — the list fills as avatars, pings, and party members arrive.")
                     .foregroundStyle(.secondary)
             } else {
+                // The radar spatial summary (mirror cycle 81,
+                // PR #7) — the same line the minimap window shows
+                // above its marker list.
+                Text(adapter.radarSummary)
+                    .font(.body.monospaced())
                 ForEach(adapter.markerRows, id: \.self) { row in
                     Text(row)
                         .font(.body.monospaced())
