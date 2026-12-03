@@ -104,10 +104,10 @@ Files (7 new/modified + pbxproj, all in Kaleaon/linkpoint-mac only):
 
 ## Push
 
-- Code commit: local SHA TBD, remote SHA TBD (see below).
-- Record commit (this file): local SHA TBD, remote SHA TBD.
-- Parent re-read fresh before pushing; ref PATCHed for the
-  existing branch; head + tree re-verified after.
+- Code commit: local `615b88d`, remote `8bf41cf9` (parent
+  `a99596a3` re-read fresh before pushing; tree `dfdcb3e4` ==
+  local; ref PATCHed; head + tree re-verified after).
+- Record commit (this file): local TBD, remote TBD.
 
 ## Base follow-ups recorded (not landed)
 
