@@ -1424,6 +1424,179 @@ push is untouched.
   trunk's `:core` copy is the source; base-seed untouched,
   U-67 in flight, NO WORK-QUEUE claim).
 
+## Cycle 95 — W/O consumer: Filament material consumer spec (2026-12-03)
+
+Target: Android `1e424b26` (the same trunk commit as cycle
+94 — S/W/O renderer keys on prim water; parent `84017d51`,
+tree `976bd7b6`), read in full from the GitHub API by the
+macOS leg itself — never briefed from a summary alone; refs
+in `hidden_files/c95-ref-android/` (commit JSON,
+`water.mat` blob `293ad0ba` (17,743 B),
+`underwater.mat` blob `dabd483f` (4,380 B),
+`WaterPrimWind.kt` blob `53acbf22` (4,153 B),
+`WaterPrimWindTest.kt` blob `52510f2c` (4,616 B),
+`WaterPrimRender.kt` blob `a1b151fe` (24,866 B),
+`WaterPrimRenderer.kt` blob `f2664418` (26,296 B) — all six
+blob SHAs recomputed with `git hash-object` and matching the
+commit tree JSON exactly; the parent tree `993924d9` was
+read the same way to prove `water.mat` unchanged).
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form; the XR
+push is untouched. This cycle is the W/O CONSUMER (C94-1):
+the material-side contract the future Filament water
+material must satisfy — it does NOT fold in the O87-1
+world-view wiring, which stays a separate chunk.
+
+### What landed
+
+- `Linkpoint/MacWaterPrimMaterialContract.swift` (new) —
+  the pure-model consumer contract for the S/W/O keys:
+  uniform names + types (`uTime` float, `uWaveDir1` /
+  `uWaveDir2` float2, `uNormalMap` / `uNormalMap2`
+  sampler2d, `uWaterBlend` / `uUseNormalMap` float,
+  `uNormalScaleMap` float3), the normal-map scroll
+  computation (`t = uTime * 0.5`; bigWave
+  `vWorld.xy * (0.04, 0.04) + uWaveDir1 * t * 0.055`;
+  littleA `vWorld.xy * (0.45, 0.9) + uWaveDir2 * t * 0.13`;
+  littleB `vWorld.xy * (0.1, 0.2) + uWaveDir1 * t * 0.1`;
+  combination `(wave1 + wave2 * 0.4 + wave3 * 0.6) * 0.5`;
+  gate `uUseNormalMap > 0.5`; `uWaterBlend` stays 0),
+  the analytic-fallback boundary (`analyticFallbackUsesWindKeys = false`),
+  and the pure `scrollCoordinates(worldXY:timeSeconds:waveDirection1:waveDirection2:)`
+  + `scrollOffset(direction:timeSeconds:coefficient:)`
+  the backend applies when it samples the bound map.
+  No Filament, no Metal — pure model, no live surface touched.
+- `Linkpoint/MacWaterPrimRenderer.swift` — doc-only:
+  the header, the `waveDirection1/2` field comment, and
+  the backend-protocol normal-map gate paragraph now cite
+  the contract (trunk `water.mat` blob `293ad0ba`); no
+  behaviour changed — the per-sync supply
+  (`MacWaterPrimUniforms.make` resolving the wind once per
+  sync, cycle 94) is unchanged.
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file wired
+  in (id `...106`, next after cycle 94's `...105`).
+
+### Decisions (cycle 95)
+
+- D95-1: the scroll recipe has THREE coefficients, not one
+  — the brief's singular "coefficient" understates the
+  `.mat`: bigWave 0.055 (uWaveDir1), littleA 0.13
+  (uWaveDir2), littleB 0.1 (uWaveDir1), all on
+  `t = uTime * 0.5`, plus the three base scales
+  (0.04/0.04, 0.45/0.9, 0.1/0.2). The contract carries
+  all three verbatim from `water.mat`; no coefficient
+  was averaged, rounded, or invented.
+- D95-2: the contract is pure model, not a material — no
+  `.mat` / `.filamat` lands in mac-seed this cycle. The
+  backend applies the contract verbatim when the world
+  view brings a material (O87-1); until then it is a
+  compile-checked spec, never faked as a live material.
+- D95-3: the analytic-fallback boundary is a hard rule,
+  not a guideline — W and O NEVER enter the fallback
+  (its directions are the fixed `uDirection01/23`
+  tables, not the description's); S moves both paths,
+  through uTime only. A material that applied W/O to
+  the fallback would contradict the trunk shader.
+- D95-4: `uWaterBlend` stays 0 and `uNormalScaleMap`
+  touches only the reflection normal (the main surface
+  normal is the unscaled field, waterF:230). The macOS
+  supply for `uNormalScaleMap` is the description's
+  wavelet normal scale (`MacWaterPrimUniforms.normalScale`);
+  the exact packing onto the float3 is the backend's
+  when the material lands (O95-2), not invented here.
+- D95-5: no new call site — the cycle-94 seam already
+  applies the resolver per sync, and this cycle adds no
+  second supply path. The consumer half is the contract
+  + its verification; the only code change is the new
+  pure-model file and doc citations.
+
+### Divergences (cycle 95)
+
+- D-95-1: renderer still a pure model + command seam, no
+  Filament entity and no water.mat on macOS yet (O87-1)
+  — the contract is the spec the future material must
+  satisfy, not a material.
+- D-95-2: no live caller feeds real S/W/O keys yet
+  (O94.4) — no world view feeding supplies; the
+  contract is the spec both the caller and the backend
+  must satisfy when it lands.
+- D-95-3: the trunk computes the scroll coords per
+  fragment on a single quad; the viewer computes them
+  in the vertex stage on an 8x8 grid — the values are
+  the same, only the stage differs (per the `.mat`
+  comment); the contract pins the values, not the stage.
+- D-95-4: the trunk's `WaterPrimWindTest` runs against
+  `:core` `Quat` and covers the resolver, not the
+  scroll — there is no trunk test for the consumer, so
+  Part W transliterates the five consumer vectors
+  (W = 2 doubles, O rotates, S = 0 freezes, missing
+  keys reproduce today's values, analytic untouched)
+  against the scroll computation itself; no swiftc
+  exists here to run the Swift (Apple proof pending).
+
+### Findings (cycle 95)
+
+- F95-1: `water.mat` is UNCHANGED in `1e424b26` —
+  proven, not assumed: the parent tree `993924d9`
+  (commit `84017d51`) lists `materials/water.mat` blob
+  `293ad0ba` (17,743 B), identical to the `1e424b26`
+  tree entry. The trunk's S/W/O commit changes no shader
+  (cycle 94's D94-3, now proven from the parent tree).
+- F95-2: the scroll recipe is three terms (F95-1's
+  reading of the `.mat` fragment, `uUseNormalMap > 0.5`
+  branch): `t = uTime * 0.5`; bigWave
+  `uWaveDir1 * t * 0.055`; littleA `uWaveDir2 * t * 0.13`;
+  littleB `uWaveDir1 * t * 0.1`; six fetches, each layer
+  mixed current/next by `uWaterBlend`, combined
+  `(wave1 + wave2 * 0.4 + wave3 * 0.6) * 0.5`.
+- F95-3: the trunk renderer sets exactly three
+  parameters from the resolver (`WaterPrimRenderer.kt`:
+  `uTime` via `scaledTime` at :422, `uWaveDir1` at :425,
+  `uWaveDir2` at :426) — the macOS seam mirrors that
+  call site in `MacWaterPrimUniforms.make` (cycle 94),
+  and this cycle's contract is the material side of
+  those same three parameters.
+- F95-4: the analytic fallback's phase uses uTime only
+  (`arg = dot(direction, vWorld.xy) * frequency + uTime * phase[i]`,
+  `.mat` else-branch) — W/O are absent by construction,
+  and the direction tables are the fixed
+  `uDirection01/23` (`MacWaterPrimUniforms.waveDirection01/23`),
+  not the description's wave directions.
+- F95-5: the 10-test count correction stands (F94-2) —
+  no new trunk test exists for the consumer; Part W's
+  five consumer vectors are transliterations of the
+  cycle-95 brief's contracts against the scroll
+  computation, not trunk tests, and are labelled so.
+- F95-6: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` — not
+  pushed, not self-approved, recovery still conditional
+  on Joe's go-ahead. This cycle builds on the synced
+  tree, not on it.
+- F95-7: disk 53 GB free at cycle start and end — BELOW
+  the 55 GB floor; source-only, no downloads; already
+  reported once — do not re-report.
+- F95-8: the FIXED vectors file still cannot run
+  end-to-end in this environment (F94-8): its Parts A–D
+  and I read trunk refs from `/tmp/c80-ref/android` and
+  `/tmp/c81-ref/android`, wiped from the 512 MB tmpfs.
+  Part W was verified standalone — the exact Part W
+  code, run through a throwaway harness (`/tmp/c95-partW-harness.py`,
+  deleted with the run) that supplies the file's own
+  shared helpers — 69 passed, 0 failed. The durable fix
+  (move the c80/c81 refs into `hidden_files/`) still
+  belongs to the Apple loop.
+
+### Base follow-ups (cycle 95, not landed)
+
+- BF-95-1: the material consumer contract belongs in
+  linkpoint-base commonMain with the rest of the
+  water-prims core when the Filament water material
+  lands there (the trunk's `water.mat` is the source;
+  the scroll recipe — three coefficients, `t = uTime * 0.5`,
+  the analytic-fallback boundary — must be satisfied
+  verbatim by any base-side material; base-seed
+  untouched, U-67 in flight, NO WORK-QUEUE claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -1483,3 +1656,17 @@ push is untouched.
   variant (cycle 92). No trunk follow-up remains in the
   water-prims stack; what is left is the world-view wiring
   (O87-1) above.
+- O95-1: Filament water material landing — the future
+  `water.mat` (or its `.filamat`) on macOS must satisfy
+  `MacWaterPrimMaterialContract` verbatim (uniform names +
+  types, the three scroll coefficients, `t = uTime * 0.5`,
+  the `uUseNormalMap > 0.5` gate, `uWaterBlend` 0, and the
+  analytic-fallback boundary); the backend binds the
+  resolved map in both slots and applies the per-sync
+  uniforms from `MacWaterPrimUniforms.make` onto the
+  instance every sync.
+- O95-2: `uNormalScaleMap` packing — the exact packing of
+  the description's wavelet normal scale
+  (`MacWaterPrimUniforms.normalScale`) onto the `.mat`'s
+  float3 `uNormalScaleMap` is the backend's decision when
+  the material lands, not invented in the contract.

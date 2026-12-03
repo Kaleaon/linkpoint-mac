@@ -960,6 +960,15 @@ renderer keys landed Dec 3, 2026 (mirror cycle 94,
 wave directions after the prim yaw, W scales their scroll
 rate) applied per sync in `MacWaterPrimUniforms.make`, with
 no keys reproducing exactly the yaw-only values from before.
+The W/O material consumer contract landed Dec 3, 2026
+(mirror cycle 95, `docs/MIRROR-CYCLE-95.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the pure-model contract
+(`MacWaterPrimMaterialContract.swift` — uniform names +
+types, the normal-map scroll `uWaveDir * t * coeff` with
+`t = uTime * 0.5` (0.055 / 0.13 / 0.1), and the
+analytic-fallback boundary W/O never enter) the future
+Filament water material must satisfy; no water.mat and no
+Filament entity on macOS yet.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 

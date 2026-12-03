@@ -82,7 +82,13 @@ import simd
 // scale S onto uTime and the wind speed W / wind rotation O
 // onto the wave directions, and `MacWaterPrimUniforms.make`
 // below applies it per sync — with no keys the resolved
-// values are exactly the yaw-only values from before. The finite-box side walls landed in cycle 88
+// values are exactly the yaw-only values from before. The
+// W/O material consumer contract landed in cycle 95
+// (`1e424b26`, water.mat unchanged): `MacWaterPrimMaterialContract.swift`
+// pins the uniform names + types, the normal-map scroll
+// computation (`uWaveDir * t * coeff`, `t = uTime * 0.5`),
+// and the analytic-fallback boundary the future Filament
+// water material must satisfy. The finite-box side walls landed in cycle 88
 // (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
 // tinted with the face-0 colour/alpha, lit by the live
 // lighting, and fogged by the prim's own water — see
@@ -225,7 +231,10 @@ struct MacWaterPrimUniforms: Equatable {
     /// scaled by the wind speed W — the shader scrolls on world
     /// XY. Resolved per sync by `MacWaterPrimWind` (cycle 94,
     /// trunk `1e424b26`); with no S/W/O keys these are the
-    /// yaw-only values the renderer computed before.
+    /// yaw-only values the renderer computed before. The
+    /// material-side scroll they drive is pinned in
+    /// `MacWaterPrimMaterialContract` (cycle 95, trunk
+    /// water.mat blob `293ad0ba`).
     var waveDirection1: SIMD2<Float>
     var waveDirection2: SIMD2<Float>
     /// `uNormalScaleMap` — the description's wavelet normal scale.
@@ -509,7 +518,13 @@ struct MacWaterDisplacerSlots: Equatable {
 /// bind the resolved map in both slots the first sync whose
 /// cache holds it, flip `uUseNormalMap` to 1 then; a map that
 /// has not landed yet keeps the analytic waves, and a map that
-/// leaves the cache flips `uUseNormalMap` back to 0. The
+/// leaves the cache flips `uUseNormalMap` back to 0. The scroll
+/// the material applies to the bound map is pinned in
+/// `MacWaterPrimMaterialContract` (cycle 95, trunk `water.mat`
+/// blob `293ad0ba`): `uWaveDir * t * coeff` with `t = uTime * 0.5`
+/// (0.055 / 0.13 / 0.1) — the backend applies the contract
+/// verbatim when the material lands; W and O never touch the
+/// analytic fallback. The
 /// reflections bind (cycle 91, trunk `0985e441`) rides
 /// `applyEnvironmentMapBind` below: the backend binds the
 /// resolved cubemap to `uEnvironmentMap` and flips
