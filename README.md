@@ -1064,6 +1064,21 @@ swatches + "Active: <name>"), translated to native
 macOS `DisclosureGroup`s — same group order, same
 verbatim taglines, same preview-swatches rule; the
 expanded set is transient pane state, not persisted.
+The render settings landed Dec 3, 2026 (mirror cycle 116,
+`docs/MIRROR-CYCLE-116.md`, spec in
+`docs/RENDER-SETTINGS-MACOS.md`): the Second Life–style
+Graphics panel from Android `6bb511b5` (render-settings half
+only — the asset-upload half, haptics, and world chat bar are
+later cycles) — a 7-step Quality & Speed ladder (Low to Ultra,
+Mid recommended), user-saved named graphics presets (JSON,
+same codec keys as Android), Battery Saver (50–72% scale +
+30 FPS cap), an adaptive V-Sync controller (adaptive / strict /
+low-latency, live display + power readout), and the custom
+General settings — translated to a Settings-window Graphics
+tab above the motion-smoothing section, with per-account
+UserDefaults persistence; the LOD factor, ARC, shadows, glow
+and dynamic sky stay in their own panes, and no renderer
+consumes these values yet (no Filament world view on macOS).
 The TPV 3-gap fix landed Dec 3, 2026 (mirror cycle 110,
 `docs/MIRROR-CYCLE-110.md`, spec in `docs/TPV-MACOS.md`):
 a per-grid in-app Terms of Service acceptance gate on the

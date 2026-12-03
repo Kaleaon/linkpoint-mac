@@ -615,38 +615,52 @@ struct MotionInterpolationSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Motion smoothing") {
-                Toggle("VelocityInterpolate", isOn: .constant(display.velocityInterpolate))
-                    .disabled(true)
-                    .help("Turning this off also stops llTargetOmega wheels and spinners.")
-                Toggle("PingInterpolate", isOn: .constant(display.pingInterpolate))
-                    .disabled(true)
-                    .help("The viewer's PingInterpolate (default off). Extrapolates object position along the velocity vector based on ping delay.")
-                TextField("InterpolationTime", text: .constant(String(display.interpolationTime)))
-                    .disabled(true)
-                    .help("The viewer's InterpolationTime in seconds (default 3). How long to extrapolate object motion after the last packet received.")
-                TextField("InterpolationPhaseOut", text: .constant(String(display.interpolationPhaseOut)))
-                    .disabled(true)
-                    .help("The viewer's InterpolationPhaseOut in seconds (default 1). Seconds to phase out interpolated motion.")
-                TextField("RegionCrossingInterpolationTime", text: .constant(String(display.regionCrossingInterpolationTime)))
-                    .disabled(true)
-                    .help("The viewer's RegionCrossingInterpolationTime in seconds (default 1). How long to extrapolate object motion after crossing regions.")
-                Text("Motion smoothing arrives with the 3D view (M3).")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Text("Display only in M2: these are the shipped viewer defaults (1 / 0 / 3 / 1 / 1). Nothing here is saved — no settings file is written until the 3D view lands — and the section reports motion_interpolation false until then. Own-avatar position is never predicted: the server is authoritative, the sim echo moves you.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } footer: {
-                Text("Forward extrapolation from the last update, tapering from 1 s and stopping at 3 s — the intended mapping, not the shipped viewers' crossed assignment. No snapshot buffer, no render delay.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            MotionSmoothingSettingsSections(display: display)
         }
         .formStyle(.grouped)
         .frame(minWidth: 420, minHeight: 320)
+    }
+}
+
+/// The motion-smoothing sections on their own, so the
+/// Settings window's GRAPHICS tab can hold them below the
+/// renderer rows in a single Form (mirror cycle 116: the
+/// graphics-quality sections sit above these, the M3 note).
+/// `MotionInterpolationSettingsView` above is the standalone
+/// Form wrapper; the tab uses this struct directly.
+struct MotionSmoothingSettingsSections: View {
+    let display: MacMotionInterpolationSettings
+
+    var body: some View {
+        Section("Motion smoothing") {
+            Toggle("VelocityInterpolate", isOn: .constant(display.velocityInterpolate))
+                .disabled(true)
+                .help("Turning this off also stops llTargetOmega wheels and spinners.")
+            Toggle("PingInterpolate", isOn: .constant(display.pingInterpolate))
+                .disabled(true)
+                .help("The viewer's PingInterpolate (default off). Extrapolates object position along the velocity vector based on ping delay.")
+            TextField("InterpolationTime", text: .constant(String(display.interpolationTime)))
+                .disabled(true)
+                .help("The viewer's InterpolationTime in seconds (default 3). How long to extrapolate object motion after the last packet received.")
+            TextField("InterpolationPhaseOut", text: .constant(String(display.interpolationPhaseOut)))
+                .disabled(true)
+                .help("The viewer's InterpolationPhaseOut in seconds (default 1). Seconds to phase out interpolated motion.")
+            TextField("RegionCrossingInterpolationTime", text: .constant(String(display.regionCrossingInterpolationTime)))
+                .disabled(true)
+                .help("The viewer's RegionCrossingInterpolationTime in seconds (default 1). How long to extrapolate object motion after crossing regions.")
+            Text("Motion smoothing arrives with the 3D view (M3).")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+
+        Section {
+            Text("Display only in M2: these are the shipped viewer defaults (1 / 0 / 3 / 1 / 1). Nothing here is saved — no settings file is written until the 3D view lands — and the section reports motion_interpolation false until then. Own-avatar position is never predicted: the server is authoritative, the sim echo moves you.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } footer: {
+            Text("Forward extrapolation from the last update, tapering from 1 s and stopping at 3 s — the intended mapping, not the shipped viewers' crossed assignment. No snapshot buffer, no render delay.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }

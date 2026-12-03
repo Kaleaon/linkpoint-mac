@@ -98,6 +98,13 @@ struct LinkpointApp: App {
     // diagnostics honestly read "—".
     @StateObject private var streamingAdapter = MacAssetStreamingAdapter()
     @StateObject private var lodSettingsStore = LodSettingsStore()
+    // The graphics-quality settings (mirror cycle 116, Android
+    // 6bb511b5 render-settings half): the store is the
+    // persistence owner (the Settings GRAPHICS tab writes it)
+    // and the session cycle attaches the live renderer to it
+    // once a consumer exists. Until then the pane's controls
+    // persist only — the LOD draw-distance precedent.
+    @StateObject private var graphicsQualityStore = MacGraphicsQualitySettingsStore()
     // The teleport adapter lives at the app level so the session
     // window, the teleport window, and the menu bar's Teleport
     // menu read the same object — and so the session cycle can
@@ -917,10 +924,14 @@ struct LinkpointApp: App {
         // the macro pane (U-59) were written waiting for this
         // window and wire in when their stores gain a `setAccount`
         // like this one's — a follow-up, not this chunk. The
-        // graphics pane's first content is the U-68 MOTION
-        // SMOOTHING sub-section (visible-but-disabled in M2); the
-        // six renderer rows above it arrive with the renderer prefs
-        // (M3). The Shadows pane is its own tab for now, the LOD
+        // graphics pane's first content was the U-68 MOTION
+        // SMOOTHING sub-section (visible-but-disabled in M2);
+        // mirror cycle 116 landed the renderer rows above it
+        // (Quality & Speed slider, saved presets, Battery Saver,
+        // V-Sync, custom General settings — Android 6bb511b5's
+        // render-settings half, translated; the LOD factor, ARC,
+        // shadows, glow and dynamic sky stay in their own panes,
+        // D116-8). The Shadows pane is its own tab for now, the LOD
         // precedent — the Shadows row moves into the Graphics
         // pane with the M3 renderer prefs, and the Glow pane
         // follows it there.
@@ -973,8 +984,33 @@ struct LinkpointApp: App {
                     recordingConsentStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Privacy") }
-                MotionInterpolationSettingsView()
-                    .tabItem { Text("Graphics") }
+                // The GRAPHICS tab (mirror cycle 116): the
+                // graphics-quality sections (Quality & Speed
+                // slider, saved presets, Battery Saver, V-Sync,
+                // custom General settings — Android 6bb511b5's
+                // render-settings half, translated) sit above
+                // the motion-smoothing sub-section, the M3 note
+                // in MotionInterpolation.swift. The LOD factor,
+                // ARC, shadows, glow and dynamic sky stay in
+                // their own panes (D116-8) — this tab does not
+                // duplicate them. No renderer consumes these
+                // values yet, so the tab persists only until the
+                // renderer cycle wires it in.
+                Form {
+                    GraphicsQualitySettingsSections(store: graphicsQualityStore, onChange: { _ in
+                        // No live consumer yet — the settings
+                        // persist only (the LOD precedent). The
+                        // session adapter wiring lands with the
+                        // renderer cycle.
+                    })
+                    MotionSmoothingSettingsSections(display: MacMotionInterpolationSettings.viewerDefaults)
+                }
+                .formStyle(.grouped)
+                .frame(minWidth: 420, minHeight: 640)
+                .onAppear {
+                    graphicsQualityStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Graphics") }
                 LanguageSettingsView(store: languagePreferenceStore, adapter: languageAdapter, onChange: { preference in
                     // The session cycle's push seam (U-63): the
                     // adapter pushes the new value into the live
