@@ -70,6 +70,14 @@ struct SessionView: View {
     // the one-line status — it never claims a group the grid
     // has not sent.
     @ObservedObject var groupChatAdapter: MacGroupChatSessionAdapter
+    // AISv3 inventory mutations and item actions (PR #15,
+    // mirror cycle 83): the adapter is the session surface for
+    // the fetched folder tree, the current folder, and the
+    // rename / move / trash / delete / landmark / notecard
+    // verbs. The session screen shows the Inventory button
+    // (opening the Inventory window) and the one-line status —
+    // it never claims inventory the grid has not sent.
+    @ObservedObject var inventoryAdapter: MacInventorySessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -260,6 +268,11 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("g", modifiers: [.control, .command])
                 .help("Open the Groups window (PR #5) — group chat sessions, group notices, and pending offer cards. \(groupChatAdapter.statusLine)")
+                Button("Inventory") {
+                    openWindow(id: "inventory")
+                }
+                .keyboardShortcut("i", modifiers: [.control, .command])
+                .help("Open the Inventory window (PR #15) — folder source list, contents, search, and the rename / move / trash / delete / landmark / notecard actions. \(inventoryAdapter.statusLine)")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -278,6 +291,7 @@ struct SessionView: View {
                     mediaPlaybackAdapter.resetOnDisconnected()
                     paymentAdapter.resetOnDisconnected()
                     groupChatAdapter.resetOnDisconnected()
+                    inventoryAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

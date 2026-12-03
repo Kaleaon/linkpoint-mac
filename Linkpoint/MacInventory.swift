@@ -1,0 +1,693 @@
+import Foundation
+
+// MARK: - AISv3 inventory mutations and item actions (PR #15)
+//
+// The macOS shell-side piece of Android PR #15 ("feat(inventory):
+// wire AISv3 inventory mutations and item actions in InventoryScreen"),
+// merged on Linkpoint-Android main as e2a91ee2 (parents 03109733 +
+// 8c7f03f7, merged 2026-12-03T01:27:39Z; 20 files, +2961/−418 — the
+// file list was verified against the merge diff e2a91ee2 vs first
+// parent 03109733, never from the PR summary alone; durable trunk
+// copies at ref e2a91ee2 in hidden_files/c83-ref-android/).
+//
+// PR #15's CORE half lives mostly in the ANDROID TRUNK core, not in
+// linkpoint-base commonMain — and, unlike PR #5, the base ALREADY
+// has most of it (verified read-only in base-seed; base-seed is
+// NOT written this cycle — U-67 in flight, Session 2 flag blocks
+// base-seed ops). What this file does NOT transliterate, because
+// the base already exposes it and the adapter calls it directly:
+//   * Caps WANTED already lists "InventoryAPIv3" (base Caps.kt:35).
+//   * `Http.request(method:url:body:contentType:headers:timeoutMs:)`
+//     already exists (base net/Http.kt:71, U-22) with GET/POST
+//     default routing; the platform actuals override it. On macOS
+//     the NSURLSession actual (base appleMain
+//     HttpNSURLSession.kt) sets `HTTPMethod = method` verbatim,
+//     so PATCH / MOVE / COPY work natively — no raw-socket
+//     fallback is needed on this platform (the trunk's
+//     UrlConnectionHttp raw-socket path exists only because
+//     HttpURLConnection rejects those verbs; see D83-4).
+//   * `HttpAisTransport` already maps 405/501 to
+//     `AisCapabilityUnavailableException` and other non-2xx to
+//     `AisHttpException` (base inventory/AisClient.kt:154-192),
+//     with the same message the trunk's new transport carries,
+//     and maps `UnsupportedOperationException` from a platform
+//     Http to 501 — the verb is unavailable on that platform.
+//   * `InventoryRepository` already routes AIS-first with UDP
+//     fallback (`routed` / `routedIdempotent`, base
+//     inventory/InventoryRepository.kt:48-70), with
+//     renameItem/renameFolder via generic PATCH
+//     (`updateItem`/`updateCategory`), moveItem/moveFolder always
+//     UDP (rule 4), and copyCategory via AIS COPY.
+//   * `UdpInventoryDataSource` already dispatches real packets
+//     (base inventory/UdpInventoryDataSource.kt:31-160).
+//   * `ViewerSession` already exposes the mutation verbs the
+//     adapter calls (base ViewerSession.kt — pins in
+//     MacInventorySessionAdapter.swift).
+// What the trunk adds that the base does NOT have is recorded as
+// base follow-ups in docs/INVENTORY-MUTATIONS-ACTIONS-MACOS.md
+// (F83-B1–F83-B6), and the shell-local translations in this file
+// are the parts the trunk puts in its SHELL (InventoryActionLogic)
+// or in trunk-core models the base never carried (the
+// InventoryState helpers). Nothing here re-implements base wire
+// behaviour in Swift: shared behaviour travels via linkpoint-base.
+//
+// macOS parameters (DIFFERENT PARAMETERS RULE, Joe Nov 30): the
+// inventory workspace is a desktop window, not phone tabs — a
+// resizable window with a folder source list and a contents
+// detail list, keyboard-first (⌘F search, Return to open,
+// Delete moves to Trash, ⌘N new folder, Escape dismisses),
+// right-click context menus instead of a bottom sheet, dialogs
+// instead of sheets for rename / move / create, and a menu-bar
+// Window entry. Nothing here is copied from the iOS leg; iOS
+// work goes only to Kaleaon/Linkpoint-Apple.
+//
+// FIRST XCODE BUILD: this file is pure Foundation (no
+// LinkpointBase import) and has no Xcode-only surface. The adapter
+// (`MacInventorySessionAdapter.swift`) carries the framework
+// pins. No live inventory leg exists from this code (needs a live
+// session + a grid that offers InventoryAPIv3 or UDP inventory —
+// Joe-gated); the vectors file checks the pure logic against the
+// trunk's InventoryActionLogicTest + NotecardParserTest contracts.
+
+// MARK: - Capability + verb pins (trunk Caps.kt / Http.kt, merge e2a91ee2)
+
+/// The capability the session negotiates for AISv3 (trunk Caps.kt
+/// WANTED, merge e2a91ee2 — base Caps.kt:35 already lists it, so
+/// the shell never negotiates it itself; the pin is the record).
+public let macInventoryApiV3CapName = "InventoryAPIv3"
+
+/// The WebDAV verbs AISv3 speaks (trunk Http.kt `request` +
+/// OkHttpViewerHttp.kt, merge e2a91ee2). On macOS the NSURLSession
+/// actual sends all five natively (D83-4); the list is the
+/// contract the adapter's verb checks pin against.
+public let macAisWebDavVerbs: [String] = ["POST", "DELETE", "PATCH", "MOVE", "COPY"]
+
+/// The AIS3 HTTP timeout the base uses (llaisapi.cpp's
+/// HTTP_TIMEOUT — base inventory/AisClient.kt:151). The shell
+/// never sets its own timeout for AIS calls.
+public let macAisHttpTimeoutMs = 180_000
+
+// MARK: - Folder type defaults + name rule (trunk Models.kt / ViewerSession.kt)
+
+/// Trash system folder (`FT_TRASH = 14`, trunk Models.kt).
+public let macTrashTypeDefault = 14
+
+/// Lost and Found system folder (`FT_LOST_AND_FOUND = 16`).
+/// The trunk's purge allows emptying Trash (14) and Lost and
+/// Found (16) even though both are protected system folders
+/// (ViewerSession.kt `purgeInventoryFolderAsync`).
+public let macLostAndFoundTypeDefault = 16
+
+/// Maximum inventory name length the trunk enforces on create /
+/// rename / move-with-rename (ViewerSession.kt: `take(63)`).
+public let macInventoryNameMaxLength = 63
+
+/// The name the trunk substitutes for a blank folder name
+/// (ViewerSession.kt `createInventoryFolderAsync`).
+public let macInventoryBlankFolderName = "New Folder"
+
+// MARK: - Asset types (trunk InventoryActionLogic.kt:16-21)
+
+/// Second Life asset types the inventory workspace labels
+/// (trunk `InventoryActionLogic` constants, merge e2a91ee2).
+public enum MacInventoryAssetType {
+    public static let texture = 0
+    public static let sound = 1
+    public static let callingCard = 2
+    public static let landmark = 3
+    public static let clothing = 5
+    public static let object = 6
+    public static let notecard = 7
+    public static let script = 10
+    public static let bodyPart = 13
+    public static let animation = 20
+    public static let gesture = 21
+    public static let mesh = 49
+    public static let settings = 56
+}
+
+/// The viewer asset-type label for an inventory asset type
+/// (trunk `InventoryActionLogic.assetTypeLabel`, merge e2a91ee2).
+/// Verbatim table — the shell never invents a label.
+///
+/// D83-1: the trunk carries TWO label tables that disagree on
+/// capitalisation — this one ("Calling card", "Body part") and
+/// the offers table ("Calling Card", "Body Part", trunk
+/// Models.kt:201, ported in MacGroupChat.swift as
+/// `macAssetTypeLabelFor`). Inventory rows use THIS table; the
+/// offers table stays the offers table. Do not "fix" either by
+/// unifying them — the trunk's own tests pin both spellings.
+public func macInventoryAssetTypeLabel(_ type: Int) -> String {
+    switch type {
+    case 0: return "Texture"
+    case 1: return "Sound"
+    case 2: return "Calling card"
+    case MacInventoryAssetType.landmark: return "Landmark"
+    case MacInventoryAssetType.clothing: return "Clothing"
+    case MacInventoryAssetType.object: return "Object"
+    case MacInventoryAssetType.notecard: return "Notecard"
+    case 10: return "Script"
+    case MacInventoryAssetType.bodyPart: return "Body part"
+    case 20: return "Animation"
+    case MacInventoryAssetType.gesture: return "Gesture"
+    case 49: return "Mesh"
+    case 56: return "Settings"
+    default: return "Item (\(type))"
+    }
+}
+
+// MARK: - Shell-local inventory models (base shapes, shell ids)
+//
+// The base exports `InventoryFolder` / `InventoryItem` /
+// `InventoryState` (base model/InventoryFolder.kt,
+// model/Models.kt:114-145) with `Uuid` ids. The shell keeps its
+// own value types keyed by canonical UUID strings (the
+// group-chat precedent: ids are strings, the adapter maps
+// `LinkpointBase.Uuid` via `.description` and parses back with
+// `Uuid.parse(text:)`). The adapter is the only place that
+// touches the base types.
+
+/// One inventory folder, as the shell presents it (base
+/// `InventoryFolder`: id, parentId, name, typeDefault, version).
+public struct MacInventoryFolder: Equatable, Hashable, Identifiable {
+    public let id: String
+    public let parentId: String?
+    public let name: String
+    public let typeDefault: Int
+    public let version: Int
+
+    public init(id: String, parentId: String?, name: String, typeDefault: Int, version: Int) {
+        self.id = id
+        self.parentId = parentId
+        self.name = name
+        self.typeDefault = typeDefault
+        self.version = version
+    }
+
+    /// System root and default-typed folders (`typeDefault != -1`)
+    /// cannot be renamed, moved, or deleted (trunk Models.kt
+    /// `InventoryFolder.isProtectedDefault`, merge e2a91ee2).
+    public var isProtectedDefault: Bool { typeDefault != -1 }
+}
+
+/// One inventory item, as the shell presents it (base
+/// `InventoryItem`, model/Models.kt:114 — id, parentId, name,
+/// assetType, invType, description, assetId).
+public struct MacInventoryItem: Equatable, Hashable, Identifiable {
+    public let id: String
+    public let parentId: String
+    public let name: String
+    public let assetType: Int
+    public let invType: Int
+    public let description: String
+    public let assetId: String?
+
+    public init(id: String, parentId: String, name: String, assetType: Int, invType: Int, description: String, assetId: String?) {
+        self.id = id
+        self.parentId = parentId
+        self.name = name
+        self.assetType = assetType
+        self.invType = invType
+        self.description = description
+        self.assetId = assetId
+    }
+}
+
+/// The resident's inventory as far as it has been fetched (base
+/// `InventoryState`, model/Models.kt:137 — rootId, folders,
+/// items, loaded). The trunk's PR #15 helpers live here as
+/// methods; the base's `InventoryState` carries only `children`
+/// (F83-B1 asks the base to carry the rest).
+public struct MacInventoryState: Equatable {
+    public let rootId: String?
+    public let folders: [String: MacInventoryFolder]
+    public let items: [String: [MacInventoryItem]]
+    public let loaded: Set<String>
+
+    public init(rootId: String? = nil, folders: [String: MacInventoryFolder] = [:], items: [String: [MacInventoryItem]] = [:], loaded: Set<String> = []) {
+        self.rootId = rootId
+        self.folders = folders
+        self.items = items
+        self.loaded = loaded
+    }
+
+    public func children(_ folder: String) -> [MacInventoryFolder] {
+        folders.values.filter { $0.parentId == folder }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+    }
+
+    /// Returns the Trash system folder (`FT_TRASH = 14`), if
+    /// present in the folder skeleton (trunk Models.kt).
+    public func trashFolderId() -> String? {
+        folders.values.first { $0.typeDefault == macTrashTypeDefault }?.id
+    }
+
+    /// True when [folderId] is the root folder or carries a
+    /// protected system `typeDefault != -1` (trunk Models.kt).
+    public func isProtectedFolder(_ folderId: String) -> Bool {
+        if folderId == rootId { return true }
+        guard let folder = folders[folderId] else { return false }
+        return folder.isProtectedDefault
+    }
+
+    /// Cycle-safe check returning true when [folderOrAncestorId]
+    /// equals [ancestorId] or lies inside [ancestorId]'s subtree
+    /// (trunk Models.kt).
+    public func isInSubtree(_ folderOrAncestorId: String, _ ancestorId: String) -> Bool {
+        var cur: String? = folderOrAncestorId
+        var visited = Set<String>()
+        while let c = cur, visited.insert(c).inserted {
+            if c == ancestorId { return true }
+            cur = folders[c]?.parentId
+        }
+        return false
+    }
+
+    /// True when [item] resides directly in Trash or inside a
+    /// subfolder under Trash (trunk Models.kt).
+    public func isItemInTrash(_ item: MacInventoryItem) -> Bool {
+        guard let trash = trashFolderId() else { return false }
+        return isInSubtree(item.parentId, trash)
+    }
+
+    /// True when [folderId] is inside Trash (strictly below the
+    /// Trash root itself) (trunk Models.kt).
+    public func isFolderInTrash(_ folderId: String) -> Bool {
+        guard let trash = trashFolderId() else { return false }
+        return folderId != trash && isInSubtree(folderId, trash)
+    }
+
+    /// Collects [folderId] and all loaded/known descendant folder
+    /// ids recursively (trunk Models.kt).
+    public func subtreeFolderIds(_ folderId: String) -> Set<String> {
+        var result = Set<String>()
+        var queue = [folderId]
+        while !queue.isEmpty {
+            let current = queue.removeFirst()
+            if !result.insert(current).inserted { continue }
+            for f in folders.values where f.parentId == current && !result.contains(f.id) {
+                queue.append(f.id)
+            }
+        }
+        return result
+    }
+
+    /// Human-readable `/` path for [folderId] (e.g. `My Inventory
+    /// / Notecards`) (trunk Models.kt).
+    public func folderBreadcrumb(_ folderId: String) -> String {
+        var segments: [String] = []
+        var cur: String? = folderId
+        var visited = Set<String>()
+        while let c = cur, visited.insert(c).inserted {
+            guard let f = folders[c] else { break }
+            segments.append(f.name.isEmpty ? "Folder" : f.name)
+            if c == rootId { break }
+            cur = f.parentId
+        }
+        if segments.isEmpty { return "—" }
+        return segments.reversed().joined(separator: " / ")
+    }
+
+    /// Navigation path from immediately below [rootId] down to
+    /// [folderId], suitable for UI `path` state (trunk Models.kt).
+    public func navigationPathTo(_ folderId: String) -> [String] {
+        if folderId == rootId { return [] }
+        var chain: [String] = []
+        var cur: String? = folderId
+        var visited = Set<String>()
+        while let c = cur, c != rootId, visited.insert(c).inserted {
+            guard let f = folders[c] else { break }
+            chain.append(f.id)
+            cur = f.parentId
+        }
+        return chain.reversed()
+    }
+
+    /// Searches across all known folders (excluding [rootId]
+    /// itself) matching [query] case-insensitively (trunk
+    /// Models.kt).
+    public func searchFolders(_ query: String) -> [MacInventoryFolder] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { return [] }
+        return folders.values
+            .filter { $0.id != rootId && $0.name.range(of: q, options: .caseInsensitive) != nil }
+            .sorted { $0.name.lowercased() < $1.name.lowercased() }
+    }
+
+    /// Searches across all loaded items in all loaded folders
+    /// matching [query] by name or description (trunk Models.kt).
+    public func searchItems(_ query: String) -> [MacInventoryItem] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { return [] }
+        var seen = Set<String>()
+        var matches: [MacInventoryItem] = []
+        for folderItems in items.values {
+            for item in folderItems {
+                let hit = item.name.range(of: q, options: .caseInsensitive) != nil
+                    || item.description.range(of: q, options: .caseInsensitive) != nil
+                if hit && seen.insert(item.id).inserted {
+                    matches.append(item)
+                }
+            }
+        }
+        return matches.sorted { $0.name.lowercased() < $1.name.lowercased() }
+    }
+
+    /// Eligible destination folders when moving an item or folder:
+    /// excludes Trash and its descendants (use "Move to Trash"
+    /// explicitly for trashing), and when moving [movingFolderId],
+    /// excludes that folder and its descendants to prevent cycles
+    /// (trunk Models.kt).
+    public func eligibleMoveTargets(movingFolderId: String? = nil) -> [MacInventoryFolder] {
+        let trash = trashFolderId()
+        return folders.values
+            .filter { candidate in
+                let notTrash = trash == nil || !isInSubtree(candidate.id, trash!)
+                let notSelfOrDescendant = movingFolderId == nil || !isInSubtree(candidate.id, movingFolderId!)
+                return notTrash && notSelfOrDescendant
+            }
+            .sorted {
+                let aRoot = $0.id == rootId ? 0 : 1
+                let bRoot = $1.id == rootId ? 0 : 1
+                if aRoot != bRoot { return aRoot < bRoot }
+                return folderBreadcrumb($0.id).lowercased() < folderBreadcrumb($1.id).lowercased()
+            }
+    }
+}
+
+// MARK: - Inventory targets + action logic (trunk InventoryActionLogic.kt)
+
+/*
+ Pure, testable UI rules for the inventory workspace: search,
+ primary item taps, and organization actions. Verbatim port of
+ trunk `InventoryActionLogic` (merge e2a91ee2); the vectors file
+ checks it against the trunk's InventoryActionLogicTest contract
+ (sample state, all five tests).
+ */
+
+/// A folder or an item an organization action targets (trunk
+/// `InventoryTarget`, merge e2a91ee2).
+public enum MacInventoryTarget: Equatable {
+    case folder(MacInventoryFolder)
+    case item(MacInventoryItem)
+
+    public var id: String {
+        switch self {
+        case .folder(let f): return f.id
+        case .item(let i): return i.id
+        }
+    }
+
+    public var name: String {
+        switch self {
+        case .folder(let f): return f.name
+        case .item(let i): return i.name
+        }
+    }
+}
+
+extension MacInventoryTarget: Identifiable {}
+
+/// What a primary single-tap on an item does (trunk
+/// `InventoryPrimaryTapDecision`, merge e2a91ee2).
+public enum MacInventoryPrimaryTapDecision: Equatable {
+    case openLandmarkTeleportConfirm
+    case openNotecardReader
+    case openActionSheet
+}
+
+/// Which organization actions are permitted for a target (trunk
+/// `InventoryActionCapabilities`, merge e2a91ee2).
+public struct MacInventoryActionCapabilities: Equatable {
+    public let isProtectedSystemFolder: Bool
+    public let isTrashRootFolder: Bool
+    public let canCreateSubfolder: Bool
+    public let canRename: Bool
+    public let canMove: Bool
+    public let canMoveToTrash: Bool
+    public let canDeletePermanentlyWithConfirm: Bool
+    public let canEmptyTrashWithConfirm: Bool
+
+    public init(isProtectedSystemFolder: Bool, isTrashRootFolder: Bool, canCreateSubfolder: Bool, canRename: Bool, canMove: Bool, canMoveToTrash: Bool, canDeletePermanentlyWithConfirm: Bool, canEmptyTrashWithConfirm: Bool) {
+        self.isProtectedSystemFolder = isProtectedSystemFolder
+        self.isTrashRootFolder = isTrashRootFolder
+        self.canCreateSubfolder = canCreateSubfolder
+        self.canRename = canRename
+        self.canMove = canMove
+        self.canMoveToTrash = canMoveToTrash
+        self.canDeletePermanentlyWithConfirm = canDeletePermanentlyWithConfirm
+        self.canEmptyTrashWithConfirm = canEmptyTrashWithConfirm
+    }
+}
+
+/// The folders + items a search or a folder view shows (trunk
+/// `InventoryVisibleEntries`, merge e2a91ee2).
+public struct MacInventoryVisibleEntries: Equatable {
+    public let isGlobalSearch: Bool
+    public let folders: [MacInventoryFolder]
+    public let items: [MacInventoryItem]
+
+    public init(isGlobalSearch: Bool, folders: [MacInventoryFolder], items: [MacInventoryItem]) {
+        self.isGlobalSearch = isGlobalSearch
+        self.folders = folders
+        self.items = items
+    }
+}
+
+public enum MacInventoryActionLogic {
+
+    /// Resolves visible folders and items: blank query shows
+    /// the direct children and items of [currentFolderId];
+    /// non-blank query searches across ALL loaded folders and
+    /// items in [state] (trunk `resolveVisibleEntries`).
+    public static func resolveVisibleEntries(state: MacInventoryState, currentFolderId: String, query: String) -> MacInventoryVisibleEntries {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty {
+            return MacInventoryVisibleEntries(
+                isGlobalSearch: false,
+                folders: state.children(currentFolderId),
+                items: state.items[currentFolderId] ?? [])
+        }
+        return MacInventoryVisibleEntries(
+            isGlobalSearch: true,
+            folders: state.searchFolders(trimmed),
+            items: state.searchItems(trimmed))
+    }
+
+    /// Primary single-tap behavior on an item (trunk
+    /// `primaryTapDecision`): landmarks ask before teleporting,
+    /// notecards open the reader, everything else opens the
+    /// action menu.
+    public static func primaryTapDecision(item: MacInventoryItem) -> MacInventoryPrimaryTapDecision {
+        switch item.assetType {
+        case MacInventoryAssetType.landmark: return .openLandmarkTeleportConfirm
+        case MacInventoryAssetType.notecard: return .openNotecardReader
+        default: return .openActionSheet
+        }
+    }
+
+    /// Computes which organization actions are permitted for
+    /// [target] (trunk `capabilitiesFor`):
+    /// - Protected system folders (`typeDefault != -1` or
+    ///   `rootId`) can NEVER be renamed, moved, or deleted.
+    /// - Deleting user folders or items moves them to Trash
+    ///   first when Trash exists and they are not already in
+    ///   Trash; permanent deletion is only offered (with
+    ///   confirmation) once in Trash or when the grid has no
+    ///   Trash folder.
+    public static func capabilitiesFor(state: MacInventoryState, target: MacInventoryTarget) -> MacInventoryActionCapabilities {
+        let trashId = state.trashFolderId()
+        switch target {
+        case .folder(let folder):
+            let protected = state.isProtectedFolder(folder.id)
+            let isTrashRoot = folder.typeDefault == macTrashTypeDefault || (trashId != nil && folder.id == trashId)
+            let inTrash = state.isFolderInTrash(folder.id)
+            return MacInventoryActionCapabilities(
+                isProtectedSystemFolder: protected,
+                isTrashRootFolder: isTrashRoot,
+                canCreateSubfolder: !isTrashRoot,
+                canRename: !protected,
+                canMove: !protected,
+                canMoveToTrash: !protected && trashId != nil && !inTrash && !isTrashRoot,
+                canDeletePermanentlyWithConfirm: !protected && (inTrash || trashId == nil),
+                canEmptyTrashWithConfirm: isTrashRoot)
+        case .item(let item):
+            let inTrash = state.isItemInTrash(item)
+            return MacInventoryActionCapabilities(
+                isProtectedSystemFolder: false,
+                isTrashRootFolder: false,
+                canCreateSubfolder: trashId == nil || !state.isInSubtree(item.parentId, trashId!),
+                canRename: true,
+                canMove: true,
+                canMoveToTrash: trashId != nil && !inTrash,
+                canDeletePermanentlyWithConfirm: inTrash || trashId == nil,
+                canEmptyTrashWithConfirm: false)
+        }
+    }
+}
+
+// MARK: - Notecard parsing (trunk inventory/NotecardParser.kt)
+//
+// Decodes Second Life / OpenSim notecard assets (`AT_NOTECARD =
+// 7`). Official `LLNotecard::importStream` wire format
+// (`llnotecard.cpp`): `Linden text version 2 { LLEmbeddedItems
+// version 1 { count 0 } Text length <byte_count> <byte_count
+// UTF-8 bytes> }`. `Text length` specifies the UTF-8 *byte*
+// length of the body, not UTF-16 code units. If the asset is raw
+// UTF-8 text without a `Linden text version` header (e.g. a custom
+// OpenSim text asset), the full UTF-8 string is returned directly.
+//
+// The base has NO NotecardParser anywhere (F83-B3) — the trunk
+// moved the old tools parser here and rewrote it byte-accurate
+// (the old regex-on-String version miscounted multi-byte UTF-8).
+// This is a byte-level port: it works on [UInt8] and never
+// converts the whole asset to String first, so multi-byte UTF-8
+// inside embedded item names or body text never skews offsets.
+
+public enum MacNotecardParser {
+    private static let headerPrefix: [UInt8] = Array("Linden text version ".utf8)
+    private static let textLengthMarker: [UInt8] = Array("Text length ".utf8)
+
+    public static func extractBodyText(_ assetBytes: [UInt8]) -> String {
+        if assetBytes.isEmpty { return "" }
+        let startOffset = skipUtf8Bom(assetBytes)
+        let headerStart = skipHorizontalWhitespace(assetBytes, from: startOffset, to: assetBytes.count)
+        if !startsWithAt(assetBytes, offset: headerStart, prefix: headerPrefix) {
+            return decodeCleanUtf8(assetBytes, offset: startOffset, length: assetBytes.count - startOffset)
+        }
+
+        // Scan line-by-line in raw bytes for the outer `Text
+        // length <N>` header so multi-byte UTF-8 inside embedded
+        // item names or body text never skews byte offsets.
+        var cursor = startOffset
+        var braceDepth = 0
+        while cursor < assetBytes.count {
+            let lineEnd = indexOfByte(assetBytes, 0x0A, from: cursor)
+            let contentEnd: Int
+            if lineEnd == -1 {
+                contentEnd = assetBytes.count
+            } else if lineEnd > cursor && assetBytes[lineEnd - 1] == 0x0D {
+                contentEnd = lineEnd - 1
+            } else {
+                contentEnd = lineEnd
+            }
+            let trimmedStart = skipHorizontalWhitespace(assetBytes, from: cursor, to: contentEnd)
+            // Outer notecard block is braceDepth == 1 (`Linden
+            // text version N` followed by `{`). Embedded items
+            // live at braceDepth >= 2, so checking braceDepth == 1
+            // avoids mistaking an embedded item's description for
+            // the outer `Text length` header.
+            if braceDepth <= 1 && startsWithAt(assetBytes, offset: trimmedStart, prefix: textLengthMarker, limit: contentEnd) {
+                let lengthBytes = Array(assetBytes[(trimmedStart + textLengthMarker.count)..<contentEnd])
+                let lengthStr = String(decoding: lengthBytes, as: UTF8.self).trimmingCharacters(in: .whitespaces)
+                if let byteLength = Int(lengthStr), lineEnd != -1 {
+                    let bodyStart = lineEnd + 1
+                    let safeLen = max(0, byteLength).clamped(to: 0...(assetBytes.count - bodyStart))
+                    return decodeCleanUtf8(assetBytes, offset: bodyStart, length: safeLen)
+                }
+            }
+
+            // Track `{` and `}` depth on header lines prior to `Text length`.
+            for i in trimmedStart..<contentEnd {
+                if assetBytes[i] == 0x7B { braceDepth += 1 }
+                if assetBytes[i] == 0x7D && braceDepth > 0 { braceDepth -= 1 }
+            }
+            if lineEnd == -1 { break }
+            cursor = lineEnd + 1
+        }
+
+        return decodeCleanUtf8(assetBytes, offset: startOffset, length: assetBytes.count - startOffset)
+    }
+
+    /// Encodes a plain UTF-8 string into a standard `Linden text
+    /// version 2` notecard payload (trunk `encodeLindenNotecard`).
+    public static func encodeLindenNotecard(_ bodyText: String) -> [UInt8] {
+        let utf8Body = Array(bodyText.utf8)
+        let header = "Linden text version 2\n{\nLLEmbeddedItems version 1\n{\ncount 0\n}\nText length \(utf8Body.count)\n"
+        var out: [UInt8] = Array(header.utf8)
+        out += utf8Body
+        out += Array("\n}\n".utf8)
+        return out
+    }
+
+    private static func decodeCleanUtf8(_ bytes: [UInt8], offset: Int, length: Int) -> String {
+        if length <= 0 { return "" }
+        // Strip trailing NUL terminator if present in legacy assets.
+        var actualLen = length
+        while actualLen > 0 && bytes[offset + actualLen - 1] == 0 {
+            actualLen -= 1
+        }
+        let text = String(decoding: bytes[offset..<(offset + actualLen)], as: UTF8.self)
+        return text.replacingOccurrences(of: "\r\n", with: "\n")
+    }
+
+    private static func skipUtf8Bom(_ bytes: [UInt8]) -> Int {
+        if bytes.count >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF { return 3 }
+        return 0
+    }
+
+    private static func skipHorizontalWhitespace(_ bytes: [UInt8], from: Int, to: Int) -> Int {
+        var i = from
+        while i < to && (bytes[i] == 0x20 || bytes[i] == 0x09) { i += 1 }
+        return i
+    }
+
+    private static func indexOfByte(_ bytes: [UInt8], _ target: UInt8, from: Int) -> Int {
+        for i in from..<bytes.count {
+            if bytes[i] == target { return i }
+        }
+        return -1
+    }
+
+    private static func startsWithAt(_ bytes: [UInt8], offset: Int, prefix: [UInt8], limit: Int? = nil) -> Bool {
+        let lim = limit ?? bytes.count
+        if offset < 0 || offset + prefix.count > lim { return false }
+        for i in prefix.indices {
+            if bytes[offset + i] != prefix[i] { return false }
+        }
+        return true
+    }
+}
+
+// MARK: - SLurl extraction from notecard text (trunk tools/NotecardParser.kt)
+
+/*
+ The trunk's notecard reader extracts the SLurl destinations
+ embedded in the body with the tools parser's regex
+ (`extractSlurls`): `secondlife://…`, `hop://…`, or
+ `https?://maps.secondlife.com/secondlife/…`. The base has no
+ such function; the shell already has `MacSlurlParser.parse`
+ for one URL (docs/SLURL-MACOS.md), so this scanner finds the
+ candidate URLs with the trunk's regex verbatim and parses each
+ through it, deduped in first-seen order.
+ */
+
+/// The distinct SLurl destinations embedded in [text], in
+/// first-seen order (trunk `ToolsNotecardParser.extractSlurls`
+/// contract: the regex below, deduped).
+public func macSlurls(in text: String) -> [MacSlurlDestination] {
+    // Regular (not raw) string literal: the vectors balance scanner strips
+    // "..." strings and cannot see through a raw #"..."# containing quotes.
+    let pattern = "(?:secondlife://[^\\s<>\"']+|hop://[^\\s<>\"']+|https?://maps\\.secondlife\\.com/secondlife/[^\\s<>\"']+)"
+    guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+    let range = NSRange(text.startIndex..<text.endIndex, in: text)
+    var seen = Set<String>()
+    var out: [MacSlurlDestination] = []
+    for match in regex.matches(in: text, options: [], range: range) {
+        guard let r = Range(match.range, in: text) else { continue }
+        let candidate = String(text[r])
+        guard seen.insert(candidate).inserted else { continue }
+        if let dest = MacSlurlParser.parse(candidate) {
+            out.append(dest)
+        }
+    }
+    return out
+}
+
+private extension Int {
+    /// Clamps an integer to a closed range (used for the
+    /// notecard body slice so a lying `Text length` can never
+    /// read past the asset).
+    func clamped(to range: ClosedRange<Int>) -> Int {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}
