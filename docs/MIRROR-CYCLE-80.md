@@ -3,8 +3,10 @@
 **Target:** theme system re-verification / delta mirror against the CURRENT
 reference — Android trunk main `9caf359c` (takeover repair, keeps Joe's
 Studio push `e71692c4`) and linkpoint-pc `8cbce1f3` (theme system, 24×6).
-**Result: LANDED** — the macOS theme catalogue grows 24×6 = 144 to
-30×8 = 240, matching Android trunk verbatim.
+**Result: LANDED** — remote `d17fa4e9` (local `0d932d4`, tree `1f40e5b0`,
+parent `09dd66e1` re-read fresh before pushing; remote head + tree
+re-verified after pushing). The macOS theme catalogue grows 24×6 = 144
+to 30×8 = 240, matching Android trunk verbatim.
 
 ## What the re-verification found
 
@@ -121,5 +123,5 @@ Theme `eee4f31e…`, ColorContrast `47279c60…`, AppearancePicker
 - No live theming leg (no device; the picker has never been opened on
   a Mac).
 - Disk 53 GB, below the 55 GB floor — source-only work, no downloads.
-- Remote mac head at push time re-read fresh (see commit record);
-  local tree == remote tree before pushing, per the push-race rule.
+- Landed as remote `d17fa4e9` (local `0d932d4`, tree `1f40e5b0`); the
+  follow-up commit recording the sha is the cycle's close-out commit.
