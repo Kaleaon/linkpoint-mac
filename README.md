@@ -913,7 +913,20 @@ the edge — REGION/BOTH cuts feed the region water, PRIMS/BOTH
 cuts feed each prim water instance, and the displacer prim's
 own faces stay drawn and it stays pickable. Still pure Swift
 behind the backend protocol; the reflections cubemap bind and
-the underwater variant remain trunk follow-ups.
+the underwater variant remain trunk follow-ups. The Killer
+Frost water-prims reflections cubemap bind landed Dec 3, 2026
+(mirror cycle 91, `docs/MIRROR-CYCLE-91.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the same reflections cubemap
+that feeds the region water now feeds every prim-water
+instance — a pure identity-gated resolver
+(`MacEnvironmentMapBind.swift`), the bind seam on the
+water-prim renderer (teardown restores the white placeholder
+and flips the flag back to 0, a rebuild rebinds; a prim
+created after the cubemap landed starts bound), and the
+session state the world view's environment sync writes on
+both branches beside the region bind. Still pure Swift behind
+the backend protocol; the underwater variant is the one
+remaining trunk follow-up.
 First Xcode build and any live water leg are still pending.
 
 ## Licence

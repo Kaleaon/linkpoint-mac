@@ -615,6 +615,211 @@ follows the cycle-87 section directly. The cycle-88 code
   and the displacer cuts (this cycle) are done on the trunk
   and mirrored here.
 
+## Cycle 91 — reflections cubemap bind (2026-12-03)
+
+Target: Android `0985e441` ("feat(app): Killer Frost water
+prims — reflections cubemap bind for prim water", parent
+`dedb0723`, tree `6ecf5b0b`, committed 2026-12-03T06:38:23Z;
+4 files +193/−13), read in full from the GitHub API by the
+macOS leg itself — never briefed from a summary alone; refs in
+`hidden_files/c91-ref-android-mac/` (commit + compare JSONs,
+`WaterPrimRenderer.kt` blob `78825e27`,
+`WorldRenderer.kt` blob `92338cd2`,
+`EnvironmentMapBind.kt` blob `37b1c087` (new),
+`EnvironmentMapBindTest.kt` blob `1aa113ee` (new) — all four
+blob SHAs recomputed with `git hash-object` and matching the
+commit JSON exactly; the compare JSON verifies ahead 1 /
+behind 0, merge base `dedb0723`). RESTRICTION (s287): PR #6's
+merge `9d206282` was NOT fetched, checked out, read, or
+mirrored in any form; the XR push is untouched. This cycle
+closes O87-2's third clause: the reflections cubemap bind the
+cycle-87/88/89 commits left as a follow-up is now landed on
+the trunk AND mirrored here. The underwater variant is not
+in this commit — no underwater code in the 4-file diff — and
+is NOT mirrored; the trunk's renderer doc calls it "the
+remaining follow-up".
+
+### What landed
+
+- `Linkpoint/MacEnvironmentMapBind.swift` (new) — the pure
+  resolver, a verbatim port of the trunk's new `:core`
+  `EnvironmentMapBind.kt` (`37b1c087`):
+  `MacEnvironmentMapBind<T: AnyObject>` (`changed` + `texture`
+  + `useEnvironmentMap`) and `resolveEnvironmentMapBind(
+  texture:applied:)` — same identity (including null-to-null)
+  → no change; a real texture → bind it, flag 1; null after a
+  real texture → restore the placeholder, flag 0. The
+  resolver is generic over the texture type so the pure half
+  stays Filament-free, exactly like the trunk's `:core`
+  generic — the shell passes opaque `AnyObject` cubemap
+  handles (the Filament Metal world view casts them to its
+  texture type when it applies the bind).
+- `Linkpoint/MacWaterPrimRenderer.swift` — the renderer half:
+  `appliedEnvironmentMap: AnyObject?` (the trunk's
+  `appliedEnvironmentMap: Texture?`, same applied-id pattern
+  as the region water's bind) + `bindEnvironmentMap(_:)` (the
+  trunk's `WaterPrimRenderer.bindEnvironmentMap`, verbatim
+  apart from the backend call: resolve, apply to every live
+  prim-water instance only when `changed`, store the
+  texture) + `applyEnvironmentMapBind(handle:bind:)` (the
+  trunk's private `applyEnvironmentMapBind(mi, bind)` — the
+  backend owns the material instance here, so the renderer
+  forwards the resolved bind through the new
+  `MacWaterPrimRendererBackend.applyEnvironmentMapBind(
+  handle:bind:)` protocol method: non-nil texture → bind it
+  to `uEnvironmentMap`, nil → restore the white placeholder,
+  flag to 1 or 0 by `bind.useEnvironmentMap`). The `sync`
+  create branch resolves the initial bind against the
+  current applied state (`resolveEnvironmentMapBind(texture:
+  appliedEnvironmentMap, applied: nil)`) and applies it when
+  it changed — a prim created after the cubemap landed starts
+  in the bound state, never on the analytic path until a
+  rebind that may never come. Order note (D-91-2): the trunk
+  applies the initial bind inside `create`, before building
+  buffers; here the backend applies the uniforms at creation
+  and the bind lands immediately after, in the same sync
+  iteration — the same resulting instance state, no frame in
+  between.
+- `Linkpoint/MacWaterPrimSessionAdapter.swift` — the
+  environment-sync wiring seam: `currentEnvironmentMap:
+  AnyObject?` + `setEnvironmentMap(_:)` (the trunk's
+  `WorldRenderer.syncEnvironment` call site, translated to
+  the shell's session state — the macOS shell has no
+  `WorldRenderer`/`syncEnvironment` and no region-water bind
+  yet, so the pairing is recorded where the world view's
+  environment sync will read it: `setEnvironmentMap` is
+  called on BOTH branches — nil on teardown (dynamic-sky IBL
+  flag off / cubemap torn down), the rebuilt reflections
+  texture on the rebuild branch — beside the region water's
+  bind, and each window's `MacWaterPrimRenderer` is driven
+  from this state via `bindEnvironmentMap(_:)` on the same
+  ~1/s environment cadence; the identity gate makes the
+  re-drive a no-op when nothing moved). Per-session, not
+  per-window — one cubemap per session, shared by every
+  world-view window (the amblit/glint/fog precedent);
+  `clear()` drops it with the plan cache; every write bumps
+  `planVersion`.
+- `Linkpoint/MacWaterPrimRender.swift` — header comment only:
+  the cubemap bind is done now (cycle 91); the underwater
+  variant is the one remaining follow-up.
+- `Linkpoint.xcodeproj/project.pbxproj` — new file wired in
+  (ids `...101`, next after cycle 90's `...100`).
+- `docs/MIRROR-CYCLE-91.md` (this cycle's record) +
+  `README.md` cycle-91 sentence in the Status section.
+
+### Decisions (cycle 91)
+
+- D91-1: the resolver is generic over `AnyObject`, not over
+  a Filament type — the trunk's `:core` generic exists so
+  `:core` stays Filament-free, and the macOS pure half stays
+  Filament-free the same way. The backend casts the opaque
+  handle to its Metal texture type at apply time.
+- D91-2: the initial bind lands immediately AFTER creation,
+  not inside it (the trunk applies it inside `create`) —
+  the backend's `createWaterPrim` already applies the
+  uniforms at creation, and the bind follows in the same sync
+  iteration, so the resulting instance state is identical
+  with no frame in between. Recorded, not hidden.
+- D91-3: the `syncEnvironment` wiring lands as session
+  state (`currentEnvironmentMap` / `setEnvironmentMap(_:)`)
+  rather than as a world-view call — the world view does not
+  exist yet (O87-1), and neither does the region-water bind
+  the trunk pairs this call with, so the pairing rule is
+  pinned where the environment sync will read it, following
+  the cycle-89 `regionDisplacers` precedent (session-level
+  environment data the world view reads). The renderer seam
+  is the applier; the adapter is the session's source of
+  truth for which cubemap is current.
+- D91-4: `destroy()` does NOT reset `appliedEnvironmentMap`
+  — the trunk's commit does not touch `destroy`, so the
+  mirror does not either. After a destroy there are no live
+  instances, so the stale applied value writes nothing until
+  the next bind or the next create-after-bind resolves
+  against it — both correct.
+- D91-5: no separate enabled flag anywhere — the identity
+  gate subsumes it, exactly as the trunk's doc says: a null
+  bind after a null bind is a no-change, never a re-set.
+
+### Divergences (cycle 91)
+
+- D-91-1: the trunk's `bindEnvironmentMap` takes a
+  `Texture?` and its `applyEnvironmentMapBind` writes
+  `mi.setParameter` directly; the macOS renderer takes an
+  opaque `AnyObject?` and forwards through the backend
+  protocol — the shell owns no Filament texture type in the
+  pure half, and the backend owns the material instances.
+  Same decision, same gate, different seam.
+- D-91-2: see D91-2 — initial bind after creation, not
+  inside it.
+- D-91-3: the trunk's `syncEnvironment` calls both binds
+  directly (it owns both renderers); the macOS wiring is
+  the adapter session state (D91-3) because there is no
+  `WorldRenderer` to own the call yet. The pairing rule
+  (teardown-null AND rebuild, beside the region bind) is
+  pinned in the adapter doc + this parity doc, not left as
+  tribal knowledge.
+- D-91-4: the trunk's `EnvironmentMapBindTest` runs 7/7 in
+  JUnit against stand-in strings; the macOS mirror runs the
+  same 7 contracts in Python vectors (Part S) against
+  stand-in objects — there is no Swift test target in
+  mac-seed to host them, and no Xcode to run one.
+
+### Findings (cycle 91)
+
+- F91-1: the trunk's renderer doc calls the underwater
+  variant "the remaining follow-up" (the commit message
+  itself does not mention it, and the 4-file diff carries no
+  underwater code) — one follow-up left in the whole
+  water-prims stack after this cycle, and it is NOT in
+  `0985e441`. O87-2 narrows to it alone.
+- F91-2: the region water's bind has no macOS counterpart
+  yet — no `MacEnvironmentRenderer`, no region-water material
+  instance, no sky-sample surface (BF-87-3). The "beside
+  the region bind" half of the trunk's `syncEnvironment`
+  delta is therefore a pinned call-site contract (D91-3),
+  not a second bind call this cycle. The region bind lands
+  with the world view (O87-1).
+- F91-3: the trunk's `WorldRenderer.kt` blob is 116,667
+  bytes — the `GH_LIMIT=100000` default truncated its blobs
+  API JSON mid-content; the fetch was re-run with
+  `GH_LIMIT=1000000` and the SHA-1 recomputed clean
+  (`92338cd2`). The other three blobs fit the default limit.
+- F91-4: the cycle-90 macOS follow-up chain is corroborated
+  independently (session 495): code `2cbefc4d` → record
+  `00220ecc` → follow-up `ff7f78e2` = remote head at cycle
+  start; local mac-seed HEAD `a6cfd1d` has the same tree
+  (`654380bb`) as the remote head, so no sync commit was
+  needed this cycle.
+- F91-5: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` — not
+  pushed, not self-approved, recovery still conditional on
+  Joe's go-ahead (no reply through 00:56 CST per session
+  495). This cycle builds on the synced tree, not on it.
+- F91-6: `EnvironmentMapBindTest` has 7 `@Test` methods,
+  all transliterated in Part S (same-identity, null-to-null,
+  null-to-texture, texture-to-other, texture-to-null,
+  fresh-takes-bound, fresh-no-cubemap).
+
+### Base follow-ups (cycle 91, not landed)
+
+- BF-91-1: the whole water-prims core half in base — the
+  marker/parser + render-decision + draw-half + walls +
+  displacer-cuts + cubemap-bind halves (BF-85-1/BF-87-1/
+  BF-88-1/BF-89-1), with the cubemap-bind resolver
+  (`EnvironmentMapBind` + `resolveEnvironmentMapBind`) as
+  the newest piece. The shell's pure port thins to the
+  bridge + cache when it lands. U-67 is IN FLIGHT — do NOT
+  claim it; no WORK-QUEUE claim was made this cycle.
+- BF-91-2: the water-material surface in base — the
+  `uEnvironmentMap` / `uUseEnvironmentMap` bind surface
+  (white-placeholder cubemap + flag) alongside the displacer
+  uniforms (BF-89-2), so the shell backend can bind the
+  cubemap instead of only carrying the resolved decision.
+  Until then the macOS shell has no water.mat at all.
+- BF-91-3: the underwater variant (the trunk's remaining
+  follow-up, F91-1) — mirror when the trunk lands it; until
+  then the eye below a prim's level keeps the surface path.
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -643,10 +848,16 @@ follows the cycle-87 section directly. The cycle-88 code
   Joe-gated).
 - O87-1: Filament world-view wiring — implement
   `MacWaterPrimRendererBackend` (entities, footprint buffers,
-  water material instance, texture cache + normal-map gate),
-  drive `MacWaterPrimRenderer.sync` on the object-sync
-  cadence from the session adapter's cached plans, apply
-  `hiddenLocalIds` through the INVISIBLE_APPEARANCE path
+  water material instance, texture cache + normal-map gate +
+  the environment-map bind `uEnvironmentMap` /
+  `uUseEnvironmentMap` on the water material instance, with
+  the white-placeholder restore on the null bind), drive
+  `MacWaterPrimRenderer.sync` on the object-sync cadence from
+  the session adapter's cached plans, drive
+  `bindEnvironmentMap` from the adapter's
+  `currentEnvironmentMap` on the environment cadence
+  (teardown-null AND rebuild, beside the region water's bind),
+  apply `hiddenLocalIds` through the INVISIBLE_APPEARANCE path
   (with the `pbrFp` re-apply sentinel, F87-4), and wire the
   avatar/sculpt/attachment guards + linkset transform
   resolution the trunk's `syncWaterPrims` does.
@@ -655,7 +866,7 @@ follows the cycle-87 section directly. The cycle-88 code
   cubemap bind, underwater variant) — mirror when the trunk
   lands them; until then `uUseEnvironmentMap` stays 0 and
   the side walls are not drawn on any platform. Cycle 88
-  closes the first clause (side walls) and cycle 89 closes
-  the second (displacer cuts); the two remaining follow-ups
-  are the reflections cubemap bind and the underwater
-  variant (BF-89-3).
+  closes the first clause (side walls), cycle 89 closes the
+  second (displacer cuts), and cycle 91 closes the third
+  (reflections cubemap bind); the ONE remaining follow-up is
+  the underwater variant (BF-91-3).
