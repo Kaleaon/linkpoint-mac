@@ -34,7 +34,9 @@ import SwiftUI
 // `planVersion` clock (the cycle-84 reporter precedent) so a
 // future world view can observe plan changes; the draw half
 // (cycle 87: `drawnObjectIds` + `surfaceFootprint(for:)` below;
-// cycle 88: `wallGeometry(for:)` for the finite-box side walls)
+// cycle 88: `wallGeometry(for:)` for the finite-box side walls;
+// cycle 89: `displacerCut(for:)` + `regionDisplacerSlots`
+// for the displacer cuts)
 // is the seam the world view's renderer reconcile reads — no
 // view reads it yet (O87-1, Filament world view).
 
@@ -153,6 +155,82 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
             scale: scale)
     }
 
+    /// The object ids whose cached plan is `.displacer` — the
+    /// set the world view's reconcile collects into cut
+    /// geometries (cycle 89, trunk `dedb0723`). A displacer
+    /// prim's own faces stay drawn and it stays pickable, so
+    /// this set is a cut source, never a hide set.
+    var displacerObjectIds: Set<UUID> {
+        Set(plans.compactMap { id, plan in
+            if case .displacer = plan { return id }
+            return nil
+        })
+    }
+
+    /// The world-space cut geometry for `objectId`'s cached
+    /// plan (cycle 89, trunk `dedb0723`): the displacer prim's
+    /// world AABB footprint + Z range, or nil when there is no
+    /// cached `.displacer` plan for the id (or the mesh has no
+    /// usable bounds). The caller supplies the prim's mesh and
+    /// its linkset-resolved world transform, exactly like
+    /// `plan(for:)` — the adapter still owns no mesh feed.
+    /// The settings are rebuilt from the cached plan, which
+    /// already carries the cut kind and wake the description
+    /// parsed — the object itself is only a defaults carrier
+    /// here (position/rotation/scale all pass explicitly).
+    func displacerCut(
+        for objectId: UUID,
+        mesh: MacWaterPrimMesh,
+        worldPosition: MacWaterVec3,
+        worldRotation: MacWaterQuat,
+        scale: MacWaterVec3
+    ) -> MacWaterPrimRender.MacWaterDisplacerCutGeometry? {
+        guard let plan = plans[objectId],
+              case let .displacer(cut, wake) = plan else { return nil }
+        let settings = MacWaterPrimSettings(
+            isDisplacer: true, displacerCut: cut, wakeStrength: wake)
+        return MacWaterPrimRender.displacerCut(
+            object: MacWaterPrimObject(), settings: settings, mesh: mesh,
+            worldPosition: worldPosition, worldRotation: worldRotation,
+            scale: scale)
+    }
+
+    /// The latest world-space displacer cuts for the region
+    /// water (cycle 89, trunk `dedb0723`): the trunk's
+    /// `EnvironmentRenderer.setRegionWaterDisplacers` — the
+    /// world view's reconcile pushes the full list here on the
+    /// object-sync cadence, and `regionDisplacerSlots` filters
+    /// it against the live region water level, so a stored list
+    /// is never applied stale. Empty until the first sync that
+    /// finds a displacer. The macOS shell has no region-water
+    /// material instance yet (no sky-sample surface, BF-87-3),
+    /// so the slots are data until the world view lands
+    /// (O87-1). Cleared with the plan cache on disconnect.
+    private(set) var regionDisplacers: [MacWaterPrimRender.MacWaterDisplacerCutGeometry] = []
+
+    /// Push the latest displacer cuts for the region water
+    /// (called from the world view's reconcile on the
+    /// object-sync cadence, exactly like the trunk's
+    /// `WorldRenderer.syncWaterPrims` calling
+    /// `setRegionWaterDisplacers`).
+    func setRegionWaterDisplacers(
+        _ cuts: [MacWaterPrimRender.MacWaterDisplacerCutGeometry]
+    ) {
+        regionDisplacers = cuts
+        planVersion += 1
+    }
+
+    /// The packed displacer slots for the region water at
+    /// `waterLevel`: the REGION/BOTH cuts whose Z range
+    /// straddles the level, largest first, capped at the
+    /// water.mat slots. Trunk `EnvironmentRenderer.update` +
+    /// `WaterPrimRender.cutsForLevel` (cycle 89, `dedb0723`).
+    func regionDisplacerSlots(waterLevel: Float) -> MacWaterDisplacerSlots {
+        MacWaterDisplacerSlots.pack(cuts: MacWaterPrimRender.cutsForLevel(
+            regionDisplacers, waterLevel: waterLevel, want: .region,
+            max: MacWaterPrimRender.maxDisplacers))
+    }
+
     /// Drop the cached plan for `objectId` (description
     /// re-fetched, prim left, or face-0 colour changed).
     func invalidate(objectId: UUID) {
@@ -177,6 +255,7 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     /// survives into the next session.
     func clear() {
         plans.removeAll()
+        regionDisplacers.removeAll()
         tracker.clear()
         planVersion += 1
     }

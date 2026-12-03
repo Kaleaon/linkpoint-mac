@@ -55,15 +55,21 @@ import simd
 //
 // NOT done here, by the trunk's own design note in
 // `WaterPrimRenderer.kt` (and recorded in
-// `docs/WATER-PRIMS-MACOS.md`): displacer cuts of the region
-// water / other prim water, the reflections cubemap bind
+// `docs/WATER-PRIMS-MACOS.md`): the reflections cubemap bind
 // (`uUseEnvironmentMap` stays 0, analytic `atmosphereColor`),
 // and the underwater variant when the eye drops below a prim's
 // level. The finite-box side walls landed in cycle 88
 // (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
 // tinted with the face-0 colour/alpha, lit by the live
 // lighting, and fogged by the prim's own water — see
-// `MacWaterPrimWallFog` + `syncWall` below. The trunk labels
+// `MacWaterPrimWallFog` + `syncWall` below. The displacer cuts
+// landed in cycle 89 (`dedb0723`): each prim water instance
+// takes the PRIMS/BOTH cuts straddling its own level
+// (`displacerSlots` in the per-sync uniforms, packed by
+// `MacWaterDisplacerSlots` below), and the region water takes
+// the REGION/BOTH cuts through the session adapter's
+// `regionDisplacerSlots(waterLevel:)` — the displacer prim's
+// own faces stay drawn and it stays pickable. The trunk labels
 // the whole draw half unverified until a device/CI run proves
 // it; the macOS half is likewise unproven on screen (O87-1).
 //
@@ -184,6 +190,16 @@ struct MacWaterPrimUniforms: Equatable {
     /// slots (no cross-fade, `uWaterBlend` stays 0) once its
     /// texture cache holds it; until then the analytic waves run.
     var normalMapId: UUID
+    /// The displacer cuts for this prim's water (cycle 89,
+    /// trunk `dedb0723`): the PRIMS/BOTH cuts whose Z range
+    /// straddles this prim's level, largest first, packed into
+    /// the water.mat slots by `MacWaterDisplacerSlots.pack`
+    /// — the backend binds `count` / `rects` / `wakes` onto
+    /// the instance's `uDisplacerCount` / `uDisplacerRect0..3` /
+    /// `uDisplacerWake0..3`. Empty (count 0) when no displacer
+    /// cuts this prim's water; the shader's count gate then
+    /// reads no slot.
+    var displacerSlots: MacWaterDisplacerSlots = .empty
     /// The shared atmosphere block, when the caller can supply it
     /// (BF-87-3); nil until the sky-sample feed lands.
     var atmosphere: MacWaterPrimAtmosphere?
@@ -219,7 +235,14 @@ struct MacWaterPrimUniforms: Equatable {
     }
 
     /// Compute the per-sync uniforms for `entry`. Returns nil
-    /// when the entry's plan is not `.water`.
+    /// when the entry's plan is not `.water`. `displacers` is
+    /// the region's full displacer list (world space); this
+    /// prim's water takes the ones whose Z range straddles its
+    /// own level and whose `x` cuts prims — the region water
+    /// takes its own selection in the session adapter
+    /// (`regionDisplacerSlots(waterLevel:)`). Trunk
+    /// `WaterPrimRenderer.updateUniforms` + `Materials.applyDisplacers`
+    /// (cycle 89, `dedb0723`).
     static func make(
         entry: MacWaterPrimRendererEntry,
         light: MacEnvironmentLight,
@@ -227,7 +250,8 @@ struct MacWaterPrimUniforms: Equatable {
         timeSeconds: Float,
         pixelAngle: Float,
         cubemapLevels: Int = defaultCubemapLevels,
-        atmosphere: MacWaterPrimAtmosphere? = nil
+        atmosphere: MacWaterPrimAtmosphere? = nil,
+        displacers: [MacWaterPrimRender.MacWaterDisplacerCutGeometry] = []
     ) -> MacWaterPrimUniforms? {
         guard let p = entry.params, let level = entry.waterLevel else { return nil }
         let ambient = light.sunUp ? light.sunAmbient : light.moonAmbient
@@ -258,6 +282,9 @@ struct MacWaterPrimUniforms: Equatable {
             reflectionLod: Float(MacWaterGlint.probeLod(roughness: rough, levels: cubemapLevels)),
             specular: SIMD3<Float>(Float(spec.x), Float(spec.y), Float(spec.z)),
             normalMapId: p.normalMapId,
+            displacerSlots: MacWaterDisplacerSlots.pack(cuts: MacWaterPrimRender.cutsForLevel(
+                displacers, waterLevel: level, want: .prims,
+                max: MacWaterPrimRender.maxDisplacers)),
             atmosphere: atmosphere
         )
     }
@@ -302,6 +329,66 @@ struct MacWaterPrimWallFog: Equatable {
             fogKS: Float(MacWaterFog.waterFogKS(lightDirZ: Double(light.lightDirection.z))),
             waterHeight: level,
             eyePosition: camera)
+    }
+}
+
+// MARK: - Displacer slots (slot packing, pure half)
+
+/// The packed displacer-cut uniforms for one water.mat
+/// instance: the pure half of the trunk's
+/// `Materials.applyDisplacers` (cycle 89, `dedb0723`). The
+/// caller passes the cuts already selected for this water's
+/// level (`MacWaterPrimRender.cutsForLevel`) — the Z-range
+/// straddle test is CPU-side, so the shader tests XY only.
+/// The list is packed into the `maxDisplacers` slots in order;
+/// missing slots are zeroed, and `count` gates every slot in
+/// the shader, so a stale slot is never read. The backend
+/// binds these onto the water material instance
+/// (`uDisplacerCount`, `uDisplacerRect0..3`,
+/// `uDisplacerWake0..3`) — the shell has no water.mat of its
+/// own yet (no `.mat` file in mac-seed; the Filament material
+/// arrives with the world view, O87-1), so the pack is data
+/// until the backend applies it. The wake itself is the
+/// description's `k` (0..10) per slot; the shader-side wake
+/// shape — the trunk's 1 m band, slope up to 0.15 at k = 10,
+/// fading to nothing at the band's outer edge — is a trunk
+/// choice with no spec source (F89-3), pinned in
+/// `docs/WATER-PRIMS-MACOS.md` for the backend to apply
+/// verbatim when the material lands.
+struct MacWaterDisplacerSlots: Equatable {
+    /// How many slots carry a cut (`uDisplacerCount`).
+    var count: Int
+    /// One rect per slot (minX, minY, maxX, maxY); unused
+    /// slots are [0, 0, 0, 0].
+    var rects: [[Float]]
+    /// One wake strength per slot; unused slots are 0.
+    var wakes: [Float]
+
+    /// No cuts: every slot zeroed, count 0.
+    static let empty = MacWaterDisplacerSlots(
+        count: 0,
+        rects: Array(repeating: [0, 0, 0, 0], count: MacWaterPrimRender.maxDisplacers),
+        wakes: Array(repeating: 0, count: MacWaterPrimRender.maxDisplacers))
+
+    /// Pack `cuts` into the slots in order, first
+    /// `maxDisplacers` only; missing slots are zeroed.
+    /// Trunk `Materials.applyDisplacers` (cycle 89,
+    /// `dedb0723`), verbatim apart from the material-instance
+    /// bind, which is the backend's.
+    static func pack(cuts: [MacWaterPrimRender.MacWaterDisplacerCutGeometry]) -> MacWaterDisplacerSlots {
+        let n = min(cuts.count, MacWaterPrimRender.maxDisplacers)
+        var rects: [[Float]] = []
+        var wakes: [Float] = []
+        for i in 0..<MacWaterPrimRender.maxDisplacers {
+            if i < n {
+                rects.append(cuts[i].rect)
+                wakes.append(cuts[i].wakeStrength)
+            } else {
+                rects.append([0, 0, 0, 0])
+                wakes.append(0)
+            }
+        }
+        return MacWaterDisplacerSlots(count: n, rects: rects, wakes: wakes)
     }
 }
 
@@ -387,11 +474,17 @@ private struct MacWaterPrimDrawState {
 /// `WorldRenderer` hide: the prims' own faces take the
 /// INVISIBLE_APPEARANCE path while their water entity draws —
 /// the entity stays in the scene graph, so picking still hits
-/// the prim. Displacers are tracked by the plan but not drawn
-/// (the region-water cut is the next chunk); attachments never
-/// carry a marker, and sculpt prims never reach this class —
-/// both are filtered by the caller, exactly like the trunk's
-/// `syncWaterPrims` guards.
+/// the prim. Displacers are collected by the caller into
+/// `displacers` (the region's full cut list, world space) and
+/// each prim water instance takes the PRIMS/BOTH cuts
+/// straddling its own level (cycle 89, trunk `dedb0723`); the
+/// region water takes its own selection through the session
+/// adapter (`regionDisplacerSlots(waterLevel:)`). A displacer
+/// prim's own faces stay drawn and it stays pickable — the
+/// caller never puts a displacer id in the hide set.
+/// Attachments never carry a marker, and sculpt prims never
+/// reach this class — both are filtered by the caller, exactly
+/// like the trunk's `syncWaterPrims` guards.
 final class MacWaterPrimRenderer {
     private let backend: MacWaterPrimRendererBackend
     private var prims: [UUID: MacWaterPrimDrawState] = [:]
@@ -428,6 +521,12 @@ final class MacWaterPrimRenderer {
     /// `timeSeconds` the frame clock, `pixelAngle` the trunk's
     /// 60°-over-height formula (`MacWaterPrimUniforms.pixelAngle`),
     /// `cubemapLevels` the reflection cubemap depth (default 7).
+    /// `displacers` is the region's full displacer list (world
+    /// space); each prim water instance takes the PRIMS/BOTH
+    /// cuts straddling its own level (cycle 89, trunk
+    /// `dedb0723`) — set unconditionally every sync like the
+    /// other water uniforms, so a displacer that moves or
+    /// leaves takes effect on the next sync.
     func sync(
         entries: [MacWaterPrimRendererEntry],
         light: MacEnvironmentLight,
@@ -435,7 +534,8 @@ final class MacWaterPrimRenderer {
         timeSeconds: Float,
         pixelAngle: Float,
         cubemapLevels: Int = MacWaterPrimUniforms.defaultCubemapLevels,
-        atmosphere: MacWaterPrimAtmosphere? = nil
+        atmosphere: MacWaterPrimAtmosphere? = nil,
+        displacers: [MacWaterPrimRender.MacWaterDisplacerCutGeometry] = []
     ) {
         var keep: Set<UUID> = []
         for entry in entries {
@@ -445,7 +545,8 @@ final class MacWaterPrimRenderer {
             guard let uniforms = MacWaterPrimUniforms.make(
                 entry: entry, light: light, camera: camera,
                 timeSeconds: timeSeconds, pixelAngle: pixelAngle,
-                cubemapLevels: cubemapLevels, atmosphere: atmosphere) else { continue }
+                cubemapLevels: cubemapLevels, atmosphere: atmosphere,
+                displacers: displacers) else { continue }
             keep.insert(id)
             if var state = prims[id] {
                 if entry.geometry.positions != state.positions {

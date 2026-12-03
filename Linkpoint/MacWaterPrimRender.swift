@@ -16,20 +16,17 @@ import Foundation
 // (`isFiniteBox`) — draws the finite water box with visible side
 // walls down to the prim's bottom. The prim itself stays in the
 // scene graph for picking (touch/edit/right-click still hit it);
-// only its faces are hidden. The draw half landed in cycle 87
-// (`MacWaterPrimRenderer.swift`, mirroring trunk `7e523fd1`):
-// the surface footprint (`surfaceFootprint`, world XY at z = 0,
-// the water material lifts every vertex to `waterLevel`) and
-// the per-sync uniform computation. The finite-box side walls
-// landed in cycle 88 (`wallGeometry` below + the wall reconcile
-// in `MacWaterPrimRenderer.swift`, mirroring trunk `b8e4fb27`):
-// the water material flattens z, so the walls ride their own
-// `prim_blend` entity, tinted with the face-0 colour/alpha and
-// fogged by the prim's own water. NOT drawn here, by the
-// trunk's own design note: displacer cuts, the reflections
-// cubemap bind, and the underwater variant (O87-2, minus the
-// walls — those are done now). Nothing on screen changes from
-// this file alone until the Filament world view lands (O85-1).
+// only its faces are hidden. The displacer cuts landed in cycle
+// 89 (`displacerCut` + `cutsForLevel` below + the slot packing in
+// `MacWaterPrimRenderer.swift`, mirroring trunk `dedb0723`):
+// a displacer prim cuts the region water and other prim water
+// inside its world-XY footprint, with the wake strength rippling
+// the edge — the displacer prim's own faces stay drawn and it
+// stays pickable. NOT drawn here, by the trunk's own design
+// note: the reflections cubemap bind and the underwater variant
+// (O87-2, minus the walls and the displacer cuts — those are
+// done now). Nothing on screen changes from this file alone
+// until the Filament world view lands (O85-1).
 //
 // The mesh handed in is the prim's local-frame geometry
 // (`PrimVolume.build` for parametric prims on the trunk). ANY
@@ -615,6 +612,96 @@ enum MacWaterPrimRender {
             }
         }
         return [minX, minY, minZ, maxX, maxY, maxZ]
+    }
+
+    /// Water.mat carries this many displacer slots
+    /// (`uDisplacerRect0..3`, format §3 `d`/`x`/`k`).
+    /// Trunk `WaterPrimRender.MAX_DISPLACERS` (cycle 89,
+    /// `dedb0723`).
+    static let maxDisplacers = 4
+
+    /// One displacer cut, resolved to world space: the prim's
+    /// world-space XY footprint as an AABB (minX, minY, maxX,
+    /// maxY), its world Z range, what it cuts, and its wake
+    /// strength (format §3, `d`/`x`/`k`).
+    ///
+    /// The footprint is the world AABB of the prim's mesh
+    /// bounds — for a yaw-rotated box that is wider than the
+    /// box itself, so the cut covers a slightly larger
+    /// rectangle than the prim (same caveat as a water plan's
+    /// `boxBounds`; the walls in `wallGeometry` are built
+    /// from the true corners instead). The cut applies to a
+    /// water surface at level L only when the prim's Z range
+    /// straddles L (zMin < L < zMax): a hull sitting in the
+    /// water cuts it, a prim floating above it or sunk below
+    /// it does not. The displacer prim's own faces stay drawn
+    /// — it is a normal prim, not water — and it stays
+    /// pickable. Trunk `WaterPrimRender.DisplacerCutGeometry`
+    /// (cycle 89, `dedb0723`).
+    struct MacWaterDisplacerCutGeometry: Equatable {
+        /// World XY footprint: minX, minY, maxX, maxY.
+        var rect: [Float]
+        var zMin: Float
+        var zMax: Float
+        var cut: MacDisplacerCut
+        /// Wake strength `k` (format §3, 0..10); 0 when the
+        /// description has no `k`.
+        var wakeStrength: Float
+
+        /// Footprint area, for the largest-first ordering in
+        /// `cutsForLevel`.
+        var area: Float { (rect[2] - rect[0]) * (rect[3] - rect[1]) }
+    }
+
+    /// World-space cut geometry for a displacer prim, or nil
+    /// when the prim has no usable bounds. Trunk
+    /// `WaterPrimRender.displacerCut` (cycle 89, `dedb0723`),
+    /// verbatim: the rect is the world AABB's XY, the Z range
+    /// is the AABB's Z, the cut is the description's `x`, the
+    /// wake is the description's `k` (0 when absent).
+    static func displacerCut(
+        object: MacWaterPrimObject,
+        settings: MacWaterPrimSettings,
+        mesh: MacWaterPrimMesh,
+        worldPosition: MacWaterVec3? = nil,
+        worldRotation: MacWaterQuat? = nil,
+        scale: MacWaterVec3? = nil
+    ) -> MacWaterDisplacerCutGeometry? {
+        let pos = worldPosition ?? object.position
+        let rot = worldRotation ?? object.rotation
+        let sc = scale ?? object.scale
+        guard let b = worldBounds(mesh: mesh, scale: sc, worldPosition: pos, worldRotation: rot)
+        else { return nil }
+        return MacWaterDisplacerCutGeometry(
+            rect: [b[0], b[1], b[3], b[4]],
+            zMin: b[2], zMax: b[5],
+            cut: settings.displacerCut,
+            wakeStrength: settings.wakeStrength ?? 0)
+    }
+
+    /// The displacers that cut the water surface at
+    /// `waterLevel`, most significant first (largest footprint
+    /// area), capped at `max` (`maxDisplacers` — the water.mat
+    /// uniform slots). `want` is the water kind: `.region`
+    /// takes cuts of `.region`/`.both`, `.prims` takes
+    /// `.prims`/`.both` (`.both` and `.none` are not valid
+    /// `want` values and match nothing). A displacer counts
+    /// only when its Z range straddles the level — strictly:
+    /// a level exactly at zMin or zMax does not straddle.
+    /// Trunk `WaterPrimRender.cutsForLevel` (cycle 89,
+    /// `dedb0723`), verbatim.
+    static func cutsForLevel(
+        _ cuts: [MacWaterDisplacerCutGeometry],
+        waterLevel: Float,
+        want: MacDisplacerCut,
+        max: Int
+    ) -> [MacWaterDisplacerCutGeometry] {
+        Array(cuts.filter { c in
+            (want == .region && (c.cut == .region || c.cut == .both)) ||
+            (want == .prims && (c.cut == .prims || c.cut == .both))
+        }.filter { $0.zMin < waterLevel && $0.zMax > waterLevel }
+            .sorted { $0.area > $1.area }
+            .prefix(max))
     }
 
     /// Description tokens over EEP water; colour/clarity from
