@@ -1019,6 +1019,255 @@ the trunk AND mirrored here. O87-2 is CLOSED on the trunk side
   swap contract. Until then the macOS shell has no
   underwater.mat at all.
 
+## Cycle 93 — reflections cubemap source (2026-12-03)
+
+Target: Android `84017d51` (the cycle-92 trunk commit itself
+— the cubemap SOURCE files live at that tree, `993924d9`,
+committed 2026-12-03T07:34:27Z = 01:34:27 CST; the cycle-93
+target is the source half of the cycle-91 bind, not a new
+trunk commit), read in full from the GitHub API by the macOS
+leg itself — never briefed from a summary alone; refs in
+`hidden_files/c93-ref-android-mac/` (commit + tree JSONs,
+`DynamicCubemap.kt` blob `8cf2fe1c` (12,818 B),
+`ReflectionsManager.kt` blob `d0709bbf` (9,275 B),
+`EnvironmentMapBind.kt` blob `37b1c087` (2,695 B, already
+mirrored in cycle 91), `DynamicCubemapTest.kt` blob `5e242663`
+(13,450 B, 12 tests), `WaterReflectionEnvTest.kt` blob
+`bf6f23d7` (6,949 B, 6 tests), `EnvironmentRenderer.kt` blob
+`c58130bc` (45,209 B), `WorldRenderer.kt` blob `8691321d`
+(117,299 B) — all seven blob SHAs recomputed with
+`git hash-object` and matching the commit tree JSON exactly).
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT fetched,
+checked out, read, or mirrored in any form; the XR push is
+untouched. This cycle closes D91-3: the region-water bind
+counterpart + the cubemap source the cycle-91 leg recorded as
+a pinned call-site contract is now landed on macOS.
+
+### What landed
+
+- `Linkpoint/MacDynamicCubemap.swift` (new) — the pure
+  generator, a verbatim port of the trunk's `:core`
+  `DynamicCubemap.kt` (`8cf2fe1c`): `MacDynamicCubemap`
+  (face constants +X -X +Y -Y +Z -Z, `baseSize` 64,
+  `levelsFor(size:)` = log2(size) + 1, `faceDirection(face:u:v:)`
+  in the OpenGL cubemap convention, the R11F_G11F_B10F
+  packing — `packChannel` / `maxField` / `packPixel` /
+  `unpackChannel` / `unpackPixel` — and `generate(radiance:size:)`)
+  + `MacCubemap` (level 0 from the sky function, 2x2 box-average
+  mip chain in linear space; `levelSize` / `faceBytes` /
+  `totalBytes` / `faceOffsets` / `faceWords` / `levelWords` /
+  `packedTexel` / `unpackTexel` / `texelDirection`). The sky
+  function arrives as a radiance closure returning LINEAR
+  radiance (D-93-2) — the trunk calls `DynamicSH.skyRadiance`
+  then `srgbToLinear` per texel, and macOS has no `DynamicSH`
+  mirror yet (no sky function in the shell, BF-87-3).
+- `Linkpoint/MacReflectionsManager.swift` (new) — the manager
+  state machine, a port of the trunk's `ReflectionsManager.kt`
+  (`d0709bbf`): `MacReflectionsManager` (fingerprint-gated
+  `update(cubemap:fingerprint:backend:)` — rebuilds only when
+  the SH fingerprint moves, format checked once, fresh texture
+  + fresh skybox per rebuild, install order scene-skybox-first
+  then destroy old skybox, old texture RETIRED not destroyed;
+  `destroyRetired(backend:)` after the consumers rebind;
+  flag-off `uninstall(skyColor:backend:)` returning the fresh
+  flat skybox and resetting the fingerprint; `destroy(backend:)`;
+  `rebuilds` counter for `WorldStats.reflectionsRebuilds`) +
+  `MacReflectionsManagerBackend` (format check, texture build
+  + per-face upload, cubemap/flat skybox build, scene-skybox
+  install, destroys). The fingerprint is an INPUT
+  (`macIblFingerprint` with the probe-scale-aware intensity —
+  the same value the IndirectLight rebuild uses, so the two
+  agree). T91-2 ANSWERED: the manager ALWAYS builds a fresh
+  texture object per rebuild, never re-uploads in place — the
+  identity gate in the water binds depends on it, and this
+  manager cannot do otherwise by construction.
+- `Linkpoint/MacEnvironmentRenderer.swift` (new) — the
+  region-water bind counterpart, a port of the trunk's
+  `EnvironmentRenderer.bindEnvironmentMap` (`c58130bc`,
+  :484–507): `MacEnvironmentRenderer` (`appliedEnvironmentMap`
+  + `environmentMapEnabled`, `bindEnvironmentMap(_:)` — same
+  identity → no change; a real texture → bind it, flag 1; null
+  after a real texture → restore the white placeholder, flag
+  0) + `MacRegionWaterEnvironmentBackend.
+  applyRegionEnvironmentMap(texture:useEnvironmentMap:)`.
+  Deliberately NOT refactored onto the cycle-91 resolver
+  (T91-3): the trunk never refactored the region bind either,
+  so the region water keeps its own flag + inline policy
+  while the prim water goes through the resolver.
+- `Linkpoint/MacWaterPrimSessionAdapter.swift` — the
+  environment-sync seam, now a real method:
+  `syncEnvironmentMaps(reflectionsTexture:dynamicSkyIbl:
+  regionWater:primRenderer:)` (the trunk's
+  `WorldRenderer.syncEnvironment` :1870–1903, translated):
+  flag off → `setEnvironmentMap(nil)` + both binds nil;
+  flag on → `setEnvironmentMap(reflectionsTexture)` + region
+  bind then prim bind, in the trunk's order. The caller runs
+  the manager `update` BEFORE this call and `destroyRetired`
+  AFTER it, in the same sync. D91-3 CLOSED.
+- `Linkpoint/MacWaterPrimRenderer.swift` /
+  `Linkpoint/MacWaterPrimRender.swift` — header comments only
+  (the cubemap source is done now; D91-3 closed).
+- `Linkpoint.xcodeproj/project.pbxproj` — three new files
+  wired in (ids `...102`, `...103`, `...104`, next after
+  cycle 91's `...101`).
+- `docs/MIRROR-CYCLE-93.md` (this cycle's record) +
+  `README.md` cycle-93 sentence in the Status section.
+
+### Decisions (cycle 93)
+
+- D93-1: the cubemap generator is a pure model behind a
+  radiance closure, not behind a `Sky`/`SkyState` pair — the
+  trunk's `generate(sky, state)` calls `DynamicSH.skyRadiance`
+  + `srgbToLinear`, and macOS has no `DynamicSH` mirror (no
+  sky function in the shell). The closure is the seam the
+  future sky-sample feed (BF-87-3) supplies, already
+  linearised; when the feed lands, the call site passes
+  `skyRadiance` + `srgbToLinear` and nothing in this file
+  changes shape.
+- D93-2: see D93-1 — the closure returns LINEAR radiance.
+  The trunk linearises inside `generate`; macOS linearises at
+  the feed. Pinned, not hidden: a caller that passes sRGB
+  values gets a too-bright cubemap, and the vectors pin the
+  linear contract (the texel-agrees-with-sky-function mirror
+  uses a linear stand-in).
+- D93-3: the manager takes the fingerprint as an `Int64`
+  input, never the SH — the world view computes it from the
+  same sample the IndirectLight takes (`macIblFingerprint`
+  with the probe-scale-aware intensity), on the same sync, so
+  the reflections, the skybox and the irradiance SH can never
+  disagree about which sky they show.
+- D93-4: the manager ALWAYS builds a fresh texture object per
+  rebuild (T91-2, answered) and retires the old one — the
+  retired texture is destroyed only by `destroyRetired`,
+  after the water + IndirectLight have rebound in the same
+  sync. No in-place re-upload path exists in this file.
+- D93-5: the region bind keeps its own enabled flag and is
+  NOT unified with the cycle-91 resolver (T91-3) — the trunk
+  has two implementations of one policy, and the mirror keeps
+  both, verbatim. Unification is a base follow-up (BF-93-2),
+  not a shell-side rewrite.
+
+### Divergences (cycle 93)
+
+- D-93-1: the trunk's `generate` / `levelsFor` throw
+  `IllegalArgumentException` for a non-power-of-two size
+  (`rejectsBadSize`); the Swift model returns nil
+  (`levelsFor` → `Int?`, `generate` → `MacCubemap?`) — Swift
+  has no throw site in this pure model, and a nil is
+  testable where a precondition crash is not.
+- D-93-2: see D93-1/D93-2 — the sky function is a linear
+  radiance closure, not `(Sky, SkyState)` + `DynamicSH`.
+- D-93-3: the trunk's region bind writes
+  `waterMi.setParameter` directly and flips
+  `uUseEnvironmentMap` only on a flag transition; the macOS
+  bind forwards the resolved pair through one backend method
+  (`applyRegionEnvironmentMap(texture:useEnvironmentMap:)`),
+  which re-applies the flag parameter on every identity move
+  — the same value the trunk would set, so no visible
+  effect; the renderer's own `environmentMapEnabled` still
+  flips only on a transition, exactly like the trunk's.
+- D-93-4: the trunk's `uninstall` cannot fail (the Builder
+  returns a skybox); the macOS `uninstall` returns nil when
+  the backend cannot build the flat skybox, and in that case
+  tears NOTHING down — a backend failure is a no-op, not a
+  half-torn-down scene.
+- D-93-5: the trunk's `faceBuffer` / `levelBuffer` return NIO
+  `ByteBuffer`s in native order; the Swift model returns
+  `[UInt32]` words (`faceWords` / `levelWords`) — the Metal
+  backend uploads them per face / per level, which is also
+  the only cubemap upload path Filament 1.81 exposes (the
+  face-offsets overload is gone). Same words, different
+  container.
+- D-93-6: the trunk's `DynamicCubemapTest` / `WaterReflectionEnvTest`
+  run 12 + 6 in JUnit (the latter against the real
+  `water.mat` on disk); the macOS mirror runs the same 18
+  contracts in Python vectors (Part U) — the cubemap half
+  against a linear stand-in sky function, the `.mat` half as
+  source-contract pins (mac-seed holds no `water.mat` yet,
+  O87-1) — there is no Swift test target in mac-seed to host
+  them, and no Xcode to run one.
+
+### Findings (cycle 93)
+
+- F93-1: the cycle-93 target is the cycle-92 trunk commit
+  itself (`84017d51`, tree `993924d9`) — the cubemap source
+  files live at that tree; there is NO new trunk commit this
+  cycle. The coordinator's brief names `84017d51` as the
+  trunk reference, and the macOS leg verified all seven blob
+  SHAs against that tree, not against a summary.
+- F93-2: `DynamicCubemapTest` has 12 `@Test` methods and
+  `WaterReflectionEnvTest` 6 — all 18 transliterated in Part U
+  (face centres + corner pin, packing round-trip + edges +
+  the 960 pure-red pin, sizes/accounting incl. the 131,064-byte
+  total, determinism, day/night difference, texel-agrees-with-
+  sky-function, mip-chain averaging, brightest-texel-near-sun,
+  rejects-bad-size, little-endian words, level-buffer/offset
+  agreement; the six `.mat` contract pins).
+- F93-3: the trunk's `WorldRenderer.syncEnvironment` runs at
+  most once per second (`lastEnv` throttle, :1856–1858) and
+  the water uses the PREVIOUS sync's cubemap for one sync
+  after a rebuild (`environmentRenderer.update` runs before
+  the binds in the same sync) — the same sky either way, no
+  pop. The macOS `syncEnvironmentMaps` preserves that order
+  (manager update → both binds → `destroyRetired`) and the
+  one-sync lag with it.
+- F93-4: the `.mat` contract (`WaterReflectionEnvTest`) pins
+  the viewer's real shader shape: `uEnvironmentMap` is a
+  `samplerCubemap` sampled with the world-space `reflectDir`
+  through `textureLod` at `uReflectionLod`, NO `env_mat`
+  (the trunk's reflect is already world-space), NO sRGB decode
+  (the cubemap is LINEAR), both reflection sources tone-mapped
+  through `toneMapSky`, the analytic fallback behind the flag
+  (a trunk addition — the viewer samples unconditionally),
+  and the mix shape unchanged. The macOS backend protocol
+  carries the bind side of this contract; the shader side
+  waits on the world view's material (O87-1).
+- F93-5: the 1.53.4 JNI double-shift bug is GONE at 1.81
+  (the trunk's `ReflectionsManager.buildTexture` history
+  note): 1.53.4's `nSetImage3D` shifted the passed height
+  right by `level`, halving the buffer at level 1 and aborting
+  — which is why the trunk used the face-offsets overload on
+  1.53.4. Filament 1.81 removed that overload and takes the
+  buffer size from the NIO buffer, so the per-face path is
+  safe again — and it is the only path 1.81 exposes. The
+  macOS backend takes the per-face path for the same reason.
+- F93-6: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` — not
+  pushed, not self-approved, recovery still conditional on
+  Joe's go-ahead. This cycle builds on the synced tree, not
+  on it.
+- F93-7: disk 53 GB free at cycle start and end — BELOW the
+  55 GB floor; source-only, no downloads; already reported
+  once — do not re-report.
+- F93-8: the FIXED vectors file still cannot run end-to-end
+  in this environment (F92-7): its Parts A–D and I read trunk
+  refs from `/tmp/c80-ref/android` and `/tmp/c81-ref/android`,
+  wiped from the 512 MB tmpfs. Part U was verified standalone
+  — the exact Part U code, run through a throwaway harness
+  (`/tmp/c93-partU-harness.py`, deleted with the run) that
+  supplies the file's own shared helpers — 105 passed, 0 failed.
+  The durable fix (move the c80/c81 refs into `hidden_files/`)
+  still belongs to the Apple loop.
+
+### Base follow-ups (cycle 93, not landed)
+
+- BF-93-1: the whole water-prims core half in base — the
+  marker/parser + render-decision + draw-half + walls +
+  displacer-cuts + cubemap-bind + underwater + cubemap-source
+  halves (BF-85-1/BF-87-1/BF-88-1/BF-89-1/BF-91-1/BF-92-1),
+  with `DynamicCubemap` + `ReflectionsManager` as the newest
+  pieces. The shell's pure port thins to the bridge + cache
+  when it lands. U-67 is IN FLIGHT — do NOT claim it; no
+  WORK-QUEUE claim was made this cycle.
+- BF-93-2: unify the region bind with the cycle-91 resolver
+  in base (T91-3) — one policy, one implementation — and the
+  water-material surface in base alongside it (the
+  `uEnvironmentMap` / `uUseEnvironmentMap` bind surface +
+  the `water.mat` contract of F93-4), so the shell backend
+  can bind the cubemap instead of only carrying the resolved
+  decision. Until then the macOS shell has no water.mat at
+  all.
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -1054,18 +1303,23 @@ the trunk AND mirrored here. O87-2 is CLOSED on the trunk side
   per-prim underwater instance: `applyWaterPrimUnderwater`
   (the seven `underwater.mat` uniforms, pushed every sync)
   + `setWaterPrimUnderwater` (the swap, only on a crossing)
-  + destroying both instances in `destroyWaterPrim`), drive
-  `MacWaterPrimRenderer.sync` on the object-sync cadence from
-  the session adapter's cached plans (carrying the plan-time
-  eye-inside flag from the adapter's `isEyeInsideVolume(for:)`
-  onto each entry), drive `bindEnvironmentMap` from the
-  adapter's `currentEnvironmentMap` on the environment
-  cadence (teardown-null AND rebuild, beside the region
-  water's bind), apply `hiddenLocalIds` through the
-  INVISIBLE_APPEARANCE path (with the `pbrFp` re-apply
-  sentinel, F87-4), and wire the avatar/sculpt/attachment
-  guards + linkset transform resolution the trunk's
-  `syncWaterPrims` does.
+  + destroying both instances in `destroyWaterPrim`), implement
+  `MacReflectionsManagerBackend` (R11F_G11F_B10F cubemap
+  texture build + per-face upload, cubemap/flat skybox build,
+  scene-skybox install) + `MacRegionWaterEnvironmentBackend`
+  (region water's `uEnvironmentMap` / `uUseEnvironmentMap`),
+  drive `MacWaterPrimRenderer.sync` on the object-sync cadence
+  from the session adapter's cached plans (carrying the
+  plan-time eye-inside flag from the adapter's
+  `isEyeInsideVolume(for:)` onto each entry), drive the
+  environment sync on the ~1/s cadence (manager `update` from
+  the resolved sky sample, then the adapter's
+  `syncEnvironmentMaps` — teardown-null AND rebuild, region
+  first then prim — then `destroyRetired`), apply
+  `hiddenLocalIds` through the INVISIBLE_APPEARANCE path (with
+  the `pbrFp` re-apply sentinel, F87-4), and wire the
+  avatar/sculpt/attachment guards + linkset transform
+  resolution the trunk's `syncWaterPrims` does.
 - O87-2: CLOSED (cycle 92, F92-1) — all four trunk
   follow-ups are landed on the trunk AND mirrored on macOS:
   finite-box side walls (cycle 88), displacer cuts (cycle

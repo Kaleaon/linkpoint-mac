@@ -940,7 +940,20 @@ with the finite-box walls taking the same modified fog density
 while underwater. Still pure Swift behind the backend
 protocol — the `.mat` half waits on the world view — and with
 it the water-prims trunk follow-ups are all closed on both
-sides (walls, displacer cuts, cubemap bind, underwater).
+sides (walls, displacer cuts, cubemap bind, underwater). The
+reflections cubemap SOURCE landed Dec 3, 2026 (mirror cycle 93,
+`docs/MIRROR-CYCLE-93.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the cubemap generator
+(`MacDynamicCubemap.swift` — face mapping, R11F_G11F_B10F
+packing, 2x2 box-average mip chain), the manager that owns the
+texture + skybox and rebuilds only when the SH fingerprint
+moves (`MacReflectionsManager.swift` — always a fresh texture
+object per rebuild, so the cycle-91 identity gate can never
+miss), the region-water bind counterpart beside the prim-water
+bind (`MacEnvironmentRenderer.swift`), and the session-adapter
+method driving both binds on the teardown-null and rebuild
+branches (`syncEnvironmentMaps`, closing D91-3). Still pure
+Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 
 ## Licence

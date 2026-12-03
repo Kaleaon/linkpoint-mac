@@ -33,6 +33,13 @@ import Foundation
 // `MacWaterPrimSessionAdapter.isEyeInsideVolume(for:)` — O87-2
 // is now closed on the trunk side: all four follow-ups (walls,
 // displacer cuts, cubemap bind, underwater variant) are done.
+// The reflections cubemap SOURCE landed in cycle 93
+// (`84017d51`, same trunk commit — the source half of the
+// cycle-91 bind): `MacDynamicCubemap.swift` generates the
+// cubemap, `MacReflectionsManager.swift` owns the texture +
+// skybox, `MacEnvironmentRenderer.swift` is the region-water
+// bind counterpart, and `MacWaterPrimSessionAdapter.
+// syncEnvironmentMaps` drives both binds (D91-3 closed).
 // Nothing on screen changes from this file alone until the
 // Filament world view lands (O85-1).
 //

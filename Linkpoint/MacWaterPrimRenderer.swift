@@ -68,7 +68,16 @@ import simd
 // reflections texture on every live prim-water instance, and a
 // prim created after the cubemap landed starts in the bound
 // state — see `MacEnvironmentMapBind.swift` for the pure
-// resolver. The finite-box side walls landed in cycle 88
+// resolver. The cubemap SOURCE landed in cycle 93
+// (`84017d51`): `MacDynamicCubemap.swift` generates it,
+// `MacReflectionsManager.swift` owns the texture + skybox and
+// gates rebuilds on the SH fingerprint (answering trap T91-2:
+// the manager ALWAYS builds a fresh texture object per rebuild,
+// never re-uploads in place), `MacEnvironmentRenderer.swift`
+// is the region-water bind counterpart beside this prim-water
+// bind, and `MacWaterPrimSessionAdapter.syncEnvironmentMaps`
+// drives both binds on the teardown-null AND rebuild branches
+// (D91-3 closed). The finite-box side walls landed in cycle 88
 // (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
 // tinted with the face-0 colour/alpha, lit by the live
 // lighting, and fogged by the prim's own water — see

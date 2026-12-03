@@ -50,6 +50,12 @@ import SwiftUI
 // view's reconcile computes the flag while the mesh is in hand
 // and carries it on the `MacWaterPrimRendererEntry` it builds —
 // the trunk's `WorldRenderer.syncWaterPrims`, translated.
+// Cycle 93 closes D91-3 (`syncEnvironmentMaps(reflectionsTexture:
+// dynamicSkyIbl:regionWater:primRenderer:)`): the pinned
+// call-site contract is now a real method driving BOTH water
+// binds — region first, then prim — on the teardown-null AND
+// rebuild branches of the ~1/s environment sync, fed by the
+// `MacReflectionsManager` cubemap source.
 
 /// Per-session water-prim plan cache + marker tracker.
 final class MacWaterPrimSessionAdapter: ObservableObject {
@@ -306,6 +312,42 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     func setEnvironmentMap(_ texture: AnyObject?) {
         currentEnvironmentMap = texture
         planVersion += 1
+    }
+
+    /// Drive BOTH water binds from the session's reflections
+    /// cubemap on the ~1/s environment cadence (cycle 93, trunk
+    /// `84017d51`, `WorldRenderer.syncEnvironment` :1870–1903,
+    /// design §6 W-3) — this CLOSES D91-3: the pinned call-site
+    /// contract is now a real method, not a doc note. The world
+    /// view calls it on BOTH branches, exactly like the trunk:
+    /// with `dynamicSkyIbl` false the cubemap is gone with the
+    /// teardown, so the session state is cleared and BOTH water
+    /// kinds fall back to the analytic `atmosphereColor` (the
+    /// region water and every prim-water instance, in the same
+    /// sync); with it true the rebuilt reflections texture
+    /// feeds both binds in the same sync, region first, then
+    /// prim (the trunk's order). The caller runs the
+    /// `MacReflectionsManager.update` rebuild BEFORE this call
+    /// and `destroyRetired` AFTER it, in the same sync — the
+    /// retired texture stays alive until both binds have
+    /// switched. The identity gates make the re-drive a no-op
+    /// when nothing moved; `setEnvironmentMap` bumps
+    /// `planVersion` once, and this method adds no second bump.
+    func syncEnvironmentMaps(
+        reflectionsTexture: AnyObject?,
+        dynamicSkyIbl: Bool,
+        regionWater: MacEnvironmentRenderer,
+        primRenderer: MacWaterPrimRenderer
+    ) {
+        if dynamicSkyIbl {
+            setEnvironmentMap(reflectionsTexture)
+            regionWater.bindEnvironmentMap(reflectionsTexture)
+            primRenderer.bindEnvironmentMap(reflectionsTexture)
+        } else {
+            setEnvironmentMap(nil)
+            regionWater.bindEnvironmentMap(nil)
+            primRenderer.bindEnvironmentMap(nil)
+        }
     }
 
     /// Drop the cached plan for `objectId` (description
