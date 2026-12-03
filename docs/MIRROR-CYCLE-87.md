@@ -118,8 +118,8 @@ text in `docs/WATER-PRIMS-MACOS.md`.
 - Fixed vectors file `cycle74-macos-vectors.py` extended in
   place with Part O (cycle 87) — no per-cycle vectors file
   created. Run: `python3 cycle74-macos-vectors.py` →
-  **TO FILL passed, 0 failed** (baseline: cycle-86 run
-  13256/0; Part O adds TO FILL checks). Part O mirrors the 4
+  **13340 passed, 0 failed** (baseline: cycle-86 run
+  13256/0; Part O adds 84 checks). Part O mirrors the 4
   new trunk tests (box footprint shape, yaw-90° footprint,
   sculpt-type-1 NotWater, mesh-type-5 NotWater) in Python
   against the trunk test contract, plus the wave-table
@@ -144,8 +144,8 @@ text in `docs/WATER-PRIMS-MACOS.md`.
 
 ## Push
 
-- Code commit: local TO FILL, remote TO FILL (parent
-  `da20936c` re-read fresh before pushing; tree TO FILL ==
+- Code commit: local `0e54cf5`, remote `56ba587e` (parent
+  `da20936c` re-read fresh before pushing; tree `05541e12` ==
   local; ref PATCHed; head + tree re-verified after).
 - Record commit (this file): local TO FILL, remote TO FILL.
 
