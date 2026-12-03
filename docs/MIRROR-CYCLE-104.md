@@ -173,10 +173,11 @@ export must carry the face list). Full text in
   re-read fresh immediately before pushing; remote commit read
   back after the push: parent `3da9b262`, tree `57948b81`,
   4 files +371/−29).
-- Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`,
-  tree `LOCAL_RECORD_TREE` (parent = code `REMOTE_CODE_SHA`;
-  remote head re-read fresh immediately before pushing;
-  remote commit read back after the push).
+- Record: local `fbd1561438250f115fb5fe1905293b82dd4dafea`, remote `5ebfa1bb971cd753af4ff70f81a0e002fe061aaf`,
+  tree `cdc35eb4691daff16c68e9cf6b21903c590495e5` (parent = code `0022c8db`;
+  remote head re-read fresh immediately before pushing; remote commit read
+  back after the push: parent `0022c8db`, tree `cdc35eb4`,
+  3 files +461/−0).
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
 
