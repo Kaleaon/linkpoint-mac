@@ -154,10 +154,10 @@ with the rest of the water-prims core). Full text in
   re-read fresh immediately before pushing; remote commit read
   back after the PATCH: parent `1d6cdbb4`, tree `3c7c6ff1`,
   6 files +341/−15).
-- Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`,
-  tree `RECORD_TREE` (parent = code `REMOTE_CODE_SHA`; remote head re-read fresh immediately before
-  pushing; remote commit read back after the PATCH: parent `REMOTE_CODE_SHA`,
-  tree `RECORD_TREE`, 1 file).
+- Record: local `39bc4ebaaf16448e0fd025498375f109fde93ece`, remote `c5277b0c1ddb7f62ae90dfa17a6114b9d460033d`,
+  tree `5c5c41178afb79a3fe47c7b44f7b9b2593725b18` (parent = code `4139c011`; remote head re-read fresh immediately before
+  pushing; remote commit read back after the PATCH: parent `4139c011`,
+  tree `5c5c4117`, 1 file).
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
 
