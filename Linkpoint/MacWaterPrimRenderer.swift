@@ -98,7 +98,19 @@ import simd
 // (`turbulence: p.turbulence ?? 0`, the macOS shape of the
 // trunk's `p.turbulence ?: 0f`); the region water never
 // sets it, and the underwater variant and the walls do
-// not consume it. The finite-box side walls landed in cycle 88
+// not consume it. The analytic four-wave fallback port
+// landed in cycle 97 (`20ed5243`, the same trunk commit
+// — D96-3, the Windows bridge has no analytic fallback
+// at all): `MacWaterAnalyticFallbackContract.swift`
+// pins the four-wave tables (`uFrequency` / `uPhase` /
+// `uAmplitude` / `uDirection01` / `uDirection23`, the
+// same values the uniforms below already carry),
+// the footprint fade, the slope loop, the (1 + T)
+// factor (via the cycle-96 `scaledSlope`), the analytic
+// fresnel, and the wake exclusion (wake AFTER both
+// branches, NEVER scaled by T) — the contract the
+// future Filament water material must satisfy for the
+// `uUseNormalMap <= 0.5` path. The finite-box side walls landed in cycle 88
 // (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
 // tinted with the face-0 colour/alpha, lit by the live
 // lighting, and fogged by the prim's own water — see
@@ -288,6 +300,10 @@ struct MacWaterPrimUniforms: Equatable {
     /// (`WATER_WAVES` in `sky.ts`) — the same constants the
     /// trunk sets on the region water instance; the analytic
     /// fallback path needs them. Bound once at creation.
+    /// Pinned as the material-side contract in
+    /// `MacWaterAnalyticFallbackContract` (cycle 97) — the
+    /// vectors check the two copies are equal, so they
+    /// cannot drift apart.
     static let waveFrequency: [Float] = [17.951958, 12.566371, 8.975979, 15.707963]
     static let wavePhase: [Float] = [1.73, 0.64, 1.27, 0.9]
     static let waveAmplitude: [Float] = [0.5, 0.5, 0.3, 0.4]
