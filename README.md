@@ -901,7 +901,19 @@ displacer cuts, the reflections cubemap bind, and the
 underwater variant are explicitly not in this chunk, by the
 trunk's own design note. Nothing on screen changes yet: the
 draw half is pure Swift behind a backend protocol until the
-Filament world view lands.
+Filament world view lands. The Killer Frost water-prims
+displacer cuts landed Dec 2, 2026 (mirror cycle 89,
+`docs/MIRROR-CYCLE-89.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): a displacer prim cuts the region
+water and other prim water inside its world-XY footprint (the
+world AABB of its mesh bounds, with its Z range straddling
+the water level), largest cuts first, capped at the 4
+water.mat slots, with the wake strength (`k`, 0..10) rippling
+the edge — REGION/BOTH cuts feed the region water, PRIMS/BOTH
+cuts feed each prim water instance, and the displacer prim's
+own faces stay drawn and it stays pickable. Still pure Swift
+behind the backend protocol; the reflections cubemap bind and
+the underwater variant remain trunk follow-ups.
 First Xcode build and any live water leg are still pending.
 
 ## Licence

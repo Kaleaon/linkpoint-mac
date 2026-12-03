@@ -397,6 +397,224 @@ their own material, not a silent omission here (F87-1).
   on the trunk side first; the shell mirrors them when the
   trunk lands them.
 
+## Cycle 89 — displacer cuts (2026-12-02)
+
+Target: Android `dedb0723` ("feat(app): Killer Frost water
+prims — displacer cuts of region + prim water", parent
+`b8e4fb27`, tree `fa77115e`, committed 2026-12-03T05:49:32Z;
+9 files +415/−17), read in full from the GitHub API by the
+macOS leg itself — never briefed from a summary alone; refs in
+`hidden_files/c89-ref-android-mac/` (commit + compare JSONs,
+`WaterPrimRender.kt` blob `2a993d44`,
+`WaterPrimRenderTest.kt` blob `fcddbefc`,
+`WaterDisplacerMaterialTest.kt` blob `d7f8b29d` (new),
+`water.mat` blob `293ad0ba`, patches for `Materials.kt` /
+`WaterPrimRenderer.kt` / `EnvironmentRenderer.kt` /
+`WorldRenderer.kt` from the compare JSON). RESTRICTION
+(s287): PR #6's merge `9d206282` was NOT fetched, checked out,
+read, or mirrored in any form; PR #12 and PR #19 were NOT
+mirrored this cycle. This cycle closes O87-2's second clause:
+the displacer cuts the cycle-88 commit left as a follow-up are
+now landed on the trunk AND mirrored here. Note on this tree:
+the cycle-88 parity section is NOT in this doc — it lives in
+the stranded cycle-88 record commit `c40ef47` (local only, push
+blocked, awaiting Joe's go-ahead; see F89-6), so this section
+follows the cycle-87 section directly. The cycle-88 code
+(`bc7eb086`) is on remote main and is this cycle's parent.
+
+### What landed
+
+- `MacWaterPrimRender.swift` — the core displacer-cut delta:
+  `maxDisplacers` = 4 (trunk `MAX_DISPLACERS`),
+  `MacWaterDisplacerCutGeometry` (rect + zMin/zMax + cut +
+  wakeStrength, with `area` for the ordering),
+  `displacerCut(object:settings:mesh:...)` (verbatim port of
+  the trunk's `displacerCut`: the rect is the world AABB's XY,
+  the Z range is the AABB's Z, the cut is the description's
+  `x`, the wake is the description's `k`, 0 when absent; nil
+  when the mesh has no usable bounds),
+  `cutsForLevel(_:waterLevel:want:max:)` (verbatim port: kind
+  filter — REGION takes REGION/BOTH, PRIMS takes PRIMS/BOTH,
+  BOTH/NONE as `want` match nothing — then the strict Z
+  straddle `zMin < L < zMax`, largest footprint area first,
+  capped at `max`). The trunk's `planFor` displacer-first
+  branch already existed here since cycle 85
+  (`.displacer(cut:wakeStrength:)`), so no plan change was
+  needed.
+- `Linkpoint/MacWaterPrimRenderer.swift` — the renderer half:
+  `MacWaterDisplacerSlots` (`count` + 4 rects + 4 wakes;
+  `pack(cuts:)` is the pure half of the trunk's
+  `Materials.applyDisplacers` — first `maxDisplacers` cuts in
+  order, missing slots zeroed, `count` gates every slot);
+  `MacWaterPrimUniforms` gains `displacerSlots` (default
+  `.empty`, so existing callers keep compiling) and `make`
+  gains a defaulted `displacers` parameter — each prim water
+  instance takes the PRIMS/BOTH cuts straddling its own level
+  (trunk `WaterPrimRenderer.updateUniforms`, cycle 89);
+  `MacWaterPrimRenderer.sync` gains the same defaulted
+  `displacers` parameter and passes it through, set
+  unconditionally every sync like the other water uniforms,
+  so a displacer that moves or leaves takes effect on the
+  next sync (trunk `WaterPrimRenderer.sync` signature change).
+- `Linkpoint/MacWaterPrimSessionAdapter.swift` — the region
+  half + the displacer seam: `displacerObjectIds` (cached
+  `.displacer` plans — a cut source, never a hide set),
+  `displacerCut(for:mesh:...)` (the cut geometry for a cached
+  displacer plan; the settings are rebuilt from the cached
+  plan, which already carries the cut kind and wake),
+  `regionDisplacers` + `setRegionWaterDisplacers(_:)` +
+  `regionDisplacerSlots(waterLevel:)` (the trunk's
+  `EnvironmentRenderer.setRegionWaterDisplacers` + the
+  update-time `cutsForLevel(..., .region)` filter — the
+  stored list is re-filtered against the live level every
+  sync, never applied stale); `clear()` drops the stored
+  list with the plan cache.
+- `docs/MIRROR-CYCLE-89.md` (this cycle's record) +
+  `README.md` cycle-89 sentence in the Status section.
+
+### Decisions (cycle 89)
+
+- D89-1: the displacer-cut shell piece is pure Swift behind
+  the existing backend protocol, like the draw half and the
+  walls (D87-1): the shell has no Filament world view yet
+  (O85-1), so `MacWaterDisplacerSlots` is data the backend
+  binds onto the water material instance when it lands. The
+  backend owns the `uDisplacerCount` / `uDisplacerRect0..3` /
+  `uDisplacerWake0..3` binds; the renderer class never touches
+  a material instance.
+- D89-2: `cutsForLevel` takes `max` as a required parameter
+  (callers pass `maxDisplacers` explicitly) instead of the
+  trunk's `max: Int = MAX_DISPLACERS` default — the Swift
+  default-argument form for a same-type static is not
+  something this sandbox can prove compiles, and the explicit
+  cap reads the same at every call site.
+- D89-3: the region-water half lives in the session adapter
+  (`regionDisplacers` store + `regionDisplacerSlots`), not in
+  a shell `EnvironmentRenderer` — the macOS shell has no
+  region-water material instance or sky-sample surface yet
+  (BF-87-3), so there is nothing to lift the trunk's
+  `EnvironmentRenderer` from. When the region-water feed
+  lands, the adapter's store is the value it hands over.
+- D89-4: the adapter's `displacerCut(for:)` rebuilds the
+  settings from the cached plan (cut kind + wake) instead of
+  re-parsing the description — the plan is the parsed truth
+  already, and re-parsing would need the description text the
+  adapter does not keep.
+- D89-5: the wake rides the packed slots as the raw `k`
+  (0..10) only. The shader-side wake shape — the trunk's 1 m
+  band, slope up to 0.15 at k = 10, fading to nothing at the
+  band's outer edge, perturbing both the surface normal and
+  the IBL normal — is recorded here as the backend's future
+  apply (F89-3), not computed in Swift: there is no water.mat
+  in mac-seed to carry it, and the pure half must not invent
+  a second formula.
+
+### Divergences (cycle 89)
+
+- D-89-1: the trunk's `Materials.applyDisplacers` binds
+  uniforms onto a Filament `MaterialInstance`; the macOS
+  `MacWaterDisplacerSlots.pack` computes the same values as
+  plain data and the backend binds them. Nothing is bound
+  until the world view lands (O87-1).
+- D-89-2: the trunk's `water.mat` carries the displacer
+  block (9 uniforms, discard-before-normal-fetch, wake
+  perturbation of both normals) and the trunk ships the
+  recompiled `water.filamat`; mac-seed has no `.mat` or
+  `.filamat` file at all, so the material half is the slot
+  pack + the pinned wake formula (D89-5) until the world
+  view brings a material.
+- D-89-3: the trunk's `WorldRenderer.syncWaterPrims` collects
+  displacers and water entries in one pass over
+  `session.waterPrims` (with the avatar/sculpt/attachment
+  guards); the macOS adapter + renderer take already-filtered
+  entries and a caller-supplied displacer list — the caller
+  owns the guards (D-87-4, O87-1).
+- D-89-4: `cutsForLevel`'s `max` is required on macOS (D89-2);
+  the trunk's is defaulted. Same cap, same ordering.
+
+### Findings (cycle 89)
+
+- F89-1: the trunk's 7 new `WaterPrimRenderTest` vectors and
+  5 new `WaterDisplacerMaterialTest` vectors are all mirrored
+  in Python (Part Q): the AABB rect + Z range for the
+  2×4×1 box at (10,20,30), wake default 0, the 45°-yaw AABB
+  widening (3/√2), nil without bounds, the strict straddle
+  (level exactly at zMin or zMax does not count), the
+  kind filter (REGION takes REGION/BOTH, PRIMS takes
+  PRIMS/BOTH, NONE takes nothing), largest-first + cap 4
+  (areas 1,4,9,16,25,36 → 36,25,16,9), the slot pack
+  (count, ordered rects/wakes, zeroed spares, over-cap
+  truncation), and the water.mat pins (9 uniforms, discard
+  before the normal fetch, 1 m wake band, 0.15 slope at
+  k = 10, both normals perturbed, no Z-range test in the
+  shader).
+- F89-2: the trunk's `displacerCut` returns nil only when
+  `worldBounds` returns nil (empty mesh); a degenerate
+  zero-size mesh still yields a zero-area cut whose rect is
+  a point — `cutsForLevel` can still pick it (area 0 sorts
+  last). The macOS port keeps the same behaviour verbatim;
+  the vectors pin the empty-mesh nil, not the degenerate
+  case.
+- F89-3: the wake formula is a TRUNK CHOICE with no spec
+  source — the format doc gives no wake formula (the trunk's
+  own test comment says so). The macOS mirror does not
+  re-decide it: 1 m band, slope `(k/10) * 0.15 * falloff *
+  sin(sd * 6.0 - time * 3.0)`, applied to the surface normal
+  AND the IBL normal. Any later change is deliberate, on
+  both sides.
+- F89-4: the displacer prim's own faces stay drawn and it
+  stays pickable on the trunk (the plan is `.displacer`, not
+  `.water`, so `syncWaterPrims` never adds its local id to
+  the hide set). The macOS mirror keeps the invariant the
+  same way: `displacerObjectIds` is a cut source, never a
+  hide set, and `hiddenLocalIds` only ever sees drawn
+  `.water` ids.
+- F89-5: sculpt displacers are skipped with the other sculpt
+  prims on the trunk (`o.sculpt != null` continues before
+  the plan call) — they wait on the same LlMesh→PrimMesh
+  supply as sculpt water. The macOS `planFor` returns
+  `.displacer` before the sculpt gate (the trunk's
+  `planFor` does the same), so a sculpt displacer still
+  plans as a displacer here; the CALLER must apply the
+  trunk's skip (sculpt → no cut) at reconcile time, exactly
+  like the trunk's `syncWaterPrims` guard. Pinned as a
+  vector (Q3j) so the first world-view build does not
+  forget it.
+- F89-6: the cycle-88 parity section is NOT in this doc —
+  it lives in the stranded cycle-88 record commit `c40ef47`
+  (local only in mac-seed; its push was blocked by a
+  security check, exact wording unrecovered; recovery
+  awaits Joe's go-ahead — already flagged to Joe, not
+  re-reported here). This cycle builds on remote head
+  `bc7eb086` (the cycle-88 CODE landing) and does not
+  rebase onto, push, or absorb `c40ef47`. When the record
+  lands, the cycle-88 section slots in ahead of this one.
+- F89-7: disk 53 GB free at cycle start and end — BELOW the
+  55 GB floor; source-only, no downloads; already reported
+  once — do not re-report.
+
+### Base follow-ups (cycle 89, not landed)
+
+- BF-89-1: the whole displacer-cut core half in base —
+  `WaterPrimRender.displacerCut` + `cutsForLevel` +
+  `DisplacerCutGeometry` + `MAX_DISPLACERS`, with the
+  marker/parser + render-decision + draw-half + walls halves
+  (BF-85-1/BF-87-1/BF-88-1). The shell's pure port thins to
+  the bridge + cache when it lands.
+- BF-89-2: the water-material surface in base — the
+  displacer uniforms (`uDisplacerCount` /
+  `uDisplacerRect0..3` / `uDisplacerWake0..3`), the
+  discard-before-normal-fetch block, and the 1 m wake band
+  (F89-3) as the shared water.mat — so the shell backend can
+  bind the cuts instead of only carrying the packed slots.
+  Until then the macOS shell has no water.mat at all
+  (D-89-2).
+- BF-89-3: BF-87-4 narrows to the two remaining trunk
+  follow-ups — the reflections cubemap bind and the
+  underwater variant. The finite-box side walls (cycle 88)
+  and the displacer cuts (this cycle) are done on the trunk
+  and mirrored here.
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -436,4 +654,8 @@ their own material, not a silent omission here (F87-1).
   with their own material, displacer cuts, reflections
   cubemap bind, underwater variant) — mirror when the trunk
   lands them; until then `uUseEnvironmentMap` stays 0 and
-  the side walls are not drawn on any platform.
+  the side walls are not drawn on any platform. Cycle 88
+  closes the first clause (side walls) and cycle 89 closes
+  the second (displacer cuts); the two remaining follow-ups
+  are the reflections cubemap bind and the underwater
+  variant (BF-89-3).
