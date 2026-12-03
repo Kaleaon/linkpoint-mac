@@ -146,8 +146,13 @@ text in `docs/WATER-PRIMS-MACOS.md`.
 
 - Code commit: local `0e54cf5`, remote `56ba587e` (parent
   `da20936c` re-read fresh before pushing; tree `05541e12` ==
-  local; ref PATCHed; head + tree re-verified after).
-- Record commit (this file): local TO FILL, remote TO FILL.
+  local; ref PATCHed; head + tree re-verified after by
+  re-reading the ref + commit: head `56ba587e`, parent
+  `da20936c`, tree `05541e12`).
+- Record commit (this file): local `972fd10`, remote
+  `f6af2deb` (parent `56ba587e`; tree `05a61c0c` == local;
+  ref PATCHed; remote head re-verified after as
+  `f6af2deb`).
 
 ## Open items
 
