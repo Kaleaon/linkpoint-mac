@@ -32,8 +32,10 @@ import SwiftUI
 // of that session — the same single-set shape as the glint/fog
 // bindings). The adapter is an `ObservableObject` with a
 // `planVersion` clock (the cycle-84 reporter precedent) so a
-// future world view can observe plan changes; no view reads it
-// yet (O85-2, renderer chunk).
+// future world view can observe plan changes; the draw half
+// (cycle 87: `drawnObjectIds` + `surfaceFootprint(for:)` below)
+// is the seam the world view's renderer reconcile reads — no
+// view reads it yet (O87-1, Filament world view).
 
 /// Per-session water-prim plan cache + marker tracker.
 final class MacWaterPrimSessionAdapter: ObservableObject {
@@ -96,6 +98,36 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     /// session.
     func cachedPlan(for objectId: UUID) -> MacWaterPrimPlan? {
         plans[objectId]
+    }
+
+    /// The object ids whose cached plan is `.water` — the set the
+    /// draw half reconciles (cycle 87). Displacers are tracked by
+    /// the plan but not drawn; `.notWater` plans draw nothing.
+    var drawnObjectIds: Set<UUID> {
+        Set(plans.compactMap { id, plan in
+            if case .water = plan { return id }
+            return nil
+        })
+    }
+
+    /// The surface footprint for `objectId`'s cached plan
+    /// (cycle 87, the draw half): the surface faces' triangles in
+    /// world XY at z = 0, or nil when there is no cached `.water`
+    /// plan for the id. The caller supplies the prim's mesh and
+    /// its linkset-resolved world transform, exactly like
+    /// `plan(for:)` — the adapter still owns no mesh feed.
+    func surfaceFootprint(
+        for objectId: UUID,
+        mesh: MacWaterPrimMesh,
+        worldPosition: MacWaterVec3,
+        worldRotation: MacWaterQuat,
+        scale: MacWaterVec3
+    ) -> MacWaterPrimRender.MacWaterPrimSurfaceGeometry? {
+        guard let plan = plans[objectId] else { return nil }
+        return MacWaterPrimRender.surfaceFootprint(
+            plan: plan, mesh: mesh,
+            worldPosition: worldPosition, worldRotation: worldRotation,
+            scale: scale)
     }
 
     /// Drop the cached plan for `objectId` (description

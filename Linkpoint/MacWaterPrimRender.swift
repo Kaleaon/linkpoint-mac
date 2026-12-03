@@ -16,19 +16,27 @@ import Foundation
 // (`isFiniteBox`) — draws the finite water box with visible side
 // walls down to the prim's bottom. The prim itself stays in the
 // scene graph for picking (touch/edit/right-click still hit it);
-// only its faces are hidden. That renderer draw is the NEXT
-// chunk, not this one — nothing on screen changes from this file
-// alone (O85-2).
+// only its faces are hidden. The draw half landed in cycle 87
+// (`MacWaterPrimRenderer.swift`, mirroring trunk `7e523fd1`):
+// the surface footprint (`surfaceFootprint`, world XY at z = 0,
+// the water material lifts every vertex to `waterLevel`) and
+// the per-sync uniform computation. NOT drawn here, by the
+// trunk's own design note: finite-box side walls (the water
+// material flattens z — they need their own material),
+// displacer cuts, the reflections cubemap bind, and the
+// underwater variant (O87-2). Nothing on screen changes from
+// this file alone until the Filament world view lands (O85-1).
 //
 // The mesh handed in is the prim's local-frame geometry
-// (`PrimVolume.build` for parametric prims on the trunk). Mesh /
-// sculpt prims are `.notWater` for now: the format says any shape
-// works, but supplying a mesh as a `PrimMesh` needs the
-// LlMesh→PrimMesh conversion, which is a follow-up — the
-// surface/level math here is shape-agnostic once the mesh
-// arrives. FIRST XCODE BUILD must confirm the bridge that
-// supplies the mesh (base `PrimMesh` faces → `MacWaterPrimMesh`)
-// and the face-0 colour (`MacWaterPrim.faceZeroRgb`).
+// (`PrimVolume.build` for parametric prims on the trunk). ANY
+// sculpt prim is `.notWater` since cycle 87 (trunk `7e523fd1`:
+// the drawn shape is the sculpt, not the parametric volume) —
+// supplying a sculpt as a `PrimMesh` needs the LlMesh→PrimMesh
+// conversion, which is a follow-up — the surface/level math
+// here is shape-agnostic once the mesh arrives. FIRST XCODE
+// BUILD must confirm the bridge that supplies the mesh (base
+// `PrimMesh` faces → `MacWaterPrimMesh`) and the face-0 colour
+// (`MacWaterPrim.faceZeroRgb`).
 //
 // "Scaled normal" (format §4) is the face normal transformed by
 // the inverse-transpose of the prim's (diagonal) scale — the
@@ -50,11 +58,14 @@ import Foundation
 /// One face of a prim's local-frame mesh. Mirrors core `MeshFace`
 /// (`PrimVolume.kt:12-20`): `faceIndex`, flat `positions` /
 /// `normals` (3 floats per vertex), `uvs`, `indices`.
-/// Only positions + normals feed the render decision.
+/// Only positions + normals feed the render decision; `indices`
+/// feeds the draw half (`surfaceFootprint`, cycle 87) — empty
+/// means "vertex order", exactly like the trunk's fallback.
 struct MacWaterPrimMeshFace {
     var faceIndex: Int
     var positions: [Float]
     var normals: [Float]
+    var indices: [Int] = []
 
     var vertexCount: Int { positions.count / 3 }
 }
@@ -99,7 +110,12 @@ struct MacWaterPrimMesh {
                 positions += [v.x, v.y, v.z]
                 normals += [normal.x, normal.y, normal.z]
             }
-            return MacWaterPrimMeshFace(faceIndex: index, positions: positions, normals: normals)
+            // Every face here is a quad: two triangles, [0,1,2, 0,2,3].
+            // The draw half (`surfaceFootprint`) walks these indices;
+            // without them a quad face would emit 4 vertices, which is
+            // not a triangle soup (cycle 87).
+            return MacWaterPrimMeshFace(faceIndex: index, positions: positions, normals: normals,
+                                        indices: [0, 1, 2, 0, 2, 3])
         }
         let h: Float = 0.5
         return MacWaterPrimMesh(faces: [
@@ -143,7 +159,10 @@ struct MacWaterPrimMesh {
                 positions += [v.x, v.y, v.z]
                 normals += [normal.x, normal.y, normal.z]
             }
-            return MacWaterPrimMeshFace(faceIndex: index, positions: positions, normals: normals)
+            // Quad faces: two triangles, [0,1,2, 0,2,3] (cycle 87 —
+            // see `box()`).
+            return MacWaterPrimMeshFace(faceIndex: index, positions: positions, normals: normals,
+                                        indices: [0, 1, 2, 0, 2, 3])
         }
         faces.append(face(0, normal: MacWaterVec3(x: 0, y: 0, z: 1), verts: [
             MacWaterVec3(x: -h, y: -h, z: h), MacWaterVec3(x: h, y: -h, z: h),
@@ -169,8 +188,12 @@ struct MacWaterPrimMesh {
 /// for a child prim the caller must resolve the linkset chain
 /// first — see `planFor`), `rotation`, `params`, `textures`
 /// (as the face-0 RGBA array — see `MacWaterPrim`), `sculpt`
-/// kind (as `isMesh`: trunk `SculptInfo.kind == .MESH`, i.e.
-/// sculpt type 5, `Objects.kt:21-26`), `hasFlexible`.
+/// kind — `hasSculpt` is true for ANY sculpt (map or mesh,
+/// trunk `SculptInfo != null`, sculpt types 1–5,
+/// `Objects.kt:21-26`); `isMesh` is the cycle-85 shorthand for
+/// sculpt type 5 only (`SculptKind.MESH`), kept so the cycle-85
+/// test contract still reads — new code sets `hasSculpt` —
+/// `hasFlexible`.
 struct MacWaterPrimObject {
     var fullId: UUID? = nil
     var scale: MacWaterVec3 = MacWaterVec3(x: 0.5, y: 0.5, z: 0.5)
@@ -179,6 +202,7 @@ struct MacWaterPrimObject {
     var params: MacWaterPrimParams = MacWaterPrimParams()
     var faceZeroColor: [Float]? = nil
     var isMesh: Bool = false
+    var hasSculpt: Bool = false
     var hasFlexible: Bool = false
 }
 
@@ -226,9 +250,11 @@ struct MacEepWater {
 // MARK: - Plan + resolved params
 
 /// The render plan for a marked prim. Trunk
-/// `WaterPrimRender.Plan`.
-enum MacWaterPrimPlan {
-    /// Not a water prim (unmarked, mesh/sculpt, or no surface faces).
+/// `WaterPrimRender.Plan`. Equatable since cycle 87: the draw
+/// half's `MacWaterPrimRendererEntry` compares entries, and
+/// every payload already conforms.
+enum MacWaterPrimPlan: Equatable {
+    /// Not a water prim (unmarked, any sculpt, or no surface faces).
     case notWater
     /// A displacer, not water: it cuts region water / water prims.
     case displacer(cut: MacDisplacerCut, wakeStrength: Float?)
@@ -314,13 +340,16 @@ enum MacWaterPrimRender {
         if settings.isDisplacer {
             return .displacer(cut: settings.displacerCut, wakeStrength: settings.wakeStrength)
         }
-        // Mesh/sculpt prims: the surface math is shape-agnostic,
-        // but this module only receives parametric-prim meshes
-        // today. NOTE (F85-3): the trunk comment says
-        // "Mesh/sculpt", but the code gates only `SculptKind.MESH`
-        // (sculpt type 5); a sculpt-map prim (types 1–4) proceeds
-        // to the surface math. This mirror follows the code.
-        if object.isMesh { return .notWater }
+        // Any sculpt (map or mesh): the drawn shape is the sculpt,
+        // not the parametric volume, so the parametric surface math
+        // does not apply. Supplying a sculpt as a PrimMesh
+        // (LlMesh→PrimMesh) is the follow-up that lifts this; until
+        // then sculpt prims are NotWater. Cycle 87 (trunk
+        // `7e523fd1`) widens the cycle-85 gate, which covered only
+        // sculpt type 5 (`isMesh`); `hasSculpt` is any sculpt type
+        // 1–5. F85-3 is CLOSED by this change — the code now matches
+        // its own comment.
+        if object.isMesh || object.hasSculpt { return .notWater }
         let surface = surfaceFaceIndices(mesh: mesh, scale: object.scale)
         if surface.isEmpty { return .notWater }
         let level = waterLevel(mesh: mesh, surfaceFaces: surface, scale: object.scale,
@@ -391,6 +420,51 @@ enum MacWaterPrimRender {
             }
         }
         return top
+    }
+
+    /// World-space XY footprint of the water surface, as a
+    /// de-indexed triangle soup at z = 0. Trunk
+    /// `WaterPrimRender.SurfaceGeometry` (cycle 87, `7e523fd1`).
+    /// `positions` is flat XYZ (3 floats per vertex);
+    /// `indexCount` is the vertex count (positions.count / 3).
+    struct MacWaterPrimSurfaceGeometry: Equatable {
+        var positions: [Float]
+        var indexCount: Int
+    }
+
+    /// The surface faces' triangles in world space, projected to
+    /// the XY plane at z = 0: the water material's vertex stage
+    /// lifts every vertex to the plan's `waterLevel`, so the mesh
+    /// carries world XY only and the entity transform stays
+    /// identity (the region water quad works the same way). A
+    /// tilted top face projects to its footprint — the water
+    /// surface is flat at the plan's level by the spec's rule,
+    /// whatever the prim's tilt; overlapping projected triangles
+    /// blend like the region water's single quad. Empty indices
+    /// fall back to the face's vertex order. Trunk
+    /// `WaterPrimRender.surfaceFootprint` (cycle 87, `7e523fd1`),
+    /// verbatim.
+    static func surfaceFootprint(
+        plan: MacWaterPrimPlan,
+        mesh: MacWaterPrimMesh,
+        worldPosition: MacWaterVec3,
+        worldRotation: MacWaterQuat,
+        scale: MacWaterVec3
+    ) -> MacWaterPrimSurfaceGeometry? {
+        guard case let .water(_, surfaceFaceIndices, _, _, _, _, _) = plan else { return nil }
+        let wanted = Set(surfaceFaceIndices)
+        var positions: [Float] = []
+        for face in mesh.faces {
+            guard wanted.contains(face.faceIndex) else { continue }
+            let idx = face.indices.isEmpty ? Array(0..<face.vertexCount) : face.indices
+            for vi in idx {
+                let local = MacWaterVec3(x: face.positions[vi * 3], y: face.positions[vi * 3 + 1],
+                                         z: face.positions[vi * 3 + 2])
+                let world = worldPosition + worldRotation.rotate(scaled(local, scale: scale))
+                positions += [world.x, world.y, 0]
+            }
+        }
+        return MacWaterPrimSurfaceGeometry(positions: positions, indexCount: positions.count / 3)
     }
 
     /// World-space AABB of the mesh: the 8 corners of the local

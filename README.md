@@ -887,7 +887,21 @@ owner when the pay target is built; the core half
 (`UUIDGroupNameRequest` Low 237/238, `requestGroupNames`,
 group-owned tracking) is a base follow-up, so group owners
 resolve only for objects whose properties Area Search has
-fetched until it lands.
+fetched until it lands. The Killer Frost water-prims draw half
+landed Dec 2, 2026 (mirror cycle 87, `docs/MIRROR-CYCLE-87.md`,
+spec in `docs/WATER-PRIMS-MACOS.md`): the surface footprint
+(world XY at z = 0, the water material lifts every vertex to
+the plan's level), the per-prim water entity reconcile with
+its own material instance and per-sync uniforms (face-0 fog
+colour/density, fresnel, wave directions rotated by yaw,
+normal scale, glint), and the marked-prim face hide — with
+the prim staying in the scene graph so picking still hits it;
+any sculpt prim is now NotWater, and finite-box side walls,
+displacer cuts, the reflections cubemap bind, and the
+underwater variant are explicitly not in this chunk, by the
+trunk's own design note. Nothing on screen changes yet: the
+draw half is pure Swift behind a backend protocol until the
+Filament world view lands.
 First Xcode build and any live water leg are still pending.
 
 ## Licence

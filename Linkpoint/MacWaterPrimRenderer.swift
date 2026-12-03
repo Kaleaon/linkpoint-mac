@@ -1,0 +1,396 @@
+import Foundation
+import simd
+
+// MARK: - Killer Frost water prims, draw half (cycle 87)
+//
+// A framework-free Swift mirror of the Android trunk's draw half
+// (landed remote main `7e523fd1`, "feat(app): Killer Frost water
+// prims — draw surface water, hide marked prim faces", parent
+// `36ff94f7`, tree `49d47df3`, committed 2026-12-03T04:05:29Z;
+// 5 files +453/−21), grounded in the format doc
+// `~/workspace/user/files/water-prims-format.md` §4. Trunk refs:
+// `hidden_files/c87-ref-android/` (commit + compare JSONs,
+// `WaterPrimRenderer.kt` blob `18e66eca`,
+// `WaterPrimRender.kt` blob `d1707145`,
+// `WaterPrimRenderTest.kt` blob `96518a16`).
+//
+// The trunk's draw half is three pieces, mirrored here as three
+// macOS pieces:
+//
+//   1. `WaterPrimRender.surfaceFootprint` — in
+//      `MacWaterPrimRender.swift` (cycle 87): the surface faces'
+//      triangles in world XY at z = 0.
+//   2. `WaterPrimRenderer` (this file) — one water entity per
+//      marked prim, its footprint geometry with its own water
+//      material instance, driven by the plan's resolved params.
+//   3. `WorldRenderer.syncWaterPrims` + the
+//      INVISIBLE_APPEARANCE hide in `refreshTextures` — the
+//      per-sync reconcile + hide; the macOS shape is
+//      `MacWaterPrimRenderer.sync` + `hiddenLocalIds(localIds:)`
+//      below, wired by the future world view (O87-1).
+//
+// macOS parameters: there is NO Filament world view in the shell
+// yet (SessionView: "Honest while the Filament world view is
+// unwired", O85-1), so this file holds the pure half — the entry
+// shape, the per-sync uniform computation, and the reconcile
+// state machine — behind a `MacWaterPrimRendererBackend`
+// protocol the Filament world view implements when it lands
+// (the `MacWaterFogBackend` / `FilamentLights` precedent: the
+// shell computes values, the backend owns GPU handles). The
+// renderer class tracks handles + footprint positions only;
+// the backend owns the texture cache, so the normal-map
+// id-gating (`uUseNormalMap` flips to 1 once the resolved map
+// has uploaded) lives in the backend, against its own cache —
+// the trunk keeps that gate in the renderer only because it
+// owns `gpuTextures` there.
+//
+// The plan cache is per-SESSION, not per-window (the cycle-85
+// shape): one drawn set per session, shared by every world-view
+// window of that session. One driving camera per frame (the
+// active/focused world view) when the renderer chunk consumes
+// the plans. Keyboard/mouse picking stays untouched: the prim
+// stays in the scene graph for picking — only its faces are
+// hidden — so the hide must never remove the pickable
+// (format §4).
+//
+// NOT done here, by the trunk's own design note in
+// `WaterPrimRenderer.kt` (and recorded in
+// `docs/WATER-PRIMS-MACOS.md`): finite-box side walls (the
+// water material flattens z — they need their own material),
+// displacer cuts of the region water / other prim water, the
+// reflections cubemap bind (`uUseEnvironmentMap` stays 0,
+// analytic `atmosphereColor`), and the underwater variant when
+// the eye drops below a prim's level. The trunk labels the whole
+// draw half unverified until a device/CI run proves it; the
+// macOS half is likewise unproven on screen (O87-1).
+//
+// No Xcode compile exists on this VM — Apple proof pending.
+
+// MARK: - Entry
+
+/// One drawn water prim: the plan, its footprint, and the prim's
+/// world rotation. Trunk `WaterPrimRenderer.Entry`: the
+/// description's wave directions are prim-local (format §3,
+/// "rotates with prim yaw") and must be rotated into world frame
+/// before they reach the shader's world-XY scroll.
+struct MacWaterPrimRendererEntry: Equatable {
+    var plan: MacWaterPrimPlan
+    var geometry: MacWaterPrimRender.MacWaterPrimSurfaceGeometry
+    /// The prim's world rotation (the linkset-resolved yaw).
+    var rotation: MacWaterQuat
+
+    /// The plan's object id, if the plan is `.water` and carries one.
+    var objectId: UUID? {
+        if case let .water(id, _, _, _, _, _, _) = plan { return id }
+        return nil
+    }
+
+    /// The plan's resolved params, if the plan is `.water`.
+    var params: MacResolvedWaterParams? {
+        if case let .water(_, _, _, p, _, _, _) = plan { return p }
+        return nil
+    }
+
+    /// The plan's water level, if the plan is `.water`.
+    var waterLevel: Float? {
+        if case let .water(_, _, level, _, _, _, _) = plan { return level }
+        return nil
+    }
+}
+
+// MARK: - Atmosphere (shared uniforms)
+
+/// The shared atmosphere uniforms (the `uBlueHorizon` …
+/// `uSunMoonGlow` parameters all the `.mat` files take). Trunk
+/// `EnvironmentRenderer.setAtmosphereUniforms` (cycle 87,
+/// `7e523fd1`): lifted out of the region-water path so the sky,
+/// cloud, region-water, and water-prim instances can never
+/// disagree. The macOS shell has NO sky-sample surface yet —
+/// no `blueHorizon` / `hazeHorizon` / `densityMultiplier`
+/// anywhere in the shell — so there is nothing to lift here:
+/// this value type carries the block, the caller supplies it
+/// from the region water/sky sample when that feed lands
+/// (BF-87-3), and the backend applies it when present. Until
+/// then the per-prim uniforms below are complete on their own.
+struct MacWaterPrimAtmosphere: Equatable {
+    var blueHorizon: SIMD3<Double>
+    var blueDensity: SIMD3<Double>
+    var ambient: SIMD3<Double>
+    var sunlight: SIMD3<Double>
+    var glow: SIMD3<Double>
+    var lightNorm: SIMD3<Double>
+    var hazeHorizon: Double
+    var hazeDensity: Double
+    var densityMultiplier: Double
+    var maxY: Double
+    var cloudShadow: Double
+    var sunUp: Bool
+    var sunMoonGlow: Double
+}
+
+// MARK: - Per-sync uniforms
+
+/// The per-sync uniform values for one drawn water prim: the
+/// pure computation half of the trunk's
+/// `WaterPrimRenderer.updateUniforms` (cycle 87, `7e523fd1`),
+/// computed from the entry's plan, the scene light
+/// (`MacEnvironmentLight`), the driving camera, and the frame
+/// clock. The backend binds these onto its material instance;
+/// the values are plain data so the vectors can pin them
+/// without a GPU.
+struct MacWaterPrimUniforms: Equatable {
+    /// Face-0 colour is the water's fog tint (format §2); the fog
+    /// density is the clarity-derived one — the same
+    /// `uFogColor` / `uFogDensity` pair the region water takes
+    /// from its EEP water.
+    var fogColor: MacWaterRgb
+    var fogDensity: Float
+    var fresnelScale: Float
+    var fresnelOffset: Float
+    /// `uLightDir` / `uLightColor` from the scene light.
+    var lightDirection: SIMD3<Float>
+    var lightColor: SIMD3<Float>
+    /// Water ambient (design §6, E-6): the RAISED sunAmbient —
+    /// the trunk's flat analogue of the viewer's raised amblit
+    /// for water. `sunAmbient` by day, `moonAmbient` by night.
+    var surfaceAmbient: SIMD3<Float>
+    var cameraPosition: SIMD3<Float>
+    var timeSeconds: Float
+    var pixelAngle: Float
+    /// `uWaterHeight`: the plan's level — the material's vertex
+    /// stage lifts every footprint vertex to this height.
+    var waterHeight: Float
+    /// Prim-local wave directions (format §3) rotated into world
+    /// frame by the prim's yaw — the shader scrolls on world XY.
+    var waveDirection1: SIMD2<Float>
+    var waveDirection2: SIMD2<Float>
+    /// `uNormalScaleMap` — the description's wavelet normal scale.
+    var normalScale: [Float]
+    /// PBR glint (design §6, water bullet; session 249, E-4):
+    /// the effective roughness (2x the blurMultiplier setting),
+    /// the probe mip level, and the WATER_SPECULAR colour.
+    var roughness: Float
+    var reflectionLod: Float
+    var specular: SIMD3<Float>
+    /// The description's normal map: the backend binds it in both
+    /// slots (no cross-fade, `uWaterBlend` stays 0) once its
+    /// texture cache holds it; until then the analytic waves run.
+    var normalMapId: UUID
+    /// The shared atmosphere block, when the caller can supply it
+    /// (BF-87-3); nil until the sky-sample feed lands.
+    var atmosphere: MacWaterPrimAtmosphere?
+
+    /// The analytic four-wave tables from the web renderer
+    /// (`WATER_WAVES` in `sky.ts`) — the same constants the
+    /// trunk sets on the region water instance; the analytic
+    /// fallback path needs them. Bound once at creation.
+    static let waveFrequency: [Float] = [17.951958, 12.566371, 8.975979, 15.707963]
+    static let wavePhase: [Float] = [1.73, 0.64, 1.27, 0.9]
+    static let waveAmplitude: [Float] = [0.5, 0.5, 0.3, 0.4]
+    static let waveDirection01: [Float] = [1, 0.3, 0.4, 0.75]
+    static let waveDirection23: [Float] = [-0.5, 0.7, 0.63, -0.3]
+    /// `uNormalScale` at creation (bound white until the fetch
+    /// lands; the per-sync `normalScale` above takes over).
+    static let waveNormalScale: Float = 0.06
+
+    /// The cubemap mip-chain depth the probe-lod formula needs:
+    /// `levels - 1 = 6` for the 64px/7-level cubemap (see
+    /// `MacWaterGlint.swift`). No `DynamicCubemap` mirror exists
+    /// in mac-seed yet, so the caller passes the depth its
+    /// cubemap actually has; 7 is the trunk's
+    /// `DynamicCubemap.levelsFor()` value.
+    static let defaultCubemapLevels = 7
+
+    /// The trunk's pixel-angle formula
+    /// (`WorldRenderer.syncWaterPrims`): 60° vertical FOV over
+    /// the viewport height (`coerceAtLeast(1)` — a zero height
+    /// never divides by zero). The caller supplies the focused
+    /// world view's height.
+    static func pixelAngle(viewportHeight: Int) -> Float {
+        Float((60.0 * .pi / 180.0) / Double(max(viewportHeight, 1)))
+    }
+
+    /// Compute the per-sync uniforms for `entry`. Returns nil
+    /// when the entry's plan is not `.water`.
+    static func make(
+        entry: MacWaterPrimRendererEntry,
+        light: MacEnvironmentLight,
+        camera: SIMD3<Float>,
+        timeSeconds: Float,
+        pixelAngle: Float,
+        cubemapLevels: Int = defaultCubemapLevels,
+        atmosphere: MacWaterPrimAtmosphere? = nil
+    ) -> MacWaterPrimUniforms? {
+        guard let p = entry.params, let level = entry.waterLevel else { return nil }
+        let ambient = light.sunUp ? light.sunAmbient : light.moonAmbient
+        let w1 = entry.rotation.rotate(
+            MacWaterVec3(x: p.largeWaveDirection[0], y: p.largeWaveDirection[1], z: 0))
+        let w2 = entry.rotation.rotate(
+            MacWaterVec3(x: p.smallWaveDirection[0], y: p.smallWaveDirection[1], z: 0))
+        let rough = MacWaterGlint.glintRoughness(Double(p.blurMultiplier))
+        let spec = MacWaterGlint.waterSpecular(
+            lightDiffuse: SIMD3<Double>(light.lightDiffuse),
+            lightDirection: SIMD3<Double>(light.lightDirection))
+        return MacWaterPrimUniforms(
+            fogColor: p.colour,
+            fogDensity: p.fogDensity,
+            fresnelScale: p.fresnelScale,
+            fresnelOffset: p.fresnelOffset,
+            lightDirection: light.lightDirection,
+            lightColor: light.lightDiffuse,
+            surfaceAmbient: ambient,
+            cameraPosition: camera,
+            timeSeconds: timeSeconds,
+            pixelAngle: pixelAngle,
+            waterHeight: level,
+            waveDirection1: SIMD2<Float>(w1.x, w1.y),
+            waveDirection2: SIMD2<Float>(w2.x, w2.y),
+            normalScale: p.waveletNormalScale,
+            roughness: Float(rough),
+            reflectionLod: Float(MacWaterGlint.probeLod(roughness: rough, levels: cubemapLevels)),
+            specular: SIMD3<Float>(Float(spec.x), Float(spec.y), Float(spec.z)),
+            normalMapId: p.normalMapId,
+            atmosphere: atmosphere
+        )
+    }
+}
+
+// MARK: - Backend
+
+/// The Filament side of the draw half, owned by the future world
+/// view. The renderer class below calls these on the object-sync
+/// cadence; the backend owns the entities, the vertex/index
+/// buffers, the material instances, and the texture cache.
+///
+/// Normal-map gate (trunk `updateUniforms`, kept here as a
+/// backend rule because the backend owns the texture cache):
+/// bind the resolved map in both slots the first sync whose
+/// cache holds it, flip `uUseNormalMap` to 1 then; a map that
+/// has not landed yet keeps the analytic waves, and a map that
+/// leaves the cache flips `uUseNormalMap` back to 0. The
+/// reflections bind stays off (`uUseEnvironmentMap` = 0,
+/// analytic `atmosphereColor`) until the cubemap bind lands
+/// (O87-2). Every entity is built with culling off and no
+/// shadows (`castShadows(false)`, `receiveShadows(false)`),
+/// exactly like the trunk.
+protocol MacWaterPrimRendererBackend: AnyObject {
+    /// Create one water entity for `entry` with `uniforms`
+    /// applied, and return its backend handle.
+    func createWaterPrim(entry: MacWaterPrimRendererEntry, uniforms: MacWaterPrimUniforms) -> Int
+    /// Rebuild the entity's geometry after the footprint moved
+    /// (the trunk destroys + rebuilds the vertex/index buffers).
+    func rebuildWaterPrimGeometry(handle: Int, geometry: MacWaterPrimRender.MacWaterPrimSurfaceGeometry)
+    /// Apply the per-sync uniforms to the entity's material
+    /// instance (unconditional per sync, like the region water).
+    func applyWaterPrimUniforms(handle: Int, uniforms: MacWaterPrimUniforms)
+    /// Remove the entity from the scene and destroy its entity,
+    /// buffers, and material instance.
+    func destroyWaterPrim(handle: Int)
+}
+
+// MARK: - Reconcile
+
+/// One drawn water prim, as the renderer class tracks it: the
+/// backend handle and the footprint positions currently bound
+/// (a geometry change rebuilds the buffers).
+private struct MacWaterPrimDrawState {
+    var handle: Int
+    var positions: [Float]
+}
+
+/// The draw-half reconcile, mirroring the trunk's
+/// `WaterPrimRenderer.sync` + `WorldRenderer.syncWaterPrims`
+/// (cycle 87, `7e523fd1`). Runs on the object-sync cadence:
+/// entries whose footprint is empty or over the 16-bit index
+/// cap (65535 vertices) are skipped, stale prims are destroyed,
+/// and the per-sync uniforms ride every sync so the waves keep
+/// moving. The hidden set (`hiddenLocalIds(localIds:)`) is the
+/// `WorldRenderer` hide: the prims' own faces take the
+/// INVISIBLE_APPEARANCE path while their water entity draws —
+/// the entity stays in the scene graph, so picking still hits
+/// the prim. Displacers are tracked by the plan but not drawn
+/// (the region-water cut is the next chunk); attachments never
+/// carry a marker, and sculpt prims never reach this class —
+/// both are filtered by the caller, exactly like the trunk's
+/// `syncWaterPrims` guards.
+final class MacWaterPrimRenderer {
+    private let backend: MacWaterPrimRendererBackend
+    private var prims: [UUID: MacWaterPrimDrawState] = [:]
+
+    /// The 16-bit index cap: the trunk's index buffer is USHORT,
+    /// so a footprint over 65535 vertices is skipped, not drawn.
+    static let maxFootprintVertices = 65535
+
+    init(backend: MacWaterPrimRendererBackend) {
+        self.backend = backend
+    }
+
+    /// Number of marked water prims currently drawn — the trunk's
+    /// `WorldStats.waterPrims` (`waterHiddenLocalIds.size`).
+    var waterPrimCount: Int { prims.count }
+
+    /// The object ids currently drawn.
+    var drawnObjectIds: Set<UUID> { Set(prims.keys) }
+
+    /// The local ids whose faces are hidden because their water
+    /// is drawn. `localIds` maps object id → local id (Int64,
+    /// the shell's local-id type — see `FilamentLights`); ids
+    /// with no local id are not hidden.
+    func hiddenLocalIds(localIds: [UUID: Int64]) -> Set<Int64> {
+        Set(prims.keys.compactMap { localIds[$0] })
+    }
+
+    /// Reconcile the drawn water prims with `entries` and push
+    /// the per-sync uniforms. `light` is the scene light, `camera`
+    /// the driving (focused world view) camera position,
+    /// `timeSeconds` the frame clock, `pixelAngle` the trunk's
+    /// 60°-over-height formula (`MacWaterPrimUniforms.pixelAngle`),
+    /// `cubemapLevels` the reflection cubemap depth (default 7).
+    func sync(
+        entries: [MacWaterPrimRendererEntry],
+        light: MacEnvironmentLight,
+        camera: SIMD3<Float>,
+        timeSeconds: Float,
+        pixelAngle: Float,
+        cubemapLevels: Int = MacWaterPrimUniforms.defaultCubemapLevels,
+        atmosphere: MacWaterPrimAtmosphere? = nil
+    ) {
+        var keep: Set<UUID> = []
+        for entry in entries {
+            guard let id = entry.objectId else { continue }
+            guard entry.geometry.indexCount > 0,
+                  entry.geometry.indexCount <= Self.maxFootprintVertices else { continue }
+            guard let uniforms = MacWaterPrimUniforms.make(
+                entry: entry, light: light, camera: camera,
+                timeSeconds: timeSeconds, pixelAngle: pixelAngle,
+                cubemapLevels: cubemapLevels, atmosphere: atmosphere) else { continue }
+            keep.insert(id)
+            if var state = prims[id] {
+                if entry.geometry.positions != state.positions {
+                    backend.rebuildWaterPrimGeometry(handle: state.handle, geometry: entry.geometry)
+                    state.positions = entry.geometry.positions
+                    prims[id] = state
+                }
+                backend.applyWaterPrimUniforms(handle: state.handle, uniforms: uniforms)
+            } else {
+                let handle = backend.createWaterPrim(entry: entry, uniforms: uniforms)
+                prims[id] = MacWaterPrimDrawState(handle: handle, positions: entry.geometry.positions)
+            }
+        }
+        for id in prims.keys where !keep.contains(id) {
+            if let state = prims.removeValue(forKey: id) {
+                backend.destroyWaterPrim(handle: state.handle)
+            }
+        }
+    }
+
+    /// Destroy every drawn water prim (renderer teardown —
+    /// the trunk's `WaterPrimRenderer.destroy`, called from
+    /// `WorldRenderer.destroy`).
+    func destroy() {
+        for state in prims.values {
+            backend.destroyWaterPrim(handle: state.handle)
+        }
+        prims.removeAll()
+    }
+}
