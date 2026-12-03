@@ -952,8 +952,15 @@ object per rebuild, so the cycle-91 identity gate can never
 miss), the region-water bind counterpart beside the prim-water
 bind (`MacEnvironmentRenderer.swift`), and the session-adapter
 method driving both binds on the teardown-null and rebuild
-branches (`syncEnvironmentMaps`, closing D91-3). Still pure
-Swift behind the backend protocols.
+branches (`syncEnvironmentMaps`, closing D91-3). The S/W/O
+renderer keys landed Dec 3, 2026 (mirror cycle 94,
+`docs/MIRROR-CYCLE-94.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the pure resolver
+(`MacWaterPrimWind.swift` — S scales uTime, O rotates the
+wave directions after the prim yaw, W scales their scroll
+rate) applied per sync in `MacWaterPrimUniforms.make`, with
+no keys reproducing exactly the yaw-only values from before.
+Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 
 ## Licence

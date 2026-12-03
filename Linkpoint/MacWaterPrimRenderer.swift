@@ -77,7 +77,12 @@ import simd
 // is the region-water bind counterpart beside this prim-water
 // bind, and `MacWaterPrimSessionAdapter.syncEnvironmentMaps`
 // drives both binds on the teardown-null AND rebuild branches
-// (D91-3 closed). The finite-box side walls landed in cycle 88
+// (D91-3 closed). The S/W/O renderer keys landed in cycle 94
+// (`1e424b26`): `MacWaterPrimWind.swift` resolves the time
+// scale S onto uTime and the wind speed W / wind rotation O
+// onto the wave directions, and `MacWaterPrimUniforms.make`
+// below applies it per sync — with no keys the resolved
+// values are exactly the yaw-only values from before. The finite-box side walls landed in cycle 88
 // (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
 // tinted with the face-0 colour/alpha, lit by the live
 // lighting, and fogged by the prim's own water — see
@@ -216,7 +221,11 @@ struct MacWaterPrimUniforms: Equatable {
     /// stage lifts every footprint vertex to this height.
     var waterHeight: Float
     /// Prim-local wave directions (format §3) rotated into world
-    /// frame by the prim's yaw — the shader scrolls on world XY.
+    /// frame by the prim's yaw, then by the wind rotation O, then
+    /// scaled by the wind speed W — the shader scrolls on world
+    /// XY. Resolved per sync by `MacWaterPrimWind` (cycle 94,
+    /// trunk `1e424b26`); with no S/W/O keys these are the
+    /// yaw-only values the renderer computed before.
     var waveDirection1: SIMD2<Float>
     var waveDirection2: SIMD2<Float>
     /// `uNormalScaleMap` — the description's wavelet normal scale.
@@ -296,10 +305,22 @@ struct MacWaterPrimUniforms: Equatable {
     ) -> MacWaterPrimUniforms? {
         guard let p = entry.params, let level = entry.waterLevel else { return nil }
         let ambient = light.sunUp ? light.sunAmbient : light.moonAmbient
-        let w1 = entry.rotation.rotate(
-            MacWaterVec3(x: p.largeWaveDirection[0], y: p.largeWaveDirection[1], z: 0))
-        let w2 = entry.rotation.rotate(
-            MacWaterVec3(x: p.smallWaveDirection[0], y: p.smallWaveDirection[1], z: 0))
+        // Wind + time scale (format §3 S/W/O, cycle 94, trunk
+        // `1e424b26`, `:core WaterPrimWind`): the description's
+        // wave directions are prim-local (rotate with prim yaw);
+        // the resolver turns them into world frame, rotates them
+        // by the wind rotation O, and scales their scroll rate
+        // by the wind speed W. The time scale S scales uTime, so
+        // it moves every time-driven term in water.mat at once
+        // (normal-map scroll, analytic phase, displacer wake).
+        // With no keys the resolved values are today's values.
+        let wind = MacWaterPrimWind.resolve(
+            largeLocal: p.largeWaveDirection,
+            smallLocal: p.smallWaveDirection,
+            rotation: entry.rotation,
+            windSpeed: p.windSpeed,
+            windRotation: p.windRotation,
+            timeScale: p.timeScale)
         let rough = MacWaterGlint.glintRoughness(Double(p.blurMultiplier))
         let spec = MacWaterGlint.waterSpecular(
             lightDiffuse: SIMD3<Double>(light.lightDiffuse),
@@ -313,11 +334,11 @@ struct MacWaterPrimUniforms: Equatable {
             lightColor: light.lightDiffuse,
             surfaceAmbient: ambient,
             cameraPosition: camera,
-            timeSeconds: timeSeconds,
+            timeSeconds: MacWaterPrimWind.scaledTime(timeSeconds, timeScale: p.timeScale),
             pixelAngle: pixelAngle,
             waterHeight: level,
-            waveDirection1: SIMD2<Float>(w1.x, w1.y),
-            waveDirection2: SIMD2<Float>(w2.x, w2.y),
+            waveDirection1: wind.largeDirection,
+            waveDirection2: wind.smallDirection,
             normalScale: p.waveletNormalScale,
             roughness: Float(rough),
             reflectionLod: Float(MacWaterGlint.probeLod(roughness: rough, levels: cubemapLevels)),

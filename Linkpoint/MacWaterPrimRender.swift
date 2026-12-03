@@ -298,10 +298,13 @@ enum MacWaterPrimPlan: Equatable {
 /// Effective water parameters for one prim: the description
 /// tokens win where present, everything else falls back to the
 /// region/parcel EEP water. Colour and clarity always come from
-/// face 0 (format §2). The renderer-specific keys (R/D/P/W/O/
-/// T/S/C/V/Y/U) pass through as-is; the trunk water.mat does not
-/// consume them yet — they are recorded here so the renderer can
-/// grow into them without a second parse.
+/// face 0 (format §2). S/W/O are consumed by
+/// `MacWaterPrimRenderer` via `MacWaterPrimWind` (time scale
+/// on uTime, wind speed/rotation on the wave directions;
+/// cycle 94, trunk `1e424b26`); R/D/P/T/C/V/Y pass through
+/// as-is — water.mat has no consumer for them yet, and they
+/// are recorded here so the renderer can grow into them
+/// without a second parse.
 /// Trunk `WaterPrimRender.ResolvedWaterParams`.
 struct MacResolvedWaterParams: Equatable {
     var colour: MacWaterRgb

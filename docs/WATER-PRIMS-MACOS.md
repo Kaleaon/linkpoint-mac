@@ -1268,6 +1268,162 @@ a pinned call-site contract is now landed on macOS.
   decision. Until then the macOS shell has no water.mat at
   all.
 
+## Cycle 94 — S/W/O renderer keys (2026-12-03)
+
+Target: Android `1e424b26` ("feat(app): Killer Frost water
+prims — S/W/O renderer keys on prim water", parent
+`84017d51`, tree `976bd7b6`, committed 2026-12-03T08:31:45Z
+= 02:31:45 CST; 4 files +220/−12), read in full from the
+GitHub API by the macOS leg itself — never briefed from a
+summary alone; refs in `hidden_files/c94-ref-android/`
+(`WaterPrimWind.kt` blob `53acbf22` (4,153 B),
+`WaterPrimWindTest.kt` blob `52510f2c` (4,616 B),
+`WaterPrimRender.kt` blob `a1b151fe` (24,866 B),
+`WaterPrimRenderer.kt` blob `f2664418` (26,296 B) — all four
+blob SHAs recomputed with `git hash-object` and matching the
+commit tree JSON exactly; the two modified files were
+diffed against their `84017d51` parents, fetched the same
+way). RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form; the XR
+push is untouched.
+
+### What landed
+
+- `Linkpoint/MacWaterPrimWind.swift` (new) — the pure
+  resolver, a verbatim port of the trunk's `:core`
+  `WaterPrimWind.kt` (`53acbf22`): `MacWaterPrimWind`
+  (`resolve(largeLocal:smallLocal:rotation:windSpeed:
+  windRotation:timeScale:)` — W clamped 0.1–50, O in
+  degrees, S clamped 0–4, nil = default; `scaledTime(_:
+  timeScale:)`; the private `windDirection` chain:
+  prim-local → world via the prim yaw, then rotated by the
+  wind angle (counterclockwise in XY viewed from +Z), then
+  scaled by the wind speed; only x/y survive) +
+  `Resolved` (`largeDirection` / `smallDirection` as
+  `SIMD2<Float>`, `timeScale`). Missing keys reproduce
+  today's values exactly (S = 1, W = 1, O = 0).
+- `Linkpoint/MacWaterPrimRenderer.swift` — the per-sync
+  application (trunk `WaterPrimRenderer.updateUniforms`):
+  `MacWaterPrimUniforms.make` now resolves the wind once per
+  sync and sets `timeSeconds` to the S-scaled time and
+  `waveDirection1/2` to the resolved directions, replacing
+  the yaw-only rotation; the field comment and the header
+  comment record the S/W/O landing.
+- `Linkpoint/MacWaterPrimRender.swift` — the
+  `ResolvedWaterParams` comment now says S/W/O are consumed
+  via `MacWaterPrimWind` (trunk `WaterPrimRender.kt`'s +5/−3
+  half); R/D/P/T/C/V/Y still pass through as-is.
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file wired
+  in (id `...105`, next after cycle 93's `...104`).
+
+### Decisions (cycle 94)
+
+- D94-1: the resolver is a verbatim port, not a redesign —
+  the trunk's formulas are the spec's missing piece (the
+  format gives the keys and ranges but no formulas), and the
+  trunk's choices are taken as-is: S scales uTime (all three
+  time-driven terms at once), O rotates after yaw, W scales
+  the direction magnitude. The composition order
+  yaw-then-wind is pinned by a vector (`yawThenWindComposes`)
+  and must never be reversed.
+- D94-2: clamps live in the resolver as well as in the
+  parser — the parser already clamps W/O/S at parse time
+  (`MacWaterPrim.swift`), but the trunk coerces in the
+  resolver too, so the Swift port does the same; the
+  resolver is safe on raw floats.
+- D94-3: no `.mat` change on either side — the trunk's
+  commit changes no shader, and macOS has no water.mat; the
+  shader facts (uTime drives the normal-map scroll, the
+  analytic phase, and the wake ripple; uWaveDir drives the
+  normal-map scroll rate) stay pinned as contract only.
+- D94-4: the region water is NOT touched — the trunk's
+  commit changes only the prim-water renderer; the region
+  water keeps its own (EEP-driven) wave directions until a
+  trunk commit moves it.
+- D94-5: `Resolved` uses `SIMD2<Float>` for the directions
+  (the uniforms already store `SIMD2<Float>`), while the
+  trunk returns `FloatArray` — the values are identical,
+  only the container differs.
+
+### Divergences (cycle 94)
+
+- D-94-1: renderer still a pure model + command seam, no
+  Filament entity on macOS yet (O87-1) — the S/W/O values
+  are computed per sync and carried in the uniforms; no
+  material instance receives them on screen yet.
+- D-94-2: no water.mat on macOS — the uTime/uWaveDir
+  contract is the uniform-name + value contract, not a
+  shader (D94-3).
+- D-94-3: the analytic fallback's fixed wave tables
+  (`uDirection01/23`) are untouched by W and O on both
+  sides, by the trunk's own design — W and O move only the
+  normal-mapped path; S moves both paths, through uTime.
+- D-94-4: the trunk's `WaterPrimWindTest` runs against
+  `:core` `Quat`; the macOS vectors run the Python mirror
+  of `MacWaterPrimWind` against the same 11 contracts, with
+  the yaw supplied by the Swift `MacWaterQuat.aroundZ`
+  formula transliterated — no swiftc exists here to run
+  the Swift itself (Apple proof pending).
+
+### Findings (cycle 94)
+
+- F94-1: the trunk's S/W/O commit is exactly 4 files:
+  the new resolver + its 11-test file, and the two
+  modified files whose diffs are comment + call-site only
+  (the `WaterPrimRender.kt` comment, the
+  `WaterPrimRenderer.kt` import + resolve + two
+  `setParameter` lines). Nothing else in the trunk moved.
+- F94-2: `WaterPrimWindTest` has 10 `@Test` methods — all
+  10 transliterated in Part V (defaults pass-through,
+  time-scale ×2, wind-rotation ×3, wind-speed magnitude +
+  clamp, yaw-then-wind composition, yaw-alone). NOTE: the
+  trunk commit message says "11/11" but the file at
+  `1e424b26` carries exactly 10 `@Test` methods (counted
+  from the SHA-verified blob, not the message) — the
+  message overcounts by one; Part V pins the 10 that
+  exist. The trunk's `Quat.aroundZ(PI/2)` is the
+  Swift `MacWaterQuat.aroundZ` formula verbatim
+  (x = 0, y = 0, z = sin(angle/2), w = cos(angle/2)).
+- F94-3: macOS already parsed S/W/O before this cycle
+  (`MacWaterPrim.swift` W 0.1–50, O 0–360, S 0–4;
+  `MacResolveWaterParams` carries `windSpeed` /
+  `windRotation` / `timeScale` since cycle 85) — this cycle
+  wires them into the renderer; it does not re-parse them.
+- F94-4: the only prim-water uTime/uWaveDir site on macOS
+  is `MacWaterPrimUniforms.make` — the region water's
+  uniforms are a separate path (D94-4), and no other
+  caller sets wave directions.
+- F94-5: float precision — the trunk's tests assert to
+  1e-6; the Python mirror computes in double precision and
+  the Swift in Float, but every vector's expected value is
+  exact in both (0/±1/±2/±0.1/±0.3/±0.4/±0.75/±50 and the
+  90°/180°/360° rotations), so no tolerance edge exists.
+- F94-6: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` — not
+  pushed, not self-approved, recovery still conditional on
+  Joe's go-ahead. This cycle builds on the synced tree, not
+  on it.
+- F94-7: disk 53 GB free at cycle start and end — BELOW the
+  55 GB floor; source-only, no downloads; already reported
+  once — do not re-report.
+- F94-8: the FIXED vectors file still cannot run end-to-end
+  in this environment (F93-8): its Parts A–D and I read trunk
+  refs from `/tmp/c80-ref/android` and `/tmp/c81-ref/android`,
+  wiped from the 512 MB tmpfs. Part V was verified standalone
+  — the exact Part V code, run through a throwaway harness
+  (`/tmp/c94-partV-harness.py`, deleted with the run) that
+  supplies the file's own shared helpers — 79 passed, 0 failed.
+  The durable fix (move the c80/c81 refs into
+  `hidden_files/`) still belongs to the Apple loop.
+
+### Base follow-ups (cycle 94, not landed)
+
+- BF-94-1: the whole water-prims core half in base — the
+  `WaterPrimWind` resolver belongs in linkpoint-base
+  commonMain with the rest of the water-prims core (the
+  trunk's `:core` copy is the source; base-seed untouched,
+  U-67 in flight, NO WORK-QUEUE claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
