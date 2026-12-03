@@ -2444,6 +2444,202 @@ O87-1 world-view wiring, which stays a separate chunk.
   passthrough is the shape to port; base-seed untouched,
   U-67 in flight, NO WORK-QUEUE claim).
 
+## Cycle 109 — C caustics shimmer on the refracted colour (2026-12-03)
+
+Target: Android `73c9bdb6` ("feat(app): Killer Frost
+water prims — C caustics shimmer on the refracted
+colour", parent `41e8d244`, tree `1771fe17`,
+committed 2026-12-03T18:12:01Z = 12:12:01 CST; 5 files
++142/−3: `water.filamat` (binary),
+`WaterPrimRenderer.kt` +10/−1,
+`WaterCausticsMaterialTest.kt` +107/−0 (new),
+`WaterPrimRender.kt` +3/−1, `materials/water.mat`
++22/−1), read in full from the GitHub API by the macOS
+leg itself — never briefed from a summary alone; refs in
+`hidden_files/c109-ref-android/` (commit JSON,
+`water.mat` blob `d7b21dda` (22,874 B),
+`WaterPrimRender.kt` blob `af308e54` (25,900 B),
+`WaterPrimRenderer.kt` blob `0facc9bd` (27,970 B),
+`WaterCausticsMaterialTest.kt` blob `351a11e0`
+(5,307 B) — all four blob SHAs recomputed and matching
+the API-reported file list; the binary `water.filamat`
+blob `1583d8d8` was NOT fetched — disk sits below the
+55 GB floor, and macOS holds no `.filamat` anyway).
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form;
+the XR push is untouched. This cycle is the C CAUSTICS
+PORT: the description's C key brightens the refracted
+colour where the wave field tilts the surface normal —
+a surface form, because the floor-projection form needs
+a light-projection pass the trunk does not have. It does
+NOT fold in the TPV fix (`41e8d244`) — that is cycle
+110's target — and it does NOT fold in the O87-1
+world-view wiring, which stays a separate chunk.
+
+### What landed
+
+- `Linkpoint/MacWaterCausticsContract.swift` (new) —
+  the Filament material-side consumer contract for C:
+  the uniform declaration (`{ type : float, name :
+  uCaustics, default : 0.0 }`, declared after
+  `uDynamicWaves`, last in the block), the caustic term
+  (`caustic = pow(clamp((1 - normal.z) * 4, 0, 1),
+  2)` — the clamp saturates at 1 past normal.z = 0.75),
+  the refracted-only modulation (`refracted *= 1.0 +
+  uCaustics * 0.1 * caustic`), the one application site
+  after both wave paths from the final post-wake normal,
+  the region-water non-pin (never sets it — unlike Y),
+  the underwater/walls exclusions, the C = 0 identity,
+  and the pure helpers (`causticTerm`,
+  `refractedScale`, `modulatedRefracted`, `feedValue`).
+- `Linkpoint/MacWaterPrimRenderer.swift` —
+  `MacWaterPrimUniforms` gains `caustics: Float`, fed
+  per sync in `make` as `p.caustics ?? 0` (the macOS
+  shape of the trunk's `p.caustics ?: 0f`); the backend
+  protocol's `applyWaterPrimUniforms` doc now says
+  `uniforms.caustics` goes onto `uCaustics` every sync;
+  the header records the cycle-109 landing.
+- `Linkpoint/MacWaterPrimRender.swift` — the
+  `ResolvedWaterParams` doc now says C is consumed as
+  `uCaustics` (cycle 109, trunk `73c9bdb6`); R/D/P/V
+  pass through as-is (D109-3).
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file
+  wired in (id `...111`, next after cycle 105's
+  `...110`).
+
+### Decisions (cycle 109)
+
+- D109-1: C gets its own contract file, following the
+  cycle-105 Y pattern (one contract per key, pure Swift,
+  no Filament/Metal/AppKit) — the caustic term and the
+  feed live in `MacWaterCausticsContract`, the per-sync
+  uniform in `MacWaterPrimUniforms`, the backend bind in
+  the `applyWaterPrimUniforms` doc.
+- D109-2: no region-water rule for C — the trunk sets
+  nothing at region creation (unlike Y's explicit 1f),
+  so macOS records the non-pin explicitly
+  (`regionWaterSetsCaustics = false`) rather than
+  inventing a creation-time set. The region instance
+  stays at the `.mat` default 0.
+- D109-3: the cycle-94 "R/D/P/T/C/V/Y pass through"
+  line in `MacWaterPrimRender.swift` is updated in
+  place (C consumed as `uCaustics`; R/D/P/V pass
+  through) — the same doc the trunk's
+  `WaterPrimRender.kt` updated in `73c9bdb6`, so the
+  two comments cannot drift apart.
+- D109-4: the trunk's `WaterCausticsMaterialTest` is
+  pinned as source text + transliterated in Python
+  (Part AB), not run — no JVM here, and the macOS
+  side has no Xcode compile either (O85-1). The five
+  trunk test names are recorded verbatim in the
+  contract header.
+- D109-5: no new open item for the C feed — the parse
+  (`case "C"`, clamped 0-10) and the passthrough
+  (`caustics: Float?` in `ResolvedWaterParams`) landed
+  in cycle 85, so the feed is the consumer half only;
+  the world-view wiring (O87-1) and the first Xcode
+  build (O85-1) already cover the rest.
+
+### Divergences (cycle 109)
+
+- D-109-1: no `water.mat` / `.filamat` on macOS: the
+  shimmer exists as the contract + the per-sync
+  uniform feed, never faked as a live material
+  (O87-1). The trunk's recompiled `water.filamat`
+  was not fetched (binary, disk below floor).
+- D-109-2: the trunk's formula is transliterated in
+  Swift, not copied as GLSL: `causticTerm` /
+  `refractedScale` / `modulatedRefracted` are the
+  two trunk lines in Swift, with the clamp explicit
+  (the brief's shorthand `((1 − normal.z) × 4)²`
+  omits it; the trunk line clamps to [0, 1] before
+  squaring — the Swift helper matches the trunk
+  line, not the shorthand).
+- D-109-3: the trunk's `WaterPrimRenderer` sets
+  `uCaustics` per sync for prim water only; the
+  macOS `MacWaterPrimUniforms.make` feeds it the
+  same way (`p.caustics ?? 0`), and no macOS
+  region-water creation site exists to set it —
+  which is the correct state, since the trunk sets
+  nothing there either.
+- D-109-4: the macOS contract exposes the caustic
+  term per channel (`modulatedRefracted` scales one
+  Float) where the trunk scales a vec3 in place —
+  the same factor on all three channels, so the
+  result is identical; the per-channel shape is
+  what the Swift vectors can pin without a GPU.
+
+### Findings (cycle 109)
+
+- F109-1: the trunk commit pins (F109-1 in the
+  record): `73c9bdb6`, parent `41e8d244`, tree
+  `1771fe17`, 5 files +142/−3, committed 12:12:01 CST
+  — verified by independent API readback (commit JSON +
+  all four text blobs SHA-verified).
+- F109-2: the caustics lines are verbatim in the
+  fetched `water.mat` (blob `d7b21dda`): the
+  declaration with default 0.0, `float caustic =
+  pow(clamp((1.0 - normal.z) * 4.0, 0.0, 1.0),
+  2.0);`, `refracted *= 1.0 +
+  materialParams.uCaustics * 0.1 * caustic;` — and
+  the lines sit AFTER the refracted colour is
+  defined and AFTER both wave paths (the trunk test
+  pins the ordering by index).
+- F109-3: `materialParams.uCaustics` is read exactly
+  once in `water.mat` (the modulation line) — the
+  sky reflection and the glint are not modulated.
+  The uniform is DECLARED once (the parameter block)
+  and READ once.
+- F109-4: the region water never sets `uCaustics` —
+  `73c9bdb6` touches no `EnvironmentRenderer` file,
+  and the trunk's `WaterPrimRenderer` comment says
+  so verbatim ("the region water never sets it and
+  stays at the .mat default 0").
+- F109-5: the trunk's `WaterCausticsMaterialTest`
+  is 5/5 (`causticsUniformDeclared`,
+  `causticTermFromSurfaceNormal`,
+  `refractedModulatedByCaustics`,
+  `causticsReadInExactlyOnePlace`,
+  `primRendererSetsCausticsFromResolvedParams`)
+  on the trunk's word — unverified until a device/CI
+  run proves it (the commit message says so itself).
+  The macOS vectors transliterate the formula in
+  Python against the Swift helpers; they are not a
+  substitute for the trunk's run, and the macOS side
+  has no Xcode compile either (O85-1).
+- F109-6: the C parse + passthrough predate this cycle
+  — `case "C"` in `MacWaterPrim.swift` (clamped 0-10)
+  and `caustics: Float?` in `ResolvedWaterParams`
+  landed in cycle 85 — so this cycle's Swift delta is
+  the consumer half only (contract + uniform seam +
+  render-doc line). No new parse work was needed.
+- F109-7: disk 53 GB free at cycle start — BELOW the
+  55 GB floor (source-only, no downloads; already
+  reported once — do not re-report).
+- F109-8: the FIXED vectors file still cannot run
+  end-to-end in this environment (F97-7 stands): its
+  Parts A–D and I read trunk refs from
+  `/tmp/c80-ref/android` and `/tmp/c81-ref/android`,
+  wiped from the 512 MB tmpfs. Part AB was verified
+  standalone — the exact Part AB code, run through a
+  throwaway harness (`/tmp/c109-partAB-harness.py`,
+  deleted with the run) that supplies the file's own
+  shared helpers — 58 passed, 0 failed.
+- F109-9: the TPV fix (`41e8d244`, the parent of
+  `73c9bdb6`) is NOT folded into this cycle — it is
+  cycle 110's target, per the coordinator's brief.
+  The stranded cycle-88 record commit `c40ef47`
+  (branch `stranded-c88-record`) is untouched.
+
+### Base follow-ups (cycle 109, not landed)
+
+- BF-109-1: C belongs in linkpoint-base commonMain
+  with the rest of the water-prims core when it lands
+  there (the material-side shimmer + the per-sync
+  feed; the trunk's `ResolvedWaterParams.caustics`
+  passthrough is the shape to port; base-seed
+  untouched, U-67 in flight, NO WORK-QUEUE claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -2511,7 +2707,12 @@ O87-1 world-view wiring, which stays a separate chunk.
   cycle-95 phase time), the `uUseNormalMap > 0.5` gate,
   `uWaterBlend` 0, the analytic-fallback boundary, and
   the Y gate in the analytic phase too —
-  `MacWaterDynamicWavesContract`); the backend binds the
+  `MacWaterDynamicWavesContract`; plus the C caustics
+  (cycle 109 — `uCaustics`, default 0, `caustic =
+  pow(clamp((1 - normal.z) * 4, 0, 1), 2)` after both
+  wave paths from the final post-wake normal,
+  `refracted *= 1 + C/10 * caustic`, refracted-only —
+  `MacWaterCausticsContract`)); the backend binds the
   resolved map in both slots and applies the per-sync
   uniforms from `MacWaterPrimUniforms.make` onto the
   instance every sync.

@@ -107,6 +107,14 @@ import simd
 // (`dynamicWaves: p.dynamicWaves == false ? 0 : 1`, the macOS shape of the
 // trunk's `if (p.dynamicWaves == false) 0f else 1f`); the region water
 // instance sets it to 1 explicitly at creation, and the underwater
+// variant does not consume it. The C caustics shimmer landed in cycle 109
+// (`73c9bdb6`): `MacWaterCausticsContract.swift`
+// pins `uCaustics` (float, 0-10, default 0) — the surface-caustic
+// brightening of the refracted colour from the final post-wake normal,
+// one site after both wave paths, C = 0 reproducing today's colour
+// exactly — and `MacWaterPrimUniforms.make` below feeds it per sync
+// (`caustics: p.caustics ?? 0`, the macOS shape of the trunk's
+// `p.caustics ?: 0f`); the region water never sets it, and the underwater
 // variant does not consume it. The analytic four-wave fallback port
 // landed in cycle 97 (`20ed5243`, the same trunk commit
 // — D96-3, the Windows bridge has no analytic fallback
@@ -294,6 +302,23 @@ struct MacWaterPrimUniforms: Equatable {
     /// side of the gate is pinned in
     /// `MacWaterDynamicWavesContract`.
     var dynamicWaves: Float
+    /// `uCaustics` — the description's C caustics
+    /// (format §3, 0-10), resolved per sync in `make` as
+    /// `p.caustics ?? 0` (cycle 109, trunk `73c9bdb6`,
+    /// the macOS shape of the trunk's
+    /// `p.caustics ?: 0f`). The backend applies it onto
+    /// the instance's `uCaustics` every sync; absent
+    /// means 0 means today's refracted colour exactly.
+    /// C brightens ONLY the refracted colour, from the
+    /// final post-wake normal, at ONE site after both
+    /// wave paths (`caustic = pow(clamp((1 - normal.z) *
+    /// 4, 0, 1), 2)`, `refracted *= 1 + C/10 * caustic`);
+    /// C = 10 doubles the refracted colour at full tilt.
+    /// The material side is pinned in
+    /// `MacWaterCausticsContract`. The region water never
+    /// sets it, and the underwater variant and the walls
+    /// do not consume it.
+    var caustics: Float
     /// `uNormalScaleMap` — the description's wavelet normal scale.
     var normalScale: [Float]
     /// PBR glint (design §6, water bullet; session 249, E-4):
@@ -411,6 +436,7 @@ struct MacWaterPrimUniforms: Equatable {
             waveDirection2: wind.smallDirection,
             turbulence: p.turbulence ?? 0,
             dynamicWaves: p.dynamicWaves == false ? 0 : 1,
+            caustics: p.caustics ?? 0,
             normalScale: p.waveletNormalScale,
             roughness: Float(rough),
             reflectionLod: Float(MacWaterGlint.probeLod(roughness: rough, levels: cubemapLevels)),
@@ -615,6 +641,11 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// is pinned in `MacWaterDynamicWavesContract`); the region
     /// water instance sets it to 1 explicitly at creation, and
     /// the underwater instance and the walls never consume it.
+    /// `uniforms.caustics` goes onto `uCaustics` here
+    /// (cycle 109, trunk `73c9bdb6` — the material-side
+    /// shimmer is pinned in `MacWaterCausticsContract`);
+    /// the region water instance never gets it, and the
+    /// underwater instance and the walls never consume it.
     func applyWaterPrimUniforms(handle: Int, uniforms: MacWaterPrimUniforms)
     /// Remove the entity from the scene and destroy its entity,
     /// buffers, and BOTH material instances (the surface

@@ -1013,6 +1013,18 @@ keeps animating on raw uTime; the per-sync feed
 (`MacWaterPrimUniforms.dynamicWaves`, absent = 1) rides
 every sync, and the region water instance sets it to 1
 explicitly at creation.
+The C caustics shimmer landed Dec 3, 2026
+(mirror cycle 109, `docs/MIRROR-CYCLE-109.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the refracted colour is
+brightened where the wave field tilts the surface normal
+(`uCaustics`, `MacWaterCausticsContract.swift`) — `caustic =
+pow(clamp((1 - normal.z) * 4, 0, 1), 2)`, `refracted *=
+1 + C/10 * caustic`, one site after both wave paths from
+the final post-wake normal, refracted colour only; C = 0
+is today's colour exactly and C = 10 doubles it at full
+tilt; the per-sync feed (`MacWaterPrimUniforms.caustics`,
+absent = 0) rides every sync, and the region water never
+sets it.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 
