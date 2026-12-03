@@ -33,7 +33,8 @@ import SwiftUI
 // bindings). The adapter is an `ObservableObject` with a
 // `planVersion` clock (the cycle-84 reporter precedent) so a
 // future world view can observe plan changes; the draw half
-// (cycle 87: `drawnObjectIds` + `surfaceFootprint(for:)` below)
+// (cycle 87: `drawnObjectIds` + `surfaceFootprint(for:)` below;
+// cycle 88: `wallGeometry(for:)` for the finite-box side walls)
 // is the seam the world view's renderer reconcile reads — no
 // view reads it yet (O87-1, Filament world view).
 
@@ -125,6 +126,28 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     ) -> MacWaterPrimRender.MacWaterPrimSurfaceGeometry? {
         guard let plan = plans[objectId] else { return nil }
         return MacWaterPrimRender.surfaceFootprint(
+            plan: plan, mesh: mesh,
+            worldPosition: worldPosition, worldRotation: worldRotation,
+            scale: scale)
+    }
+
+    /// The finite-box side walls for `objectId`'s cached plan
+    /// (cycle 88, trunk `b8e4fb27`): the four vertical faces of
+    /// the box, bottom to water level, as a de-indexed triangle
+    /// soup — or an empty geometry when the cached plan is not
+    /// a finite-box water plan (non-finite, pitched, cylinder,
+    /// sculpt, displacer). The caller supplies the prim's mesh
+    /// and its linkset-resolved world transform, exactly like
+    /// `plan(for:)` — the adapter still owns no mesh feed.
+    func wallGeometry(
+        for objectId: UUID,
+        mesh: MacWaterPrimMesh,
+        worldPosition: MacWaterVec3,
+        worldRotation: MacWaterQuat,
+        scale: MacWaterVec3
+    ) -> MacWaterPrimRender.MacWaterPrimWallGeometry? {
+        guard let plan = plans[objectId] else { return nil }
+        return MacWaterPrimRender.wallGeometry(
             plan: plan, mesh: mesh,
             worldPosition: worldPosition, worldRotation: worldRotation,
             scale: scale)

@@ -55,14 +55,17 @@ import simd
 //
 // NOT done here, by the trunk's own design note in
 // `WaterPrimRenderer.kt` (and recorded in
-// `docs/WATER-PRIMS-MACOS.md`): finite-box side walls (the
-// water material flattens z — they need their own material),
-// displacer cuts of the region water / other prim water, the
-// reflections cubemap bind (`uUseEnvironmentMap` stays 0,
-// analytic `atmosphereColor`), and the underwater variant when
-// the eye drops below a prim's level. The trunk labels the whole
-// draw half unverified until a device/CI run proves it; the
-// macOS half is likewise unproven on screen (O87-1).
+// `docs/WATER-PRIMS-MACOS.md`): displacer cuts of the region
+// water / other prim water, the reflections cubemap bind
+// (`uUseEnvironmentMap` stays 0, analytic `atmosphereColor`),
+// and the underwater variant when the eye drops below a prim's
+// level. The finite-box side walls landed in cycle 88
+// (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
+// tinted with the face-0 colour/alpha, lit by the live
+// lighting, and fogged by the prim's own water — see
+// `MacWaterPrimWallFog` + `syncWall` below. The trunk labels
+// the whole draw half unverified until a device/CI run proves
+// it; the macOS half is likewise unproven on screen (O87-1).
 //
 // No Xcode compile exists on this VM — Apple proof pending.
 
@@ -78,6 +81,11 @@ struct MacWaterPrimRendererEntry: Equatable {
     var geometry: MacWaterPrimRender.MacWaterPrimSurfaceGeometry
     /// The prim's world rotation (the linkset-resolved yaw).
     var rotation: MacWaterQuat
+    /// The finite-box side walls (empty unless the plan is a
+    /// finite box). Trunk `WaterPrimRenderer.Entry.walls`
+    /// (cycle 88, `b8e4fb27`); defaults empty so entries built
+    /// before the wall seam existed keep compiling.
+    var walls: MacWaterPrimWallGeometry = MacWaterPrimWallGeometry()
 
     /// The plan's object id, if the plan is `.water` and carries one.
     var objectId: UUID? {
@@ -255,6 +263,48 @@ struct MacWaterPrimUniforms: Equatable {
     }
 }
 
+// MARK: - Wall fog (prim's own water)
+
+/// The water-fog uniforms for one water prim's walls: the
+/// `Materials.applyPrimWaterFog` half of trunk `b8e4fb27`
+/// (cycle 88). Unlike the surface uniforms (region EEP fog), a
+/// prim's walls are fogged by the prim's OWN water — its face-0
+/// colour, its clarity-derived density, its water level —
+/// because the eye→fragment ray passes through that prim's
+/// water. `fogKS` is `1 / max(lightDir.z, 0.3)`
+/// (`llsettingsvo.cpp:1123`), the same formula
+/// `MacWaterFog.waterFogKS` uses; the caller passes the live
+/// light direction's value. The backend binds these onto the
+/// wall entity's `prim_blend` material instance alongside the
+/// live lighting (`applyLight`); the values are plain data so
+/// the vectors can pin them without a GPU.
+struct MacWaterPrimWallFog: Equatable {
+    /// Face-0 colour (the fog tint — format §2).
+    var fogColor: MacWaterRgb
+    var fogDensity: Float
+    var fogKS: Float
+    /// The plan's water level (`uWaterHeight`).
+    var waterHeight: Float
+    /// The driving camera position (`uEyePos`).
+    var eyePosition: SIMD3<Float>
+
+    /// Compute the wall fog for `entry`. Returns nil when the
+    /// entry's plan is not `.water`.
+    static func make(
+        entry: MacWaterPrimRendererEntry,
+        light: MacEnvironmentLight,
+        camera: SIMD3<Float>
+    ) -> MacWaterPrimWallFog? {
+        guard let p = entry.params, let level = entry.waterLevel else { return nil }
+        return MacWaterPrimWallFog(
+            fogColor: p.colour,
+            fogDensity: p.fogDensity,
+            fogKS: Float(MacWaterFog.waterFogKS(lightDirZ: Double(light.lightDirection.z))),
+            waterHeight: level,
+            eyePosition: camera)
+    }
+}
+
 // MARK: - Backend
 
 /// The Filament side of the draw half, owned by the future world
@@ -286,16 +336,45 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// Remove the entity from the scene and destroy its entity,
     /// buffers, and material instance.
     func destroyWaterPrim(handle: Int)
+
+    /// Create one `prim_blend` wall entity for `entry` with
+    /// `fog` applied, and return its backend handle. The walls
+    /// reuse the plain-prim material, not water.mat — water.mat's
+    /// vertex stage flattens z to `uWaterHeight`, so it cannot
+    /// draw vertical faces — with the prim's face-0 colour and
+    /// `wallAlpha` as the tint: the walls look like the prim's
+    /// own side faces, which is what other viewers show for the
+    /// same prim (format §2: the plain prim stays a fair
+    /// stand-in). Built with culling off and no shadows, exactly
+    /// like the surface entity. Trunk
+    /// `WaterPrimRenderer.createWall` (cycle 88, `b8e4fb27`).
+    func createWallPrim(entry: MacWaterPrimRendererEntry, fog: MacWaterPrimWallFog) -> Int
+    /// Rebuild the wall entity's geometry after the walls moved
+    /// (the trunk destroys + rebuilds the vertex/index buffers).
+    func rebuildWallPrimGeometry(handle: Int, walls: MacWaterPrimWallGeometry)
+    /// Apply the per-sync wall fog to the wall entity's material
+    /// instance (unconditional per sync, like the region water).
+    func applyWallPrimFog(handle: Int, fog: MacWaterPrimWallFog)
+    /// Remove the wall entity from the scene and destroy its
+    /// entity, buffers, and material instance.
+    func destroyWallPrim(handle: Int)
 }
 
 // MARK: - Reconcile
 
 /// One drawn water prim, as the renderer class tracks it: the
 /// backend handle and the footprint positions currently bound
-/// (a geometry change rebuilds the buffers).
+/// (a geometry change rebuilds the buffers), plus the wall
+/// entity's handle + bound wall positions when the plan is a
+/// finite box with walls (cycle 88, `b8e4fb27`).
 private struct MacWaterPrimDrawState {
     var handle: Int
     var positions: [Float]
+    /// The wall entity's backend handle, when the prim has walls.
+    var wallHandle: Int? = nil
+    /// The wall positions currently bound (a geometry change
+    /// rebuilds the wall buffers).
+    var wallPositions: [Float] = []
 }
 
 /// The draw-half reconcile, mirroring the trunk's
@@ -328,6 +407,9 @@ final class MacWaterPrimRenderer {
     /// Number of marked water prims currently drawn — the trunk's
     /// `WorldStats.waterPrims` (`waterHiddenLocalIds.size`).
     var waterPrimCount: Int { prims.count }
+
+    /// Number of drawn wall sets — one per drawn finite-box prim.
+    var wallPrimCount: Int { prims.values.filter { $0.wallHandle != nil }.count }
 
     /// The object ids currently drawn.
     var drawnObjectIds: Set<UUID> { Set(prims.keys) }
@@ -376,11 +458,63 @@ final class MacWaterPrimRenderer {
                 let handle = backend.createWaterPrim(entry: entry, uniforms: uniforms)
                 prims[id] = MacWaterPrimDrawState(handle: handle, positions: entry.geometry.positions)
             }
+            syncWall(id: id, entry: entry, light: light, camera: camera)
         }
         for id in prims.keys where !keep.contains(id) {
             if let state = prims.removeValue(forKey: id) {
+                if let wallHandle = state.wallHandle {
+                    backend.destroyWallPrim(handle: wallHandle)
+                }
                 backend.destroyWaterPrim(handle: state.handle)
             }
+        }
+    }
+
+    /// Reconcile the finite-box walls for one prim: create the
+    /// wall entity on the first sync that carries walls, rebuild
+    /// it when the wall geometry moves, and destroy it when the
+    /// plan stops being a finite box (or the geometry empties).
+    /// A wall entity is never created for a plan without walls.
+    /// Trunk `WaterPrimRenderer.syncWall` (cycle 88, `b8e4fb27`).
+    /// Called on the same object-sync cadence as `sync`, after
+    /// the surface uniforms — so the wall fog rides the live
+    /// lighting every sync, like the trunk's `updateWallUniforms`.
+    private func syncWall(
+        id: UUID,
+        entry: MacWaterPrimRendererEntry,
+        light: MacEnvironmentLight,
+        camera: SIMD3<Float>
+    ) {
+        guard var state = prims[id] else { return }
+        let walls = entry.walls
+        if walls.indexCount == 0 || walls.indexCount > Self.maxFootprintVertices {
+            if let wallHandle = state.wallHandle {
+                backend.destroyWallPrim(handle: wallHandle)
+                state.wallHandle = nil
+                state.wallPositions = []
+                prims[id] = state
+            }
+            return
+        }
+        guard let fog = MacWaterPrimWallFog.make(entry: entry, light: light, camera: camera) else { return }
+        if let wallHandle = state.wallHandle {
+            if walls.positions != state.wallPositions {
+                backend.rebuildWallPrimGeometry(handle: wallHandle, walls: walls)
+                state.wallPositions = walls.positions
+                prims[id] = state
+            }
+            backend.applyWallPrimFog(handle: wallHandle, fog: fog)
+        } else {
+            let wallHandle = backend.createWallPrim(entry: entry, fog: fog)
+            state.wallHandle = wallHandle
+            state.wallPositions = walls.positions
+            prims[id] = state
+            // The trunk's `createWall` applies the wall uniforms
+            // at creation AND `syncWall` applies them again at
+            // the end of the sync; the backend's `createWallPrim`
+            // applies `fog` at creation, and this re-apply keeps
+            // the same sequence.
+            backend.applyWallPrimFog(handle: wallHandle, fog: fog)
         }
     }
 
@@ -389,6 +523,9 @@ final class MacWaterPrimRenderer {
     /// `WorldRenderer.destroy`).
     func destroy() {
         for state in prims.values {
+            if let wallHandle = state.wallHandle {
+                backend.destroyWallPrim(handle: wallHandle)
+            }
             backend.destroyWaterPrim(handle: state.handle)
         }
         prims.removeAll()

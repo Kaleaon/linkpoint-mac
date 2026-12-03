@@ -20,11 +20,15 @@ import Foundation
 // (`MacWaterPrimRenderer.swift`, mirroring trunk `7e523fd1`):
 // the surface footprint (`surfaceFootprint`, world XY at z = 0,
 // the water material lifts every vertex to `waterLevel`) and
-// the per-sync uniform computation. NOT drawn here, by the
-// trunk's own design note: finite-box side walls (the water
-// material flattens z — they need their own material),
-// displacer cuts, the reflections cubemap bind, and the
-// underwater variant (O87-2). Nothing on screen changes from
+// the per-sync uniform computation. The finite-box side walls
+// landed in cycle 88 (`wallGeometry` below + the wall reconcile
+// in `MacWaterPrimRenderer.swift`, mirroring trunk `b8e4fb27`):
+// the water material flattens z, so the walls ride their own
+// `prim_blend` entity, tinted with the face-0 colour/alpha and
+// fogged by the prim's own water. NOT drawn here, by the
+// trunk's own design note: displacer cuts, the reflections
+// cubemap bind, and the underwater variant (O87-2, minus the
+// walls — those are done now). Nothing on screen changes from
 // this file alone until the Filament world view lands (O85-1).
 //
 // The mesh handed in is the prim's local-frame geometry
@@ -286,6 +290,11 @@ enum MacWaterPrimPlan: Equatable {
 /// Trunk `WaterPrimRender.ResolvedWaterParams`.
 struct MacResolvedWaterParams: Equatable {
     var colour: MacWaterRgb
+    /// Face 0 alpha (format §2): the wall colour's alpha — the
+    /// plain prim's own side faces, as other viewers see them.
+    /// Trunk `WaterPrimRender.ResolvedWaterParams.wallAlpha`
+    /// (cycle 88, `b8e4fb27`).
+    var wallAlpha: Float
     var clarity: Float
     var fogDensity: Float
     var fogModifier: Float
@@ -467,6 +476,112 @@ enum MacWaterPrimRender {
         return MacWaterPrimSurfaceGeometry(positions: positions, indexCount: positions.count / 3)
     }
 
+    /// The four side walls of a finite water box, as a de-indexed
+    /// triangle soup in world space. Trunk
+    /// `WaterPrimRender.WallGeometry` (cycle 88, `b8e4fb27`).
+    /// `positions` / `normals` are flat XYZ (3 floats per
+    /// vertex), `uvs` flat UV (2 per vertex); `indexCount` is
+    /// the vertex count (positions.count / 3) — T87-4: a vertex
+    /// count, not an index count, like
+    /// `MacWaterPrimSurfaceGeometry`.
+    struct MacWaterPrimWallGeometry: Equatable {
+        var positions: [Float] = []
+        var normals: [Float] = []
+        var uvs: [Float] = []
+        var indexCount: Int = 0
+    }
+
+    /// The side walls of a finite water box (format §4: "visible
+    /// side walls"): the four vertical faces of the box, from its
+    /// bottom to the water level, in world space. Only
+    /// `.water` plans with `isFiniteBox` have walls — any other
+    /// plan returns an empty geometry (indexCount 0).
+    ///
+    /// The walls are built from the mesh's local bounds, NOT the
+    /// plan's world AABB: a yaw-rotated box's AABB is wider than
+    /// the box itself, so AABB walls would float outside the
+    /// prim. Each wall is two triangles (6 vertices, 24 total);
+    /// the top edge sits at the plan's water level and the bottom
+    /// edge at the box's world-space bottom; uvs run 0..1 across
+    /// each wall and 0 at the bottom to 1 at the top.
+    ///
+    /// Normals point outward from the box centre, so the lighting
+    /// stays right under a mirrored (negative-scale) box too.
+    /// Walls whose width or height is ~0 are skipped — they are
+    /// invisible anyway — and a box whose bottom is at or above
+    /// its water level (a mirrored box) has no walls at all.
+    /// Trunk `WaterPrimRender.wallGeometry` (cycle 88,
+    /// `b8e4fb27`), verbatim.
+    static func wallGeometry(
+        plan: MacWaterPrimPlan,
+        mesh: MacWaterPrimMesh,
+        worldPosition: MacWaterVec3,
+        worldRotation: MacWaterQuat,
+        scale: MacWaterVec3
+    ) -> MacWaterPrimWallGeometry {
+        guard case let .water(_, _, waterLevel, _, isFiniteBox, _, _) = plan,
+              isFiniteBox else { return MacWaterPrimWallGeometry() }
+        guard let b = mesh.bounds() else { return MacWaterPrimWallGeometry() }
+        let topZ = waterLevel
+        let bottomZ = worldPosition.z + b[2] * scale.z
+        guard bottomZ < topZ else { return MacWaterPrimWallGeometry() }
+        // Footprint corners in world space (yaw-only rotation leaves z
+        // alone, so the corners are computed at local z = 0 and take their
+        // z from bottomZ/topZ): (minX,minY), (maxX,minY), (maxX,maxY),
+        // (minX,maxY).
+        var footprint: [MacWaterVec3] = []
+        for i in 0..<4 {
+            let lx: Float = (i == 0 || i == 3) ? b[0] : b[3]
+            let ly: Float = (i == 0 || i == 1) ? b[1] : b[4]
+            let w = worldPosition + worldRotation.rotate(
+                MacWaterVec3(x: lx * scale.x, y: ly * scale.y, z: 0))
+            footprint.append(MacWaterVec3(x: w.x, y: w.y, z: 0))
+        }
+        let cx = footprint.reduce(Float(0)) { $0 + $1.x } / 4
+        let cy = footprint.reduce(Float(0)) { $0 + $1.y } / 4
+        // Walls as (from, to) footprint pairs for the bottom edge, ordered
+        // so the quad is CCW seen from outside: y=min (fp0→fp1), y=max
+        // (fp2→fp3), x=max (fp1→fp2), x=min (fp3→fp0). Each wall's four
+        // vertices are (from,bottom), (to,bottom), (to,top), (from,top).
+        let walls = [(0, 1), (2, 3), (1, 2), (3, 0)]
+        var positions: [Float] = []
+        var normals: [Float] = []
+        var uvs: [Float] = []
+        for (from, to) in walls {
+            let c0 = footprint[from]
+            let c1 = footprint[to]
+            // Skip a degenerate wall (zero width): it has no visible area
+            // and its outward normal would be undefined.
+            let wdx = c1.x - c0.x
+            let wdy = c1.y - c0.y
+            if wdx * wdx + wdy * wdy < 1e-12 { continue }
+            let midX = (c0.x + c1.x) / 2
+            let midY = (c0.y + c1.y) / 2
+            var nx = midX - cx
+            var ny = midY - cy
+            let len = (nx * nx + ny * ny).squareRoot()
+            if len < 1e-6 { continue }
+            nx /= len
+            ny /= len
+            // (bottom-left, bottom-right, top-right, top-left) as
+            // (bl, br, tr, tl); triangles (bl, br, tr) + (bl, tr, tl).
+            let verts: [(Float, Float, Float)] = [
+                (c0.x, c0.y, bottomZ), (c1.x, c1.y, bottomZ),
+                (c1.x, c1.y, topZ), (c0.x, c0.y, topZ),
+            ]
+            let vertUvs: [(Float, Float)] = [(0, 0), (1, 0), (1, 1), (0, 1)]
+            for vi in [0, 1, 2, 0, 2, 3] {
+                let v = verts[vi]
+                positions += [v.0, v.1, v.2]
+                normals += [nx, ny, 0]
+                uvs += [vertUvs[vi].0, vertUvs[vi].1]
+            }
+        }
+        return MacWaterPrimWallGeometry(
+            positions: positions, normals: normals, uvs: uvs,
+            indexCount: positions.count / 3)
+    }
+
     /// World-space AABB of the mesh: the 8 corners of the local
     /// bounds, scaled, rotated, translated.
     static func worldBounds(
@@ -512,6 +627,7 @@ enum MacWaterPrimRender {
         let clarity = MacWaterPrim.clarityFromEntry(faceZeroColor)
         return MacResolvedWaterParams(
             colour: MacWaterPrim.faceZeroRgb(faceZeroColor),
+            wallAlpha: MacWaterPrim.faceZeroAlpha(faceZeroColor),
             clarity: clarity,
             fogDensity: MacWaterPrim.fogDensityFromClarity(clarity),
             fogModifier: Float(settings.underwaterFogModifier ?? Float(eep.fogMod)),
