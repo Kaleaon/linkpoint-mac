@@ -191,7 +191,7 @@ the per-sync plan feed; the trunk's
   docs/R-D-P-REFRACTION-MACOS.md +
   docs/WATER-PRIMS-MACOS.md + README cycle-112 sentence) —
   sha filled below after its push.
-- Record commit sha: RECORD_SHA
+- Record commit sha: 24aa3a1764827c2442acf206e9090657379fdd98
 
 ## Open items
 
