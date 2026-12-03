@@ -170,7 +170,7 @@ remote-head readback confirms `fe9e2b8c` with parent
 - Record: this commit (docs/MIRROR-CYCLE-110.md +
   docs/TPV-MACOS.md + README cycle-110 sentence) — sha filled
   below after its push.
-- Record commit sha: RECORD_SHA_TBD
+- Record commit sha: a7cbb2cb398ad554470aa60bb9b091cc4a5b3ce3
 
 ## Still open
 
