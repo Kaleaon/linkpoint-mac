@@ -8,16 +8,21 @@ import SwiftUI
 // parameters. The contract is NEW-VERSION-DESIGN.md §7: geometry ⊥
 // colour — any layout pack pairs with any colour pack.
 //
-// The catalogue is 6 packs, not the 9 the design doc names (§7 lists
+// The catalogue is 8 packs, not the 9 the design doc names (§7 lists
 // Ink Terminal, LCARS Console, Metro Tiles, Frutiger Aero, Art Deco,
-// Press, Modern Glass, Material3, Cyberpunk). Android landed 6 —
-// polished (= Modern Glass), terminal (= Ink Terminal), lcars
-// (= LCARS Console / Sweep Console), metro (= Metro Tiles), rule_rail
-// (= Art Deco), press (= Press) — and the other three (Frutiger Aero,
-// Material3, Cyberpunk) have no landed geometry or chrome enum value
-// on any platform to mirror. Do NOT invent them: their geometry is
-// a catch-up item (O-THEME-2) until Android — or the design doc —
-// defines corner radii, chrome, and typography for them.
+// Press, Modern Glass, Material3, Cyberpunk). Android landed 6 at
+// cycle 35 — polished (= Modern Glass), terminal (= Ink Terminal),
+// lcars (= LCARS Console / Sweep Console), metro (= Metro Tiles),
+// rule_rail (= Art Deco), press (= Press) — and Joe's Studio push
+// e71692c4 (kept by the takeover repair 9caf359c) added 2 more —
+// orbital (3D cockpit canopy) and compact (ultra-slim spatial dock) —
+// neither of which the design doc names; they are Android's own
+// additions, mirrored here verbatim in cycle 80. The other three
+// (Frutiger Aero, Material3, Cyberpunk) have no landed geometry or
+// chrome enum value on any platform to mirror. Do NOT invent them:
+// their geometry is a catch-up item (O-THEME-2) until Android — or
+// the design doc — defines corner radii, chrome, and typography
+// for them.
 //
 // macOS translation of the Android fields:
 //   * `cornerSmall/Medium/Large` Dp → CGFloat points (same numbers;
@@ -31,8 +36,8 @@ import SwiftUI
 //     views call directly; there is no Material `Shapes`/`Typography`
 //     on macOS, and inventing a parallel theme-object graph would
 //     overbuild a first leg.
-//   * `NavChrome` keeps Android's six cases verbatim — the wireframe
-//     preview in `AppearanceSettingsView` draws the same six
+//   * `NavChrome` keeps Android's eight cases verbatim — the wireframe
+//     preview in `AppearanceSettingsView` draws the same eight
 //     schematics, so a pack reads the same on both platforms.
 
 /// Structural navigation chrome for a layout pack.
@@ -49,6 +54,10 @@ enum MacNavChrome: String, CaseIterable {
     case leftRail = "LEFT_RAIL"
     /// Serif masthead top bar with editorial rules + ruled bottom index strip.
     case bottomEditorial = "BOTTOM_EDITORIAL"
+    /// Floating translucent canopy + glowing capsule dock tailored for 3D cockpit immersion.
+    case orbitalHud = "ORBITAL_HUD"
+    /// Ultra-slim spatial dock/rail with compact spacing to maximize 3D viewport space.
+    case compactDock = "COMPACT_DOCK"
 }
 
 /// The font design a pack's display/body text uses.
@@ -88,11 +97,11 @@ struct MacLayoutPack: Equatable {
 
     /// Headline weight, by the same rule as Android's
     /// `typographyFor`: Metro's oversized flat header is light;
-    /// LCARS + Terminal are bold; Press + everything else semibold.
+    /// LCARS + Terminal + Orbital HUD are bold; Press + everything else semibold.
     var headlineWeight: Font.Weight {
         switch navChrome {
         case .topPivot: return .light
-        case .lcarsSplitFrame, .bottomTerminal: return .bold
+        case .lcarsSplitFrame, .bottomTerminal, .orbitalHud: return .bold
         default: return .semibold
         }
     }
@@ -176,7 +185,27 @@ enum MacLayoutPacks {
         spacingUnit: 12, headerLetterSpacing: 0.4
     )
 
-    static let all: [MacLayoutPack] = [polished, terminal, lcars, metro, ruleRail, press]
+    static let orbital = MacLayoutPack(
+        key: "orbital", name: "Orbital HUD",
+        subtitle: "Floating translucent canopy, capsule chips, wide 3D viewport",
+        navChrome: .orbitalHud,
+        cornerSmall: 14, cornerMedium: 20, cornerLarge: 26,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: true,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 10, headerLetterSpacing: 1.0
+    )
+
+    static let compact = MacLayoutPack(
+        key: "compact", name: "Compact Dock",
+        subtitle: "Ultra-slim spatial dock & rail, tight chrome, max world area",
+        navChrome: .compactDock,
+        cornerSmall: 6, cornerMedium: 10, cornerLarge: 14,
+        borderWidth: 0.75, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 8, headerLetterSpacing: 0.2
+    )
+
+    static let all: [MacLayoutPack] = [polished, terminal, lcars, metro, ruleRail, press, orbital, compact]
     static let `default`: MacLayoutPack = polished
 
     static func byKey(_ key: String?) -> MacLayoutPack {

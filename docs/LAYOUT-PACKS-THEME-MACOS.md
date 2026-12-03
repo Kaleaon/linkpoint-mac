@@ -153,3 +153,29 @@ reads the same store when its restyle lands (O-THEME-4).
 - **O-THEME-5 — live leg:** pick a light palette (e.g. Paper &
   Ink) and a dark one, confirm the login window recolours and the
   colour scheme flips — needs a Mac with Xcode (Joe-gated).
+
+## Cycle 80 addendum (Dec 2, 2026 — re-verification / delta mirror)
+
+Re-verified against Android trunk `9caf359c` + pc `8cbce1f3`. The
+cycle-35 piece was intact (24 shared palettes verbatim, 0 diffs); the
+reference had grown in Joe's Studio push `e71692c4`, so this cycle
+landed the catalogue delta verbatim: +6 palettes (cyberv, phosphor,
+obsidian_copper, celestial, frost, parchment) and +2 packs (orbital,
+compact) — 24×6 = 144 → **30×8 = 240** combinations. Family sets,
+orbital-Bold headline weight, and the two wireframe schematics landed
+with them. Full record: `docs/MIRROR-CYCLE-80.md`; vectors 7719/0 in
+the Apple goal's `hidden_files/cycle74-macos-vectors.py`.
+
+- **O-THEME-2 (updated):** still 3 unlanded design-doc packs
+  (Frutiger Aero, Material3, Cyberpunk); orbital + compact are
+  Android's own additions, not design-doc packs.
+- **O-THEME-3 (updated):** palette count is now 30 vs the brief's
+  37 — 7 further Ktheme palettes, if meant to be in the app, still
+  need Android to name them first.
+- **O-THEME-6 (new) — 1440e2c4 / PR #7 follow-up:** Android
+  `1440e2c4` enforces status tokens (ok/warn/info/badge) vs a third
+  surface (surf2) and adds matched on-colours in ThemedToolChrome.
+  Intentionally NOT landed here (cycle-80 scope guard); measured
+  deferred delta — ok 94/240, warn 31/240, info 24/240, badge
+  102/240 below 2.95 vs surfaceContainerHigh under the current
+  builder. Land with the PR #7 follow-up.

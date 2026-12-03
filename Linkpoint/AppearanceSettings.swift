@@ -89,7 +89,7 @@ struct AppearanceSettingsView: View {
                 }
                 .help("Restore the Ink Terminal colour pack and the Polished / Glass layout pack — the Android defaults.")
             } footer: {
-                Text("Appearance is stored per account, in this account's Appearance folder under Application Support/Linkpoint — signing out returns to the defaults, and another account's appearance never leaks in. The design doc names 9 layout packs; 3 (Frutiger Aero, Material3, Cyberpunk) have no landed geometry on any platform yet, so this pane offers the 6 Android landed (O-THEME-2).")
+                Text("Appearance is stored per account, in this account's Appearance folder under Application Support/Linkpoint — signing out returns to the defaults, and another account's appearance never leaks in. The design doc names 9 layout packs; 3 (Frutiger Aero, Material3, Cyberpunk) have no landed geometry on any platform yet, so this pane offers the 8 Android landed (O-THEME-2).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -203,7 +203,7 @@ private struct MacPaletteRow: View {
 // MARK: - Wireframe preview
 
 /// Miniature schematic showing where navigation & chrome live for
-/// each layout pack — the same six schematics Android's
+/// each layout pack — the same eight schematics Android's
 /// `LayoutWireframePreview` draws, re-drawn with SwiftUI Canvas.
 private struct MacLayoutWireframeView: View {
     let chrome: MacNavChrome
@@ -232,7 +232,9 @@ private struct MacLayoutWireframeView: View {
             let corner: CGFloat
             switch chrome {
             case .bottomDock: corner = 6
+            case .orbitalHud: corner = 9
             case .lcarsSplitFrame: corner = 8
+            case .compactDock: corner = 3
             case .topPivot, .bottomEditorial: corner = 0
             default: corner = 2
             }
@@ -242,6 +244,14 @@ private struct MacLayoutWireframeView: View {
             case .bottomDock:
                 fill(CGRect(x: 3, y: 3, width: w - 6, height: h - 13), surface, 4)
                 fill(CGRect(x: 6, y: h - 8, width: w - 12, height: 5), accent, 4)
+            case .orbitalHud:
+                fill(CGRect(x: 8, y: 2, width: w - 16, height: 3), muted, 3)
+                fill(CGRect(x: 3, y: 7, width: w - 6, height: h - 15), surface, 6)
+                fill(CGRect(x: 9, y: h - 6, width: w - 18, height: 4), accent, 4)
+            case .compactDock:
+                fill(CGRect(x: 2, y: 2, width: w - 4, height: 3), muted)
+                fill(CGRect(x: 2, y: 6, width: w - 4, height: h - 12), surface)
+                fill(CGRect(x: 4, y: h - 5, width: w - 8, height: 3), accent, 2)
             case .bottomTerminal:
                 fill(CGRect(x: 2, y: 2, width: w - 4, height: 5), muted)
                 fill(CGRect(x: 2, y: 9, width: w - 4, height: h - 18), surface)

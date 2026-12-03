@@ -9,13 +9,21 @@ import Foundation
 // from that file; the vectors harness asserts byte-equality against the
 // Android source, so a drift here is a test failure, not a judgement call.
 //
-// The catalogue is 24 palettes, not the 37 the cycle-35 brief named:
-// no 13 further palettes exist in the landed Android code, and the
+// The catalogue is 30 palettes, not the 37 the cycle-35 brief named:
+// no 7 further palettes exist in the landed Android code, and the
 // design doc says "24+ Ktheme palettes" (§7) without enumerating a
-// 25th–37th in the app. Do NOT invent palettes — the extra 13, if they
+// 31st–37th in the app. Do NOT invent palettes — the extra 7, if they
 // exist anywhere, live in Ktheme JSONs outside this app's catalogue,
 // and landing them is a follow-up once Android (or the design doc)
 // names them (O-THEME-3).
+//
+// Cycle 80 (mirror cycle 80, Dec 2, 2026): the 6 palettes Joe's
+// Studio push e71692c4 added to Android (kept by the takeover
+// repair 9caf359c) land here verbatim — cyberv, phosphor,
+// obsidian_copper, celestial, frost, parchment — taking the
+// catalogue 24 → 30. The 1440e2c4 theme-compliance change (status
+// tokens also enforced vs surf2) is NOT applied here: it is a
+// PR #7 follow-up, recorded in docs/MIRROR-CYCLE-80.md.
 //
 // Token keys (23, required by `MacTheme` + the vectors): bg, surf,
 // surf2, ink, ink2, pri, onpri, priC, onpriC, sec, onsec, sec2, bdg,
@@ -90,6 +98,12 @@ enum MacPalettes {
         "bdg", "onbdg", "info", "outv",
         "ok", "err", "warn",
         "sky1", "sky2", "gnd", "gnd2",
+        p("cyberv", "Cyber Violet", false, "cyber-violet, electric violet and cyan glow on deep obsidian-indigo", ("bg", 0xFF0A0914), ("surf", 0xFF131124), ("surf2", 0xFF211E3A), ("ink", 0xFFEDE8FF), ("ink2", 0xFFC0B8E8), ("pri", 0xFFD278FF), ("onpri", 0xFF0A0914), ("priC", 0xFF53287A), ("onpriC", 0xFFEDE8FF), ("sec", 0xFF5CE1E6), ("onsec", 0xFF0A0914), ("sec2", 0xFFFF6EC7), ("bdg", 0xFF5CE1E6), ("onbdg", 0xFF0A0914), ("info", 0xFF5CE1E6), ("outv", 0xFF3C3660), ("ok", 0xFF5CE1E6), ("err", 0xFFFF6B8B), ("warn", 0xFFFFC86B), ("sky1", 0xFF251646), ("sky2", 0xFF100E24), ("gnd", 0xFF151228), ("gnd2", 0xFF0A0914)),
+        p("phosphor", "Phosphor Matrix", false, "phosphor-matrix, bright lime CRT phosphor on dark forest-graphite", ("bg", 0xFF061009), ("surf", 0xFF0D1B12), ("surf2", 0xFF182C1F), ("ink", 0xFFE3FCEC), ("ink2", 0xFFA5D1B6), ("pri", 0xFF67FF7D), ("onpri", 0xFF061009), ("priC", 0xFF1B572A), ("onpriC", 0xFFE3FCEC), ("sec", 0xFF72E5D4), ("onsec", 0xFF061009), ("sec2", 0xFFB8FF5C), ("bdg", 0xFF72E5D4), ("onbdg", 0xFF061009), ("info", 0xFF72E5D4), ("outv", 0xFF2B4A35), ("ok", 0xFF67FF7D), ("err", 0xFFFF758F), ("warn", 0xFFFFD166), ("sky1", 0xFF113521), ("sky2", 0xFF091B11), ("gnd", 0xFF0C2014), ("gnd2", 0xFF061009)),
+        p("obsidian_copper", "Obsidian Copper", false, "obsidian-copper, warm burnished copper and titanium on dark obsidian", ("bg", 0xFF0E0C0C), ("surf", 0xFF1A1616), ("surf2", 0xFF2B2422), ("ink", 0xFFF7ECE6), ("ink2", 0xFFD2C0B8), ("pri", 0xFFE59866), ("onpri", 0xFF0E0C0C), ("priC", 0xFF6F3E22), ("onpriC", 0xFFF7ECE6), ("sec", 0xFFAEC0CC), ("onsec", 0xFF0E0C0C), ("sec2", 0xFFF2C17E), ("bdg", 0xFFE59866), ("onbdg", 0xFF0E0C0C), ("info", 0xFFAEC0CC), ("outv", 0xFF4D3E39), ("ok", 0xFF8CD19D), ("err", 0xFFFF7A85), ("warn", 0xFFF2C17E), ("sky1", 0xFF332119), ("sky2", 0xFF171210), ("gnd", 0xFF1C1614), ("gnd2", 0xFF0E0C0C)),
+        p("celestial", "Celestial Sapphire", false, "celestial-sapphire, ice-blue and pale amethyst on midnight sapphire", ("bg", 0xFF08111E), ("surf", 0xFF101C30), ("surf2", 0xFF1C2D49), ("ink", 0xFFEAF3FF), ("ink2", 0xFFB6CAE6), ("pri", 0xFF6EC1FF), ("onpri", 0xFF08111E), ("priC", 0xFF1E4F7D), ("onpriC", 0xFFEAF3FF), ("sec", 0xFFB8A4FF), ("onsec", 0xFF08111E), ("sec2", 0xFF7BE8D8), ("bdg", 0xFF6EC1FF), ("onbdg", 0xFF08111E), ("info", 0xFF7BE8D8), ("outv", 0xFF324869), ("ok", 0xFF7BE8D8), ("err", 0xFFFF7A90), ("warn", 0xFFFFC978), ("sky1", 0xFF1B3A63), ("sky2", 0xFF0D1D36), ("gnd", 0xFF101F36), ("gnd2", 0xFF08111E)),
+        p("frost", "Nordic Frost", true, "nordic-frost, crisp glacial daylight surfaces with fjord cobalt and spruce", ("bg", 0xFFEEF4FA), ("surf", 0xFFFAFCFF), ("surf2", 0xFFDDE8F3), ("ink", 0xFF172A3A), ("ink2", 0xFF3F586E), ("pri", 0xFF1D63B8), ("onpri", 0xFFFAFCFF), ("priC", 0xFFCFE2F7), ("onpriC", 0xFF172A3A), ("sec", 0xFF267A62), ("onsec", 0xFFFAFCFF), ("sec2", 0xFF4C7C9E), ("bdg", 0xFF1D63B8), ("onbdg", 0xFFFAFCFF), ("info", 0xFF25688C), ("outv", 0xFFB0C4D8), ("ok", 0xFF207552), ("err", 0xFFBA1A1A), ("warn", 0xFF945700), ("sky1", 0xFFB7D6F0), ("sky2", 0xFFE3EFF9), ("gnd", 0xFFD5E3EE), ("gnd2", 0xFFC1D2E0)),
+        p("parchment", "Parchment Warm", true, "parchment-warm, archival linen paper with sepia ink and terracotta accents", ("bg", 0xFFF8F3E8), ("surf", 0xFFFFFBF2), ("surf2", 0xFFEBE1CE), ("ink", 0xFF2A1F18), ("ink2", 0xFF5A483B), ("pri", 0xFF9A4A28), ("onpri", 0xFFFFFBF2), ("priC", 0xFFF0D4C2), ("onpriC", 0xFF2A1F18), ("sec", 0xFF3F6E4A), ("onsec", 0xFFFFFBF2), ("sec2", 0xFF8C6A32), ("bdg", 0xFF9A4A28), ("onbdg", 0xFFFFFBF2), ("info", 0xFF47697E), ("outv", 0xFFCDBFA7), ("ok", 0xFF346B43), ("err", 0xFFBA1A1A), ("warn", 0xFF8C5A00), ("sky1", 0xFFDCD0BA), ("sky2", 0xFFF3ECE0), ("gnd", 0xFFE8DEC9), ("gnd2", 0xFFD5C8AF)),
     ]
 }
 
@@ -99,9 +113,9 @@ enum MacPalettes {
 func macPaletteFamily(of palette: MacPaletteDef) -> MacPaletteFamily {
     if palette.light { return .daylight }
     switch palette.key {
-    case "ink", "metro", "noir", "aurora", "slatec":
+    case "ink", "metro", "noir", "aurora", "slatec", "cyberv", "phosphor":
         return .terminalNeon
-    case "lcars", "amber", "crimson", "slateg":
+    case "lcars", "amber", "crimson", "slateg", "obsidian_copper":
         return .consoleAmber
     default:
         return .metalJewel
