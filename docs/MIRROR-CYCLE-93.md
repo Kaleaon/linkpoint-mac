@@ -191,12 +191,12 @@ the water-material surface). Full text in
 
 ## Push
 
-- Code: local `LOCAL_CODE_SHA`, remote `REMOTE_CODE_SHA`, tree
-  `CODE_TREE_SHA` (parent = local HEAD `51d32c23`, whose tree
+- Code: local `63a9002d4182d8eacfcd3899d56a9983266a7b1e`, remote `489f8a30eb03ba24511d15acefc6bd9bb2b1c3e9`, tree
+  `396ca51ee13c691b40f93e5c2398a671d0cee3f3` (parent = local HEAD `51d32c23`, whose tree
   `b067cc73` == remote head tree; remote head `3563f47f`
   re-read fresh immediately before pushing; remote commit read
-  back after the PATCH: parent `3563f47f`, tree `CODE_TREE_SHA`,
-  N files).
+  back after the PATCH: parent `3563f47f`, tree `396ca51e`,
+  10 files +1314/−14).
 - Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`,
   tree `RECORD_TREE_SHA` (parent = code `REMOTE_CODE_SHA`;
   remote head re-read fresh immediately before pushing; remote
