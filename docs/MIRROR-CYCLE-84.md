@@ -188,9 +188,9 @@ Kaleaon/linkpoint-mac only):
 
 ## Push
 
-- Code commit: local TBD, remote TBD (parent `e55221d9`
-  re-read fresh before pushing; tree TBD == local; ref
-  PATCHed; head + tree re-verified after).
+- Code commit: local `183983d`, remote `c0c6baf7` (parent
+  `e55221d9` re-read fresh before pushing; tree `71fad7c1` ==
+  local; ref PATCHed; head + tree re-verified after).
 - Record commit (this file): local TBD, remote TBD.
 
 ## Base follow-ups recorded (not landed)
