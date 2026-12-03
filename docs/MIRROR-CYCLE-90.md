@@ -109,8 +109,8 @@ has no macOS host (base follow-up BF-R90-1).
 
 ## Push
 
-- Code: local `LOCAL_CODE_SHA`, remote `REMOTE_CODE_SHA`, tree
-  `LOCAL_CODE_TREE` (parent = remote head `93d54392`).
+- Code: local `6e95d0d`, remote `2cbefc4d`, tree
+  `527d9d61` (parent = remote head `93d54392`).
 - Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`.
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
