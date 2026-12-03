@@ -742,7 +742,7 @@ struct LinkpointApp: App {
         // nil until logged in, and the panel says so rather than
         // offering teleports against nothing.
         WindowGroup(id: "teleport") {
-            TeleportProgressView(adapter: teleportAdapter, account: loginViewModel.session?.fullName)
+            TeleportProgressView(adapter: teleportAdapter, account: loginViewModel.session?.fullName, resolvedTheme: appearanceStore.resolved)
                 .padding(24)
                 .frame(minWidth: 440, minHeight: 300)
         }

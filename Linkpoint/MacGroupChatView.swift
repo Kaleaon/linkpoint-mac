@@ -33,6 +33,17 @@ public struct MacGroupChatView: View {
     @State private var showCompose = false
     @State private var noticeFilter: String? = nil
     @State private var exportError: String?
+    // Mirror cycle 90, PR #12: the chat announcement
+    // coalescer (1500 ms throttle, scrollback suppressed on
+    // mount, outgoing + muted filtered) and the latest polite
+    // announcement it emitted, shown as the status line under
+    // the transcript and announced by VoiceOver. The coalescer
+    // is a class so the delayed flush task mutates the shared
+    // instance rather than a struct copy. Muted ids are empty
+    // until the grid mute list is wired to chat (O-R90-1).
+    @State private var chatCoalescer = MacChatAnnouncementCoalescer()
+    @State private var liveChatAnnouncement = ""
+    @State private var chatAnnouncementTask: Task<Void, Never>?
 
     public init(adapter: MacGroupChatSessionAdapter) {
         self.adapter = adapter
@@ -306,44 +317,101 @@ public struct MacGroupChatView: View {
     }
 
     private var transcript: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 6) {
-                    if adapter.lines.isEmpty {
-                        Text("Group session joined. Messages sent while you are connected appear here.")
-                            .foregroundStyle(.secondary)
-                            .padding()
-                    } else {
-                        ForEach(adapter.lines) { line in
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 8) {
-                                    Text(line.fromName.isEmpty ? "—" : line.fromName)
-                                        .fontWeight(.bold)
-                                        .foregroundStyle(line.outgoing ? Color.accentColor : Color.primary)
-                                    Text(macGroupNoticeDate(line.timestampMs))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    if line.offline {
-                                        Text("saved message")
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        if adapter.lines.isEmpty {
+                            Text("Group session joined. Messages sent while you are connected appear here.")
+                                .foregroundStyle(.secondary)
+                                .padding()
+                        } else {
+                            ForEach(adapter.lines) { line in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 8) {
+                                        // Mirror cycle 90, PR #12:
+                                        // the sender is "You" for
+                                        // outgoing lines — identity
+                                        // is never conveyed by
+                                        // color alone (WCAG 1.4.1;
+                                        // the ChatHistoryView
+                                        // precedent).
+                                        Text(line.outgoing ? "You" : (line.fromName.isEmpty ? "—" : line.fromName))
+                                            .fontWeight(.bold)
+                                            .foregroundStyle(line.outgoing ? Color.accentColor : Color.primary)
+                                        Text(macGroupNoticeDate(line.timestampMs))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
+                                        if line.offline {
+                                            Text("saved message")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
+                                    Text(line.text)
                                 }
-                                Text(line.text)
+                                .id(line.id)
+                                .padding(.horizontal, 12)
+                                // Mirror cycle 90, PR #12: one
+                                // merged VoiceOver stop per row —
+                                // "Incoming · Sam Builder, 12:30
+                                // PM: (shouts) Welcome!" — the
+                                // trunk's `formatChatRowAnnouncement`.
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(MacAccessibleControls.formatChatRowAnnouncement(
+                                    line: line,
+                                    formattedTime: macGroupNoticeDate(line.timestampMs)))
                             }
-                            .id(line.id)
-                            .padding(.horizontal, 12)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+                .onChange(of: adapter.lines.count) { _ in
+                    if let last = adapter.lines.last {
+                        withAnimation {
+                            proxy.scrollTo(last.id, anchor: .bottom)
                         }
                     }
                 }
-                .padding(.vertical, 8)
-            }
-            .onChange(of: adapter.lines.count) { _ in
-                if let last = adapter.lines.last {
-                    withAnimation {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
+                .onChange(of: adapter.lines) { _, newLines in
+                    ingestChatLines(newLines)
                 }
+            }
+            // Mirror cycle 90, PR #12: the coalescer's latest
+            // polite announcement, as a status line VoiceOver
+            // announces when it changes. Empty until the first
+            // incoming message after mount — scrollback is never
+            // announced.
+            if !liveChatAnnouncement.isEmpty {
+                Text(liveChatAnnouncement)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .macPoliteStatus()
+            }
+        }
+    }
+
+    /// Feeds the transcript snapshot through the coalescer and
+    /// publishes the announcement: immediately when the throttle
+    /// window has elapsed, or after the remaining delay when a
+    /// burst is still inside it.
+    private func ingestChatLines(_ lines: [MacGroupChatEntry]) {
+        guard chatCoalescer.ingest(lines, mutedIds: []) else { return }
+        let now = MacChatAnnouncementCoalescer.nowMs()
+        if let text = chatCoalescer.flush(nowMs: now) {
+            liveChatAnnouncement = text
+            return
+        }
+        let delayMs = chatCoalescer.remainingDelayMs(nowMs: now)
+        guard delayMs > 0 else { return }
+        chatAnnouncementTask?.cancel()
+        chatAnnouncementTask = Task {
+            try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+            guard !Task.isCancelled else { return }
+            if let text = chatCoalescer.flush(nowMs: MacChatAnnouncementCoalescer.nowMs()) {
+                await MainActor.run { liveChatAnnouncement = text }
             }
         }
     }

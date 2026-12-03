@@ -315,20 +315,40 @@ struct LoginView: View {
                             Text("Enter a valid region name, Region/x/y/z, or SLurl")
                                 .font(.caption)
                                 .foregroundStyle(.red)
+                                // Mirror cycle 90, PR #12: a
+                                // validation error is a polite
+                                // live-region announcement (the
+                                // trunk's validation-error rule).
+                                .macPoliteStatus()
                         }
                     }
                 }
             }
 
             Section {
-                Toggle("Save account (store the login hash in the Keychain)", isOn: $viewModel.rememberAccount)
-                    .help("With this on, the login hash is stored in the macOS Keychain for this account. The raw password is never stored.")
+                // Mirror cycle 90, PR #12: the save-account
+                // toggle is one merged VoiceOver focus stop
+                // (title + summary + checkbox), 48 pt row, Space
+                // toggles — the trunk's `ThemedCheckboxRow`,
+                // translated. The Keychain copy is the row's
+                // summary now (it was the Toggle's tooltip).
+                MacCheckboxRow(
+                    title: "Save account (store the login hash in the Keychain)",
+                    checked: $viewModel.rememberAccount,
+                    summary: "With this on, the login hash is stored in the macOS Keychain for this account. The raw password is never stored.",
+                    enabled: !viewModel.isLoggingIn
+                )
             }
 
             if let error = viewModel.error {
                 Section {
                     Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.red)
+                        // Mirror cycle 90, PR #12: a failed login
+                        // is an assertive VoiceOver alert (the
+                        // trunk's `LoginUi.Failed` +
+                        // `linkpointAssertiveAlert`).
+                        .macAssertiveAlert()
                 }
             }
 
@@ -337,6 +357,12 @@ struct LoginView: View {
                     Spacer()
                     if viewModel.isLoggingIn {
                         ProgressView("Logging in…")
+                            // Mirror cycle 90, PR #12: the
+                            // indeterminate login progress is a
+                            // polite live-region status (the
+                            // trunk's `LinkpointLoadingState`
+                            // Indeterminate + Polite).
+                            .macPoliteStatus()
                     } else {
                         Button("Log In") {
                             viewModel.logIn()
@@ -386,9 +412,21 @@ struct LoginView: View {
             Text("Multi-factor authentication")
                 .font(.headline)
             Text("This account uses multi-factor authentication. Enter the code from your authenticator app.")
+                // Mirror cycle 90, PR #12: the MFA prompt is a
+                // polite live-region status (the trunk's
+                // `LoginUi.NeedsMfa` + `linkpointPoliteStatus`).
+                .macPoliteStatus()
             SecureField("Authentication code", text: $viewModel.mfaToken)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { viewModel.answerMFA() }
+            // A failed MFA answer surfaces here too (the form's
+            // error row sits behind the sheet): assertive, the
+            // trunk's `LoginUi.Failed` rule.
+            if let error = viewModel.error {
+                Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+                    .macAssertiveAlert()
+            }
             HStack {
                 Spacer()
                 Button("Cancel") {

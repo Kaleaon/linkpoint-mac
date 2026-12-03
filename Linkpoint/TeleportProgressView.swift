@@ -47,6 +47,14 @@ struct TeleportProgressView: View {
     /// The logged-in account, or nil before login — the panel
     /// says so rather than offering teleports against nothing.
     var account: String?
+    /// The resolved theme for the milestone tiles (mirror cycle
+    /// 90, PR #12): the panel's two hosts pass it in — the
+    /// teleport window reads the app's appearance store, the
+    /// session window its environment object. Required, never
+    /// defaulted: the milestone colors are contrast-measured
+    /// against this theme, and an unmeasured fallback would
+    /// break the contract.
+    var resolvedTheme: MacResolvedTheme
     /// Return submits (Retry) when true. The session-window
     /// section passes false: the session window's Log Out
     /// already owns the default action there.
@@ -88,14 +96,34 @@ struct TeleportProgressView: View {
                     GridRow("Progress") {
                         ProgressView(value: Double(state.stepPercent), total: 100)
                             .frame(maxWidth: 240)
+                            // Mirror cycle 90, PR #12: determinate
+                            // progress semantics — the trunk's
+                            // "Teleport progress" description +
+                            // percent value.
+                            .macDeterminateProgress(percent: state.stepPercent)
                         Text("\(state.stepPercent)%")
                             .font(.body.monospaced())
                     }
+                    // Mirror cycle 90, PR #12: the trunk's
+                    // four-stage milestone grid (Resolve 15 /
+                    // Contact 40 / Prepare 65 / Arrive 90), each
+                    // tile one VoiceOver element with its state
+                    // as the value and contrast-safe colors.
+                    GridRow("Stages") {
+                        MacTeleportMilestoneRow(
+                            percent: state.stepPercent,
+                            isFailed: state.phase == .failed,
+                            resolvedTheme: resolvedTheme)
+                    }
                     if !state.statusText.isEmpty {
-                        GridRow("Status") { Text(state.statusText) }
+                        // Mirror cycle 90, PR #12: the status
+                        // line is a polite live-region status.
+                        GridRow("Status") { Text(state.statusText).macPoliteStatus() }
                     }
                     if let error = state.error {
-                        GridRow("Error") { Text(error) }
+                        // Mirror cycle 90, PR #12: the teleport
+                        // error is an assertive alert.
+                        GridRow("Error") { Text(error).macAssertiveAlert() }
                     }
                 }
                 .font(.body)

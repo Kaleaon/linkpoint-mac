@@ -13,6 +13,13 @@ import SwiftUI
 
 struct SessionView: View {
     @ObservedObject var viewModel: LoginViewModel
+    // The appearance store (mirror cycle 90, PR #12): the
+    // session window is inside the main window group, which
+    // injects it as an environment object (the LoginView
+    // precedent) — the teleport section passes its resolved
+    // theme to the milestone tiles. This view is only ever
+    // shown inside that group.
+    @EnvironmentObject private var appearance: MacAppearanceStore
     @ObservedObject var voiceAdapter: VoiceSessionAdapter
     @ObservedObject var textModeModel: TextModeViewModel
     @ObservedObject var textureCache: GpuTextureCache
@@ -196,7 +203,7 @@ struct SessionView: View {
                 // Return does NOT submit here (the session
                 // window's Log Out owns the default action);
                 // Escape still dismisses a terminal state.
-                TeleportProgressView(adapter: teleportAdapter, account: session.fullName, submitOnReturn: false)
+                TeleportProgressView(adapter: teleportAdapter, account: session.fullName, resolvedTheme: appearance.resolved, submitOnReturn: false)
 
                 // Voice moderation (U-62, mirror cycle 18): the
                 // Nearby-voice participant list with the

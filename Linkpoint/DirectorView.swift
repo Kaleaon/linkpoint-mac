@@ -661,12 +661,18 @@ struct DirectorView: View {
                 HStack {
                     TextField("Time (s)", text: $editDraft.timeText)
                     TextField("Duration (s)", text: $editDraft.durationText)
-                    Text("FoV")
-                    Slider(value: $editDraft.fovDegrees, in: 30...120, step: 1) {
-                        Text("Field of view")
-                    }
-                    Text("\(String(format: "%.0f", editDraft.fovDegrees))°")
-                        .monospacedDigit()
+                    // Mirror cycle 90, PR #12: the field-of-view
+                    // slider is a labeled accessible slider — the
+                    // label is its VoiceOver name and the
+                    // domain-formatted degrees ("60°") its spoken
+                    // value, not a raw float.
+                    MacLabeledSlider(
+                        label: "Field of view",
+                        value: $editDraft.fovDegrees,
+                        range: 30...120,
+                        step: 1,
+                        unit: .degrees
+                    )
                 }
                 HStack {
                     TextField("Position x", text: $editDraft.positionXText)
