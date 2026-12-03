@@ -126,7 +126,16 @@ import simd
 // `volumetric: feedValue(p.volumetricLighting)`, the macOS shape of the
 // trunk's `if (p.volumetricLighting == true) 1f else 0f` beside the
 // `uLightDir` set); the region water never sets either, and the surface
-// water.mat and the walls do not consume V. The analytic four-wave fallback port
+// water.mat and the walls do not consume V. The R/D/P refraction
+// resolution landed in cycle 112 (`d7fb4747`):
+// `MacWaterRefractionContract.swift` pins the resolver — mode R
+// (default SIMPLE, IOR eta 1/1.33), active offset scale a/b by eye
+// side (EEP defaults 0.0299 / 0.2), depth D (default 1.0 m), dispersion
+// P (channel scales 1+P / 1 / 1−P) — and `macWaterPrimRefractionPlan`
+// below resolves the plan from the prim's already-resolved params
+// every sync; no material consumes the plan yet (no screen-sample
+// pass on the trunk or on macOS — contract-only, RESOLVED not
+// consumed). The analytic four-wave fallback port
 // landed in cycle 97 (`20ed5243`, the same trunk commit
 // — D96-3, the Windows bridge has no analytic fallback
 // at all): `MacWaterAnalyticFallbackContract.swift`
@@ -555,6 +564,31 @@ func macWaterPrimUnderwaterParams(
         lightColor: light.lightDiffuse,
         lightDirection: light.lightDirection,
         volumetric: MacWaterVolumetricContract.feedValue(p.volumetricLighting))
+}
+
+/// The per-sync refraction-plan feed (cycle 112, trunk
+/// `d7fb4747`): resolve the R/D/P plan for one marked prim
+/// from its already-resolved params
+/// (`MacResolvedWaterParams` — description over EEP, see
+/// `MacWaterPrimRender.planFor`) and the eye side. The
+/// caller supplies `eyeBelowWater` from the camera-vs-level
+/// test — the same test as
+/// `MacWaterPrimRender.isEyeInsideVolume` (camera below
+/// the prim's water level means the eye looks through the
+/// surface from below, so `b` is active). The future
+/// screen-sample pass calls this every sync beside the
+/// underwater params and applies the plan to the sampled
+/// scene behind the water; until it lands (O87-1) nothing
+/// calls this and nothing on screen changes — the plan is
+/// contract-only, RESOLVED not consumed, exactly as the
+/// trunk's `WaterPrimRefraction` is. Returns nil when the
+/// entry's plan is not `.water`.
+func macWaterPrimRefractionPlan(
+    entry: MacWaterPrimRendererEntry,
+    eyeBelowWater: Bool
+) -> MacWaterRefractionPlan? {
+    guard let p = entry.params else { return nil }
+    return MacWaterRefractionContract.refractionPlan(for: p, eyeBelowWater: eyeBelowWater)
 }
 
 // MARK: - Displacer slots (slot packing, pure half)

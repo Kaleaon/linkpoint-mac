@@ -375,9 +375,13 @@ enum MacWaterPrimPlan: Equatable {
 /// V is consumed as uVolumetric (cycle 111, trunk `09a2beda` —
 /// the sun-direction brightening of the underwater fog in
 /// underwater.mat, `MacWaterVolumetricContract` — the surface
-/// does not consume V); R/D/P pass through as-is — water.mat
-/// has no consumer for them yet, and they are recorded here so
-/// the renderer can grow into them without a second parse.
+/// does not consume V); R/D/P/a/b are resolved by
+/// `MacWaterRefractionContract` into the refraction plan the
+/// screen-sample pass will consume (cycle 112, trunk
+/// `d7fb4747` — RESOLVED, not consumed: water.mat has no
+/// consumer for them yet, no screen sample on macOS either),
+/// and they are recorded here so the renderer can grow into
+/// them without a second parse.
 /// Trunk `WaterPrimRender.ResolvedWaterParams`.
 struct MacResolvedWaterParams: Equatable {
     var colour: MacWaterRgb
