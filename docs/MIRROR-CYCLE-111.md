@@ -197,7 +197,7 @@ passthrough is the shape to port). Full text in
 - Record: this commit (docs/MIRROR-CYCLE-111.md +
   docs/WATER-PRIMS-MACOS.md + README cycle-111 sentence) —
   sha filled below after its push.
-- Record commit sha: RECORD_SHA_TBD
+- Record commit sha: 8009765185607132eb06f9b36911e8c8ae9b15d5
 
 ## Open items
 
