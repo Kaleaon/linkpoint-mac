@@ -175,9 +175,14 @@ lands it). Full text in `docs/WATER-PRIMS-MACOS.md`.
   remote head `ff7f78e2` re-read fresh immediately before
   pushing; remote commit read back after the PATCH: parent
   `ff7f78e2`, tree `343dad98`, 5 files +229/−15).
-- Record: local `LOCAL_RECORD_SHA`, remote
-  `REMOTE_RECORD_SHA` (remote head after this cycle; the
-  follow-up commit fills these in — the cycle-90 pattern).
+- Record: local `ef627e03dc9f6c99cfb0fb09486e5649b177ff9c`,
+  remote `01a73666210a8b2cf2b8f9a4ba8e857d0f09cef1`, tree
+  `97f1ead8337c623d815314569f5b295ce64d9381` (parent = code
+  `7ec10d24`; remote head re-read fresh immediately before
+  pushing; remote commit read back after the PATCH: parent
+  `7ec10d24`, tree `97f1ead8`, 3 files).
+- Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
+  `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
 
 ## Open items
 
