@@ -115,7 +115,18 @@ import simd
 // exactly — and `MacWaterPrimUniforms.make` below feeds it per sync
 // (`caustics: p.caustics ?? 0`, the macOS shape of the trunk's
 // `p.caustics ?: 0f`); the region water never sets it, and the underwater
-// variant does not consume it. The analytic four-wave fallback port
+// variant does not consume it. The V volumetric lighting landed in cycle 111
+// (`09a2beda`): `MacWaterVolumetricContract.swift`
+// pins `uLightDir` (float3, the sun direction) + `uVolumetric` (float, 0/1,
+// default 0) — the sun-direction brightening of the underwater fog,
+// `volumetric = max(dot(view, lightDir), 0)^2`, the fog term scaled by
+// `1 + V * volumetric` behind the `V > 0.5` gate, refracted tint untouched,
+// V = 0 today's fog exactly — and `macWaterPrimUnderwaterParams` below feeds
+// both per sync (`lightDirection: light.lightDirection`,
+// `volumetric: feedValue(p.volumetricLighting)`, the macOS shape of the
+// trunk's `if (p.volumetricLighting == true) 1f else 0f` beside the
+// `uLightDir` set); the region water never sets either, and the surface
+// water.mat and the walls do not consume V. The analytic four-wave fallback port
 // landed in cycle 97 (`20ed5243`, the same trunk commit
 // — D96-3, the Windows bridge has no analytic fallback
 // at all): `MacWaterAnalyticFallbackContract.swift`
@@ -502,11 +513,11 @@ struct MacWaterPrimWallFog: Equatable {
 
 // MARK: - Per-prim underwater params (cycle 92)
 
-/// The seven `underwater.mat` uniforms for ONE water prim — the
+/// The nine `underwater.mat` uniforms for ONE water prim — the
 /// `WaterPrimRenderer.updateUniforms` underwater half (cycle 92,
 /// trunk `84017d51`). The value is `MacWaterUnderwaterParams`
 /// (the region water's underwater value, `WaterUnderwater.swift`):
-/// the same seven uniforms, with the prim's own fog — face-0
+/// the same nine uniforms, with the prim's own fog — face-0
 /// colour, clarity density modified by the `u` fog modifier
 /// (`MacWaterFog.modifiedWaterFogDensity`, always the underwater
 /// branch: this instance is only bound while the eye is inside)
@@ -514,6 +525,15 @@ struct MacWaterPrimWallFog: Equatable {
 /// prim's underwater material instance on EVERY sync, so the
 /// swap never shows stale values (the trunk's rule); the swap
 /// itself is `MacWaterPrimRenderer.syncUnderwater`, below.
+/// The V volumetric lighting rides here too (cycle 111,
+/// trunk `09a2beda`): `lightDirection` is the scene light's
+/// sun direction and `volumetric` is the description's V
+/// key (`feedValue(p.volumetricLighting)` — the macOS shape
+/// of the trunk's `if (p.volumetricLighting == true) 1f else
+/// 0f`), set beside it every sync so the shader's normalize
+/// only ever runs on a real sun direction; absent means 0
+/// means today's fog exactly. The region water never sets
+/// either (its builder passes volumetric 0).
 /// Returns nil when the entry's plan is not `.water`.
 func macWaterPrimUnderwaterParams(
     entry: MacWaterPrimRendererEntry,
@@ -532,7 +552,9 @@ func macWaterPrimUnderwaterParams(
         waterHeight: level,
         cameraPos: camera,
         surfaceAmbient: ambient,
-        lightColor: light.lightDiffuse)
+        lightColor: light.lightDiffuse,
+        lightDirection: light.lightDirection,
+        volumetric: MacWaterVolumetricContract.feedValue(p.volumetricLighting))
 }
 
 // MARK: - Displacer slots (slot packing, pure half)
@@ -652,7 +674,7 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// instance and the underwater instance, cycle 92).
     func destroyWaterPrim(handle: Int)
 
-    /// Push the seven underwater uniforms into the prim's
+    /// Push the nine underwater uniforms into the prim's
     /// underwater material instance (cycle 92, trunk
     /// `84017d51`): the prim's own fog — face-0 colour,
     /// clarity density modified by the `u` fog modifier
@@ -660,6 +682,13 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// bound while the eye is inside) — at the prim's level,
     /// with the live camera / ambient / light colour. Called
     /// on EVERY sync so the swap never shows stale values.
+    /// The V volumetric lighting rides here too (cycle 111,
+    /// trunk `09a2beda` — the material side is pinned in
+    /// `MacWaterVolumetricContract`): `params.lightDirection`
+    /// goes onto `uLightDir` and `params.volumetric` onto
+    /// `uVolumetric` every sync; the region water instance
+    /// never gets either, and the surface instance and the
+    /// walls never consume them.
     /// The material is `underwater.mat` (the region water's
     /// underwater variant, per prim); mac-seed holds no
     /// `.mat` / `.filamat` — the swap exists as the slot/pack

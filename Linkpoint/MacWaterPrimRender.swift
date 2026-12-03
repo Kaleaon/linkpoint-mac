@@ -372,9 +372,12 @@ enum MacWaterPrimPlan: Equatable {
 /// (cycle 96) and Y as uDynamicWaves (cycle 105) and C as
 /// uCaustics (cycle 109, trunk `73c9bdb6` — the surface
 /// caustics on the refracted colour, `MacWaterCausticsContract`);
-/// R/D/P/V pass through as-is — water.mat has no consumer
-/// for them yet, and they are recorded here so the renderer
-/// can grow into them without a second parse.
+/// V is consumed as uVolumetric (cycle 111, trunk `09a2beda` —
+/// the sun-direction brightening of the underwater fog in
+/// underwater.mat, `MacWaterVolumetricContract` — the surface
+/// does not consume V); R/D/P pass through as-is — water.mat
+/// has no consumer for them yet, and they are recorded here so
+/// the renderer can grow into them without a second parse.
 /// Trunk `WaterPrimRender.ResolvedWaterParams`.
 struct MacResolvedWaterParams: Equatable {
     var colour: MacWaterRgb

@@ -42,7 +42,7 @@ import simd
 // and the `.mat` file lands with the world-view chunk, which
 // owns the Filament material build (the same split as the
 // fog term in WaterFog.swift). This file holds the pure CPU
-// side: the seven uniforms as one value
+// side: the nine uniforms as one value
 // (`MacWaterUnderwaterParams`, the `EnvironmentRenderer`
 // half), the per-frame builder, the per-fragment Swift
 // reference of the underwater colour (the eye-below fog
@@ -70,19 +70,26 @@ import simd
 // FIRST XCODE BUILD pins (world-view chunk, not this one):
 // - Confirm the `MacWaterUnderwaterBackend` spellings against
 //   the real Filament `MaterialInstance` (`setParameter` for
-//   each of the seven uniforms; the swap call is
+//   each of the nine uniforms; the swap call is
 //   `RenderableManager.setMaterialInstanceAt(entity, 0,
 //   instance)` — confirm the C++ spelling the way the
 //   Filament 1.81 doc requires) and the `.mat` parameter
 //   block against the text in the doc.
 
-/// The seven `underwater.mat` uniforms as one value — the
+/// The nine `underwater.mat` uniforms as one value — the
 /// `EnvironmentRenderer.update` underwater half. `fogColor`
 /// is the parsed sRGB colour (the shader linearises it with
 /// the trunk's unlit 2.2-gamma pair); `fogDensity` is already
 /// modified for the underwater state by the builder below;
 /// `ks` is `1 / max(lightDir.z, 0.3)`; `cameraPos` is the
-/// LIVE camera, pushed per sync.
+/// LIVE camera, pushed per sync; `lightDirection` is the sun
+/// direction (toward the sun) the prim renderer sets beside
+/// `uVolumetric` every sync (cycle 111, trunk `09a2beda`) —
+/// the region water never sets either (its `uVolumetric`
+/// stays at the `.mat` default 0, so the gate never runs
+/// and the unset direction is never normalized);
+/// `volumetric` is the description's V key, 1 when set, 0
+/// when absent (the region water's is always 0).
 struct MacWaterUnderwaterParams: Equatable {
     /// `uFogColor` — sRGB as parsed from the water settings.
     var fogColor: SIMD3<Float>
@@ -98,6 +105,17 @@ struct MacWaterUnderwaterParams: Equatable {
     var surfaceAmbient: SIMD3<Float>
     /// `uLightColor` — the sun/moon light colour.
     var lightColor: SIMD3<Float>
+    /// `uLightDir` — the sun direction (toward the sun),
+    /// set beside `uVolumetric` every sync on a prim's
+    /// underwater instance; the region water never sets
+    /// it (`.zero` here — unset, never normalized, because
+    /// the region `volumetric` below is always 0).
+    var lightDirection: SIMD3<Float>
+    /// `uVolumetric` — the V volumetric lighting (spec §3,
+    /// 0/1): 1 brightens the fog where the eye looks
+    /// toward the sun, 0 is today's fog exactly. The
+    /// region water's is always 0.
+    var volumetric: Float
 
     /// The `Env.DEFAULT_WATER` params with the camera at the
     /// origin — the value before the first environment sync.
@@ -111,7 +129,9 @@ struct MacWaterUnderwaterParams: Equatable {
         waterHeight: Float(MacWaterFog.defaultWaterHeight),
         cameraPos: .zero,
         surfaceAmbient: SIMD3<Float>(repeating: 0),
-        lightColor: SIMD3<Float>(repeating: 0))
+        lightColor: SIMD3<Float>(repeating: 0),
+        lightDirection: .zero,
+        volumetric: 0)
 }
 
 /// Build the per-sync underwater params — the
@@ -121,12 +141,17 @@ struct MacWaterUnderwaterParams: Equatable {
 /// `LLSettingsVOWater::applySpecial`), and the eye position
 /// itself is pushed per sync by the swap holder, so the
 /// variant tracks the live camera rather than the ~1/s
-/// environment cadence.
+/// environment cadence. The region water never sets V
+/// (cycle 111, trunk `09a2beda`): `volumetric` is always
+/// 0 here, and the live `lightDirection` rides along
+/// harmlessly — the gate never runs at 0, so the
+/// direction is never normalized on the region instance.
 func macWaterUnderwaterParams(
     fogColor: SIMD3<Double>,
     fogDensity: Double,
     fogMod: Double,
     lightDirZ: Double,
+    lightDirection: SIMD3<Double>,
     cameraPos: SIMD3<Double>,
     waterHeight: Double,
     surfaceAmbient: SIMD3<Double>,
@@ -140,7 +165,9 @@ func macWaterUnderwaterParams(
         waterHeight: Float(waterHeight),
         cameraPos: SIMD3<Float>(Float(cameraPos.x), Float(cameraPos.y), Float(cameraPos.z)),
         surfaceAmbient: SIMD3<Float>(Float(surfaceAmbient.x), Float(surfaceAmbient.y), Float(surfaceAmbient.z)),
-        lightColor: SIMD3<Float>(Float(lightColor.x), Float(lightColor.y), Float(lightColor.z)))
+        lightColor: SIMD3<Float>(Float(lightColor.x), Float(lightColor.y), Float(lightColor.z)),
+        lightDirection: SIMD3<Float>(Float(lightDirection.x), Float(lightDirection.y), Float(lightDirection.z)),
+        volumetric: 0)
 }
 
 // MARK: - Per-fragment underwater colour (the .mat half, Float precision)
@@ -189,7 +216,22 @@ func macWaterUnderwaterColor(
         Float(macSrgbToLinear(Double(params.fogColor.y))),
         Float(macSrgbToLinear(Double(params.fogColor.z))))
     var lin = SIMD3<Float>(pow(color.x, 2.2), pow(color.y, 2.2), pow(color.z, 2.2))
-    lin = lin * fogD + fogLinear * fogL
+    // Volumetric lighting (cycle 111, trunk `09a2beda`):
+    // the fog term — and ONLY the fog term — is brightened
+    // where the eye looks toward the sun,
+    // `fogLinear * fogL * (1 + V * volumetric)` with
+    // `volumetric = max(dot(view, lightDir), 0)^2`; the
+    // refracted tint (`lin * fogD`) is not modulated. The
+    // gate is the trunk's (`V > 0.5`): at V = 0 the fog is
+    // exactly today's fog, and the sun direction is never
+    // normalized on the region instance (its V is always 0).
+    // Per channel, via the contract — the same factor on
+    // all three channels, as in the `.mat` line.
+    let vTerm = params.volumetric > MacWaterVolumetricContract.gateThreshold
+        ? MacWaterVolumetricContract.volumetricTerm(view: view, lightDir: params.lightDirection)
+        : 0
+    let vScale = MacWaterVolumetricContract.fogScale(volumetric: params.volumetric, term: vTerm)
+    lin = lin * fogD + fogLinear * fogL * vScale
     color = SIMD3<Float>(pow(lin.x, 1.0 / 2.2), pow(lin.y, 1.0 / 2.2), pow(lin.z, 1.0 / 2.2))
     // Opacity from the fog density along the view path, as in
     // water.mat.
@@ -203,12 +245,12 @@ func macWaterUnderwaterColor(
 /// The world view's side of the underwater bind: the seam
 /// `EnvironmentRenderer` drives. The world view implements
 /// this against its water + underwater material instances
-/// (one call covers the swap; the seven uniforms are pushed
+/// (one call covers the swap; the nine uniforms are pushed
 /// on every sync so the swap never shows stale values).
 /// Until the world view lands, the binding is computed and
 /// verified, never executed.
 protocol MacWaterUnderwaterBackend: AnyObject {
-    /// Push the seven underwater uniforms into the
+    /// Push the nine underwater uniforms into the
     /// underwater material instance.
     func applyWaterUnderwater(params: MacWaterUnderwaterParams)
     /// Swap the water entity's material instance: true
