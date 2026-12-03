@@ -1025,6 +1025,19 @@ is today's colour exactly and C = 10 doubles it at full
 tilt; the per-sync feed (`MacWaterPrimUniforms.caustics`,
 absent = 0) rides every sync, and the region water never
 sets it.
+The TPV 3-gap fix landed Dec 3, 2026 (mirror cycle 110,
+`docs/MIRROR-CYCLE-110.md`, spec in `docs/TPV-MACOS.md`):
+a per-grid in-app Terms of Service acceptance gate on the
+login screen (`MacTosAcceptanceStore`, persisted in
+Application Support, accepting on one grid never accepts
+another; Log In stays blocked until accepted and the login
+service refuses without it), the not-Linden-Lab disclosure
+verbatim on the login window and the Settings About pane,
+and the real build version accessor (`MacLoginParameters.
+viewerVersion`) ready to wire once linkpoint-base lands the
+`LoginRequest` fields — the wire still carries the constant
+version and the hardcoded flags until that base follow-up
+lands.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 
