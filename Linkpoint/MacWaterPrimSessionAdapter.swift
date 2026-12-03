@@ -55,7 +55,17 @@ import SwiftUI
 // call-site contract is now a real method driving BOTH water
 // binds — region first, then prim — on the teardown-null AND
 // rebuild branches of the ~1/s environment sync, fed by the
-// `MacReflectionsManager` cubemap source.
+// `MacReflectionsManager` cubemap source. Cycle 104 adds the
+// mesh/sculpt supply seam (`meshSupply` /
+// `planWithSupply(for:settings:parametricMesh:distance:)`):
+// the trunk's `WorldRenderer.syncWaterPrims` branch,
+// translated — a sculpt/mesh prim plans from the supply's
+// triangulated mesh, a parametric prim from the caller's
+// mesh, and a prim whose asset is still downloading plans
+// on a later sync (nil — the caller re-invokes on the
+// object-sync cadence). The supply is nil until the session
+// cycle wires it; until then sculpt prims plan on a later
+// sync too, never as parametric water.
 
 /// Per-session water-prim plan cache + marker tracker.
 final class MacWaterPrimSessionAdapter: ObservableObject {
@@ -69,6 +79,16 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     /// The marker tracker: which marked prims still need their
     /// description fetched (format §1).
     private let tracker = MacWaterPrimTracker()
+
+    /// The mesh/sculpt asset supply (cycle 104, trunk
+    /// `3b0b7c70`): the cached, request-once mesh/sculpt faces
+    /// `planWithSupply` triangulates from. Nil until the
+    /// session cycle wires it (the base `LlMesh` decode /
+    /// `Sculpt.build` plugs live on the supply); the adapter
+    /// never builds one itself. Wiring is per-session, not
+    /// per-window — one supply per session, shared by every
+    /// world-view window, like the plan cache itself.
+    var meshSupply: MacWaterPrimMeshSupply? = nil
 
     /// Note a marker appearance / disappearance for `objectId`
     /// (hover text is / is not the U+2800 marker, in-world or
@@ -112,6 +132,41 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
             planVersion += 1
         }
         return plan
+    }
+
+    /// Compute the render plan for a marked prim through the
+    /// mesh/sculpt supply (cycle 104, trunk `3b0b7c70`):
+    /// the trunk's `WorldRenderer.syncWaterPrims` branch,
+    /// translated. A sculpt/mesh prim plans from the supply's
+    /// triangulated mesh; a parametric prim plans from the
+    /// caller's `parametricMesh` (the `PrimVolume.build`
+    /// equivalent — the adapter still owns no parametric
+    /// builder). Returns nil — the prim is planned on a later
+    /// sync — when the object is a sculpt/mesh prim whose
+    /// asset has not arrived yet (no supply wired, or the
+    /// supply's fetchers still downloading); the caller
+    /// re-invokes on the object-sync cadence, exactly like the
+    /// trunk re-running `syncWaterPrims` every sync. A nil
+    /// return caches nothing and bumps no version: the next
+    /// sync re-offers the prim. Displacer prims go through
+    /// the same supply (their cut is bounds-based, so the
+    /// triangulated mesh works for them too) — the caller
+    /// hands `displacerCut(for:mesh:...)` the triangulated
+    /// mesh the same way.
+    func planWithSupply(
+        for object: MacWaterPrimObject,
+        settings: MacWaterPrimSettings,
+        parametricMesh: MacWaterPrimMesh,
+        distance: Float,
+        eep: MacEepWater = .defaultWater
+    ) -> MacWaterPrimPlan? {
+        if object.hasSculpt {
+            guard let supply = meshSupply,
+                  let mesh = supply.triangulatedMesh(for: object, distance: distance)
+            else { return nil }
+            return plan(for: object, settings: settings, mesh: mesh, eep: eep)
+        }
+        return plan(for: object, settings: settings, mesh: parametricMesh, eep: eep)
     }
 
     /// The cached plan for `objectId`, if one was computed this
@@ -371,11 +426,16 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
 
     /// Drop the whole plan cache and the tracker. Called from
     /// `MacViewerSession.logout()` and `.disconnect()` — no plan
-    /// survives into the next session.
+    /// survives into the next session. The supply's sculpt-face
+    /// cache is dropped with it (`meshSupply?.clear()`); the
+    /// supply wiring itself survives (the session cycle owns
+    /// it), and the mesh fetcher's own cache is the session's
+    /// job (`MacMeshFetcher.clear()`).
     func clear() {
         plans.removeAll()
         regionDisplacers.removeAll()
         currentEnvironmentMap = nil
+        meshSupply?.clear()
         tracker.clear()
         planVersion += 1
     }

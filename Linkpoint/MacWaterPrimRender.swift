@@ -44,14 +44,19 @@ import Foundation
 // Filament world view lands (O85-1).
 //
 // The mesh handed in is the prim's local-frame geometry
-// (`PrimVolume.build` for parametric prims on the trunk). ANY
-// sculpt prim is `.notWater` since cycle 87 (trunk `7e523fd1`:
-// the drawn shape is the sculpt, not the parametric volume) —
-// supplying a sculpt as a `PrimMesh` needs the LlMesh→PrimMesh
-// conversion, which is a follow-up — the surface/level math
-// here is shape-agnostic once the mesh arrives. FIRST XCODE
-// BUILD must confirm the bridge that supplies the mesh (base
-// `PrimMesh` faces → `MacWaterPrimMesh`) and the face-0 colour
+// (`PrimVolume.build` for parametric prims on the trunk, the
+// triangulated LlMesh/Sculpt supply for mesh/sculpt prims
+// since cycle 104 — trunk `3b0b7c70`: `PrimMesh.
+// triangulated()` — one LlMesh submesh face, and
+// `Sculpt.build`'s single grid face even more so, spans the
+// whole shape, so the surface test only means something per
+// triangle; the triangulated mesh's face indices are triangle
+// ids, not SL face numbers). Sculpt prims were `.notWater`
+// since cycle 87 (trunk `7e523fd1`) — the cycle-104 supply
+// lifts that: the surface/level math here is shape-agnostic
+// once the mesh arrives. FIRST XCODE BUILD must confirm the
+// bridge that supplies the mesh (base `PrimMesh` faces →
+// `MacWaterPrimMesh`) and the face-0 colour
 // (`MacWaterPrim.faceZeroRgb`).
 //
 // "Scaled normal" (format §4) is the face normal transformed by
@@ -111,6 +116,58 @@ struct MacWaterPrimMesh {
             }
         }
         return any ? b : nil
+    }
+
+    /// One face per triangle, each with a fresh sequential
+    /// faceIndex and indices (0, 1, 2). Trunk
+    /// `PrimMesh.triangulated()` (`PrimVolume.kt`, cycle 104,
+    /// `3b0b7c70`), verbatim except the uvs:
+    /// `MacWaterPrimMeshFace` carries no uvs (cycle 85 —
+    /// nothing in the decision or draw half reads a face's
+    /// uvs: `surfaceFootprint` walks positions + indices,
+    /// `wallGeometry` computes its own uvs), so the
+    /// triangulated faces drop them; positions + normals are
+    /// copied per triangle exactly as the trunk copies them.
+    /// The sequential indices are triangle ids, NOT the source
+    /// SL face numbers — the surface test treats them as the
+    /// surface units, and nothing downstream reads them as SL
+    /// faces (face-0 colour comes from the TextureEntry,
+    /// hiding is by localId). Skin joints/weights are dropped:
+    /// a water plan is computed on the bind pose, and rigged
+    /// water is out of scope (the macOS face has no skin
+    /// fields at all). Triangles with an out-of-range index
+    /// are dropped (the decoders already filter; defence in
+    /// depth); degenerate (zero-area) triangles are kept —
+    /// they contribute no area to a footprint and their
+    /// vertices are real mesh vertices.
+    func triangulated() -> MacWaterPrimMesh {
+        var out: [MacWaterPrimMeshFace] = []
+        var next = 0
+        for face in faces {
+            let idx = face.indices.isEmpty ? Array(0..<face.vertexCount) : face.indices
+            var i = 0
+            while i + 2 < idx.count {
+                let a = idx[i]; let b = idx[i + 1]; let c = idx[i + 2]
+                if (0..<face.vertexCount).contains(a)
+                    && (0..<face.vertexCount).contains(b)
+                    && (0..<face.vertexCount).contains(c) {
+                    var positions: [Float] = []
+                    var normals: [Float] = []
+                    for v in [a, b, c] {
+                        positions += [face.positions[v * 3], face.positions[v * 3 + 1],
+                                      face.positions[v * 3 + 2]]
+                        normals += [face.normals[v * 3], face.normals[v * 3 + 1],
+                                    face.normals[v * 3 + 2]]
+                    }
+                    out.append(MacWaterPrimMeshFace(
+                        faceIndex: next, positions: positions, normals: normals,
+                        indices: [0, 1, 2]))
+                    next += 1
+                }
+                i += 3
+            }
+        }
+        return MacWaterPrimMesh(faces: out)
     }
 
     /// A unit box centred on the origin (half-extent 0.5), with
@@ -222,6 +279,14 @@ struct MacWaterPrimObject {
     var faceZeroColor: [Float]? = nil
     var isMesh: Bool = false
     var hasSculpt: Bool = false
+    /// The sculpt asset id + sculpt type (trunk `SculptInfo`,
+    /// `Objects.kt:21-26`): type 5 is MESH, types 1–5 are any
+    /// sculpt. Nil for a parametric prim. The mesh/sculpt
+    /// supply (cycle 104, `MacWaterPrimMeshSupply`) resolves
+    /// the asset through these; `hasSculpt` / `isMesh` stay
+    /// the decision's shorthand for the same fact.
+    var sculptAssetId: UUID? = nil
+    var sculptType: Int? = nil
     var hasFlexible: Bool = false
 }
 
@@ -273,13 +338,15 @@ struct MacEepWater {
 /// half's `MacWaterPrimRendererEntry` compares entries, and
 /// every payload already conforms.
 enum MacWaterPrimPlan: Equatable {
-    /// Not a water prim (unmarked, any sculpt, or no surface faces).
+    /// Not a water prim (unmarked, or no surface faces).
     case notWater
     /// A displacer, not water: it cuts region water / water prims.
     case displacer(cut: MacDisplacerCut, wakeStrength: Float?)
     case water(
         objectId: UUID?,
-        /// Face indices whose scaled normal z > 0.5 (local frame).
+        /// Face indices whose scaled normal z > 0.5 (local frame) — SL face
+        /// numbers for parametric prims, per-triangle ids for the
+        /// triangulated mesh/sculpt supply (cycle 104).
         surfaceFaceIndices: [Int],
         /// World Z of the top of the surface faces.
         waterLevel: Float,
@@ -348,12 +415,17 @@ struct MacResolvedWaterParams: Equatable {
 enum MacWaterPrimRender {
     private static let eps: Float = 1e-4
 
-    /// The render plan for a marked prim. `worldPosition` /
-    /// `worldRotation` are the prim's region-space transform —
-    /// for a root prim they are the object's own position /
-    /// rotation; for a child prim the caller must resolve the
-    /// linkset chain first, because the object fields are
-    /// parent-relative.
+    /// The render plan for a marked prim. `mesh` is the prim's
+    /// local-frame geometry: `PrimVolume.build` for parametric
+    /// prims, the triangulated LlMesh/Sculpt supply for
+    /// mesh/sculpt prims (the caller resolves the asset first;
+    /// a mesh whose asset has not arrived yet is planned on a
+    /// later sync, not here — cycle 104, trunk `3b0b7c70`).
+    /// `worldPosition` / `worldRotation` are the prim's
+    /// region-space transform — for a root prim they are the
+    /// object's own position / rotation; for a child prim the
+    /// caller must resolve the linkset chain first, because
+    /// the object fields are parent-relative.
     static func planFor(
         object: MacWaterPrimObject,
         settings: MacWaterPrimSettings,
@@ -367,21 +439,22 @@ enum MacWaterPrimRender {
         if settings.isDisplacer {
             return .displacer(cut: settings.displacerCut, wakeStrength: settings.wakeStrength)
         }
-        // Any sculpt (map or mesh): the drawn shape is the sculpt,
-        // not the parametric volume, so the parametric surface math
-        // does not apply. Supplying a sculpt as a PrimMesh
-        // (LlMesh→PrimMesh) is the follow-up that lifts this; until
-        // then sculpt prims are NotWater. Cycle 87 (trunk
-        // `7e523fd1`) widens the cycle-85 gate, which covered only
-        // sculpt type 5 (`isMesh`); `hasSculpt` is any sculpt type
-        // 1–5. F85-3 is CLOSED by this change — the code now matches
-        // its own comment.
-        if object.isMesh || object.hasSculpt { return .notWater }
+        // Mesh/sculpt prims reach here with the triangulated
+        // supply (the caller hands in `triangulated()` of the
+        // LlMesh faces / sculpt-map grid face), so the surface
+        // math below applies to them exactly as to parametric
+        // prims. Only the finite-box rule stays parametric: a
+        // mesh/sculpt prim's params are defaults, which would
+        // false-positive as an untortured box, and its shape is
+        // the asset, not the parametric volume. Cycle 104
+        // (trunk `3b0b7c70`) drops the cycle-87 sculpt guard
+        // (`7e523fd1`); `hasSculpt` subsumes `isMesh`, so the
+        // one check covers both.
         let surface = surfaceFaceIndices(mesh: mesh, scale: object.scale)
         if surface.isEmpty { return .notWater }
         let level = waterLevel(mesh: mesh, surfaceFaces: surface, scale: object.scale,
                                worldPosition: pos, worldRotation: rot)
-        let finiteBox = isUntorturedBox(object.params) && isYawOnly(rot)
+        let finiteBox = !object.hasSculpt && isUntorturedBox(object.params) && isYawOnly(rot)
         let bounds = finiteBox
             ? worldBounds(mesh: mesh, scale: object.scale, worldPosition: pos, worldRotation: rot)
             : nil
