@@ -2640,6 +2640,257 @@ world-view wiring, which stays a separate chunk.
   passthrough is the shape to port; base-seed
   untouched, U-67 in flight, NO WORK-QUEUE claim).
 
+## Cycle 111 — V volumetric lighting: sun-direction brightening of the underwater fog (2026-12-03)
+
+Target: Android `09a2beda` ("feat(water): V volumetric
+lighting — sun-direction brightening of the underwater
+fog", parent `7d63ca88`, tree `b5f4218f`, committed
+2026-12-03T19:51:15Z = 13:51:15 CST; 6 files +169/−5:
+`underwater.filamat` (binary),
+`WaterPrimRenderer.kt` +14/−1,
+`WaterUnderwaterMaterialTest.kt` +6/−1,
+`WaterVolumetricMaterialTest.kt` +116/−0 (new),
+`WaterPrimRender.kt` +3/−1, `materials/underwater.mat`
++30/−2), read in full from the GitHub API by the macOS
+leg itself — never briefed from a summary alone; refs in
+`hidden_files/c111-ref-android/` (commit JSON,
+`underwater.mat` blob `b04a2dce` (6,247 B),
+`WaterPrimRender.kt` blob `1a7fa384` (26,045 B),
+`WaterPrimRenderer.kt` blob `6bf64893` (29,013 B),
+`WaterUnderwaterMaterialTest.kt` blob `d3a15785`
+(4,745 B), `WaterVolumetricMaterialTest.kt` blob
+`076d04f8` (5,995 B) — all five blob SHAs recomputed
+and matching the API-reported file list; the binary
+`underwater.filamat` blob `74fd4929` was NOT fetched —
+disk sits below the 55 GB floor, and macOS holds no
+`.filamat` anyway; the parent blobs proving the old
+lines are the cycle-109 blobs already in
+`c109-ref-android/` (`WaterPrimRender.kt` `af308e54`,
+`WaterPrimRenderer.kt` `0facc9bd`) plus the local
+Android tree at `7d63ca88` (`underwater.mat`
+`dabd483f`, 4,380 B, `WaterUnderwaterMaterialTest.kt`
+`639725ce`, 4,400 B — copied to `c111-ref-android/`
+as `parent-*` and SHA-verified there)).
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form;
+the XR push is untouched. This cycle is the V
+VOLUMETRIC PORT: the description's V key brightens the
+underwater fog where the eye looks toward the sun — a
+surface form, because a true light-shaft pass (a
+screen-space ray march through the volume) is out of
+scope for this chunk. It does NOT fold in the O87-1
+world-view wiring, which stays a separate chunk.
+
+### What landed
+
+- `Linkpoint/MacWaterVolumetricContract.swift` (new) —
+  the Filament material-side consumer contract for V:
+  the uniform declarations (`{ type : float3, name :
+  uLightDir }` with no default, `{ type : float, name :
+  uVolumetric, default : 0.0 }`, declared after
+  `uLightColor`, last in the block), the volumetric term
+  (`volumetric = pow(max(dot(view, normalize
+  (lightDir)), 0.0), 2.0)` — 1 looking straight at the
+  sun, 0 at 90° and beyond, squared for a soft falloff),
+  the fog-only modulation (`color = color * fogD +
+  fogLinear * fogL * (1.0 + uVolumetric * volumetric)`
+  — the refracted tint is never touched), the `V > 0.5`
+  gate (the normalize only ever runs on a real sun
+  direction), the region-water non-pin (never sets
+  either uniform — unlike Y), the surface/walls
+  exclusions, the V = 0 identity, and the pure helpers
+  (`volumetricTerm`, `fogScale`, `modulatedFog`,
+  `feedValue`).
+- `Linkpoint/WaterUnderwater.swift` —
+  `MacWaterUnderwaterParams` gains `lightDirection:
+  SIMD3<Float>` + `volumetric: Float` (nine uniforms
+  now, was seven); the region builder
+  (`macWaterUnderwaterParams`) passes the live light
+  direction and volumetric 0 (the region water never
+  sets V); the per-fragment reference
+  (`macWaterUnderwaterColor`) applies the gated
+  volumetric modulation to the fog term only, via the
+  contract helpers, with the same `view` it already
+  computes; the backend protocol doc now says nine
+  uniforms.
+- `Linkpoint/MacWaterPrimRenderer.swift` — the prim
+  underwater builder (`macWaterPrimUnderwaterParams`)
+  feeds both per sync (`lightDirection:
+  light.lightDirection`, `volumetric:
+  feedValue(p.volumetricLighting)` — the macOS shape of
+  the trunk's `if (p.volumetricLighting == true) 1f else
+  0f` beside the `uLightDir` set); the backend
+  protocol's `applyWaterPrimUnderwater` doc now says
+  both go onto the prim's underwater instance every
+  sync; the header records the cycle-111 landing.
+- `Linkpoint/MacWaterPrimRender.swift` — the
+  `ResolvedWaterParams` doc now says V is consumed as
+  `uVolumetric` (cycle 111, trunk `09a2beda`); R/D/P
+  pass through as-is (D111-3).
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file
+  wired in (id `...114`, next after cycle 110's
+  `...113`).
+
+### Decisions (cycle 111)
+
+- D111-1: V gets its own contract file, following the
+  cycle-109 C pattern (one contract per key, pure Swift,
+  no Filament/Metal/AppKit) — the volumetric term and
+  the feed live in `MacWaterVolumetricContract`, the
+  per-sync underwater params in
+  `MacWaterUnderwaterParams`, the backend bind in the
+  `applyWaterPrimUnderwater` doc.
+- D111-2: no region-water rule for V — the trunk sets
+  nothing at region creation (unlike Y's explicit 1f),
+  so macOS records the non-pin explicitly
+  (`regionWaterSetsVolumetric = false`,
+  `regionWaterSetsLightDir = false`) rather than
+  inventing a creation-time set. The region instance
+  stays at the `.mat` defaults (0 for `uVolumetric`,
+  unset for `uLightDir` — safe only because the gate
+  never runs at 0). The region builder passes the live
+  light direction and volumetric 0 into the shared
+  nine-uniform value, so the backend's nine-uniform
+  push has a defined value on every field.
+- D111-3: the cycle-109 "R/D/P/V pass through" line in
+  `MacWaterPrimRender.swift` is updated in place (V
+  consumed as `uVolumetric`; R/D/P pass through) — the
+  same doc the trunk's `WaterPrimRender.kt` updated in
+  `09a2beda`, so the two comments cannot drift apart.
+- D111-4: the trunk's `WaterVolumetricMaterialTest` is
+  pinned as source text + transliterated in Python
+  (Part AD), not run — no JVM here, and the macOS
+  side has no Xcode compile either (O85-1). The five
+  trunk test names are recorded verbatim in the
+  contract header.
+- D111-5: the V feed lands on the UNDERWATER instance
+  only — `MacWaterPrimUniforms` (the surface uniforms)
+  gains no V field, because `water.mat` has no fog
+  term and does not consume V. The surface half of
+  this cycle is the absence of a change, recorded
+  explicitly so a later reader does not "fix" it.
+- D111-6: no new open item for the V feed — the parse
+  (`case "V"`, 0/1) and the passthrough
+  (`volumetricLighting: Bool?` in
+  `ResolvedWaterParams`) landed in cycle 85, so the
+  feed is the consumer half only; the world-view
+  wiring (O87-1) and the first Xcode build (O85-1)
+  already cover the rest. O87-1's "seven uniforms"
+  is updated to nine in place (this section's edit).
+
+### Divergences (cycle 111)
+
+- D-111-1: no `underwater.mat` / `.filamat` on macOS:
+  the brightening exists as the contract + the
+  per-sync underwater feed + the per-fragment Swift
+  reference, never faked as a live material (O87-1).
+  The trunk's recompiled `underwater.filamat` was not
+  fetched (binary, disk below floor).
+- D-111-2: the trunk's formula is transliterated in
+  Swift, not copied as GLSL: `volumetricTerm` /
+  `fogScale` / `modulatedFog` are the trunk lines in
+  Swift, with the gate explicit (the brief's shorthand
+  `max(dot(view, lightDir), 0)^2` omits the gate and
+  the normalize; the trunk line gates on `uVolumetric
+  > 0.5` and normalizes inside — the Swift helpers
+  match the trunk line, not the shorthand).
+- D-111-3: the trunk's `WaterPrimRenderer` sets
+  `uLightDir` + `uVolumetric` per sync for prim water
+  only; the macOS prim builder feeds them the same
+  way, and no macOS region-water creation site exists
+  to set them — which is the correct state, since the
+  trunk sets nothing there either.
+- D-111-4: the macOS contract exposes the fog
+  modulation per channel (`modulatedFog` scales one
+  Float) where the trunk scales a vec3 in place —
+  the same factor on all three channels, so the
+  result is identical; the per-channel shape is what
+  the Swift vectors can pin without a GPU. The
+  per-fragment reference computes the term once and
+  scales the vec3 fog term by the single factor, as
+  in the `.mat` line.
+- D-111-5: the macOS per-fragment reference linearises
+  the fog colour with `macSrgbToLinear` where the
+  `.mat` uses `pow(c, 2.2)` — the pre-existing s247
+  deviation in `macWaterUnderwaterColor`, unchanged
+  by this cycle; the V term itself is identical in
+  both.
+
+### Findings (cycle 111)
+
+- F111-1: the trunk commit pins (F111-1 in the
+  record): `09a2beda`, parent `7d63ca88`, tree
+  `b5f4218f`, 6 files +169/−5, committed 13:51:15 CST
+  — verified by independent API readback (commit JSON +
+  all five text blobs SHA-verified).
+- F111-2: the volumetric lines are verbatim in the
+  fetched `underwater.mat` (blob `b04a2dce`): the
+  declarations (`uLightDir` float3, `uVolumetric`
+  float default 0.0), the gate (`if
+  (materialParams.uVolumetric > 0.5) {`), the term
+  (`volumetric = pow(max(dot(view, normalize
+  (materialParams.uLightDir)), 0.0), 2.0);`), the
+  modulation (`color = color * fogD + fogLinear *
+  fogL * (1.0 + materialParams.uVolumetric *
+  volumetric);`) — and the lines sit AFTER the fog
+  terms are computed (`fogL` / `fogD` / `fogLinear`),
+  which the trunk test pins by index ordering.
+- F111-3: `materialParams.uVolumetric` is read exactly
+  twice in `underwater.mat` (the gate + the
+  modulation) — the refracted tint is not modulated.
+  The uniform is DECLARED once (the parameter block)
+  and READ twice.
+- F111-4: the region water never sets `uLightDir` or
+  `uVolumetric` — `09a2beda` touches no
+  `EnvironmentRenderer` file, and the trunk's
+  `WaterPrimRenderer` comment says so verbatim ("The
+  region water never sets either and stays at the
+  .mat defaults").
+- F111-5: the trunk's `WaterVolumetricMaterialTest`
+  is 5/5 (`volumetricUniformDeclared`,
+  `volumetricTermFromSunDirection`,
+  `fogModulatedByVolumetric`,
+  `volumetricReadInExactlyTwoPlaces`,
+  `primRendererSetsVolumetricFromResolvedParams`)
+  on the trunk's word — unverified until a device/CI
+  run proves it (the commit message says so itself:
+  "Labelled unverified until a device/CI run proves
+  it on screen"). The macOS vectors transliterate the
+  formula in Python against the Swift helpers; they
+  are not a substitute for the trunk's run, and the
+  macOS side has no Xcode compile either (O85-1).
+- F111-6: the V parse + passthrough predate this cycle
+  — `case "V"` in `MacWaterPrim.swift` (0/1) and
+  `volumetricLighting: Bool?` in
+  `ResolvedWaterParams` landed in cycle 85 — so this
+  cycle's Swift delta is the consumer half only
+  (contract + underwater feed + render-doc line). No
+  new parse work was needed.
+- F111-7: disk 53 GB free at cycle start — BELOW the
+  55 GB floor (source-only, no downloads; already
+  reported once — do not re-report).
+- F111-8: the FIXED vectors file still cannot run
+  end-to-end in this environment (F109-8 stands): its
+  Parts A–D and I read trunk refs from
+  `/tmp/c80-ref/android` and `/tmp/c81-ref/android`,
+  wiped from the 512 MB tmpfs. Part AD was verified
+  standalone — the exact Part AD code, run through a
+  throwaway harness (`/tmp/c111-partAD-harness.py`,
+  deleted with the run) that supplies the file's own
+  shared helpers — 70 passed, 0 failed.
+- F111-9: the stranded cycle-88 record commit `c40ef47`
+  (branch `stranded-c88-record`) is untouched.
+
+### Base follow-ups (cycle 111, not landed)
+
+- BF-111-1: V belongs in linkpoint-base commonMain
+  with the rest of the water-prims core when it lands
+  there (the material-side brightening + the per-sync
+  feed; the trunk's
+  `ResolvedWaterParams.volumetricLighting`
+  passthrough is the shape to port; base-seed
+  untouched, U-67 in flight, NO WORK-QUEUE claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -2673,7 +2924,9 @@ world-view wiring, which stays a separate chunk.
   `uUseEnvironmentMap` on the water material instance, with
   the white-placeholder restore on the null bind, plus the
   per-prim underwater instance: `applyWaterPrimUnderwater`
-  (the seven `underwater.mat` uniforms, pushed every sync)
+  (the nine `underwater.mat` uniforms — seven from cycle 92
+  plus `uLightDir` + `uVolumetric`, the V volumetric lighting
+  from cycle 111 — pushed every sync)
   + `setWaterPrimUnderwater` (the swap, only on a crossing)
   + destroying both instances in `destroyWaterPrim`), implement
   `MacReflectionsManagerBackend` (R11F_G11F_B10F cubemap

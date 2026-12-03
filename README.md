@@ -1025,6 +1025,21 @@ is today's colour exactly and C = 10 doubles it at full
 tilt; the per-sync feed (`MacWaterPrimUniforms.caustics`,
 absent = 0) rides every sync, and the region water never
 sets it.
+The V volumetric lighting landed Dec 3, 2026
+(mirror cycle 111, `docs/MIRROR-CYCLE-111.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the underwater fog is
+brightened where the eye looks toward the sun
+(`uLightDir` + `uVolumetric`,
+`MacWaterVolumetricContract.swift`) — `volumetric =
+pow(max(dot(view, normalize(lightDir)), 0), 2)`, the fog
+term scaled by `1 + V * volumetric` behind the `V > 0.5`
+gate, refracted tint untouched; V = 0 is today's fog
+exactly and V = 1 doubles the fog contribution looking
+straight at the sun; the per-sync feed
+(`MacWaterUnderwaterParams.volumetric`, absent = 0, with
+the sun direction beside it) rides every sync on the
+prim's underwater instance, and the region water never
+sets either uniform.
 The TPV 3-gap fix landed Dec 3, 2026 (mirror cycle 110,
 `docs/MIRROR-CYCLE-110.md`, spec in `docs/TPV-MACOS.md`):
 a per-grid in-app Terms of Service acceptance gate on the
