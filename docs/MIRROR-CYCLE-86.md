@@ -121,7 +121,7 @@ wire numbers exist).
 - Fixed vectors file `cycle74-macos-vectors.py` extended in
   place with Part N (cycle 86) — no per-cycle vectors file
   created. Run: `python3 cycle74-macos-vectors.py` →
-  [fill: N passed / 0 failed].
+  13256 passed, 0 failed (full file, all prior parts included).
 - Trunk pins: merge-diff blobs re-verified by
   recomputation (`git hash-object` on the fetched
   merge-commit files matches the diff index hashes);
@@ -152,16 +152,21 @@ wire numbers exist).
 
 ## Push
 
-- Local commit [fill: sha + message] on parent
+- Local commit `f856f27` ("Mirror cycle 86: PR #18
+  group-owned payment owner resolution (macOS)") on parent
   `be5002a` (tree `b77c52a9` == remote head tree —
   verified before pushing).
 - Remote head re-read fresh before pushing:
-  [fill: sha + tree].
+  `a48f6884f1b4c6e6463735a5beb2e58536f630fe`, tree
+  `b77c52a9` (unchanged from cycle start).
 - Pushed via `api_push_generic.py`
   (GH_REPO_NAME=linkpoint-mac, BARE name) with
-  remote_parent = [fill]; remote commit [fill];
-  remote tree [fill] == local tree [fill] (verified
-  after pushing).
+  remote_parent = `a48f6884`; remote commit
+  `14f8934af013816f17ff7b6f39d7e2573221822f`;
+  remote tree `4d66cfee09d33ff7059b18053aa905b355fa3ed0`
+  == local tree `4d66cfee` (verified after pushing by
+  re-reading the ref + commit: head `14f8934a`, parent
+  `a48f6884`, tree `4d66cfee`).
 - Tracking entry logged on goal_a00b6e7ea298; run note
   appended to `~/memory/2026-12-02.md`.
 
