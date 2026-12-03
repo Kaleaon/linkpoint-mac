@@ -182,11 +182,11 @@ the Filament water material lands there). Full text in
   disconnect (`RemoteDisconnected`, no response) — the ref was
   verified still at `736a79bd` before retrying; the retry
   succeeded (same trees, new remote commit sha as above).
-- Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`,
-  tree `RECORD_TREE` (parent = code `REMOTE_CODE_SHA`;
+- Record: local `50e0b7a2ee57b1d0c086aa8700ac24f3520aff71`, remote `3725918f83fec41fab6582543e5a3c7333e91c94`,
+  tree `e0aaa9d436224808c84accd24ceff3ddf1bbc309` (parent = code `09ad7f92`;
   remote head re-read fresh immediately before pushing; remote
-  commit read back after the PATCH: parent `REMOTE_CODE_SHA`,
-  tree `RECORD_TREE`, 3 files).
+  commit read back after the PATCH: parent `09ad7f92`,
+  tree `e0aaa9d4`, 3 files +449/−0).
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
 
