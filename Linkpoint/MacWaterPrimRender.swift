@@ -22,11 +22,16 @@ import Foundation
 // a displacer prim cuts the region water and other prim water
 // inside its world-XY footprint, with the wake strength rippling
 // the edge — the displacer prim's own faces stay drawn and it
-// stays pickable. NOT drawn here, by the trunk's own design
-// note: the reflections cubemap bind and the underwater variant
-// (O87-2, minus the walls and the displacer cuts — those are
-// done now). Nothing on screen changes from this file alone
-// until the Filament world view lands (O85-1).
+// stays pickable. The reflections cubemap bind landed in cycle
+// 91 (`0985e441`, design §6 W-3): the pure resolver is
+// `MacEnvironmentMapBind.swift`, the renderer seam is
+// `MacWaterPrimRenderer.bindEnvironmentMap(_:)`, and the session
+// state is `MacWaterPrimSessionAdapter.currentEnvironmentMap`.
+// NOT drawn here, by the trunk's own design note: the
+// underwater variant (O87-2, minus the walls, the displacer
+// cuts, and the cubemap bind — those are done now). Nothing on
+// screen changes from this file alone until the Filament world
+// view lands (O85-1).
 //
 // The mesh handed in is the prim's local-frame geometry
 // (`PrimVolume.build` for parametric prims on the trunk). ANY

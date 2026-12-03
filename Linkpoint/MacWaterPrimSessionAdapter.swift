@@ -38,7 +38,14 @@ import SwiftUI
 // cycle 89: `displacerCut(for:)` + `regionDisplacerSlots`
 // for the displacer cuts)
 // is the seam the world view's renderer reconcile reads — no
-// view reads it yet (O87-1, Filament world view).
+// view reads it yet (O87-1, Filament world view). Cycle 91
+// adds the reflections-cubemap session state
+// (`currentEnvironmentMap` / `setEnvironmentMap(_:)`): the
+// world view's environment sync writes it on BOTH branches —
+// nil on teardown, the reflections cubemap on rebuild — beside
+// the region water's bind, and each window's
+// `MacWaterPrimRenderer` is driven from it via
+// `bindEnvironmentMap(_:)`.
 
 /// Per-session water-prim plan cache + marker tracker.
 final class MacWaterPrimSessionAdapter: ObservableObject {
@@ -231,6 +238,40 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
             max: MacWaterPrimRender.maxDisplacers))
     }
 
+    /// The session's current reflections cubemap (cycle 91,
+    /// trunk `0985e441`, design §6 W-3): the texture the world
+    /// view's environment sync hands to BOTH water binds — the
+    /// region water's and every prim-water instance's — so both
+    /// water kinds always see the same cubemap. Nil while the
+    /// cubemap is torn down (dynamic-sky IBL flag off) or never
+    /// built (format unsupported); the reflections texture
+    /// after a rebuild. The handle is opaque here (the Filament
+    /// Metal world view owns the texture object); the renderer
+    /// identity-gates on it, so re-driving the same handle is a
+    /// no-op. Per-session, not per-window: one cubemap per
+    /// session, shared by every world-view window of that
+    /// session — the same single-set shape as the region
+    /// displacer list above. Cleared with the plan cache on
+    /// disconnect.
+    private(set) var currentEnvironmentMap: AnyObject? = nil
+
+    /// Push the session's current reflections cubemap — called
+    /// from the world view's environment sync on the ~1/s
+    /// environment cadence, on BOTH branches, exactly like the
+    /// trunk's `WorldRenderer.syncEnvironment` (cycle 91,
+    /// `0985e441`): nil on the teardown branch (the cubemap is
+    /// gone with the teardown, so both water kinds fall back to
+    /// the analytic `atmosphereColor`), the rebuilt reflections
+    /// texture on the rebuild branch, beside the region water's
+    /// bind. The world view drives each window's
+    /// `MacWaterPrimRenderer.bindEnvironmentMap` from this state
+    /// on the same cadence; the identity gate makes the
+    /// re-drive a no-op when nothing moved.
+    func setEnvironmentMap(_ texture: AnyObject?) {
+        currentEnvironmentMap = texture
+        planVersion += 1
+    }
+
     /// Drop the cached plan for `objectId` (description
     /// re-fetched, prim left, or face-0 colour changed).
     func invalidate(objectId: UUID) {
@@ -256,6 +297,7 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     func clear() {
         plans.removeAll()
         regionDisplacers.removeAll()
+        currentEnvironmentMap = nil
         tracker.clear()
         planVersion += 1
     }

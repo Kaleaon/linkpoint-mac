@@ -55,10 +55,14 @@ import simd
 //
 // NOT done here, by the trunk's own design note in
 // `WaterPrimRenderer.kt` (and recorded in
-// `docs/WATER-PRIMS-MACOS.md`): the reflections cubemap bind
-// (`uUseEnvironmentMap` stays 0, analytic `atmosphereColor`),
-// and the underwater variant when the eye drops below a prim's
-// level. The finite-box side walls landed in cycle 88
+// `docs/WATER-PRIMS-MACOS.md`): the underwater variant when
+// the eye drops below a prim's level. The reflections cubemap
+// bind landed in cycle 91 (`0985e441`): [bindEnvironmentMap]
+// (same policy as the region water's, design §6 W-3) puts the
+// reflections texture on every live prim-water instance, and a
+// prim created after the cubemap landed starts in the bound
+// state — see `MacEnvironmentMapBind.swift` for the pure
+// resolver. The finite-box side walls landed in cycle 88
 // (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
 // tinted with the face-0 colour/alpha, lit by the live
 // lighting, and fogged by the prim's own water — see
@@ -405,11 +409,14 @@ struct MacWaterDisplacerSlots: Equatable {
 /// cache holds it, flip `uUseNormalMap` to 1 then; a map that
 /// has not landed yet keeps the analytic waves, and a map that
 /// leaves the cache flips `uUseNormalMap` back to 0. The
-/// reflections bind stays off (`uUseEnvironmentMap` = 0,
-/// analytic `atmosphereColor`) until the cubemap bind lands
-/// (O87-2). Every entity is built with culling off and no
-/// shadows (`castShadows(false)`, `receiveShadows(false)`),
-/// exactly like the trunk.
+/// reflections bind (cycle 91, trunk `0985e441`) rides
+/// `applyEnvironmentMapBind` below: the backend binds the
+/// resolved cubemap to `uEnvironmentMap` and flips
+/// `uUseEnvironmentMap` to 1, or restores the white placeholder
+/// and flips the flag back to 0 on the null bind — the analytic
+/// `atmosphereColor` path resumes. Every entity is built with
+/// culling off and no shadows (`castShadows(false)`,
+/// `receiveShadows(false)`), exactly like the trunk.
 protocol MacWaterPrimRendererBackend: AnyObject {
     /// Create one water entity for `entry` with `uniforms`
     /// applied, and return its backend handle.
@@ -423,6 +430,18 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// Remove the entity from the scene and destroy its entity,
     /// buffers, and material instance.
     func destroyWaterPrim(handle: Int)
+
+    /// Apply one resolved reflections-cubemap bind to the
+    /// entity's water material instance (cycle 91, trunk
+    /// `0985e441`): when `bind.texture` is non-nil the backend
+    /// binds that cubemap (cast to its Filament Metal texture
+    /// type) to `uEnvironmentMap`; when it is nil the backend
+    /// restores the white placeholder cubemap. Either way it
+    /// sets `uUseEnvironmentMap` to 1 when
+    /// `bind.useEnvironmentMap` is true, 0 when false. Called
+    /// only when `bind.changed` is true — the resolver's
+    /// no-change verdict writes nothing.
+    func applyEnvironmentMapBind(handle: Int, bind: MacEnvironmentMapBind<AnyObject>)
 
     /// Create one `prim_blend` wall entity for `entry` with
     /// `fog` applied, and return its backend handle. The walls
@@ -489,12 +508,57 @@ final class MacWaterPrimRenderer {
     private let backend: MacWaterPrimRendererBackend
     private var prims: [UUID: MacWaterPrimDrawState] = [:]
 
+    /// Reflections cubemap currently bound to prim water's
+    /// `uEnvironmentMap` (design §6, W-3; cycle 91, trunk
+    /// `0985e441`): the same applied-id pattern as the region
+    /// water's bind — the cubemap is rebuilt as a fresh texture
+    /// object when the SH fingerprint moves, so an identity
+    /// check is the rebind trigger. Nil while the analytic
+    /// `atmosphereColor` path is in use. No separate enabled
+    /// flag: the identity gate in
+    /// [resolveEnvironmentMapBind] subsumes it — a null bind
+    /// after a null bind is a no-change, never a re-set. The
+    /// handle is opaque here (the backend casts it to its
+    /// Filament Metal texture type); the resolver stays
+    /// Filament-free.
+    private var appliedEnvironmentMap: AnyObject? = nil
+
     /// The 16-bit index cap: the trunk's index buffer is USHORT,
     /// so a footprint over 65535 vertices is skipped, not drawn.
     static let maxFootprintVertices = 65535
 
     init(backend: MacWaterPrimRendererBackend) {
         self.backend = backend
+    }
+
+    /// Bind the reflections cubemap into every live prim-water
+    /// instance (design §6, W-3; Killer Frost water prims, spec
+    /// §3, Phase 5 track, step (c)+(d); cycle 91, trunk
+    /// `0985e441`). The caller is the world view's environment
+    /// sync, beside the region water's bind, so both water
+    /// kinds always see the same cubemap: `texture` is the
+    /// session's reflections cubemap (read from
+    /// `MacWaterPrimSessionAdapter.currentEnvironmentMap`), or
+    /// nil when the cubemap was torn down (dynamic-sky IBL flag
+    /// off) or never built (format unsupported). A null bind
+    /// restores the white placeholder and flips the flag back
+    /// to 0, so the analytic path resumes. Rebinds only when
+    /// the texture identity moves; a prim created after a bind
+    /// starts in the bound state — see `sync`.
+    func bindEnvironmentMap(_ texture: AnyObject?) {
+        let bind = resolveEnvironmentMapBind(texture: texture, applied: appliedEnvironmentMap)
+        if bind.changed {
+            for state in prims.values {
+                applyEnvironmentMapBind(handle: state.handle, bind: bind)
+            }
+        }
+        appliedEnvironmentMap = texture
+    }
+
+    /// Apply one resolved cubemap bind to a single water
+    /// material instance, through the backend that owns it.
+    private func applyEnvironmentMapBind(handle: Int, bind: MacEnvironmentMapBind<AnyObject>) {
+        backend.applyEnvironmentMapBind(handle: handle, bind: bind)
     }
 
     /// Number of marked water prims currently drawn — the trunk's
@@ -558,6 +622,23 @@ final class MacWaterPrimRenderer {
             } else {
                 let handle = backend.createWaterPrim(entry: entry, uniforms: uniforms)
                 prims[id] = MacWaterPrimDrawState(handle: handle, positions: entry.geometry.positions)
+                // Reflection env: white placeholder + analytic
+                // atmosphereColor until the cubemap binds — unless
+                // it already has: a prim created after the cubemap
+                // landed resolves against the current applied state
+                // and starts in the bound state, so it never shows
+                // the analytic path until a rebind that may never
+                // come (cycle 91, trunk `0985e441`). The trunk
+                // applies this inside `create`, before building
+                // buffers; here the backend applies the uniforms
+                // at creation and the bind lands immediately
+                // after, in the same sync iteration — the same
+                // resulting instance state, no frame in between.
+                let initialEnvBind = resolveEnvironmentMapBind(
+                    texture: appliedEnvironmentMap, applied: nil)
+                if initialEnvBind.changed {
+                    applyEnvironmentMapBind(handle: handle, bind: initialEnvBind)
+                }
             }
             syncWall(id: id, entry: entry, light: light, camera: camera)
         }
