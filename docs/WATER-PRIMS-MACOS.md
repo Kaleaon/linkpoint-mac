@@ -2008,6 +2008,243 @@ O87-1 world-view wiring, which stays a separate chunk.
   base-side material; base-seed untouched, U-67 in
   flight, NO WORK-QUEUE claim).
 
+## Cycle 104 — Mesh/sculpt prim supply: LlMesh→PrimMesh (2026-12-03)
+
+Target: Android `3b0b7c70` ("feat(app): Killer Frost
+water prims — mesh/sculpt prim supply (LlMesh→
+PrimMesh)", parent `1e778827`, tree `53e2d24d`,
+committed 2026-12-03T14:15:41Z = 08:15:41 CST; 4
+files +200/−34: `WorldRenderer.kt` +22/−9,
+`PrimVolume.kt` +52/−0, `WaterPrimRender.kt` +25/−16,
+`WaterPrimRenderTest.kt` +101/−9), read in full from
+the GitHub API by the macOS leg itself — never briefed
+from a summary alone; refs in `hidden_files/
+c104-ref-android/` (commit JSON, `WorldRenderer.kt`
+blob `3ed79322` (118,067 B), `PrimVolume.kt` blob
+`60d059b5` (21,214 B), `WaterPrimRender.kt` blob
+`66ffb182` (25,650 B), `WaterPrimRenderTest.kt` blob
+`cd79d4a9` (27,883 B) — blob SHAs recomputed with
+`git hash-object` and matching the API-reported file
+list; the commit was re-read a second time through
+`gh_commit.py` and agrees on sha / parent / tree /
+files / stats). RESTRICTION (s287): PR #6's merge
+`9d206282` was NOT fetched, checked out, read, or
+mirrored in any form; the XR push is untouched. This
+cycle is the MESH/SCULPT SUPPLY PORT: sculpt-map and
+mesh prims stop returning NotWater — the app resolves
+the prim's asset through the cached, request-once
+fetchers and hands `planFor` the triangulated mesh,
+so the per-face surface test works per triangle. It
+does NOT fold in the O87-1 world-view wiring, which
+stays a separate chunk.
+
+### What landed
+
+- `Linkpoint/MacWaterPrimMesh.triangulated()` (in
+  `MacWaterPrimRender.swift`) — the Swift mirror of
+  trunk `PrimMesh.triangulated()`: one face per
+  triangle, each with a fresh sequential faceIndex and
+  indices (0, 1, 2); triangles with an out-of-range
+  index are dropped, degenerate triangles kept; skin
+  data dropped (bind pose). Uvs are NOT copied — the
+  macOS face carries no uvs (D104-1).
+- `Linkpoint/MacWaterPrimRender.swift` — the cycle-87
+  sculpt guard is GONE from `planFor` (trunk
+  `7e523fd1`'s gate lifted, same as the trunk's);
+  only the finite-box rule stays parametric
+  (`!hasSculpt && isUntorturedBox && isYawOnly`).
+  `MacWaterPrimObject` gains `sculptAssetId` /
+  `sculptType` (trunk `SculptInfo`); the `.notWater`
+  doc and the `.water` surface-indices doc now say
+  triangle ids for the triangulated supply.
+- `Linkpoint/MacWaterPrimMeshSupply.swift` (new) — the
+  supply seam: the trunk's `cpuFacesForPick` +
+  `syncWaterPrims` mesh-selection branch, translated.
+  Mesh prims (type 5) resolve through the cached,
+  request-once `MacMeshFetcher` at the
+  distance-appropriate LOD
+  (`MacMeshLod.selectLodName`, radius
+  `0.5 * scale.length()` — trunk `meshRadius`,
+  verbatim); sculpt-map prims (types 1–4) resolve
+  through the cached single grid face under
+  `"assetId:type"` (cap 64). Both paths triangulate.
+  Nil while the asset downloads — the prim plans on a
+  later sync. The two decode steps are injected
+  closures (D104-2): the base `LlMesh` decode /
+  `Sculpt.build` plugs the session cycle supplies when
+  they land.
+- `Linkpoint/MacWaterPrimSessionAdapter.swift` —
+  `meshSupply` (nil until wired) +
+  `planWithSupply(for:settings:parametricMesh:
+  distance:)` (nil = plan on a later sync; caches
+  nothing, bumps no version) + `clear()` dropping
+  the supply's sculpt-face cache with the plan cache.
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file wired
+  in (id `...109`, next after cycle 97's `...108`).
+
+### Decisions (cycle 104)
+
+- D104-1: `triangulated()` drops uvs — the macOS face
+  has carried no uvs since cycle 85, and nothing in
+  the decision or draw half reads a face's uvs
+  (`surfaceFootprint` walks positions + indices,
+  `wallGeometry` computes its own uvs). Adding a uvs
+  field to the face would touch every construction
+  site for a value no consumer reads; the drop is
+  recorded as a divergence (D-104-2), not hidden.
+- D104-2: the supply's two decode steps are injected
+  closures (`MeshFacesProvider` / `SculptFaceProvider`),
+  not methods — the shell has no `LlMesh` decode and
+  no `SculptFetcher` yet, so the class owns only the
+  request-once guard, the LOD selection, the
+  sculpt-face cache, and the triangulation. This is
+  the `MacMeshFetcher` Decoder precedent, not a new
+  pattern: the session cycle plugs the base decode /
+  `Sculpt.build` in once, in one place.
+- D104-3: the mesh branch ignores `request`'s return
+  and lets the provider decide, exactly like the
+  trunk's mesh branch (which calls `meshes.request`
+  then `peek`); the sculpt branch returns nil when
+  its provider returns nil. Both spellings mean the
+  same thing — "still downloading" — and the asymmetry
+  is the trunk's, mirrored, not invented.
+- D104-4: the sculpt-face cache evicts in insertion
+  order, not LRU (the trunk's `LinkedHashMap` is
+  access-ordered). A sculpt face re-builds cheaply
+  from its cached image, so recency buys nothing;
+  the cap (64) is the trunk's number.
+- D104-5: `planWithSupply` returning nil caches
+  nothing and bumps no `planVersion` — the next sync
+  re-offers the prim, and no observer refreshes for a
+  plan that does not exist yet.
+- D104-6: the finite-box rule checks `!hasSculpt`
+  only — `hasSculpt` subsumes `isMesh` (any sculpt
+  type 1–5), so one check covers both, and the
+  trunk's `obj.sculpt == null` is the same single
+  check in its spelling.
+
+### Divergences (cycle 104)
+
+- D-104-1: no `LlMesh` decode and no `SculptFetcher`
+  on macOS yet — the supply is seam + cache +
+  triangulation, and the two providers are plugs the
+  session cycle supplies when the base export /
+  K-U69-1 lands (BF-104-1, BF-104-2). Until then a
+  sculpt prim plans on a later sync, never as
+  parametric water — the gap is explicit in the code
+  (`meshSupply` nil → `planWithSupply` nil), never
+  papered over.
+- D-104-2: `triangulated()` drops uvs (D104-1) — the
+  trunk copies them; the macOS face has no field for
+  them. No water consumer reads face uvs, so the
+  decision and the draw half are unaffected.
+- D-104-3: no live caller drives the supply yet
+  (O87-1) — no world view feeding supplies, no
+  reconcile calling `planWithSupply`; the supply +
+  adapter seam are the spec both must satisfy when
+  they land. The per-sync cadence the caller must use
+  is pinned in the method doc (re-invoke every
+  object sync, like the trunk's `syncWaterPrims`).
+- D-104-4: `meshRadius` is the trunk's scale-based
+  radius (`0.5 * scale.length()`), not the mesh's own
+  bounds radius — the trunk uses the same scale-based
+  radius for the LOD selection, so the mirror is
+  verbatim, not an approximation.
+
+### Findings (cycle 104)
+
+- F104-1: the trunk commit pins (F104-1 in the
+  vectors): sha `3b0b7c70`, parent `1e778827`, tree
+  `53e2d24d`; 4 files, `WorldRenderer.kt` +22/−9,
+  `PrimVolume.kt` +52/−0, `WaterPrimRender.kt` +25/−16,
+  `WaterPrimRenderTest.kt` +101/−9; message verified
+  verbatim by two independent API reads.
+- F104-2: `triangulated()` is the trunk's code
+  verbatim except the uvs: per-face index fallback to
+  vertex order, step-3 walk, out-of-range drop,
+  sequential ids from 0, `intArrayOf(0, 1, 2)` —
+  all mirrored; the trailing 1–2 indices of a face
+  whose index count is not a multiple of 3 are
+  dropped by the same `while i + 2 < count` guard.
+- F104-3: the trunk test's `boxObj` is scale (2, 4,
+  1), position (10, 20, 30), identity rotation,
+  default params — so the level is 30.5, the
+  displacer rect is x 9..11, y 18..22, z 29.5..30.5,
+  the top face holds 2 triangles, and the footprint
+  is 6 vertices. The vectors transliterate all six
+  new trunk test contracts against these numbers.
+- F104-4: `cpuFacesForPick` (`WorldRenderer.kt:591-
+  611`) is the supply's source shape: avatar /
+  non-PRIM → nil; sculpt-map → cache `"asset:type"`,
+  `request` checked, `Sculpt.build(image, type)`,
+  single face cached; mesh → `request`, LOD from
+  `meshRadius`, `peek` faces; parametric →
+  `WorldPicker.primFaces(params)`. The macOS supply
+  mirrors the sculpt and mesh branches; the
+  parametric branch stays the caller's mesh (the
+  adapter owns no `PrimVolume.build`).
+- F104-5: `meshRadius` is `0.5f * o.scale.length()`
+  (`WorldRenderer.kt:1536`) — half the scale
+  vector's length, not half the longest axis.
+- F104-6: `Sculpt.build(image, sculptType)` lives in
+  base `Sculpt.kt:18` and returns a single `MeshFace`
+  grid — the "single grid face spans the whole shape"
+  claim in the trunk message is the base code, not a
+  comment. The sculpt provider plug is that function
+  plus the image fetch.
+- F104-7: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` —
+  not pushed, not self-approved, recovery still
+  conditional on Joe's go-ahead. This cycle builds on
+  the synced tree, not on it.
+- F104-8: disk 53 GB free at cycle start — BELOW the
+  55 GB floor; source-only, no downloads; already
+  reported once — do not re-report.
+- F104-9: the FIXED vectors file still cannot run
+  end-to-end in this environment (F97-7 stands): its
+  Parts A–D and I read trunk refs from
+  `/tmp/c80-ref/android` and `/tmp/c81-ref/android`,
+  wiped from the 512 MB tmpfs. Part Z was verified
+  standalone — the exact Part Z code, run through a
+  throwaway harness (`/tmp/c104-partZ-harness.py`,
+  deleted with the run) that supplies the file's own
+  shared helpers — 57 passed, 0 failed. TRAP found
+  and fixed in the harness: extracting `_strip_swift`
+  by "def to next `# ----` marker" also sweeps in
+  Part I's trailing balance loop (15 check() calls),
+  inflating the count by 15 (the first run read 72
+  before the fix); the harness now stops at the
+  function's end. The same fixed harness re-ran Part
+  Y: 57 passed, 2 failed — both failures are this
+  cycle's expected staleness (Y5c ...109 now claimed,
+  Y5d 173 → 174 files), so cycle 97's reported "59
+  passed" stands verified, not inflated. The durable
+  fix (move the c80/c81 refs into `hidden_files/`)
+  still belongs to the Apple loop.
+- F104-10: the trunk's `WaterPrimRenderTest` is 39/39
+  (6 new, 2 removed) on the trunk's word — unverified
+  until a device/CI run proves it (the commit message
+  says so itself). The macOS vectors transliterate
+  the 6 new contracts in Python against the Swift
+  logic; they are not a substitute for the trunk's
+  run, and the macOS side has no Xcode compile either
+  (O85-1).
+
+### Base follow-ups (cycle 104, not landed)
+
+- BF-104-1: the mesh/sculpt supply belongs in
+  linkpoint-base commonMain with the rest of the
+  water-prims core when the asset fetchers land there
+  (the `LlMesh` decode, `Sculpt.build`, and a
+  `SculptFetcher` beside `MeshFetcher`; the trunk's
+  `cpuFacesForPick` is the shape to port; base-seed
+  untouched, U-67 in flight, NO WORK-QUEUE claim).
+- BF-104-2: `MacDecodedMesh` needs faces — the base
+  `LlMesh.Decoded` export must carry the face list
+  (not just lod + faceCount) before the mesh provider
+  plug can be replaced by a real `peek`; until then
+  the provider closure is the decode seam.
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -2081,3 +2318,13 @@ O87-1 world-view wiring, which stays a separate chunk.
   (`MacWaterPrimUniforms.normalScale`) onto the `.mat`'s
   float3 `uNormalScaleMap` is the backend's decision when
   the material lands, not invented in the contract.
+- O104-1: plug the supply + drive it — the session cycle
+  plugs the base `LlMesh` decode / `Sculpt.build` into
+  `MacWaterPrimMeshSupply`'s providers, wires the supply
+  onto `MacWaterPrimSessionAdapter.meshSupply`, and drives
+  `planWithSupply` from the world view's reconcile on the
+  object-sync cadence (re-invoking every sync so a
+  downloading asset plans when it lands); the displacer
+  path hands `displacerCut(for:mesh:...)` the same
+  triangulated mesh. Until then sculpt prims plan on a
+  later sync, never as parametric water.

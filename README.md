@@ -989,6 +989,19 @@ AFTER both branches, NEVER scaled by T) the future
 Filament water material must satisfy for the
 `uUseNormalMap <= 0.5` path; T = 0 reproduces today's
 surface exactly.
+The mesh/sculpt prim supply landed Dec 3, 2026
+(mirror cycle 104, `docs/MIRROR-CYCLE-104.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): sculpt-map and mesh prims
+stop returning NotWater — the triangulated LlMesh/Sculpt
+supply (`MacWaterPrimMesh.triangulated()`, one face per
+triangle with fresh sequential triangle ids) feeds
+`planFor` through the cached, request-once
+`MacWaterPrimMeshSupply` (mesh assets via
+`MacMeshFetcher` at the distance-appropriate LOD,
+sculpt maps via the cached single grid face), with the
+sculpt guard dropped and only the finite-box rule
+staying parametric; a prim whose asset is still
+downloading plans on a later sync.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 
