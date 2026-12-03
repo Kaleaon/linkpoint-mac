@@ -854,7 +854,19 @@ ObjectMedia, (2) the cycle-63 producer leg, (3) this playback
 leg, (4) the base playback half (new base follow-up 4). No live
 playback leg, no video decoding yet (the CEF/libvlc plugin is
 not in the trunk), no Metal texture created by this cycle.
-Vectors run before the push; no Xcode compile here.
+Vectors run before the push; no Xcode compile here. The PR #20
+post-crash GitHub "Send bug report" popup landed Dec 2, 2026
+(mirror cycle 84, `docs/MIRROR-CYCLE-84.md`, spec in
+`docs/DIAGNOSTICS-POPUP-MACOS.md`): the unacknowledged-crash id
+now survives relaunch as a file under the bug-reports store, the
+popup is a sheet on the main window group (login and in-session)
+with a Send / Share / Copy Markdown / Not now flow opening a
+pre-filled `Kaleaon/linkpoint-mac` issue, the sanitizer hardened
+to the trunk's (cap URLs, query/XML/LLSD secrets, tokens, email;
+stack cap 64k), and the login form gains a "Send bug report"
+button into the Settings BUG REPORTS pane; a failed browser open
+leaves the report pending rather than claiming it sent. First
+Xcode build and the live crash leg are still pending.
 
 ## Licence
 

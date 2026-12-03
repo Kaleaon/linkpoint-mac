@@ -249,6 +249,17 @@ struct LinkpointApp: App {
     // view exists, so it is installed on that singleton in
     // `init` below, not on a view's lifetime.
     @StateObject private var diagnosticsCenter = MacDiagnosticsCenter.shared
+    // The auto bug reporter (mirror cycle 84, PR #20): the
+    // Android-schema surface over the center — breadcrumbs,
+    // fingerprint dedup, the pending-crash prompt, and the
+    // GitHub Send flow. It adapts onto the center (persistence
+    // + upload stay the center's); it is created here so the
+    // login window, the session window, and the Settings BUG
+    // REPORTS pane share the one instance, and so the crash
+    // prompt can be restored from disk before any window
+    // exists. Declared directly after the center: its init
+    // reads the center's store.
+    @StateObject private var autoBugReporter = MacAutoBugReporter(center: MacDiagnosticsCenter.shared)
     // The appearance store lives at the app level so the Settings
     // window's APPEARANCE pane, the login window, and every session
     // window read the same object (mirror cycle 35, layout packs +
@@ -468,6 +479,52 @@ struct LinkpointApp: App {
         openWindow(id: "teleport")
     }
 
+    // MARK: - Post-crash popup (mirror cycle 84, PR #20)
+
+    /// The crash sheet's presentation binding: the pure
+    /// decision helper over the reporter's pending prompt.
+    /// "Overlay open" is the MFA sheet — the only overlay
+    /// that can be up while the login window is showing. (The
+    /// payment / SLurl sheets are session-state; if one is up
+    /// while the crash sheet tries to present, SwiftUI shows
+    /// the inner sheet and this binding re-evaluates on the
+    /// next render — recorded as open item O84-3, not
+    /// papered over.) Dismissing the sheet dismisses the
+    /// prompt ("Not now").
+    private var crashPromptBinding: Binding<Bool> {
+        Binding(
+            get: {
+                MacLoginCrashPromptLogic.shouldShowPostCrashPopup(
+                    pendingCrash: autoBugReporter.pendingCrashPrompt,
+                    isLoginWorking: loginViewModel.isLoggingIn,
+                    isOverlayOpen: loginViewModel.showMFASheet)
+            },
+            set: { newValue in
+                if !newValue, let id = autoBugReporter.pendingCrashPrompt?.id {
+                    autoBugReporter.dismissCrashPrompt(id)
+                }
+            })
+    }
+
+    /// Point the reporter's session context at the live
+    /// login + theme. The region is "—" until the session
+    /// cycle attaches a live ViewerSession (the cycle-73
+    /// note stands: the app sets the provider once the
+    /// session exists); connection state follows the login,
+    /// and the layout pack / palette follow the appearance
+    /// store's current choice. Called at launch and on every
+    /// login change.
+    private func refreshBugReporterContext() {
+        autoBugReporter.contextProvider = {
+            MacAutoBugSessionContext(
+                regionName: "—",
+                connectionState: self.loginViewModel.session == nil ? "DISCONNECTED" : "CONNECTED",
+                layoutPack: self.appearanceStore.settings.layoutKey,
+                palette: self.appearanceStore.settings.paletteKey,
+                telemetryLines: [])
+        }
+    }
+
     var body: some Scene {
         WindowGroup(id: "main") {
             Group {
@@ -483,6 +540,9 @@ struct LinkpointApp: App {
             // another account's appearance never leaks into the pane.
             // The camera store follows the same login, the same way.
             .onChange(of: loginViewModel.session?.fullName) { _, newValue in
+                // The bug reporter's session context follows
+                // the login (mirror cycle 84, PR #20).
+                refreshBugReporterContext()
                 textModeSettingsStore.setAccount(newValue)
                 appearanceStore.setAccount(newValue)
                 accessibilityStore.setAccount(newValue)
@@ -563,6 +623,11 @@ struct LinkpointApp: App {
             // Flush at launch (spec §Shell duties 3): queued
             // reports from a crashed run go out first.
             .task {
+                // The bug reporter's session context (mirror
+                // cycle 84, PR #20): connection state + theme
+                // for every capture from here on; the login
+                // onChange below re-points it on each login.
+                refreshBugReporterContext()
                 // The self-update automatic check (mirror cycle
                 // 76): once per launch, throttled to one network
                 // hit per 6 h, fully silent — the controller's
@@ -586,6 +651,26 @@ struct LinkpointApp: App {
             // layout packs + theme support). LCARS void forces dark
             // regardless of palette polarity, inside `resolved`.
             .environmentObject(appearanceStore)
+            // The bug reporter is the environment for the whole
+            // main window too (mirror cycle 84, PR #20): the
+            // login form's "Send bug report" button reads the
+            // saved crash count from it, and the crash sheet
+            // below reads the pending prompt from it.
+            .environmentObject(autoBugReporter)
+            // The post-crash popup (mirror cycle 84, PR #20):
+            // mounted once, here on the main window group, so
+            // it shows on the login window AND in-session —
+            // the trunk's `Root.kt` mounts the dialog whenever
+            // the state is not DISCONNECTED. The binding's get
+            // is the pure decision helper (pending crash, not
+            // logging in, no overlay open); dismissing the
+            // sheet dismisses the prompt ("Not now"), so it
+            // never reappears for that crash.
+            .sheet(isPresented: crashPromptBinding) {
+                if let report = autoBugReporter.pendingCrashPrompt {
+                    MacCrashDetectedView(report: report, reporter: autoBugReporter)
+                }
+            }
             .preferredColorScheme(appearanceStore.resolved.isLight ? .light : .dark)
             // External SLurl deep links (mirror cycle 74): the OS
             // delivers `secondlife://` / `sl://` / `hop://` URLs
@@ -989,7 +1074,7 @@ struct LinkpointApp: App {
                 // button with its optional note. The pane reads
                 // the same diagnostics center the crash handler
                 // and the Help menu share.
-                DiagnosticsSettingsView(center: diagnosticsCenter, store: diagnosticsCenter.settings)
+                DiagnosticsSettingsView(center: diagnosticsCenter, store: diagnosticsCenter.settings, reporter: autoBugReporter)
                 .tabItem { Text("Bug Reports") }
                 // The APPEARANCE pane (mirror cycle 35, layout packs
                 // + theme support): the 8 layout packs × 30 colour

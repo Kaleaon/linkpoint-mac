@@ -459,6 +459,22 @@ final class MacDiagnosticsReporter {
 final class MacBugReportStore {
     static let folderName = "bug-reports"
 
+    /// The unacknowledged-crash-id file (mirror cycle 84,
+    /// PR #20): one line, the base-v1 id of the latest
+    /// unacknowledged crash report. The trunk keeps the same
+    /// value in `SharedPreferences`
+    /// (`bug_unacknowledged_crash_id`, `commit = true` so it
+    /// flushes before the OS terminates the crashing
+    /// process). macOS has no synchronous `UserDefaults`
+    /// flush a dying process can rely on, so the id lives in
+    /// a file next to the report it names, written atomically
+    /// in the same call that persists the report — the same
+    /// durability class as the report file itself. Its
+    /// presence IS the review state: the login screen's
+    /// post-crash popup appears exactly when this file names
+    /// a crash report still on disk.
+    static let unacknowledgedCrashIdFileName = "unacknowledged-crash-id"
+
     let directory: URL
 
     init(directory: URL? = nil) {
@@ -526,6 +542,40 @@ final class MacBugReportStore {
     var pendingFileCount: Int {
         (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.filter { $0.hasSuffix(".json") }.count ?? 0
     }
+
+    /// Persist the unacknowledged crash id (or clear it when
+    /// `nil`). Atomic write, synchronous — the crash path
+    /// calls this before chaining to the previous handler, so
+    /// the id is on disk before the process dies. A `nil`
+    /// removes the file; a missing file is not an error.
+    func persistUnacknowledgedCrashId(_ id: String?) {
+        let url = directory.appendingPathComponent(Self.unacknowledgedCrashIdFileName)
+        do {
+            if let id {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try Data(id.utf8).write(to: url, options: [.atomic])
+            } else {
+                try? FileManager.default.removeItem(at: url)
+            }
+        } catch {
+            // The report file itself is the evidence; a lost
+            // id file only loses the popup, never the report.
+            // Logged through the buffer so it shows in the
+            // next report's log tail.
+            MacLog.w("diagnostics", "Could not persist unacknowledged crash id: \(error)")
+        }
+    }
+
+    /// The persisted unacknowledged crash id, if any. The
+    /// file holds one id and nothing else; anything
+    /// unparseable (a torn write can never happen — the write
+    /// is atomic — but a foreign file could) reads as nil.
+    func loadUnacknowledgedCrashId() -> String? {
+        let url = directory.appendingPathComponent(Self.unacknowledgedCrashIdFileName)
+        guard let raw = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let id = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return id.isEmpty ? nil : id
+    }
 }
 
 // MARK: - Diagnostics center (app-level coordinator)
@@ -583,14 +633,39 @@ final class MacDiagnosticsCenter: ObservableObject {
     /// and nothing here touches the network. The file write is
     /// the last thing that happens before chaining to the
     /// previous handler / default behaviour.
+    ///
+    /// For a CRASH capture, the report's id is ALSO written
+    /// to the unacknowledged-crash-id file, synchronously, in
+    /// the same call (mirror cycle 84, PR #20 — the trunk's
+    /// `Prefs.setUnacknowledgedCrashIdSync`, `commit = true`).
+    /// That file is what makes the login screen's post-crash
+    /// popup appear on the next launch.
     @discardableResult
     func captureSync(kind: MacBugReportKind, title: String, detail: String? = nil) -> String {
         let id = reporter.capture(kind: kind, title: title, detail: detail)
         if let json = reporter.pendingJson().last(where: { (try? MacBugReportJson.decode($0).id) == id }) {
             _ = store.persist(id: id, json: json)
         }
+        if kind == .crash {
+            store.persistUnacknowledgedCrashId(id)
+        }
         refreshPendingCount()
         return id
+    }
+
+    /// Write the unacknowledged crash id directly (the
+    /// reporter calls this when a crash prompt is reopened,
+    /// and the id file must name the reopened report).
+    func setUnacknowledgedCrashId(_ id: String?) {
+        store.persistUnacknowledgedCrashId(id)
+    }
+
+    /// Clear the unacknowledged crash id (the reporter calls
+    /// this when the user dismisses the popup or sends the
+    /// report — the popup must not reappear on the next
+    /// launch). The queued report file is untouched.
+    func clearUnacknowledgedCrashId() {
+        store.persistUnacknowledgedCrashId(nil)
     }
 
     /// Capture + persist + attempt a background flush (never

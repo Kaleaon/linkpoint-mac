@@ -87,6 +87,13 @@ final class DiagnosticsSettingsStore: ObservableObject {
 struct DiagnosticsSettingsView: View {
     @ObservedObject var center: MacDiagnosticsCenter
     @ObservedObject var store: DiagnosticsSettingsStore
+    // The auto bug reporter (mirror cycle 84, PR #20): the
+    // "Send via GitHub" manual button opens a pre-filled
+    // GitHub issue on Kaleaon/linkpoint-mac through it. The
+    // "Send bug report now" button above still goes through
+    // the center to Tinker (the Vercel ingest) — the two
+    // sends are different destinations and both stay.
+    @ObservedObject var reporter: MacAutoBugReporter
 
     /// The MANUAL report's optional user note. Local state —
     /// it is never persisted (a note belongs to the one report
@@ -126,6 +133,10 @@ struct DiagnosticsSettingsView: View {
                 }
                 .help("Capture a MANUAL report with your note and send it to Tinker immediately — even when automatic sending is off.")
                 .keyboardShortcut(.return, modifiers: .command)
+                Button("Send bug report via GitHub") {
+                    sendManualViaGitHub()
+                }
+                .help("Capture a MANUAL report with your note, copy the full sanitized report to the clipboard, and open a pre-filled GitHub issue on Kaleaon/linkpoint-mac in your browser.")
                 if !manualStatus.isEmpty {
                     Text(manualStatus)
                         .font(.caption)
@@ -175,6 +186,28 @@ struct DiagnosticsSettingsView: View {
                     manualStatus = "Report queued on-device — the collector could not be reached (endpoint not deployed yet, or no network). It will go out on the next flush."
                 }
             }
+        }
+    }
+
+    /// Manual GitHub send (mirror cycle 84, PR #20): the
+    /// reporter's manual flow — capture a USER_FEEDBACK
+    /// report, copy the full Markdown to the clipboard, open
+    /// the pre-filled issue. The note is the summary's first
+    /// line when there is one; an empty note sends the
+    /// default "Bug report from Linkpoint …" title. A failed
+    /// browser open leaves the report PENDING (see the
+    /// reporter note) and says so here — the clipboard copy
+    /// is the manual path.
+    private func sendManualViaGitHub() {
+        let note = manualNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        let summary = note.components(separatedBy: .newlines).first ?? ""
+        let (_, launched) = reporter.createAndSendManualBugReportToGitHub(
+            summary: summary, notes: note)
+        if launched {
+            manualStatus = "Opened a pre-filled GitHub issue on Kaleaon/linkpoint-mac. The full sanitized report is also on your clipboard."
+            manualNote = ""
+        } else {
+            manualStatus = "The browser did not open — the full sanitized report is on your clipboard. Paste it into a new issue at github.com/Kaleaon/linkpoint-mac/issues/new."
         }
     }
 }

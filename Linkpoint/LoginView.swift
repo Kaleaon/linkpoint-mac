@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // MARK: - Login screen (design B.3, macOS form)
@@ -33,6 +34,11 @@ struct LoginView: View {
     // as an environment object, and this view is only ever shown
     // inside that group.
     @EnvironmentObject private var appearance: MacAppearanceStore
+    // The bug reporter (mirror cycle 84, PR #20): the login
+    // form's "Send bug report" button reads the saved crash
+    // count from it. Injected by the app on the main window
+    // group — this view is only ever shown inside that group.
+    @EnvironmentObject private var bugReporter: MacAutoBugReporter
     @FocusState private var focusedField: LoginField?
     @State private var showAddGrid = false
     @State private var customGridName = ""
@@ -155,6 +161,16 @@ struct LoginView: View {
             // B.3: Escape dismisses the add-grid sheet.
             showAddGrid = false
         }
+    }
+
+    /// The login form's "Send bug report" label (mirror
+    /// cycle 84, PR #20): the saved crash count, or the plain
+    /// label when nothing is saved. Reads the reporter's
+    /// list live — the app bumps its version clock on every
+    /// mutation, so the count follows captures.
+    private var savedCrashButtonLabel: String {
+        let savedCrashCount = bugReporter.reports.count { $0.severity.isCrashSeverity }
+        return savedCrashCount > 0 ? "Send bug report (\(savedCrashCount) saved)" : "Send bug report"
     }
 
     // MARK: Form — grid login
@@ -329,6 +345,32 @@ struct LoginView: View {
                         .disabled(!viewModel.canLogIn)
                         .buttonStyle(.borderedProminent)
                     }
+                    Spacer()
+                }
+            }
+
+            // MARK: Send bug report (mirror cycle 84, PR #20)
+            //
+            // The trunk's `LoginScreen` button, translated:
+            // below Log In, showing how many crash reports are
+            // saved. It opens the Settings window's BUG REPORTS
+            // pane — the macOS home of the diagnostics surface
+            // — via the standard `showSettingsWindow:` action
+            // (macOS 14+, the deployment target). There is no
+            // diagnostics overlay on macOS to open instead.
+            // Disabled while a login is in flight, like the
+            // rest of the form.
+            Section {
+                HStack {
+                    Spacer()
+                    Button {
+                        NSApp.sendAction(#selector(NSApplication.showSettingsWindow(_:)), to: nil, from: nil)
+                    } label: {
+                        Label(savedCrashButtonLabel, systemImage: "ant.fill")
+                    }
+                    .disabled(viewModel.isLoggingIn)
+                    .help("Open the Bug Reports pane in Settings — send a bug report to GitHub or view saved crash reports.")
+                    .accessibilityLabel("Send bug report to GitHub or view saved crash reports")
                     Spacer()
                 }
             }

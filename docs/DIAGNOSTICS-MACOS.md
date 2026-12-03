@@ -274,3 +274,45 @@ DIVERGENCES (recorded, not hidden):
 Entitlements UNCHANGED by this file (endpoint POST covered by
 the existing `com.apple.security.network.client`). No iOS code
 was read or copied; written from the trunk semantics directly.
+
+## Cycle 84 — PR #20 post-crash GitHub popup (from the Android merge)
+
+Android PR #20 (merge `474f28cf`, Dec 2, 2026, 20:29 CST)
+closes the gap cycle 73 left open: the pending-crash prompt
+was in-memory only, so it could never appear after a relaunch.
+This leg lands the macOS delta in `docs/DIAGNOSTICS-POPUP-MACOS.md`
+(full parity spec — delta, decision matrix, divergences
+D-84-1–D-84-7, open items O84-1–O84-4, base follow-ups
+BF-84-1–BF-84-4):
+
+- The unacknowledged-crash id lives in a FILE
+  (`bug-reports/unacknowledged-crash-id`, written atomically
+  in the same `captureSync` call that persists a CRASH report),
+  not UserDefaults — macOS has no synchronous UserDefaults
+  flush a dying process can rely on. Its presence IS the
+  review state; on launch the reporter rebuilds the pending
+  crash from the base-v1 store (rebuilt reports carry the
+  base-v1 id as their own `id`, D-84-4).
+- The popup is a sheet on the main window group (login AND
+  in-session, the trunk `Root.kt` equivalent), gated by the
+  pure `MacLoginCrashPromptLogic.shouldShowPostCrashPopup`
+  (crash severity, not reviewed, not dismissed/sent, login
+  not working, MFA sheet not open — D-84-3). No banner
+  (D-84-6); the login form gains a "Send bug report" button
+  opening the Settings BUG REPORTS pane (D-84-5).
+- GitHub Send opens a pre-filled `Kaleaon/linkpoint-mac`
+  issue (own repo, not the trunk's), clipboard first; SENT
+  only on a successful browser open — a failed open leaves
+  the report PENDING and the popup up (D-84-1), and dismiss
+  clears the id file without deleting the queued report
+  (D-84-2). The builder truncates (6,500-char encoded budget)
+  and the sanitizer is hardened to the trunk's (cap URLs,
+  query secrets, XML/LLSD secrets, tokens, email; stack cap
+  64k).
+- Review fix RF-84-1 (this cycle): `Thread.current.name` is
+  `String?` — three cycle-73 call sites fixed to `?? ""`.
+
+Previous-run exit inspection is STILL unavailable on macOS
+(D-84-7, carried from cycle 73); the live path remains the
+crash-time signal handler. First Xcode build (O84-1) and the
+live crash leg (O84-2, Joe-gated) are still pending.

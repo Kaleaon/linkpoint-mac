@@ -41,6 +41,7 @@
 // Trunk line pins cite `AutoBugReporter.kt` / `BugReportModels.kt`
 // by line number in the blobs above (1-based, as read Dec 2, 2026).
 
+import AppKit
 import CryptoKit
 import Foundation
 
@@ -141,37 +142,109 @@ struct MacAutoBugReport: Codable, Equatable {
     var status: MacAutoBugReportStatus
     var lastUploadError: String?
     var reviewed: Bool
+    /// The base-v1 report id for this report's on-disk copy
+    /// (the `MacDiagnosticsCenter` queue), set by
+    /// `persistAndPublish` once the center has captured it.
+    /// The unacknowledged-crash-id file stores THIS id, so the
+    /// pending-crash prompt survives a relaunch: the base-v1
+    /// store is the only disk truth, and the id file is the
+    /// review state. `nil` until the center capture returns
+    /// (reports rebuilt from disk carry the base id as `id`).
+    /// macOS-only link field — the trunk's `BugReport` has no
+    /// such field. Never a secret; never in the Markdown body.
+    var baseReportId: String? = nil
 }
 
-// MARK: - Sanitizer (BugReportModels.kt:79-131)
+// MARK: - Sanitizer (BugReportModels.kt:79-131, PR #20 hardening)
 //
-// The Android sanitizer is WIDER than the staged base redactor
-// (`ReportRedactor.kt`, two regexes: key-assignment + auth
-// header). It adds: mfa_hash / mfa_token / pass / cookie /
-// circuit_code keys, a standalone Bearer rule, email addresses,
-// URL-embedded credentials, and non-loopback IPv4. The macOS
-// `MacReportRedactor` (Diagnostics.swift) mirrors the BASE
-// redactor — the two macOS redactors DIFFER, deliberately: the
-// Android-schema path uses this one, the base-v1 path uses that
-// one, and both run before anything leaves the device. Do not
+// PR #20 hardened the trunk sanitizer (merge `474f28cf`):
+// capability URLs (`/cap/<token>`, `/caps/<token>`,
+// `/CAPS/<token>`), sensitive URL query parameters, XML-RPC /
+// LLSD secret elements, JSON/quoted key-value secrets, and
+// `Basic` auth joined `Bearer`. The macOS sanitizer mirrors
+// the hardened set — the GitHub issue URL and the clipboard
+// Markdown are built from sanitized text, and a report
+// rebuilt from disk (base-v1 JSON, redacted by the NARROWER
+// base redactor) is re-sanitized here before it is shown or
+// sent, so the wide rules are the last word on both paths.
+// The base redactor (`MacReportRedactor`, Diagnostics.swift)
+// still mirrors base's two regexes — the two macOS redactors
+// DIFFER, deliberately (cycle-73 divergence 2); do not
 // "unify" them without re-checking both call sites.
 enum MacAutoBugReportSanitizer {
+    /// The trunk's `SECRET_KEYS` (`BugReportModels.kt`,
+    /// PR #20): a key-shaped token, optionally prefixed by
+    /// word characters, or one of the bare words. The first
+    /// alternative carries the prefix class; the bare words
+    /// (`pass`, `authorization`, `bearer`, `cookie`,
+    /// `set-cookie`, `id0`) do not.
+    private static let secretKeys =
+        #"[A-Za-z0-9_.\-]*(?:password|passwd|pwd|passphrase|token|secret|api_?key|session_?id|circuit_?code|seed_?capability|cap_?url|mfa_?hash)|pass|authorization|bearer|cookie|set-cookie|id0"#
     private static let secretParamPattern =
-        #"(?i)\b(password|passwd|pwd|pass|token|mfa_?hash|mfa_?token|secret|api_?key|authorization|bearer|cookie|session_?id|circuit_?code)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;}\]]+)"#
-    private static let bearerPattern = #"(?i)\bBearer\s+[A-Za-z0-9._\-+/=]{8,}"#
+        #"(?i)(?:(["'])("# + secretKeys + #")\1|\b("# + secretKeys + #")\b)\s*[:=]\s*(?!\[REDACTED|"\[REDACTED|'\[REDACTED)("[^"]*"|'[^']*'|[^\s,;&}<>)\]]+)"#
+    private static let capabilityUrlPattern =
+        #"(?i)https?://[^\s"'<>)\],;]+/(?:caps|cap)(?:/[^\s"'<>)\],;]*)?(?=[?#\s"'<>)\],;]|$)"#
+    private static let urlQuerySecretPattern =
+        #"(?i)([?&](?:"# + secretKeys + #")=)(?!\[REDACTED)[^&\s"'<>)\],;]+"#
+    private static let xmlLlsdSecretPattern =
+        #"(?is)(<(?:name|key)>\s*(?:"# + secretKeys + #")\s*</(?:name|key)>\s*(?:<value>\s*)?<(?:string|uuid|uri|binary)>)(?!\[REDACTED)[^<]*(</(?:string|uuid|uri|binary)>)"#
+    private static let bearerBasicPattern = #"(?i)\b(Bearer|Basic)\s+(?!\[REDACTED)[A-Za-z0-9._\-+/=]{6,}"#
     private static let emailPattern = #"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#
-    private static let urlCredsPattern = #"(https?://)([^:@/\s]+):([^@/\s]+)@"#
+    private static let urlCredsPattern = #"(https?://)(?!\[REDACTED\]:)([^:@/\s]+):([^@/\s]+)@"#
     private static let ipv4Pattern = #"\b(?:\d{1,3}\.){3}\d{1,3}\b"#
 
     static func sanitize(_ text: String) -> String {
         guard !text.isEmpty else { return text }
         var out = text
         out = replacing(out, pattern: urlCredsPattern, template: "$1[REDACTED]:[REDACTED]@")
-        out = replacing(out, pattern: secretParamPattern, template: "$1=[REDACTED]")
-        out = replacing(out, pattern: bearerPattern, template: "Bearer [REDACTED]")
+        out = replacing(out, pattern: capabilityUrlPattern, template: "[REDACTED_CAP_URL]")
+        out = replacing(out, pattern: urlQuerySecretPattern, template: "$1[REDACTED]")
+        out = replacing(out, pattern: xmlLlsdSecretPattern, template: "$1[REDACTED]$2")
+        out = replacingSecretParams(out)
+        out = replacing(out, pattern: bearerBasicPattern, template: "$1 [REDACTED]")
         out = replacing(out, pattern: emailPattern, template: "[REDACTED_EMAIL]")
         out = replacingIPv4(out)
         return out
+    }
+
+    /// Sanitize every string and diagnostic collection field
+    /// of a report (`BugReportSanitizer.sanitizeReport`, PR
+    /// #20), with the trunk's field caps. Applied at BUILD
+    /// time and again at FORMAT time, so a report rebuilt
+    /// from disk is never shown or sent unsanitized.
+    static func sanitizeReport(_ report: MacAutoBugReport) -> MacAutoBugReport {
+        var clean = report
+        clean.title = String(sanitize(report.title).prefix(160))
+        clean.exceptionClass = report.exceptionClass.map { String(sanitize($0).prefix(160)) }
+        clean.message = String(sanitize(report.message).prefix(1_200))
+        clean.stackTrace = String(sanitize(report.stackTrace).prefix(64_000))
+        clean.threadName = String(sanitize(report.threadName).prefix(120))
+        clean.appVersion = String(sanitize(report.appVersion).prefix(80))
+        clean.filamentVersion = String(sanitize(report.filamentVersion).prefix(40))
+        clean.macOSVersion = String(sanitize(report.macOSVersion).prefix(80))
+        clean.deviceModel = String(sanitize(report.deviceModel).prefix(120))
+        clean.arch = String(sanitize(report.arch).prefix(60))
+        clean.regionName = String(sanitize(report.regionName).prefix(120))
+        clean.connectionState = String(sanitize(report.connectionState).prefix(60))
+        clean.layoutPack = String(sanitize(report.layoutPack).prefix(60))
+        clean.palette = String(sanitize(report.palette).prefix(60))
+        clean.materialStatuses = report.materialStatuses.map { m in
+            var next = m
+            next.name = String(sanitize(m.name).prefix(80))
+            next.source = String(sanitize(m.source).prefix(80))
+            next.error = m.error.map { String(sanitize($0).prefix(240)) }
+            return next
+        }
+        clean.breadcrumbs = report.breadcrumbs.map { b in
+            var next = b
+            next.category = String(sanitize(b.category).prefix(40))
+            next.message = String(sanitize(b.message).prefix(240))
+            return next
+        }
+        clean.telemetryLines = report.telemetryLines.map { String(sanitize($0).prefix(240)) }
+        clean.userNotes = String(sanitize(report.userNotes).prefix(2_000))
+        clean.lastUploadError = report.lastUploadError.map { String(sanitize($0).prefix(240)) }
+        return clean
     }
 
     /// Deduplication fingerprint (`BugReportModels.kt:119-131`):
@@ -209,6 +282,39 @@ enum MacAutoBugReportSanitizer {
         return regex.stringByReplacingMatches(in: text, range: range, withTemplate: template)
     }
 
+    /// The secret key-value replacement (`BugReportModels.kt`,
+    /// PR #20): a fixed template cannot express it, because
+    /// the quoted form keeps its quotes and its key
+    /// (`"password": "[REDACTED]"`) while the bare form
+    /// rewrites to `key=[REDACTED]`. Walk matches
+    /// back-to-front so earlier ranges stay valid. Groups:
+    /// 1 = quote, 2 = key (quoted form), 3 = key (bare form),
+    /// 4 = value.
+    private static func replacingSecretParams(_ text: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: secretParamPattern) else { return text }
+        let range = NSRange(text.startIndex..., in: text)
+        var out = text
+        for match in regex.matches(in: text, range: range).reversed() {
+            guard let matchRange = Range(match.range, in: out) else { continue }
+            let quote = match.range(at: 1).location != NSNotFound ? (text as NSString).substring(with: match.range(at: 1)) : ""
+            var key = ""
+            if match.range(at: 2).location != NSNotFound {
+                key = (text as NSString).substring(with: match.range(at: 2))
+            } else if match.range(at: 3).location != NSNotFound {
+                key = (text as NSString).substring(with: match.range(at: 3))
+            }
+            if key.isEmpty { key = "secret" }
+            let replacement: String
+            if !quote.isEmpty {
+                replacement = "\(quote)\(key)\(quote): \"[REDACTED]\""
+            } else {
+                replacement = "\(key)=[REDACTED]"
+            }
+            out.replaceSubrange(matchRange, with: replacement)
+        }
+        return out
+    }
+
     private static func replacingIPv4(_ text: String) -> String {
         guard let regex = try? NSRegularExpression(pattern: ipv4Pattern) else { return text }
         let range = NSRange(text.startIndex..., in: text)
@@ -241,7 +347,7 @@ enum MacAutoBugReportFormatter {
     }()
 
     static func toJson(_ report: MacAutoBugReport) -> String {
-        guard let data = try? encoder.encode(report) else { return "{}" }
+        guard let data = try? encoder.encode(MacAutoBugReportSanitizer.sanitizeReport(report)) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -250,6 +356,11 @@ enum MacAutoBugReportFormatter {
     }
 
     static func toMarkdown(_ report: MacAutoBugReport) -> String {
+        // Sanitize at format time too (PR #20): a report
+        // rebuilt from disk was redacted by the narrower base
+        // redactor, so the wide rules run again here before
+        // anything is shown, copied, or sent.
+        let report = MacAutoBugReportSanitizer.sanitizeReport(report)
         var lines: [String] = []
         lines.append("# Linkpoint Bug Report")
         lines.append("")
@@ -322,9 +433,10 @@ struct MacAutoBugSessionContext {
 // Surface mirror, delegating persistence + upload to the existing
 // center (see the file header — this is NOT a second reporter):
 // - `recordBreadcrumb` / `captureException` / `captureEvent` /
-//   `markReviewed` / `deleteReport` / `clearAll` / the
-//   pending-crash prompt / endpoint validation / share + copy —
-//   the trunk's public surface, translated.
+//   `markReviewed` / `dismissCrashPrompt` / `reopenCrashPrompt` /
+//   `deleteReport` / `clearAll` / the pending-crash prompt /
+//   endpoint validation / share + copy / GitHub send — the
+//   trunk's public surface, translated.
 // - `captureException` / `captureEvent` ALSO hand the event to
 //   `MacDiagnosticsCenter` as a base-v1 report (the on-disk +
 //   upload path), with the Android-schema fields rendered into
@@ -337,9 +449,29 @@ struct MacAutoBugSessionContext {
 //   (`DiagnosticsCrashHandler.swift`), which captures at the
 //   crash itself; inspecting `~/Library/Logs/DiagnosticReports/`
 //   `.ips` files is SPEC ONLY (no parser this leg).
-final class MacAutoBugReporter {
+//
+// ObservableObject with a version clock: the locked `reports` /
+// `pendingCrashPrompt` storage stays the single source of
+// truth (the crash path must never wait on the main thread),
+// and every mutation bumps `stateVersion` on the main queue
+// so SwiftUI re-reads the plain properties. Views observe the
+// object and read `reports` / `pendingCrashPrompt` fresh on
+// each render — there is no second copy of the state.
+final class MacAutoBugReporter: ObservableObject {
     static let maxBreadcrumbs = 60
     static let maxStoredReports = 50
+
+    /// Bumped (on the main queue) after every mutation, so
+    /// SwiftUI views observing this reporter re-render.
+    @Published private(set) var stateVersion = 0
+
+    private func bump() {
+        if Thread.isMainThread {
+            stateVersion += 1
+        } else {
+            DispatchQueue.main.async { self.stateVersion += 1 }
+        }
+    }
 
     /// The endpoint rule (`AutoBugReporter.kt:653-660`): a bare
     /// https URL, or a loopback http URL for local testing.
@@ -376,6 +508,16 @@ final class MacAutoBugReporter {
 
     init(center: MacDiagnosticsCenter) {
         self.center = center
+        // Relaunch restore (PR #20): a crash captured by the
+        // previous run wrote its base-v1 report to the store
+        // AND its id to the unacknowledged-crash-id file before
+        // the process died. Rebuild the pending prompt from
+        // those two files, so the login screen shows the popup
+        // on the next launch — without this the prompt could
+        // never appear, because the in-memory list dies with
+        // the crashed process. A stale id (report file gone)
+        // clears the file and shows nothing.
+        restorePendingCrashFromStore()
     }
 
     func recordBreadcrumb(category: String, message: String) {
@@ -415,7 +557,7 @@ final class MacAutoBugReporter {
         message: String,
         exceptionClass: String? = nil,
         stackTrace: String = "",
-        threadName: String = Thread.current.name,
+        threadName: String = Thread.current.name ?? "",
         severity: MacAutoBugSeverity = .nonFatalError
     ) -> MacAutoBugReport? {
         let report = buildReport(
@@ -437,7 +579,7 @@ final class MacAutoBugReporter {
         let report = buildReport(
             severity: severity, title: title, exceptionClass: nil,
             message: message, stackTrace: details,
-            threadName: Thread.current.name, userNotes: userNotes
+            threadName: Thread.current.name ?? "", userNotes: userNotes
         )
         return persistAndPublish(report)
     }
@@ -452,6 +594,7 @@ final class MacAutoBugReporter {
         if pendingCrashPrompt?.id == reportId {
             pendingCrashPrompt = reports.first { $0.id == reportId }
         }
+        bump()
     }
 
     func markReviewed(reportId: String, dismiss: Bool = false) {
@@ -465,8 +608,62 @@ final class MacAutoBugReporter {
             return next
         }
         if pendingCrashPrompt?.id == reportId {
-            pendingCrashPrompt = reports.first { !$0.reviewed && $0.severity.isCrashSeverity }
+            pendingCrashPrompt = selectPendingCrash(reports, preferredId: nil)
+            syncUnacknowledgedCrashIdLocked()
         }
+        bump()
+    }
+
+    /// Dismisses the post-crash popup on the login screen and
+    /// synchronously marks unacknowledged crash prompts as
+    /// reviewed/dismissed so the dialog does not reappear on
+    /// subsequent launches (`AutoBugReporter.kt`,
+    /// `dismissCrashPrompt`, PR #20). Unlike `markReviewed`,
+    /// this dismisses ALL unacknowledged crashes, not just the
+    /// one shown — the popup is one prompt for the run's crash,
+    /// and "Not now" means "not now for this crash", full stop.
+    /// The persisted id file is cleared, so a relaunch shows
+    /// nothing. The queued base-v1 report is NOT deleted: the
+    /// prompt dismissal is about the popup, not the evidence —
+    /// the report still flushes to Tinker on the next flush
+    /// (the same rule as the settings toggle: evidence is
+    /// never dropped by a prompt action).
+    func dismissCrashPrompt(reportId: String? = nil) {
+        let targetId = reportId ?? pendingCrashPrompt?.id
+        lock.lock()
+        defer { lock.unlock() }
+        reports = reports.map { r in
+            if r.id == targetId || isUnacknowledgedCrash(r) {
+                var next = r
+                next.reviewed = true
+                if next.status == .pending { next.status = .dismissed }
+                return next
+            }
+            return r
+        }
+        pendingCrashPrompt = nil
+        center.clearUnacknowledgedCrashId()
+        bump()
+    }
+
+    /// Reopens a dismissed crash prompt
+    /// (`AutoBugReporter.kt`, `reopenCrashPrompt`, PR #20): the
+    /// report goes back to PENDING + unreviewed and becomes
+    /// the pending prompt, and the id file is rewritten so the
+    /// popup survives a relaunch too. The login screen's
+    /// "Details" path and the diagnostics list use this.
+    func reopenCrashPrompt(reportId: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let target = reports.first(where: { $0.id == reportId }) else { return }
+        let reopenedStatus: MacAutoBugReportStatus = target.status == .dismissed ? .pending : target.status
+        var reopened = target
+        reopened.reviewed = false
+        reopened.status = reopenedStatus
+        reports = reports.map { $0.id == reopened.id ? reopened : $0 }
+        pendingCrashPrompt = reopened
+        syncUnacknowledgedCrashIdLocked()
+        bump()
     }
 
     func deleteReport(reportId: String) {
@@ -474,11 +671,14 @@ final class MacAutoBugReporter {
         defer { lock.unlock() }
         reports.removeAll { $0.id == reportId }
         if pendingCrashPrompt?.id == reportId {
-            pendingCrashPrompt = reports.first { !$0.reviewed && $0.severity.isCrashSeverity }
+            pendingCrashPrompt = selectPendingCrash(
+                reports, preferredId: center.store.loadUnacknowledgedCrashId())
+            syncUnacknowledgedCrashIdLocked()
         }
         // The persisted base-v1 copy is the center's: its store
         // reconciles at the next flush (`MacBugReportStore
         // .reconcile`). This list is the review surface only.
+        bump()
     }
 
     func clearAll() {
@@ -486,6 +686,8 @@ final class MacAutoBugReporter {
         defer { lock.unlock() }
         reports.removeAll()
         pendingCrashPrompt = nil
+        center.clearUnacknowledgedCrashId()
+        bump()
     }
 
     /// Upload pending reports: delegates to the center's flush
@@ -521,6 +723,135 @@ final class MacAutoBugReporter {
         MacAutoBugReportFormatter.toMarkdown(report)
     }
 
+    // MARK: - GitHub Send flow (AutoBugReporter.kt, PR #20)
+    //
+    // macOS shape: the full sanitized Markdown goes to
+    // NSPasteboard FIRST (so the report is in the user's
+    // hands even if the browser never opens), then the
+    // pre-filled issue URL opens in the default browser via
+    // NSWorkspace. If the browser open fails, the caller is
+    // told (`launched == false`) and the clipboard copy is
+    // the fallback.
+    //
+    // DELIBERATE macOS deviation (recorded, not hidden): the
+    // trunk marks the report SENT once the payload was built
+    // and the launch attempted, because its share-sheet
+    // fallback fires when the browser fails. macOS has no
+    // automatic share fallback from the reporter, so a failed
+    // browser open leaves the report PENDING and the popup in
+    // place — claiming SENT for a report that never left the
+    // machine would be false. The popup then says the full
+    // report is on the clipboard and offers a retry. On a
+    // successful open the report is marked SENT + reviewed
+    // and the prompt cleared, exactly as on the trunk.
+    //
+    // The issue targets `Kaleaon/linkpoint-mac` (this repo) —
+    // see `MacGitHubBugReportBuilder`. No token, no API call:
+    // the pre-filled `issues/new` URL is a plain browser open
+    // and the user files the issue from their own GitHub
+    // session. Nothing secret is in the URL: the payload is
+    // built from the sanitized report only.
+
+    /// Builds a sanitized, URL-encoded GitHub new-issue
+    /// payload for this repo, copies the full sanitized
+    /// Markdown report to the clipboard, opens the browser,
+    /// and — on a successful open — marks the crash
+    /// acknowledged so the popup will not repeat. Returns the
+    /// payload and whether the browser open succeeded.
+    @discardableResult
+    func sendBugReportToGitHub(
+        report: MacAutoBugReport,
+        additionalNotes: String = ""
+    ) -> (payload: MacGitHubIssuePayload, launched: Bool) {
+        if !additionalNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            updateUserNotes(reportId: report.id, notes: additionalNotes)
+        }
+        let latest: MacAutoBugReport = {
+            lock.lock()
+            defer { lock.unlock() }
+            return reports.first { $0.id == report.id } ?? report
+        }()
+        let payload = MacGitHubBugReportBuilder.build(
+            report: latest, additionalNotes: additionalNotes)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(payload.fullMarkdown, forType: .string)
+        var launched = false
+        if let url = URL(string: payload.issueUrl) {
+            launched = NSWorkspace.shared.open(url)
+        }
+        guard launched else {
+            // The browser did not open: the report stays
+            // PENDING and the popup stays up (see the note
+            // above). The clipboard already holds the full
+            // report, so the user can file it manually.
+            bump()
+            return (payload, false)
+        }
+
+        lock.lock()
+        defer { lock.unlock() }
+        let exists = reports.contains { $0.id == latest.id }
+        if exists {
+            reports = reports.map { r in
+                if r.id == latest.id {
+                    var next = r
+                    next.status = .sent
+                    next.reviewed = true
+                    next.lastUploadError = nil
+                    return next
+                } else if isUnacknowledgedCrash(r) {
+                    var next = r
+                    next.reviewed = true
+                    return next
+                }
+                return r
+            }
+        } else {
+            var saved = latest
+            saved.status = .sent
+            saved.reviewed = true
+            saved.lastUploadError = nil
+            reports.insert(saved, at: 0)
+        }
+        pendingCrashPrompt = nil
+        center.clearUnacknowledgedCrashId()
+        bump()
+        return (payload, true)
+    }
+
+    /// Convenience helper for a manual "Send bug report"
+    /// submission (`AutoBugReporter.kt`,
+    /// `createAndSendManualBugReportToGitHub`, PR #20):
+    /// creates a sanitized USER_FEEDBACK report with live
+    /// session/device diagnostics and opens it as a
+    /// pre-filled GitHub issue. The Settings BUG REPORTS pane
+    /// calls this from its "Send via GitHub" button.
+    @discardableResult
+    func createAndSendManualBugReportToGitHub(
+        summary: String,
+        notes: String
+    ) -> (payload: MacGitHubIssuePayload, launched: Bool) {
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let cleanSummary = summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "Bug report from Linkpoint \(appVersion)"
+            : summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let created = captureEvent(
+            severity: .userFeedback,
+            title: cleanSummary,
+            message: cleanNotes.isEmpty ? cleanSummary : cleanNotes,
+            userNotes: cleanNotes
+        ) ?? buildReport(
+            severity: .userFeedback,
+            title: cleanSummary,
+            exceptionClass: nil,
+            message: cleanNotes.isEmpty ? cleanSummary : cleanNotes,
+            stackTrace: "",
+            threadName: Thread.current.name ?? ""
+        )
+        return sendBugReportToGitHub(report: created, additionalNotes: cleanNotes)
+    }
+
     // MARK: - Private
 
     private func withUserNotes(_ report: MacAutoBugReport, _ notes: String) -> MacAutoBugReport {
@@ -545,25 +876,31 @@ final class MacAutoBugReporter {
         crumbs = breadcrumbs
         materials = materialRecords
         lock.unlock()
+        // PR #20: the trunk sanitizes the exception class too,
+        // caps the stack trace at 64_000 (was 12_000), and
+        // blanks a missing thread name to "—". The fingerprint
+        // is computed from the SANITIZED title/stack, as on
+        // the trunk. The whole report is re-sanitized by
+        // `sanitizeReport` on the way out, so a field added
+        // later cannot leak either.
         let cleanTitle = MacAutoBugReportSanitizer.sanitize(title).prefix(160)
-        let cleanMessage = MacAutoBugReportSanitizer.sanitize(message).prefix(1200)
-        let cleanStack = MacAutoBugReportSanitizer.sanitize(stackTrace).prefix(12_000)
-        let cleanNotes = MacAutoBugReportSanitizer.sanitize(userNotes).prefix(2000)
+        let cleanException = exceptionClass.map { String(MacAutoBugReportSanitizer.sanitize($0).prefix(160)) }
+        let cleanStack = MacAutoBugReportSanitizer.sanitize(stackTrace).prefix(64_000)
         let processInfo = ProcessInfo.processInfo
-        return MacAutoBugReport(
+        let rawReport = MacAutoBugReport(
             id: UUID().uuidString,
             timestampMs: Int64(Date().timeIntervalSince1970 * 1000),
             fingerprint: MacAutoBugReportSanitizer.fingerprint(
-                severity: severity, exceptionClass: exceptionClass,
+                severity: severity, exceptionClass: cleanException,
                 title: String(cleanTitle), stackTrace: String(cleanStack)
             ),
             occurrenceCount: 1,
             severity: severity,
-            title: String(cleanTitle),
+            title: title,
             exceptionClass: exceptionClass,
-            message: String(cleanMessage),
-            stackTrace: String(cleanStack),
-            threadName: threadName,
+            message: message,
+            stackTrace: stackTrace,
+            threadName: threadName.isEmpty ? "—" : threadName,
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
             filamentVersion: "1.81.0",
             macOSVersion: processInfo.operatingSystemVersionString,
@@ -576,11 +913,12 @@ final class MacAutoBugReporter {
             materialStatuses: materials,
             breadcrumbs: crumbs,
             telemetryLines: snap.telemetryLines.map { MacAutoBugReportSanitizer.sanitize($0) }.prefix(20).map(String.init),
-            userNotes: String(cleanNotes),
+            userNotes: userNotes,
             status: .pending,
             lastUploadError: nil,
             reviewed: severity == .userFeedback
         )
+        return MacAutoBugReportSanitizer.sanitizeReport(rawReport)
     }
 
     private func macOSArchitecture() -> String {
@@ -594,7 +932,7 @@ final class MacAutoBugReporter {
     }
 
     private func persistAndPublish(_ incoming: MacAutoBugReport) -> MacAutoBugReport {
-        let saved: MacAutoBugReport
+        var saved: MacAutoBugReport
         lock.lock()
         if let idx = reports.firstIndex(where: {
             $0.fingerprint == incoming.fingerprint && $0.status != .dismissed
@@ -615,7 +953,7 @@ final class MacAutoBugReporter {
         }
         reports.sort { $0.timestampMs > $1.timestampMs }
         while reports.count > Self.maxStoredReports { reports.removeLast() }
-        if saved.severity.isCrashSeverity && !saved.reviewed {
+        if isUnacknowledgedCrash(saved) {
             pendingCrashPrompt = saved
         }
         lock.unlock()
@@ -623,9 +961,134 @@ final class MacAutoBugReporter {
         // The on-disk + upload path: hand the same event to the
         // center as a base-v1 report (severity -> kind, Android
         // fields rendered into detail). One implementation owns
-        // persistence; this list is the review surface.
+        // persistence; this list is the review surface. The
+        // center returns the base-v1 id — record it on the
+        // report, so the unacknowledged-crash-id file can point
+        // at the on-disk copy and the popup survives a relaunch.
+        // For a crash severity the center writes the id file
+        // itself, synchronously, inside `captureSync`.
         let detail = MacAutoBugReportFormatter.toMarkdown(saved)
-        _ = center.capture(kind: saved.severity.baseKind, title: saved.title, detail: detail)
+        let baseId = center.capture(kind: saved.severity.baseKind, title: saved.title, detail: detail)
+        lock.lock()
+        if let idx = reports.firstIndex(where: { $0.id == saved.id }) {
+            reports[idx].baseReportId = baseId
+            saved.baseReportId = baseId
+        }
+        lock.unlock()
+        bump()
         return saved
+    }
+
+    // MARK: - Pending-crash selection + relaunch restore (PR #20)
+
+    /// The trunk's `isUnacknowledgedCrash`
+    /// (`AutoBugReporter.kt`, PR #20): a crash severity that
+    /// has not been reviewed and is neither dismissed nor sent.
+    private func isUnacknowledgedCrash(_ report: MacAutoBugReport) -> Bool {
+        report.severity.isCrashSeverity
+            && !report.reviewed
+            && report.status != .dismissed
+            && report.status != .sent
+    }
+
+    /// The trunk's `selectPendingCrash`
+    /// (`AutoBugReporter.kt`, PR #20): the preferred id
+    /// first (the persisted unacknowledged-crash-id), else
+    /// the newest unacknowledged crash.
+    private func selectPendingCrash(_ reports: [MacAutoBugReport], preferredId: String?) -> MacAutoBugReport? {
+        if let preferredId, !preferredId.isEmpty {
+            if let found = reports.first(where: { ($0.baseReportId ?? $0.id) == preferredId && isUnacknowledgedCrash($0) }) {
+                return found
+            }
+        }
+        return reports.first { isUnacknowledgedCrash($0) }
+    }
+
+    /// Write the pending prompt's base-v1 id to the
+    /// unacknowledged-crash-id file (or clear the file when
+    /// there is no pending prompt). Call ONLY with `lock`
+    /// held. The file IS the review state: its presence is
+    /// what makes the popup reappear on the next launch.
+    private func syncUnacknowledgedCrashIdLocked() {
+        if let pending = pendingCrashPrompt {
+            center.setUnacknowledgedCrashId(pending.baseReportId ?? pending.id)
+        } else {
+            center.clearUnacknowledgedCrashId()
+        }
+    }
+
+    /// Relaunch restore: read the unacknowledged-crash-id
+    /// file, find that report in the center's store, and
+    /// rebuild the pending prompt from the base-v1 JSON.
+    /// The rebuilt report's `id` IS the base-v1 id (the two
+    /// namespaces unify for a crash that came through the
+    /// center's crash handler — the only path that writes the
+    /// id file from a dying process). A stale id (the report
+    /// file is gone) clears the file and shows nothing.
+    private func restorePendingCrashFromStore() {
+        guard let unacknowledgedId = center.store.loadUnacknowledgedCrashId(),
+              !unacknowledgedId.isEmpty else { return }
+        let stored = center.store.load()
+        guard let json = stored.first(where: {
+            (try? MacBugReportJson.decode($0).id) == unacknowledgedId
+        }), let base = try? MacBugReportJson.decode(json),
+              base.kind == .crash else {
+            center.clearUnacknowledgedCrashId()
+            return
+        }
+        let rebuilt = reportFromBaseReport(base)
+        lock.lock()
+        reports.insert(rebuilt, at: 0)
+        pendingCrashPrompt = rebuilt
+        lock.unlock()
+    }
+
+    /// Rebuild an Android-schema report from a base-v1 crash
+    /// report. Field mapping: `epochMs` -> `timestampMs`,
+    /// kind CRASH -> FATAL_CRASH, `detail` (message + stack,
+    /// already redacted by the base redactor) -> `message` +
+    /// `stackTrace`, `logTail` -> `telemetryLines`, context
+    /// `region` -> `regionName`. The fingerprint is
+    /// recomputed from the sanitized title/detail (the Swift
+    /// frame fallback applies — see the sanitizer note). The
+    /// rebuilt report is re-sanitized by the wide sanitizer
+    /// at format time, so the base redactor's narrower rules
+    /// are never the last word on what is shown or sent.
+    private func reportFromBaseReport(_ base: MacBugReport) -> MacAutoBugReport {
+        let detail = base.detail
+        let region = base.context["region"] ?? "—"
+        let rawReport = MacAutoBugReport(
+            id: base.id,
+            timestampMs: base.epochMs,
+            fingerprint: MacAutoBugReportSanitizer.fingerprint(
+                severity: .fatalCrash, exceptionClass: nil,
+                title: base.title, stackTrace: detail
+            ),
+            occurrenceCount: 1,
+            severity: .fatalCrash,
+            title: base.title,
+            exceptionClass: nil,
+            message: String(detail.prefix(1_200)),
+            stackTrace: detail,
+            threadName: "—",
+            appVersion: base.appVersion,
+            filamentVersion: "1.81.0",
+            macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString,
+            deviceModel: Host.current().localizedName ?? "",
+            arch: macOSArchitecture(),
+            regionName: region,
+            connectionState: "DISCONNECTED",
+            layoutPack: "—",
+            palette: "—",
+            materialStatuses: [],
+            breadcrumbs: [],
+            telemetryLines: Array(base.logTail.prefix(20)),
+            userNotes: "",
+            status: .pending,
+            lastUploadError: nil,
+            reviewed: false,
+            baseReportId: base.id
+        )
+        return MacAutoBugReportSanitizer.sanitizeReport(rawReport)
     }
 }
