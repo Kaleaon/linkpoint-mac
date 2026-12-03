@@ -179,3 +179,47 @@ the Apple goal's `hidden_files/cycle74-macos-vectors.py`.
   deferred delta — ok 94/240, warn 31/240, info 24/240, badge
   102/240 below 2.95 vs surfaceContainerHigh under the current
   builder. Land with the PR #7 follow-up.
+
+## Cycle 115 addendum (Dec 3, 2026 — collapsible preset groups)
+
+Android `c3c5a6e0` (mirror cycle 115) makes the appearance
+picker's colour-preset groups collapsible: all groups start
+minimized, an Expand all / Minimize all toggle, an
+always-visible active-preset summary strip (five swatches
+bg/surf/pri/sec/sec2 + "Active: <name>"), and per-group
+headers with taglines, "$count presets" badges, active-pack
+badges and preview swatches while minimized. macOS
+translates it to native `DisclosureGroup`s in the
+APPEARANCE pane (`AppearanceSettings.swift` — in place,
+no new file): same default-minimized rule, same group
+order (Terminal & Neon, Console & Amber, Metal & Jewel,
+Daylight), same verbatim taglines (`MacPaletteFamily.tagline`),
+same preview rule (active pack's five tokens for the
+active group, first six packs' `pri` otherwise). Full
+record: `docs/MIRROR-CYCLE-115.md`; spec in
+`docs/COLLAPSIBLE-PRESET-GROUPS-MACOS.md`; vectors Part AF
+in the Apple goal's `hidden_files/cycle74-macos-vectors.py`.
+
+- **D115-1 — DisclosureGroup, not a custom expander:**
+  keyboard accessible, VoiceOver announces
+  expanded/collapsed, animates natively — the macOS form
+  of Android's `AnimatedVisibility` + chevron + semantics.
+- **D115-2 — Same default-minimized rule:** `@State
+  private var expandedGroups: Set<MacPaletteFamily> = []`.
+- **D115-3 — Same group order, same filter shape:** the
+  segmented family filter is retained; All renders all
+  four groups, a selected family just that group.
+- **D115-4 — Same summary strip, same swatches.**
+- **D115-5 — Same header contents, same preview rule.**
+- **D-115-1 — Native chevron, not ExpandLess/ExpandMore:**
+  the DisclosureGroup draws its own chevron.
+- **D-115-2 — @State, not persisted:** the expanded set is
+  transient UI state, not an appearance choice (O115-1).
+- **D-115-3 — No haptics, no touch wording:** "Tap any
+  preset group below to expand" becomes "Expand a preset
+  group below".
+- **O115-1 (new) — Persist expanded groups?** A deliberate
+  product call if Joe wants the expanded set remembered
+  across launches (per-account appearance file).
+- **O115-2 (new) — iOS twin:** the iOS leg mirrors the
+  same trunk commit into its own shell.

@@ -1054,6 +1054,16 @@ prim's already-resolved params) is the seam the pass
 calls every sync. Contract-only: no screen-sample pass
 and no `.mat` consumer on the trunk or on macOS yet, so
 nothing on screen changes.
+The collapsible preset groups landed Dec 3, 2026
+(mirror cycle 115, `docs/MIRROR-CYCLE-115.md`, spec in
+`docs/COLLAPSIBLE-PRESET-GROUPS-MACOS.md`): the appearance
+picker's colour packs are now expandable groups that start
+minimized, with an Expand all / Minimize all toggle and an
+always-visible active-preset summary strip (five token
+swatches + "Active: <name>"), translated to native
+macOS `DisclosureGroup`s — same group order, same
+verbatim taglines, same preview-swatches rule; the
+expanded set is transient pane state, not persisted.
 The TPV 3-gap fix landed Dec 3, 2026 (mirror cycle 110,
 `docs/MIRROR-CYCLE-110.md`, spec in `docs/TPV-MACOS.md`):
 a per-grid in-app Terms of Service acceptance gate on the
