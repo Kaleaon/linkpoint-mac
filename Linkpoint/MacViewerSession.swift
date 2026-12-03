@@ -110,6 +110,12 @@ final class MacViewerSession {
     /// in `DISCONNECTED`, which is its honest state.
     let session: LinkpointBase.ViewerSession
 
+    /// The water-prim render-plan cache for this session (cycle
+    /// 85): plans are computed per marked prim and dropped on
+    /// logout/disconnect — `logout()` and `disconnect()` both
+    /// call `clear()`, so no plan survives into the next session.
+    let waterPrimAdapter = MacWaterPrimSessionAdapter()
+
     /// The scope this session runs on — created by the single
     /// `linkpointMainScope()` call in `init`, cancelled exactly
     /// once, by `logout()` or `disconnect()`.
@@ -154,6 +160,7 @@ final class MacViewerSession {
         isTornDown = true
         await session.logout()
         scope.cancel()
+        waterPrimAdapter.clear()
     }
 
     /// Cancel the scope WITHOUT a grid-side logout: the window was
@@ -167,5 +174,6 @@ final class MacViewerSession {
         guard !isTornDown else { return }
         isTornDown = true
         scope.cancel()
+        waterPrimAdapter.clear()
     }
 }

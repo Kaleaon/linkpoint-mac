@@ -866,7 +866,19 @@ to the trunk's (cap URLs, query/XML/LLSD secrets, tokens, email;
 stack cap 64k), and the login form gains a "Send bug report"
 button into the Settings BUG REPORTS pane; a failed browser open
 leaves the report pending rather than claiming it sent. First
-Xcode build and the live crash leg are still pending.
+Xcode build and the live crash leg are still pending. The Killer
+Frost water-prims render decision landed Dec 2, 2026 (mirror
+cycle 85, `docs/MIRROR-CYCLE-85.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the marker detection + description
+parser and the pure render decision (surface faces, water level,
+finite-box test + world AABB, displacer cut + wake, description-
+over-EEP parameter resolution with face-0 colour/clarity) are
+mirrored in pure Swift with a per-session plan cache cleared on
+disconnect; mesh/sculpt prims stay NotWater until the LlMesh→
+PrimMesh supply lands. The renderer draw (water in place of the
+marked prim's faces, finite-box side walls, camera-inside) is
+the next chunk, not this one — nothing on screen changes yet.
+First Xcode build and any live water leg are still pending.
 
 ## Licence
 
