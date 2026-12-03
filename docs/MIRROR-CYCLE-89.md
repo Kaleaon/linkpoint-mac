@@ -201,8 +201,8 @@ underwater variant). Full text in `docs/WATER-PRIMS-MACOS.md`.
   re-reading the ref + commit: head `af3e15e4`, parent
   `bc7eb086`, tree `2e7e3309`).
 - Record commit (this file + parity doc + README): local
-  `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA` (parent
-  `CODE_REMOTE_SHA`; tree `RECORD_TREE` == local; ref PATCHed;
+  `49a2b4d`, remote `ff36e196` (parent
+  `af3e15e4`; tree `e74fb240` == local; ref PATCHed;
   remote head re-verified after).
 
 ## Open items
