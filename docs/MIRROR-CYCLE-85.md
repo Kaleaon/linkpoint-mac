@@ -103,7 +103,7 @@ only):
 - Code commit: local `be796ae`, remote `e1677bcc` (parent
   `2c6d0ec8` re-read fresh before pushing; tree `74b8a487` ==
   local; ref PATCHed; head + tree re-verified after).
-- Record commit (this file): local TBD, remote TBD.
+- Record commit (this file): local `e21a7e3`, remote `14664371`.
 
 ## Base follow-ups recorded (not landed)
 
