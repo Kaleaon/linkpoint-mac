@@ -175,15 +175,20 @@ when the Filament water material lands there). Full text in
 
 ## Push
 
-- Code: local `LOCAL_CODE_SHA`, remote `REMOTE_CODE_SHA`, tree
-  `CODE_TREE_SHA` (parent = local HEAD `a2d6c15`, whose tree
+- Code: local `ed95e8f53c1d3aa00249fd5cca964db8ebe2cfcf`, remote `f06327e0249c9e14016ff09b452ebea989291316`, tree
+  `9227659807afaede2fbacea3cc3aee3b1295949b` (parent = local HEAD `a2d6c15`, whose tree
   `58ffb3b2` == remote head tree; remote head `18b2c75d`
   re-read fresh immediately before pushing; remote commit read
-  back after the PATCH).
-- Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`,
-  tree `RECORD_TREE_SHA` (parent = code `REMOTE_CODE_SHA`;
-  remote head re-read fresh immediately before pushing; remote
-  commit read back after the PATCH).
+  back after the push: parent `18b2c75d`, tree `92276598`,
+  3 files +338/−1).
+- Record: local `887a4459df69e8c5bde51320adc8d56e62cf4f8f`, remote `bf9f29a4515dd98ec498b745d1c9960098da9560`,
+  tree `8c5b00f68f5e1932c10f797e1ff09cda23d35ad7` (parent = code `f06327e0`;
+  remote head re-read fresh immediately before pushing; first
+  push attempt failed on a transport disconnect
+  (`RemoteDisconnected`, no response) — the ref was verified
+  still at `f06327e0` before retrying; the retry succeeded;
+  remote commit read back after the push: parent `f06327e0`,
+  tree `8c5b00f6`, 3 files +461/−0).
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
 
