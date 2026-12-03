@@ -175,10 +175,10 @@ shape to port). Full text in `docs/WATER-PRIMS-MACOS.md`.
   re-read fresh immediately before pushing; remote commit read
   back after the push: parent `ae35c4dc`, tree `b76df23d`,
   5 files +290/−14).
-- Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`,
-  tree `RECORD_TREE` (parent = code `8298e2c7752562cdec972137fd236cb053eed5d8`;
+- Record: local `f68a6b03e6453947eb70483e0d6badeafd2d03c2`, remote `5c67b24535cdc580e2c3deae6ab5ba3149ebcb9c`,
+  tree `ce72e1e6caa79f009a1933d6874e6c65927321f7` (parent = code `8298e2c7752562cdec972137fd236cb053eed5d8`;
   remote head re-read fresh immediately before pushing; remote commit read
-  back after the push: parent `8298e2c7752562cdec972137fd236cb053eed5d8`, tree `RECORD_TREE`,
+  back after the push: parent `8298e2c7752562cdec972137fd236cb053eed5d8`, tree `ce72e1e6caa79f009a1933d6874e6c65927321f7`,
   3 files +413/−3).
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
