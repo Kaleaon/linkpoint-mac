@@ -969,6 +969,16 @@ types, the normal-map scroll `uWaveDir * t * coeff` with
 analytic-fallback boundary W/O never enter) the future
 Filament water material must satisfy; no water.mat and no
 Filament entity on macOS yet.
+The T turbulence consumer landed Dec 3, 2026
+(mirror cycle 96, `docs/MIRROR-CYCLE-96.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the pure-model contract
+(`MacWaterTurbulenceContract.swift` — `uTurbulence` float
+0-1 default 0, the (1 + T) boost on the 0.4/0.6 small-wave
+weights and on the analytic slope, T = 0 reproducing
+today's surface exactly) fed per sync through
+`MacWaterPrimUniforms.turbulence`; the region water never
+sets it, and the underwater variant and the walls do not
+consume it.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 

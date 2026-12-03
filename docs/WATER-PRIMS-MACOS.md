@@ -1597,6 +1597,209 @@ world-view wiring, which stays a separate chunk.
   verbatim by any base-side material; base-seed
   untouched, U-67 in flight, NO WORK-QUEUE claim).
 
+## Cycle 96 — T turbulence consumer: Filament material consumer spec + per-sync feed (2026-12-03)
+
+Target: Android `20ed5243` ("feat(app): Killer Frost water
+prims — T turbulence on prim water", parent `1e424b26`,
+tree `5f55d3f4`, committed 2026-12-03T09:45:26Z =
+03:45:26 CST; 5 files +131/−7), read in full from the
+GitHub API by the macOS leg itself — never briefed from a
+summary alone; refs in `hidden_files/c96-ref-android/`
+(commit JSON, `water.mat` blob `8f354694` (19,686 B),
+`WaterPrimRenderer.kt` blob `165842ea` (26,760 B),
+`WaterPrimRender.kt` blob `4baba386` (24,945 B),
+`WaterTurbulenceMaterialTest.kt` blob `a87a1325`
+(4,402 B, new) — all four blob SHAs recomputed with
+`git hash-object` and matching the API-reported SHAs
+exactly; the parent tree `976bd7b6` was read the same
+way to prove `water.mat` CHANGED, `293ad0ba` (17,743 B)
+→ `8f354694`). CI NOTE (session 314): BOTH CI run #42
+and Publish run #65 FAILED on `20ed5243` — no
+v2.0.0.65; latest release still v2.0.0.64. Recorded
+here; NOT diagnosed or re-landed by this cycle.
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form; the
+XR push is untouched. This cycle is the T CONSUMER: the
+material-side contract the future Filament water
+material must satisfy, PLUS the per-sync feed through
+the cycle-94 seam — it does NOT fold in the O87-1
+world-view wiring, which stays a separate chunk.
+
+### What landed
+
+- `Linkpoint/MacWaterTurbulenceContract.swift` (new) —
+  the pure-model consumer contract for the T key:
+  uniform name + type + range + default (`uTurbulence`
+  float, 0-1, default 0), the (1 + T) boost on the
+  0.4/0.6 small-wave weights in the normal-mapped path
+  (`wavef = (wave1 + wave2 * 0.4 * (1 + T) + wave3 *
+  0.6 * (1 + T)) * 0.5`), the (1 + T) analytic slope in
+  the fallback (`slope *= 1.0 + uTurbulence`, before the
+  normal is built), the T = 0 identity pin, the
+  exclusions (region water never sets it, underwater.mat
+  and the walls do not consume it), and the pure
+  `boostFactor(turbulence:)` + `smallWaveWeights(turbulence:)`
+  + `combinedField(wave1:wave2:wave3:turbulence:)`
+  + `scaledSlope(_:turbulence:)` + `feedValue(turbulence:)`.
+  No Filament, no Metal — pure model, no live surface touched.
+- `Linkpoint/MacWaterPrimRenderer.swift` — the seam now
+  carries T: `MacWaterPrimUniforms.turbulence: Float`
+  (new field), set in `make()` as
+  `turbulence: p.turbulence ?? 0` (the macOS shape of the
+  trunk's `p.turbulence ?: 0f`), plus doc-only notes
+  (header, field comment, backend-protocol
+  `applyWaterPrimUniforms` paragraph) citing the
+  contract (trunk `water.mat` blob `8f354694`).
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file wired
+  in (id `...107`, next after cycle 95's `...106`).
+
+### Decisions (cycle 96)
+
+- D96-1: the (1 + T) boost is RELATIVE, not uniform —
+  the trunk's choice (the spec gives the key and range
+  but no formula): a uniform scale of the wave field
+  would be normalised away by `normalize(wavef)`, so T
+  sits on the 0.4/0.6 small-wave weights. At T = 0 the
+  weights are today's 0.4/0.6 exactly; at T = 1 the
+  small waves count double. The surface normal, the IBL
+  normal, and the glint (`radianceScale` from
+  `normalize(wavef)`) all move with T because they all
+  derive from wavef; the per-layer fresnel uses the RAW
+  layers, so it does NOT move with T.
+- D96-2: the analytic fallback scales its slope by the
+  same (1 + T) factor, after the wave loop and before
+  the normal is built — scaling the slope changes the
+  normal's direction (slope vs the fixed 1.0 z), so it
+  survives the `normalize()`, unlike a uniform scale of
+  the final normal. T = 0 leaves today's slope untouched.
+  The fallback's phase still uses uTime only (the cycle-95
+  boundary stands: W/O never enter the fallback).
+- D96-3: the contract is pure model, not a material — no
+  `.mat` / `.filamat` lands in mac-seed this cycle. The
+  backend applies the contract verbatim when the world
+  view brings a material (O87-1); until then it is a
+  compile-checked spec, never faked as a live material.
+- D96-4: the seam carries T as a non-optional `Float`,
+  `p.turbulence ?? 0` — the macOS shape of the trunk's
+  per-sync `mi.setParameter("uTurbulence", p.turbulence
+  ?: 0f)`. The parse already clamped T 0...1
+  (`MacWaterPrim.swift`, `case "T"`) and the params
+  already carried it (`MacWaterPrimRender.swift`,
+  `turbulence: Float?` + passthrough); the seam was the
+  only missing hop, so this cycle closes it rather
+  than leaving the feed as an open item. The backend
+  protocol already takes the whole uniforms struct, so
+  the backend gets T the moment it applies the struct.
+- D96-5: the exclusions are hard rules, not guidelines
+  — region water NEVER sets `uTurbulence` (the trunk's
+  only set site in `20ed5243` is the prim-water one),
+  `underwater.mat` does NOT consume it (no wave terms),
+  the walls do NOT consume it (they are `prim_blend`
+  entities, not water-material instances). The proof is
+  the 3-read count: `uTurbulence` is read exactly three
+  times in `water.mat`, all in the surface wavef/slope
+  lines.
+
+### Divergences (cycle 96)
+
+- D-96-1: renderer still a pure model + command seam, no
+  Filament entity and no water.mat on macOS yet (O87-1)
+  — the contract is the spec the future material must
+  satisfy, not a material.
+- D-96-2: no live caller feeds a real T key yet
+  (O94.4) — no world view feeding supplies; the
+  contract is the spec both the caller and the backend
+  must satisfy when it lands.
+- D-96-3: macOS clamps T at parse (0...1,
+  `MacWaterPrim.swift`); NO clamp was observed at the
+  trunk's apply site in the fetched blobs — the trunk
+  passes `p.turbulence ?: 0f` straight through. The
+  macOS clamp is macOS-side enforcement of the spec
+  0–1 range, not a trunk claim; the parse site that
+  produces `settings.turbulence` was not in this
+  commit's diff and was not fetched.
+- D-96-4: the trunk's `water.filamat` (binary) was NOT
+  fetched or verified this cycle (`gh_file.py` decodes
+  text only) — the `.mat` source is the contract's
+  source, and the `.filamat` is a build artifact of it.
+  The trunk test pins the `.mat` only.
+
+### Findings (cycle 96)
+
+- F96-1: `water.mat` CHANGED in `20ed5243` — proven,
+  not assumed: the parent tree `976bd7b6` (commit
+  `1e424b26`) lists `materials/water.mat` blob
+  `293ad0ba` (17,743 B); the `20ed5243` tree lists
+  blob `8f354694` (19,686 B). The trunk's T commit
+  changes the shader (+28/−2).
+- F96-2: the wavef recipe verbatim (`.mat` fragment,
+  `uUseNormalMap > 0.5` branch): `vec3 wavef = (wave1
+  + wave2 * 0.4 * (1.0 + materialParams.uTurbulence)
+  + wave3 * 0.6 * (1.0 + materialParams.uTurbulence))
+  * 0.5;` and the analytic slope line `slope *= 1.0 +
+  materialParams.uTurbulence;` placed AFTER the wave
+  loop and BEFORE `normal = normalize(vec3(-slope *
+  uNormalScale, 1.0));` — ordering verified by index
+  in the fetched blob.
+- F96-3: the trunk renderer sets exactly one new
+  parameter from the params (`WaterPrimRenderer.kt:435`,
+  `mi.setParameter("uTurbulence", p.turbulence ?: 0f)`,
+  unconditional per sync) — the macOS seam mirrors
+  that call site in `MacWaterPrimUniforms.make` (cycle
+  96, `turbulence: p.turbulence ?? 0`), and this
+  cycle's contract is the material side of that same
+  parameter. The params passthrough
+  (`WaterPrimRender.kt:103` field + `:489`) is the
+  trunk's `turbulence = settings.turbulence`.
+- F96-4: the trunk test is 4/4
+  (`WaterTurbulenceMaterialTest`: `turbulenceUniformDeclared`,
+  `normalPathBoostsSmallWavesRelatively`,
+  `analyticPathScalesSlope`,
+  `turbulenceReadInExactlyThreePlaces`) — pinned as
+  source text, not run (no JVM here). The 3-read count
+  is the exclusions' proof (F96-5).
+- F96-5: the exclusions verified — region water: the
+  commit's only `setParameter("uTurbulence", ...)` is
+  the prim-water one, and `EnvironmentRenderer` is
+  untouched by the commit; underwater.mat: the c95
+  blob `dabd483f` contains no `uTurbulence` (grep clean)
+  and the commit does not touch it; walls: the
+  finite-box side walls are `prim_blend` entities
+  (cycle 88), not water-material instances.
+- F96-6: CI NOTE (session 314) — CI run #42 and Publish
+  run #65 BOTH FAILED on `20ed5243`; no v2.0.0.65, latest
+  release still v2.0.0.64. Recorded, NOT diagnosed, NOT
+  re-landed by this cycle.
+- F96-7: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` — not
+  pushed, not self-approved, recovery still conditional
+  on Joe's go-ahead. This cycle builds on the synced
+  tree, not on it.
+- F96-8: disk 53 GB free at cycle start — BELOW the
+  55 GB floor; source-only, no downloads; already
+  reported once — do not re-report.
+- F96-9: the FIXED vectors file still cannot run
+  end-to-end in this environment (F94-8): its Parts A–D
+  and I read trunk refs from `/tmp/c80-ref/android` and
+  `/tmp/c81-ref/android`, wiped from the 512 MB tmpfs.
+  Part X was verified standalone — the exact Part X
+  code, run through a throwaway harness
+  (`/tmp/c96-partX-harness.py`, deleted with the run)
+  that supplies the file's own shared helpers — 53
+  passed, 0 failed. The durable fix (move the c80/c81
+  refs into `hidden_files/`) still belongs to the Apple loop.
+
+### Base follow-ups (cycle 96, not landed)
+
+- BF-96-1: the T consumer contract belongs in
+  linkpoint-base commonMain with the rest of the
+  water-prims core when the Filament water material
+  lands there (the trunk's `water.mat` is the source;
+  the (1 + T) small-wave boost, the (1 + T) analytic
+  slope, the T = 0 identity, and the exclusions must be
+  satisfied verbatim by any base-side material; base-seed
+  untouched, U-67 in flight, NO WORK-QUEUE claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
