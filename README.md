@@ -979,6 +979,16 @@ today's surface exactly) fed per sync through
 `MacWaterPrimUniforms.turbulence`; the region water never
 sets it, and the underwater variant and the walls do not
 consume it.
+The analytic four-wave fallback port landed Dec 3, 2026
+(mirror cycle 97, `docs/MIRROR-CYCLE-97.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the pure-model contract
+(`MacWaterAnalyticFallbackContract.swift` — the wave
+tables, footprint fade, four-wave slope loop, (1 + T)
+factor, analytic fresnel, and the wake exclusion: wake
+AFTER both branches, NEVER scaled by T) the future
+Filament water material must satisfy for the
+`uUseNormalMap <= 0.5` path; T = 0 reproduces today's
+surface exactly.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 

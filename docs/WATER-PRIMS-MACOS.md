@@ -1800,6 +1800,214 @@ world-view wiring, which stays a separate chunk.
   satisfied verbatim by any base-side material; base-seed
   untouched, U-67 in flight, NO WORK-QUEUE claim).
 
+## Cycle 97 — Analytic four-wave fallback port: Filament material contract (2026-12-03)
+
+Target: Android `20ed5243` — the SAME trunk commit as
+cycle 96 ("feat(app): Killer Frost water prims — T
+turbulence on prim water", parent `1e424b26`, tree
+`5f55d3f4`, committed 2026-12-03T09:45:26Z = 03:45:26
+CST; 5 files +131/−7), read in full from the GitHub API
+by the macOS leg itself — never briefed from a summary
+alone; refs in `hidden_files/c96-ref-android/` (commit
+JSON, `water.mat` blob `8f354694` (19,686 B),
+`WaterPrimRenderer.kt` blob `165842ea` (26,760 B),
+`WaterPrimRender.kt` blob `4baba386` (24,945 B),
+`WaterTurbulenceMaterialTest.kt` blob `a87a1325`
+(4,402 B, new) — all four blob SHAs recomputed with
+`git hash-object` and matching the API-reported SHAs
+exactly; the parent tree `976bd7b6` was read the same
+way to prove `water.mat` CHANGED, `293ad0ba` (17,743 B)
+→ `8f354694`). RESTRICTION (s287): PR #6's merge
+`9d206282` was NOT fetched, checked out, read, or
+mirrored in any form; the XR push is untouched. This
+cycle is the D96-3 ANALYTIC FALLBACK PORT: the Windows
+bridge has NO analytic fallback at all (cycle-96
+finding D96-3), so this cycle pins the fallback's
+contract on the macOS side — the four-wave tables +
+the slope loop + the footprint fade + the analytic
+fresnel, around the cycle-96 (1 + T) factor — for the
+`uUseNormalMap <= 0.5` path. It does NOT fold in the
+O87-1 world-view wiring, which stays a separate chunk.
+
+### What landed
+
+- `Linkpoint/MacWaterAnalyticFallbackContract.swift`
+  (new) — the pure-model contract for the analytic
+  four-wave fallback: uniform names + types
+  (`uFrequency` / `uPhase` / `uAmplitude` /
+  `uDirection01` / `uDirection23` float4, `uTime` /
+  `uPixelAngle` / `uNormalScale` / `uFresnelScale` /
+  `uFresnelOffset` float), the wave tables (the same
+  constants `MacWaterPrimUniforms` already carries —
+  the vectors check the two copies are equal), the
+  footprint formula (`distanceToCamera * uPixelAngle /
+  max(viewDir.z, 0.1)`), the per-wave fade (`clamp(1 -
+  footprint * frequency / 3.14159, 0, 1)`), the slope
+  loop (`arg = dot(direction, vWorld.xy) * frequency +
+  uTime * phase`, `slope += direction * amplitude *
+  frequency * cos(arg) * weight`), the (1 + T) factor
+  (via the cycle-96 `MacWaterTurbulenceContract
+  .scaledSlope`, not re-spelled), the surface normal
+  (`normalize(vec3(-slope * uNormalScale, 1.0))`,
+  `normalIbl = normal`), the analytic fresnel (`cosV`,
+  `f1`, `reflectance = clamp(f1 * f1 * 4, 0, 1)`,
+  `radianceScale = 1.0`), and the wake exclusion
+  (`applyWakeSlope`, after both branches, NEVER scaled
+  by T). Pure functions + constants, no Filament, no
+  Metal — pure model, no live surface touched.
+- `Linkpoint/MacWaterPrimRenderer.swift` — doc-only
+  notes (header paragraph + wave-table comment)
+  citing the new contract (trunk `water.mat` blob
+  `8f354694`); no behaviour change — the uniforms
+  already carried the tables since cycle 87.
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file wired
+  in (id `...108`, next after cycle 96's `...107`).
+
+### Decisions (cycle 97)
+
+- D97-1: the fallback contract pins the `.mat`
+  literal 3.14159, not Double.pi — the footprint-fade
+  divisor in the weight formula is the literal the
+  trunk shader spells, so a re-spelling cannot move
+  the fade by a rounding. The weight is 1 while the
+  wave is longer than two footprints, falling linearly
+  to 0 at the aliasing limit (`footprint * frequency
+  == PI`); the comment at water.mat:231-233 is the
+  reason (a shorter wave would alias into speckle).
+- D97-2: the (1 + T) factor is NOT re-spelled in this
+  contract — `analyticSlope` calls the cycle-96
+  `MacWaterTurbulenceContract.scaledSlope`, so the
+  factor has exactly one spelling on macOS. The
+  ordering is the trunk's: loop first, scale second,
+  normal third.
+- D97-3: the wake exclusion is a hard rule, not a
+  guideline — the wake slope is accumulated BEFORE
+  the branch (`displacerCut` calls, water.mat:148-152)
+  but applied AFTER it (water.mat:258-260), so it
+  perturbs the surface normal and the IBL normal
+  identically in both paths, and T never touches it.
+  A material that scaled the wake by (1 + T) would
+  contradict the trunk shader. The contract's
+  `applyWakeSlope` takes both normals and returns
+  both, with a zero wake returning both untouched.
+- D97-4: the analytic fresnel is NOT the normal-mapped
+  path's fresnel — the normal-mapped path uses a
+  per-layer fresnel from the RAW wave layers
+  (`wave1`/`wave2`/`wave3`, `df3`), while the fallback
+  computes `f1` from the built normal and the view
+  direction, with a flat `radianceScale = 1.0`. The
+  two fresnels must never be mixed: a material that
+  applied the per-layer fresnel to the fallback (or
+  vice versa) would contradict the trunk shader.
+- D97-5: the contract is pure model, not a material —
+  no `.mat` / `.filamat` lands in mac-seed this cycle
+  (D96-3 stands). The backend applies the contract
+  verbatim when the world view brings a material
+  (O87-1); until then it is a compile-checked spec,
+  never faked as a live material.
+
+### Divergences (cycle 97)
+
+- D-97-1: renderer still a pure model + command seam, no
+  Filament entity and no water.mat on macOS yet (O87-1)
+  — the contract is the spec the future material must
+  satisfy, not a material.
+- D-97-2: no live caller feeds a real fallback path yet
+  (O94.4) — no world view feeding supplies; the
+  contract is the spec both the caller and the backend
+  must satisfy when it lands. The per-sync uniforms
+  already carry everything the fallback needs
+  (`uTime` S-scaled, `uPixelAngle`, the wave tables,
+  `uFresnelScale` / `uFresnelOffset`, `uTurbulence`) —
+  the backend's job is only to apply them onto the
+  instance, per sync.
+- D-97-3: the wave tables are pinned twice on macOS
+  (`MacWaterPrimUniforms` since cycle 87, this
+  contract since cycle 97) — the vectors check the two
+  copies are equal, so they cannot drift; the
+  duplication is deliberate (supply vs contract),
+  not an oversight.
+- D-97-4: the trunk's `water.filamat` (binary) was NOT
+  fetched or verified this cycle (`gh_file.py` decodes
+  text only) — the `.mat` source is the contract's
+  source, and the `.filamat` is a build artifact of it
+  (D-96-4 stands).
+
+### Findings (cycle 97)
+
+- F97-1: the fallback is water.mat:220-254, verbatim
+  (the `else` branch of the `uUseNormalMap > 0.5`
+  test): the four `direction[i]` assignments from
+  `uDirection01`/`uDirection23`, the footprint line,
+  the four-iteration slope loop, the `slope *= 1.0 +
+  materialParams.uTurbulence;` line AFTER the loop and
+  BEFORE `normal = normalize(vec3(-slope *
+  uNormalScale, 1.0));`, `normalIbl = normal`, and the
+  analytic fresnel (`cosV`, `f1`,
+  `reflectance = clamp(f1 * f1 * 4.0, 0.0, 1.0)`,
+  `radianceScale = 1.0`) — ordering verified by index
+  in the fetched blob.
+- F97-2: the wave tables are `WaterPrimRenderer.kt:312-317`
+  (`setParameter("uFrequency", 17.951958f, 12.566371f,
+  8.975979f, 15.707963f)`, `uPhase` (1.73, 0.64, 1.27,
+  0.9), `uAmplitude` (0.5, 0.5, 0.3, 0.4),
+  `uDirection01` (1, 0.3, 0.4, 0.75), `uDirection23`
+  (-0.5, 0.7, 0.63, -0.3), `uNormalScale` 0.06) — from
+  the web renderer's WATER_WAVES in sky.ts, the same
+  constants EnvironmentRenderer sets on the region
+  water instance (trunk comment at :311-312). The
+  direction unpacking is (1, 0.3), (0.4, 0.75),
+  (-0.5, 0.7), (0.63, -0.3).
+- F97-3: the wake exclusion verified at source level —
+  `wakeSlope` is accumulated by the `displacerCut`
+  calls (water.mat:148-152) and applied at :258-260,
+  AFTER the `if`/`else` closes; the T scaling lives
+  INSIDE the `else` branch only, so no T factor can
+  reach the wake. The `if (wakeSlope.x != 0.0 ||
+  wakeSlope.y != 0.0)` gate means a zero wake leaves
+  both normals untouched.
+- F97-4: the parameter block (water.mat:34-47) declares
+  `uFresnelScale` / `uFresnelOffset` (float),
+  `uPixelAngle` / `uNormalScale` (float), and the five
+  float4 tables — all five tables are float4, not
+  float3; the directions pack as (x, y) pairs in two
+  float4s, not four float2s.
+- F97-5: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` — not
+  pushed, not self-approved, recovery still conditional
+  on Joe's go-ahead. This cycle builds on the synced
+  tree, not on it.
+- F97-6: disk 53 GB free at cycle start — BELOW the
+  55 GB floor; source-only, no downloads; already
+  reported once — do not re-report.
+- F97-7: the FIXED vectors file still cannot run
+  end-to-end in this environment (F94-8): its Parts A–D
+  and I read trunk refs from `/tmp/c80-ref/android` and
+  `/tmp/c81-ref/android`, wiped from the 512 MB tmpfs.
+  Part Y was verified standalone — the exact Part Y
+  code, run through a throwaway harness
+  (`/tmp/c97-partY-harness.py`, deleted with the run)
+  that supplies the file's own shared helpers — 59
+  passed, 0 failed. The durable fix (move the c80/c81
+  refs into `hidden_files/`) still belongs to the Apple loop.
+- F97-8: no new trunk test exists for the fallback —
+  the vectors are brief contracts, labelled so. The
+  trunk's `WaterTurbulenceMaterialTest` 4/4 (cycle 96)
+  pins the (1 + T) factor the fallback reuses, not the
+  fallback itself.
+
+### Base follow-ups (cycle 97, not landed)
+
+- BF-97-1: the analytic fallback contract belongs in
+  linkpoint-base commonMain with the rest of the
+  water-prims core when the Filament water material
+  lands there (the trunk's `water.mat` is the source;
+  the wave tables, the footprint fade, the slope loop,
+  the (1 + T) factor, the analytic fresnel, and the
+  wake exclusion must be satisfied verbatim by any
+  base-side material; base-seed untouched, U-67 in
+  flight, NO WORK-QUEUE claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
