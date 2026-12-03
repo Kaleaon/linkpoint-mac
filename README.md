@@ -1002,6 +1002,17 @@ sculpt maps via the cached single grid face), with the
 sculpt guard dropped and only the finite-box rule
 staying parametric; a prim whose asset is still
 downloading plans on a later sync.
+The Y dynamic-waves gate landed Dec 3, 2026
+(mirror cycle 105, `docs/MIRROR-CYCLE-105.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the wave time in both
+water.mat paths is gated by `uDynamicWaves`
+(`MacWaterDynamicWavesContract.swift`) — Y = 0 freezes
+the wave field at its t = 0 shape in the normal-mapped
+scroll and the analytic phase, while the displacer wake
+keeps animating on raw uTime; the per-sync feed
+(`MacWaterPrimUniforms.dynamicWaves`, absent = 1) rides
+every sync, and the region water instance sets it to 1
+explicitly at creation.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 

@@ -2245,6 +2245,205 @@ stays a separate chunk.
   plug can be replaced by a real `peek`; until then
   the provider closure is the decode seam.
 
+## Cycle 105 — Y dynamic waves: the wave-time gate (2026-12-03)
+
+Target: Android `e32ae6d3` ("feat(app): Killer Frost
+water prims — Y dynamic waves freeze the wave field",
+parent `3b0b7c70`, tree `7984769a`, committed
+2026-12-03T15:22:38Z = 09:22:38 CST; 7 files +167/−10:
+`water.filamat` (binary), `EnvironmentRenderer.kt`
++8/−0, `WaterPrimRenderer.kt` +7/−2,
+`WaterDynamicWavesMaterialTest.kt` +111/−0 (new),
+`WaterNormalMapTest.kt` +3/−2, `WaterPrimRender.kt`
++4/−2, `materials/water.mat` +15/−3), read in full from
+the GitHub API by the macOS leg itself — never briefed
+from a summary alone; refs in `hidden_files/
+c105-ref-android/` (commit JSON,
+`water.mat` blob `781e1434` (21,397 B),
+`EnvironmentRenderer.kt` blob `cff4f24a` (45,733 B),
+`WaterPrimRenderer.kt` blob `275644ab` (27,386 B),
+`WaterPrimRender.kt` blob `34a5df4e` (25,769 B),
+`WaterDynamicWavesMaterialTest.kt` blob `7ef32320`
+(5,558 B), `WaterNormalMapTest.kt` blob `d717c4a3`
+(6,032 B), plus the parent `water.mat` blob `8f354694`
+(19,686 B, the cycle-96 blob) proving the old lines —
+blob SHAs recomputed with `git hash-object` and matching
+the API-reported file list). RESTRICTION (s287): PR #6's
+merge `9d206282` was NOT fetched, checked out, read, or
+mirrored in any form; the XR push is untouched. This
+cycle is the Y GATE PORT: the description's Y key freezes
+the wave field — the wave time in BOTH water.mat paths is
+gated by `uDynamicWaves`, so Y = 0 holds a static snapshot
+of the wave pattern while the displacer wake keeps
+animating (it reads raw uTime). It does NOT fold in the
+O87-1 world-view wiring, which stays a separate chunk.
+
+### What landed
+
+- `Linkpoint/MacWaterDynamicWavesContract.swift` (new) —
+  the Filament material-side consumer contract for Y: the
+  uniform declaration (`{ type : float, name :
+  uDynamicWaves, default : 1.0 }`, declared after
+  `uTurbulence`, last in the block), the normal-mapped
+  wave-time gate (`t = uTime * 0.5 * uDynamicWaves`),
+  the analytic phase gate (`arg = ... + uTime *
+  uDynamicWaves * phase[i]`), the wake exclusion (call
+  sites pass raw uTime), the region-water pin (instance
+  sets 1 explicitly at creation), the underwater/walls
+  exclusions, the Y = 1 identity, and the pure helpers
+  (`gatedWaveTime`, `gatedPhase`, `feedValue`).
+- `Linkpoint/MacWaterPrimRenderer.swift` —
+  `MacWaterPrimUniforms` gains `dynamicWaves: Float`, fed
+  per sync in `make` as `p.dynamicWaves == false ? 0 : 1`
+  (the macOS shape of the trunk's
+  `if (p.dynamicWaves == false) 0f else 1f`); the backend
+  protocol's `applyWaterPrimUniforms` doc now says
+  `uniforms.dynamicWaves` goes onto `uDynamicWaves`
+  every sync; the header records the cycle-105 landing.
+- `Linkpoint/MacWaterPrimMaterialContract.swift` — the
+  cycle-95 scroll computation now carries the gate: the
+  doc says `t = uTime * 0.5 * uDynamicWaves`, and
+  `scrollOffset` / `scrollCoordinates` take
+  `dynamicWaves: Float = 1` (default 1 = today's scroll,
+  so no existing caller changes behaviour). This mirrors
+  the trunk's own `WaterNormalMapTest` update in
+  `e32ae6d3`, which re-pins the phase-time assertion to
+  the gated line.
+- `Linkpoint/MacEnvironmentRenderer.swift` — the
+  region-water creation-time rule: the backend sets
+  `uDynamicWaves` to 1 explicitly when it creates the
+  region water instance
+  (`MacWaterDynamicWavesContract.regionWaterDynamicWaves`),
+  rather than relying on the `.mat` default.
+- `Linkpoint.xcodeproj/project.pbxproj` — the new file wired
+  in (id `...110`, next after cycle 104's `...109`).
+
+### Decisions (cycle 105)
+
+- D105-1: Y gets its own contract file, following the
+  cycle-96 (T) precedent — the gate is pinned once, in
+  the file that owns the uniform, and the cycle-95
+  material contract is touched only where the trunk
+  itself changed the shared line (the wave-time line
+  the trunk's `WaterNormalMapTest` re-pins).
+- D105-2: the region-water pin is a backend creation-time
+  rule, not a Swift seam — macOS has no region-water
+  material-instance creation site in Swift yet (the
+  instance is owned by the future world-view backend),
+  so the contract carries the constant
+  (`regionWaterDynamicWaves` = 1) and
+  `MacEnvironmentRenderer.swift` (the region-water file)
+  records the rule. The resulting instance state is the
+  trunk's creation-time set, verbatim.
+- D105-3: the cycle-94 "R/D/P/T/C/V/Y pass through"
+  comment in `MacWaterPrimRender.swift` is left
+  untouched — the cycle-96 precedent (Part W's W3e pins
+  it still saying that after T landed). The comment
+  records the cycle-94 state; per-key consumption is
+  documented in each key's contract file.
+- D105-4: the trunk's `WaterDynamicWavesMaterialTest`
+  5/5 is pinned as source text, not run — there is no
+  JVM here, and the macOS vectors transliterate the
+  gate in Python against the Swift logic instead.
+- D105-5: no new open item for the Y feed — the parse
+  (`case "Y"`, cycle 85) and the passthrough
+  (`ResolvedWaterParams.dynamicWaves`, cycle 85) already
+  existed; this cycle only completes the consumer half.
+  The material landing (O95-1) is updated to carry the
+  gate instead.
+
+### Divergences (cycle 105)
+
+- D-105-1: macOS holds no `water.mat` / `.filamat` — the
+  gate exists as the contract + the per-sync uniform
+  feed, never faked as a live material (O87-1).
+- D-105-2: the region-water pin has no Swift creation
+  site to land in — it is a backend rule (D105-2),
+  where the trunk sets it in `EnvironmentRenderer`
+  beside the other region-water parameters.
+- D-105-3: the trunk's `WaterDynamicWavesMaterialTest`
+  is pinned as source text, not run (D105-4) — no JVM
+  on this VM, no Xcode compile (O85-1).
+- D-105-4: the cycle-95 `scrollOffset` /
+  `scrollCoordinates` gain a defaulted parameter rather
+  than a new function — the trunk changed the shared
+  line in place, and the default keeps every existing
+  caller (and every earlier vector) compiling unchanged.
+
+### Findings (cycle 105)
+
+- F105-1: the trunk commit pins (F105-1 in the
+  record): `e32ae6d3`, parent `3b0b7c70`, tree
+  `7984769a`, 7 files +167/−10, committed 09:22:38 CST
+  — verified by independent API readback (commit JSON +
+  all six fetched blobs SHA-verified).
+- F105-2: the gate lines are verbatim in the fetched
+  `water.mat` (blob `781e1434`): the declaration with
+  default 1.0, the normal-mapped
+  `float t = materialParams.uTime * 0.5 *
+  materialParams.uDynamicWaves;`, the analytic
+  `float arg = ... + materialParams.uTime *
+  materialParams.uDynamicWaves * phase[i];` — and the
+  old un-gated lines are GONE (verified absent in the
+  new blob, present in the parent blob `8f354694`).
+- F105-3: `materialParams.uDynamicWaves` is read
+  exactly twice in `water.mat` (the wave-time line +
+  the analytic phase) — no other consumer exists.
+- F105-4: the wake is NOT gated — its call sites pass
+  raw `materialParams.uTime, wakeSlope`; no call passes
+  the gated value. S = 0 still freezes everything
+  including the wake, because S scales `uTime` itself.
+- F105-5: the region water sets `uDynamicWaves` 1f at
+  creation (`EnvironmentRenderer.kt`, verified in the
+  fetched blob); the prim water sets it per sync
+  (`mi.setParameter("uDynamicWaves", if
+  (p.dynamicWaves == false) 0f else 1f)`).
+- F105-6: the trunk's `WaterDynamicWavesMaterialTest`
+  is 5/5 (`dynamicWavesUniformDeclared`,
+  `regionWaterSetsDynamicWavesOne`,
+  `normalPathGatesWaveTime`, `analyticPathGatesPhase`,
+  `dynamicWavesReadInExactlyTwoPlacesAndWakeNotGated`)
+  on the trunk's word — unverified until a device/CI
+  run proves it (the commit message says so itself).
+  The macOS vectors transliterate the gate in Python
+  against the Swift helpers; they are not a substitute
+  for the trunk's run, and the macOS side has no Xcode
+  compile either (O85-1).
+- F105-7: the Y parse + passthrough predate this cycle
+  — `case "Y"` in `MacWaterPrim.swift` and
+  `dynamicWaves: Bool?` in `ResolvedWaterParams`
+  landed in cycle 85 — so this cycle's Swift delta is
+  the consumer half only (contract + uniform seam +
+  material-contract gate + region pin).
+- F105-8: disk 53 GB free at cycle start — BELOW the
+  55 GB floor (source-only, no downloads; already
+  reported once — do not re-report).
+- F105-9: the FIXED vectors file still cannot run
+  end-to-end in this environment (F97-7 stands): its
+  Parts A–D and I read trunk refs from
+  `/tmp/c80-ref/android` and `/tmp/c81-ref/android`,
+  wiped from the 512 MB tmpfs. Part AA was verified
+  standalone — the exact Part AA code, run through a
+  throwaway harness (`/tmp/c105-partAA-harness.py`,
+  deleted with the run) that supplies the file's own
+  shared helpers — 65 passed, 0 failed.
+- F105-10: the trunk's `WaterNormalMapTest` update is
+  the only trunk-test change besides the new file —
+  the phase-time assertion re-pins to the gated line
+  (`float t = materialParams.uTime * 0.5 *
+  materialParams.uDynamicWaves;`), and its header now
+  documents the gate (Y = 1 reproduces the viewer's
+  phase time exactly).
+
+### Base follow-ups (cycle 105, not landed)
+
+- BF-105-1: the Y gate belongs in linkpoint-base
+  commonMain with the rest of the water-prims core when
+  it lands there (the material-side gate + the per-sync
+  feed; the trunk's `ResolvedWaterParams.dynamicWaves`
+  passthrough is the shape to port; base-seed untouched,
+  U-67 in flight, NO WORK-QUEUE claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -2307,9 +2506,12 @@ stays a separate chunk.
 - O95-1: Filament water material landing — the future
   `water.mat` (or its `.filamat`) on macOS must satisfy
   `MacWaterPrimMaterialContract` verbatim (uniform names +
-  types, the three scroll coefficients, `t = uTime * 0.5`,
-  the `uUseNormalMap > 0.5` gate, `uWaterBlend` 0, and the
-  analytic-fallback boundary); the backend binds the
+  types, the three scroll coefficients, `t = uTime * 0.5
+  * uDynamicWaves` (cycle 105 — the Y gate; Y = 1 is the
+  cycle-95 phase time), the `uUseNormalMap > 0.5` gate,
+  `uWaterBlend` 0, the analytic-fallback boundary, and
+  the Y gate in the analytic phase too —
+  `MacWaterDynamicWavesContract`); the backend binds the
   resolved map in both slots and applies the per-sync
   uniforms from `MacWaterPrimUniforms.make` onto the
   instance every sync.
