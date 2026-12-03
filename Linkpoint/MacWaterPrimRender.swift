@@ -27,11 +27,14 @@ import Foundation
 // `MacEnvironmentMapBind.swift`, the renderer seam is
 // `MacWaterPrimRenderer.bindEnvironmentMap(_:)`, and the session
 // state is `MacWaterPrimSessionAdapter.currentEnvironmentMap`.
-// NOT drawn here, by the trunk's own design note: the
-// underwater variant (O87-2, minus the walls, the displacer
-// cuts, and the cubemap bind — those are done now). Nothing on
-// screen changes from this file alone until the Filament world
-// view lands (O85-1).
+// The underwater variant landed in cycle 92 (`84017d51`):
+// `isEyeInsideVolume` below, the per-prim swap in
+// `MacWaterPrimRenderer.swift`, and the plan-time seam in
+// `MacWaterPrimSessionAdapter.isEyeInsideVolume(for:)` — O87-2
+// is now closed on the trunk side: all four follow-ups (walls,
+// displacer cuts, cubemap bind, underwater variant) are done.
+// Nothing on screen changes from this file alone until the
+// Filament world view lands (O85-1).
 //
 // The mesh handed in is the prim's local-frame geometry
 // (`PrimVolume.build` for parametric prims on the trunk). ANY
@@ -52,10 +55,13 @@ import Foundation
 // reduces to the raw local normal. The water level is the top
 // (max world Z) of the surface faces' vertices.
 //
-// "Camera inside" (ray parity against the mesh) is NOT computed
-// here: the trunk has no per-prim underwater path yet, and the
-// format marks it best-effort. It belongs with the underwater
-// renderer work (`MacWaterUnderwater`), not this decision module.
+// "Camera inside" (spec §4, best-effort) is
+// `isEyeInsideVolume` below (cycle 92, trunk `84017d51`): the
+// eye is in the prim's water when it is inside the closed mesh
+// (ray parity) and below the water level. The app renderer swaps
+// that prim's surface to the underwater variant (underwater.mat
+// with the prim's own fog) while the eye is inside, unless the
+// description sets `U0`.
 //
 // No Xcode compile exists on this VM — Apple proof pending.
 
@@ -772,5 +778,86 @@ enum MacWaterPrimRender {
 
     private static func scaled(_ v: MacWaterVec3, scale: MacWaterVec3) -> MacWaterVec3 {
         MacWaterVec3(x: v.x * scale.x, y: v.y * scale.y, z: v.z * scale.z)
+    }
+
+    /// Best-effort "camera inside" test (spec §4): is the eye
+    /// inside this prim's water volume — inside the closed mesh
+    /// (ray parity) and below the water level? The ray is cast
+    /// from the eye along one fixed tilted direction and the
+    /// triangle crossings counted (Möller–Trumbore); an odd
+    /// count means inside. The tilt keeps the ray off the
+    /// axis-aligned face planes and away from shared edges,
+    /// where a ray through an edge would count twice and flip
+    /// the parity — the spec marks the whole test best-effort,
+    /// and a hollow prim's core correctly reads as outside
+    /// (the ray crosses the inner wall and the outer wall).
+    /// The eye at or above the level is never inside, whatever
+    /// the mesh says — the water only fills up to the level.
+    /// Trunk `WaterPrimRender.isEyeInsideVolume` (cycle 92,
+    /// `84017d51`), verbatim.
+    static func isEyeInsideVolume(
+        mesh: MacWaterPrimMesh,
+        eye: MacWaterVec3,
+        waterLevel: Float,
+        worldPosition: MacWaterVec3,
+        worldRotation: MacWaterQuat,
+        scale: MacWaterVec3
+    ) -> Bool {
+        if eye.z >= waterLevel { return false }
+        let dir = MacWaterVec3(x: 1, y: 0.317, z: 0.113).normalized()
+        var crossings = 0
+        for face in mesh.faces {
+            let idx = face.indices.isEmpty ? Array(0..<face.vertexCount) : face.indices
+            var i = 0
+            while i + 2 < idx.count {
+                let a = worldVertex(face: face, vi: idx[i], scale: scale,
+                                    worldPosition: worldPosition, worldRotation: worldRotation)
+                let b = worldVertex(face: face, vi: idx[i + 1], scale: scale,
+                                    worldPosition: worldPosition, worldRotation: worldRotation)
+                let c = worldVertex(face: face, vi: idx[i + 2], scale: scale,
+                                    worldPosition: worldPosition, worldRotation: worldRotation)
+                if rayHitsTriangle(origin: eye, dir: dir, a: a, b: b, c: c) { crossings += 1 }
+                i += 3
+            }
+        }
+        return crossings % 2 == 1
+    }
+
+    /// Möller–Trumbore: does the ray from `origin` along `dir`
+    /// hit the triangle `a`/`b`/`c` ahead of the origin?
+    /// Trunk `WaterPrimRender.rayHitsTriangle` (cycle 92,
+    /// `84017d51`), verbatim.
+    private static func rayHitsTriangle(
+        origin: MacWaterVec3, dir: MacWaterVec3,
+        a: MacWaterVec3, b: MacWaterVec3, c: MacWaterVec3
+    ) -> Bool {
+        let e1 = b - a
+        let e2 = c - a
+        let p = dir.cross(e2)
+        let det = e1.dot(p)
+        if abs(det) < 1e-8 { return false }
+        let invDet = 1 / det
+        let t = origin - a
+        let u = t.dot(p) * invDet
+        if u < 0 || u > 1 { return false }
+        let q = t.cross(e1)
+        let v = dir.dot(q) * invDet
+        if v < 0 || u + v > 1 { return false }
+        return e2.dot(q) * invDet > 1e-4
+    }
+
+    /// One mesh vertex in world space (local → scaled →
+    /// rotated → translated). Trunk
+    /// `WaterPrimRender.worldVertex` (cycle 92, `84017d51`),
+    /// verbatim — the same transform the footprint, level, and
+    /// bounds math inlines elsewhere in this file.
+    private static func worldVertex(
+        face: MacWaterPrimMeshFace, vi: Int,
+        scale: MacWaterVec3,
+        worldPosition: MacWaterVec3, worldRotation: MacWaterQuat
+    ) -> MacWaterVec3 {
+        let local = MacWaterVec3(x: face.positions[vi * 3], y: face.positions[vi * 3 + 1],
+                                 z: face.positions[vi * 3 + 2])
+        return worldPosition + worldRotation.rotate(scaled(local, scale: scale))
     }
 }

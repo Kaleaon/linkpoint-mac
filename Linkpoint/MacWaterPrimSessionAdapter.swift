@@ -45,7 +45,11 @@ import SwiftUI
 // nil on teardown, the reflections cubemap on rebuild — beside
 // the region water's bind, and each window's
 // `MacWaterPrimRenderer` is driven from it via
-// `bindEnvironmentMap(_:)`.
+// `bindEnvironmentMap(_:)`. Cycle 92 adds the plan-time
+// eye-inside seam (`isEyeInsideVolume(for:)`): the world
+// view's reconcile computes the flag while the mesh is in hand
+// and carries it on the `MacWaterPrimRendererEntry` it builds —
+// the trunk's `WorldRenderer.syncWaterPrims`, translated.
 
 /// Per-session water-prim plan cache + marker tracker.
 final class MacWaterPrimSessionAdapter: ObservableObject {
@@ -158,6 +162,38 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
         guard let plan = plans[objectId] else { return nil }
         return MacWaterPrimRender.wallGeometry(
             plan: plan, mesh: mesh,
+            worldPosition: worldPosition, worldRotation: worldRotation,
+            scale: scale)
+    }
+
+    /// Whether the driving eye is inside `objectId`'s water
+    /// volume (cycle 92, trunk `84017d51`): ray parity against
+    /// the mesh plus below the plan's water level, decided here
+    /// at plan time while the mesh is in hand — the trunk's
+    /// `WorldRenderer.syncWaterPrims` flag, translated. Returns
+    /// nil when there is no cached `.water` plan for the id
+    /// (no water, no flag); the caller carries the Bool onto
+    /// the `MacWaterPrimRendererEntry` it builds for the
+    /// reconcile (`underwater:`), so the renderer swaps that
+    /// prim's surface to the underwater variant while the eye
+    /// is inside, unless the description sets `U0`. The caller
+    /// supplies the prim's mesh and its linkset-resolved world
+    /// transform, exactly like `plan(for:)` — the adapter
+    /// still owns no mesh feed — and the LIVE eye position,
+    /// re-evaluated on the object-sync cadence so a camera
+    /// crossing the level flips the flag on the next sync.
+    func isEyeInsideVolume(
+        for objectId: UUID,
+        mesh: MacWaterPrimMesh,
+        eye: MacWaterVec3,
+        worldPosition: MacWaterVec3,
+        worldRotation: MacWaterQuat,
+        scale: MacWaterVec3
+    ) -> Bool? {
+        guard let plan = plans[objectId],
+              case let .water(_, _, waterLevel, _, _, _, _) = plan else { return nil }
+        return MacWaterPrimRender.isEyeInsideVolume(
+            mesh: mesh, eye: eye, waterLevel: waterLevel,
             worldPosition: worldPosition, worldRotation: worldRotation,
             scale: scale)
     }

@@ -926,7 +926,21 @@ created after the cubemap landed starts bound), and the
 session state the world view's environment sync writes on
 both branches beside the region bind. Still pure Swift behind
 the backend protocol; the underwater variant is the one
-remaining trunk follow-up.
+remaining trunk follow-up. The Killer Frost water-prims
+underwater variant landed Dec 3, 2026 (mirror cycle 92,
+`docs/MIRROR-CYCLE-92.md`, spec in
+`docs/WATER-PRIMS-MACOS.md`): the eye-inside test
+(`isEyeInsideVolume` — ray parity against the mesh plus below
+the water level, decided at plan time while the mesh is in
+hand) and the per-prim swap of each prim's surface to its own
+underwater material instance (the prim's own fog: face-0
+colour, clarity density modified by the `u` fog modifier)
+while the eye is inside, unless the description sets `U0`,
+with the finite-box walls taking the same modified fog density
+while underwater. Still pure Swift behind the backend
+protocol — the `.mat` half waits on the world view — and with
+it the water-prims trunk follow-ups are all closed on both
+sides (walls, displacer cuts, cubemap bind, underwater).
 First Xcode build and any live water leg are still pending.
 
 ## Licence

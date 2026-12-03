@@ -820,6 +820,205 @@ remaining follow-up".
   follow-up, F91-1) — mirror when the trunk lands it; until
   then the eye below a prim's level keeps the surface path.
 
+## Cycle 92 — underwater variant (2026-12-03)
+
+Target: Android `84017d51` ("feat(app): Killer Frost water
+prims — underwater variant when the eye drops below a prim's
+level", parent `0985e441`, tree `993924d9`, committed
+2026-12-03T07:34:27Z = 01:34:27 CST; 4 files +189/−20; new
+tests 6/6, `WaterPrimRenderTest` now 35/35), read in full from
+the GitHub API by the macOS leg itself — never briefed from a
+summary alone; refs in `hidden_files/c92-ref-android-mac/`
+(commit + compare JSONs, `WaterPrimRender.kt` blob
+`be15f30e`, `WaterPrimRenderer.kt` blob `1b8a4ec1`,
+`WorldRenderer.kt` blob `8691321d`,
+`WaterPrimRenderTest.kt` blob `ffb0a184` — all four blob SHAs
+recomputed with `git hash-object` and matching the commit
+JSON exactly; the compare JSON verifies ahead 1 / behind 0,
+merge base `0985e441`). RESTRICTION (s287): PR #6's merge
+`9d206282` was NOT fetched, checked out, read, or mirrored in
+any form; the XR push is untouched. This cycle closes O87-2's
+fourth and last clause: the underwater variant the
+cycle-87/88/89/91 commits left as a follow-up is now landed on
+the trunk AND mirrored here. O87-2 is CLOSED on the trunk side
+— all four follow-ups are done on both sides.
+
+### What landed
+
+- `MacWaterPrimRender.swift` — the core resolver, a verbatim
+  port of the trunk's new `:core` `isEyeInsideVolume` +
+  `rayHitsTriangle` + `worldVertex` (`be15f30e`):
+  `isEyeInsideVolume(mesh:eye:waterLevel:worldPosition:
+  worldRotation:scale:)` — the eye is inside when it is
+  inside the closed mesh (ray parity along the fixed tilted
+  ray `(1, 0.317, 0.113)` normalised, Möller–Trumbore
+  crossings, odd means inside) AND below the water level; the
+  eye at or above the level is never inside, whatever the mesh
+  says. A hollow core reads as outside (the ray crosses the
+  inner wall and the outer wall); a yawed box is tested by
+  parity, not its AABB. The header's "Camera inside" paragraph
+  now says computed, not "NOT computed".
+- `Linkpoint/MacWaterPrimRenderer.swift` — the renderer half:
+  `Entry.underwater: Bool = false` (the trunk's plan-time
+  flag, carried on the entry) + `isUnderwaterEffect` (the
+  trunk's `isUnderwaterEffect`: the flag, unless the
+  description sets `U0` — an absent `U` leaves the effect on);
+  `macWaterPrimUnderwaterParams(entry:light:camera:)` (the
+  seven `underwater.mat` uniforms as the region water's
+  `MacWaterUnderwaterParams`: face-0 colour, clarity density
+  modified by the `u` fog modifier — always the underwater
+  branch, this instance is only bound while the eye is
+  inside — `uFogKS`, the plan's level, the live camera, the
+  raised ambient, the light colour); `syncUnderwater`
+  (the trunk's `updateUniforms` underwater block: the params
+  ride EVERY sync so the swap never shows stale values, the
+  entity swaps material instances only when the eye crosses
+  into/out of the prim's water); the backend protocol gains
+  `applyWaterPrimUnderwater(handle:params:)` +
+  `setWaterPrimUnderwater(handle:underwater:)` and
+  `destroyWaterPrim` now destroys BOTH material instances;
+  `underwaterPrimCount` reads the shown state. The header's
+  "NOT done here" paragraph now says done.
+- `Linkpoint/MacWaterPrimWallFog.make` — the wall fog density
+  is now the `u`-modified density while the eye is inside
+  this prim's water
+  (`MacWaterFog.modifiedWaterFogDensity`, always the raw
+  density above water, so the above-water look is identical);
+  the finite-box walls keep drawing while underwater and take
+  the same modified fog density (trunk
+  `updateWallUniforms`).
+- `Linkpoint/MacWaterPrimSessionAdapter.swift` — the plan-time
+  seam: `isEyeInsideVolume(for:mesh:eye:worldPosition:
+  worldRotation:scale:)` returns the flag for a cached
+  `.water` plan (nil otherwise); the caller carries it onto
+  the `MacWaterPrimRendererEntry` it builds for the
+  reconcile, re-evaluated on the object-sync cadence with the
+  live eye so a crossing flips on the next sync.
+- `docs/MIRROR-CYCLE-92.md` (this cycle's record) +
+  `README.md` cycle-92 sentence in the Status section.
+
+### Decisions (cycle 92)
+
+- D92-1: the per-prim underwater params reuse
+  `MacWaterUnderwaterParams` (the region water's
+  seven-uniform value, `WaterUnderwater.swift`) instead of a
+  new type — same uniforms, the prim's own fog. Only the
+  builder differs: the density branch is always underwater
+  and the fog source is face-0, not EEP.
+- D92-2: `isUnderwaterEffect` is a computed property on the
+  entry, not a renderer method — the wall-fog builder needs
+  it too, and the `U0` rule lives in exactly one place.
+- D92-3: `syncUnderwater` is a separate private func called
+  once per entry per sync (after create/rebuild + uniforms),
+  mirroring the trunk's `updateUniforms` placement; the swap
+  check reads the stored shown state, so a re-sync with no
+  crossing writes nothing.
+- D92-4: the adapter seam returns `Bool?` (nil = no cached
+  `.water` plan) — the caller carries the flag onto the
+  entry; the flag is re-evaluated on the object-sync cadence
+  with the live eye, so a camera crossing flips on the next
+  sync.
+- D92-5: no new Swift file, no pbxproj change — the piece
+  lands in the three existing water-prim files; the
+  `.mat` / `.filamat` half stays with the world view
+  (O87-1), and the swap exists as the slot/pack contract +
+  parity spec, never faked as a live material.
+
+### Divergences (cycle 92)
+
+- D-92-1: the trunk creates a real underwater
+  `MaterialInstance` per prim
+  (`materials.underwater.createInstance()`) and destroys it
+  in `destroyPrim`; the macOS backend owns the instances, so
+  `destroyWaterPrim`'s contract now covers both and the
+  backend destroys the underwater instance when it destroys
+  the surface one.
+- D-92-2: the trunk computes the flag inside
+  `WorldRenderer.syncWaterPrims` (it owns the mesh + camera
+  there); the macOS flag is computed in the adapter seam and
+  the world view carries it onto the entry — the caller owns
+  the guards + linkset transform (D-87-4).
+- D-92-3: the trunk sets the underwater params inside
+  `updateUniforms` on the same instance the swap binds; the
+  macOS renderer pushes params via
+  `applyWaterPrimUnderwater` every sync and swaps via
+  `setWaterPrimUnderwater` — same resulting instance state,
+  split across two protocol calls because the backend owns
+  the instances.
+- D-92-4: the trunk's `rayHitsTriangle` uses
+  `e2.dot(q) * invDet > 1e-4f` (t > 1e-4, not just > 0) and
+  `abs(det) < 1e-8f` for the parallel reject; the Swift port
+  keeps both epsilons verbatim.
+
+### Findings (cycle 92)
+
+- F92-1: O87-2 is now CLOSED on the trunk side — all four
+  follow-ups (walls 88, displacers 89, cubemap bind 91,
+  underwater 92) are landed on the trunk AND mirrored on
+  macOS. The remaining water-prims work is O87-1 (world-view
+  wiring) + O85-1 / O85-3–O85-5.
+- F92-2: the trunk's six new tests mirror exactly in Python
+  (Part T): box below level, above level, outside footprint,
+  yawed-box parity-not-AABB, hollow core, pitched box. The yaw
+  test's AABB corner (11.5, 21.5, 30) sits inside the yawed
+  box's AABB (half-extent 3/√2 ≈ 2.12) but outside the box
+  (local x 2.12 > half-width 1 after rotating back) — parity,
+  not AABB.
+- F92-3: the trunk's fixed tilted ray is (1, 0.317, 0.113)
+  normalised — the same constants land verbatim in Swift;
+  the tilt keeps the ray off axis-aligned face planes and
+  shared edges, where a ray through an edge would count twice
+  and flip the parity.
+- F92-4: the hollow-core test relies on the mesh carrying the
+  inner-wall faces — `PrimVolume.build` with `profileHollow`
+  0.5. The mac mesh fixture `box()` has no hollow variant;
+  the Python mirror builds the hollow mesh as outer + inner
+  boxes, and the vectors pin the parity behaviour, not the
+  `PrimVolume` hollow tessellation (D85-5 — the real mesh
+  comes from the base supply).
+- F92-5: the cycle-88 record commit `c40ef47` is STILL
+  stranded locally on branch `stranded-c88-record` — not
+  pushed, not self-approved, recovery still conditional on
+  Joe's go-ahead. This cycle builds on the synced tree, not
+  on it.
+- F92-6: disk 53 GB free at cycle start and end — BELOW the
+  55 GB floor; source-only, no downloads; already reported
+  once — do not re-report.
+- F92-7: the FIXED vectors file can no longer run end-to-end
+  in this environment: its Parts A–D and I read trunk refs
+  from `/tmp/c80-ref/android` and `/tmp/c81-ref/android`,
+  and both directories were wiped from the 512 MB tmpfs
+  (the cycle-91 run passed when they still existed). Part T
+  was verified standalone — the exact Part T code, run
+  through a throwaway harness (`/tmp/c92-partT-harness.py`,
+  deleted with the run) that supplies the file's own shared
+  helpers — 83 passed, 0 failed. The durable fix is to move
+  the c80/c81 refs into `hidden_files/` like c82+ (the
+  cycle-85+ parts already live there); until then every
+  cycle's full-file run fails at Part A line 128, before any
+  later part executes. Owned by the Apple loop, not this
+  cycle's scope.
+
+### Base follow-ups (cycle 92, not landed)
+
+- BF-92-1: the whole water-prims core half in base — the
+  marker/parser + render-decision + draw-half + walls +
+  displacer-cuts + cubemap-bind + underwater halves
+  (BF-85-1/BF-87-1/BF-88-1/BF-89-1/BF-91-1), with
+  `isEyeInsideVolume` + the per-prim underwater swap as the
+  newest pieces. The shell's pure port thins to the bridge +
+  cache when it lands. U-67 is IN FLIGHT — do NOT claim it;
+  no WORK-QUEUE claim was made this cycle.
+- BF-92-2: the water-material surface in base — the
+  `underwater.mat` surface (`uFogColor` / `uFogDensity` /
+  `uFogKS` / `uWaterHeight` / `uCameraPos` /
+  `uSurfaceAmbient` / `uLightColor` per prim + the per-prim
+  swap) alongside the displacer + cubemap uniforms
+  (BF-89-2/BF-91-2), so the shell backend can bind the
+  underwater instance instead of only carrying the params +
+  swap contract. Until then the macOS shell has no
+  underwater.mat at all.
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -851,22 +1050,26 @@ remaining follow-up".
   water material instance, texture cache + normal-map gate +
   the environment-map bind `uEnvironmentMap` /
   `uUseEnvironmentMap` on the water material instance, with
-  the white-placeholder restore on the null bind), drive
+  the white-placeholder restore on the null bind, plus the
+  per-prim underwater instance: `applyWaterPrimUnderwater`
+  (the seven `underwater.mat` uniforms, pushed every sync)
+  + `setWaterPrimUnderwater` (the swap, only on a crossing)
+  + destroying both instances in `destroyWaterPrim`), drive
   `MacWaterPrimRenderer.sync` on the object-sync cadence from
-  the session adapter's cached plans, drive
-  `bindEnvironmentMap` from the adapter's
-  `currentEnvironmentMap` on the environment cadence
-  (teardown-null AND rebuild, beside the region water's bind),
-  apply `hiddenLocalIds` through the INVISIBLE_APPEARANCE path
-  (with the `pbrFp` re-apply sentinel, F87-4), and wire the
-  avatar/sculpt/attachment guards + linkset transform
-  resolution the trunk's `syncWaterPrims` does.
-- O87-2: the four trunk follow-ups (finite-box side walls
-  with their own material, displacer cuts, reflections
-  cubemap bind, underwater variant) — mirror when the trunk
-  lands them; until then `uUseEnvironmentMap` stays 0 and
-  the side walls are not drawn on any platform. Cycle 88
-  closes the first clause (side walls), cycle 89 closes the
-  second (displacer cuts), and cycle 91 closes the third
-  (reflections cubemap bind); the ONE remaining follow-up is
-  the underwater variant (BF-91-3).
+  the session adapter's cached plans (carrying the plan-time
+  eye-inside flag from the adapter's `isEyeInsideVolume(for:)`
+  onto each entry), drive `bindEnvironmentMap` from the
+  adapter's `currentEnvironmentMap` on the environment
+  cadence (teardown-null AND rebuild, beside the region
+  water's bind), apply `hiddenLocalIds` through the
+  INVISIBLE_APPEARANCE path (with the `pbrFp` re-apply
+  sentinel, F87-4), and wire the avatar/sculpt/attachment
+  guards + linkset transform resolution the trunk's
+  `syncWaterPrims` does.
+- O87-2: CLOSED (cycle 92, F92-1) — all four trunk
+  follow-ups are landed on the trunk AND mirrored on macOS:
+  finite-box side walls (cycle 88), displacer cuts (cycle
+  89), reflections cubemap bind (cycle 91), underwater
+  variant (cycle 92). No trunk follow-up remains in the
+  water-prims stack; what is left is the world-view wiring
+  (O87-1) above.

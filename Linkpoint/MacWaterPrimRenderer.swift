@@ -55,9 +55,15 @@ import simd
 //
 // NOT done here, by the trunk's own design note in
 // `WaterPrimRenderer.kt` (and recorded in
-// `docs/WATER-PRIMS-MACOS.md`): the underwater variant when
-// the eye drops below a prim's level. The reflections cubemap
-// bind landed in cycle 91 (`0985e441`): [bindEnvironmentMap]
+// `docs/WATER-PRIMS-MACOS.md`): nothing is left undone — the
+// underwater variant landed in cycle 92 (`84017d51`):
+// `isEyeInsideVolume` in `MacWaterPrimRender.swift` decides the
+// eye-inside flag at plan time, `Entry.underwater` carries it,
+// and this file swaps each prim's surface to its own
+// underwater material instance while the eye is inside (unless
+// the description sets `U0`), with the finite-box walls taking
+// the same modified fog density. The reflections cubemap bind
+// landed in cycle 91 (`0985e441`): [bindEnvironmentMap]
 // (same policy as the region water's, design §6 W-3) puts the
 // reflections texture on every live prim-water instance, and a
 // prim created after the cubemap landed starts in the bound
@@ -96,6 +102,28 @@ struct MacWaterPrimRendererEntry: Equatable {
     /// (cycle 88, `b8e4fb27`); defaults empty so entries built
     /// before the wall seam existed keep compiling.
     var walls: MacWaterPrimWallGeometry = MacWaterPrimWallGeometry()
+    /// Whether the eye is inside this prim's water volume —
+    /// ray parity against the mesh plus below the water level,
+    /// decided in `MacWaterPrimRender.isEyeInsideVolume` at
+    /// plan time (the trunk's `WorldRenderer.syncWaterPrims`,
+    /// while the mesh is in hand). The renderer swaps this
+    /// prim's surface to the underwater variant while this is
+    /// true, unless the description sets `U0`. Trunk
+    /// `WaterPrimRenderer.Entry.underwater` (cycle 92,
+    /// `84017d51`); defaults false so entries built before
+    /// the underwater seam existed keep compiling.
+    var underwater: Bool = false
+
+    /// The effective underwater state for this entry: the eye
+    /// is inside the prim's water volume, unless the
+    /// description sets `U0` (format §3, underwater effect off
+    /// for this prim). An absent `U` leaves the effect on —
+    /// the region/parcel EEP water has no such toggle to fall
+    /// back to. Trunk `WaterPrimRenderer.isUnderwaterEffect`
+    /// (cycle 92, `84017d51`).
+    var isUnderwaterEffect: Bool {
+        underwater && params?.underwaterEffect != false
+    }
 
     /// The plan's object id, if the plan is `.water` and carries one.
     var objectId: UUID? {
@@ -305,10 +333,15 @@ struct MacWaterPrimUniforms: Equatable {
 /// water. `fogKS` is `1 / max(lightDir.z, 0.3)`
 /// (`llsettingsvo.cpp:1123`), the same formula
 /// `MacWaterFog.waterFogKS` uses; the caller passes the live
-/// light direction's value. The backend binds these onto the
-/// wall entity's `prim_blend` material instance alongside the
-/// live lighting (`applyLight`); the values are plain data so
-/// the vectors can pin them without a GPU.
+/// light direction's value. The density is modified by the `u`
+/// fog modifier while the eye is inside this prim's water
+/// (`MacWaterFog.modifiedWaterFogDensity`, cycle 92, trunk
+/// `84017d51`) — above water the raw density is returned
+/// unchanged, so the above-water look is identical. The backend
+/// binds these onto the wall entity's `prim_blend` material
+/// instance alongside the live lighting (`applyLight`); the
+/// values are plain data so the vectors can pin them without a
+/// GPU.
 struct MacWaterPrimWallFog: Equatable {
     /// Face-0 colour (the fog tint — format §2).
     var fogColor: MacWaterRgb
@@ -329,11 +362,49 @@ struct MacWaterPrimWallFog: Equatable {
         guard let p = entry.params, let level = entry.waterLevel else { return nil }
         return MacWaterPrimWallFog(
             fogColor: p.colour,
-            fogDensity: p.fogDensity,
+            fogDensity: Float(MacWaterFog.modifiedWaterFogDensity(
+                density: Double(p.fogDensity),
+                fogMod: Double(p.fogModifier),
+                underwater: entry.isUnderwaterEffect)),
             fogKS: Float(MacWaterFog.waterFogKS(lightDirZ: Double(light.lightDirection.z))),
             waterHeight: level,
             eyePosition: camera)
     }
+}
+
+// MARK: - Per-prim underwater params (cycle 92)
+
+/// The seven `underwater.mat` uniforms for ONE water prim — the
+/// `WaterPrimRenderer.updateUniforms` underwater half (cycle 92,
+/// trunk `84017d51`). The value is `MacWaterUnderwaterParams`
+/// (the region water's underwater value, `WaterUnderwater.swift`):
+/// the same seven uniforms, with the prim's own fog — face-0
+/// colour, clarity density modified by the `u` fog modifier
+/// (`MacWaterFog.modifiedWaterFogDensity`, always the underwater
+/// branch: this instance is only bound while the eye is inside)
+/// — at the prim's level. The caller pushes these into the
+/// prim's underwater material instance on EVERY sync, so the
+/// swap never shows stale values (the trunk's rule); the swap
+/// itself is `MacWaterPrimRenderer.syncUnderwater`, below.
+/// Returns nil when the entry's plan is not `.water`.
+func macWaterPrimUnderwaterParams(
+    entry: MacWaterPrimRendererEntry,
+    light: MacEnvironmentLight,
+    camera: SIMD3<Float>
+) -> MacWaterUnderwaterParams? {
+    guard let p = entry.params, let level = entry.waterLevel else { return nil }
+    let ambient = light.sunUp ? light.sunAmbient : light.moonAmbient
+    return MacWaterUnderwaterParams(
+        fogColor: SIMD3<Float>(p.colour.r, p.colour.g, p.colour.b),
+        density: Float(MacWaterFog.modifiedWaterFogDensity(
+            density: Double(p.fogDensity),
+            fogMod: Double(p.fogModifier),
+            underwater: true)),
+        ks: Float(MacWaterFog.waterFogKS(lightDirZ: Double(light.lightDirection.z))),
+        waterHeight: level,
+        cameraPos: camera,
+        surfaceAmbient: ambient,
+        lightColor: light.lightDiffuse)
 }
 
 // MARK: - Displacer slots (slot packing, pure half)
@@ -428,8 +499,32 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// instance (unconditional per sync, like the region water).
     func applyWaterPrimUniforms(handle: Int, uniforms: MacWaterPrimUniforms)
     /// Remove the entity from the scene and destroy its entity,
-    /// buffers, and material instance.
+    /// buffers, and BOTH material instances (the surface
+    /// instance and the underwater instance, cycle 92).
     func destroyWaterPrim(handle: Int)
+
+    /// Push the seven underwater uniforms into the prim's
+    /// underwater material instance (cycle 92, trunk
+    /// `84017d51`): the prim's own fog — face-0 colour,
+    /// clarity density modified by the `u` fog modifier
+    /// (always the underwater branch: this instance is only
+    /// bound while the eye is inside) — at the prim's level,
+    /// with the live camera / ambient / light colour. Called
+    /// on EVERY sync so the swap never shows stale values.
+    /// The material is `underwater.mat` (the region water's
+    /// underwater variant, per prim); mac-seed holds no
+    /// `.mat` / `.filamat` — the swap exists as the slot/pack
+    /// contract + parity spec until the world view brings a
+    /// material (O87-1), never faked as a live material.
+    func applyWaterPrimUnderwater(handle: Int, params: MacWaterUnderwaterParams)
+    /// Swap the prim's surface entity between its surface
+    /// material instance and its underwater material instance
+    /// (cycle 92, trunk `84017d51`): true binds the underwater
+    /// variant, false binds the surface variant. Called only
+    /// when the wanted state changes since the last sync —
+    /// the region water's swap in `MacWaterUnderwaterMaterials`,
+    /// per prim.
+    func setWaterPrimUnderwater(handle: Int, underwater: Bool)
 
     /// Apply one resolved reflections-cubemap bind to the
     /// entity's water material instance (cycle 91, trunk
@@ -481,6 +576,10 @@ private struct MacWaterPrimDrawState {
     /// The wall positions currently bound (a geometry change
     /// rebuilds the wall buffers).
     var wallPositions: [Float] = []
+    /// Whether the entity currently shows the underwater
+    /// variant (cycle 92, trunk `84017d51` — the trunk's
+    /// `PrimWater.underwater`).
+    var underwater: Bool = false
 }
 
 /// The draw-half reconcile, mirroring the trunk's
@@ -568,6 +667,10 @@ final class MacWaterPrimRenderer {
     /// Number of drawn wall sets — one per drawn finite-box prim.
     var wallPrimCount: Int { prims.values.filter { $0.wallHandle != nil }.count }
 
+    /// Number of drawn prims currently showing the underwater
+    /// variant (cycle 92, trunk `84017d51`).
+    var underwaterPrimCount: Int { prims.values.filter { $0.underwater }.count }
+
     /// The object ids currently drawn.
     var drawnObjectIds: Set<UUID> { Set(prims.keys) }
 
@@ -640,6 +743,7 @@ final class MacWaterPrimRenderer {
                     applyEnvironmentMapBind(handle: handle, bind: initialEnvBind)
                 }
             }
+            syncUnderwater(id: id, entry: entry, light: light, camera: camera)
             syncWall(id: id, entry: entry, light: light, camera: camera)
         }
         for id in prims.keys where !keep.contains(id) {
@@ -649,6 +753,36 @@ final class MacWaterPrimRenderer {
                 }
                 backend.destroyWaterPrim(handle: state.handle)
             }
+        }
+    }
+
+    /// Push the per-prim underwater uniforms + swap the
+    /// prim's surface to the underwater variant while the eye
+    /// is inside its water (cycle 92, trunk `84017d51`): the
+    /// underwater params ride EVERY sync with the prim's fog —
+    /// face-0 colour, clarity density modified by the `u` fog
+    /// modifier (always the underwater branch) — at the prim's
+    /// level, so the swap never shows stale values; the entity
+    /// swaps material instances only when the eye crosses
+    /// into/out of the prim's water — the region water's swap
+    /// in `MacWaterUnderwaterMaterials`, per prim. The wanted
+    /// state is `entry.isUnderwaterEffect`: the plan-time
+    /// eye-inside flag, unless the description sets `U0`.
+    private func syncUnderwater(
+        id: UUID,
+        entry: MacWaterPrimRendererEntry,
+        light: MacEnvironmentLight,
+        camera: SIMD3<Float>
+    ) {
+        guard var state = prims[id] else { return }
+        guard let params = macWaterPrimUnderwaterParams(entry: entry, light: light, camera: camera)
+        else { return }
+        backend.applyWaterPrimUnderwater(handle: state.handle, params: params)
+        let wantUnderwater = entry.isUnderwaterEffect
+        if wantUnderwater != state.underwater {
+            backend.setWaterPrimUnderwater(handle: state.handle, underwater: wantUnderwater)
+            state.underwater = wantUnderwater
+            prims[id] = state
         }
     }
 
