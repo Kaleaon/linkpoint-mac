@@ -4,10 +4,12 @@
 semantics, radar spatial summary, and logo 200% font scaling &
 reduced motion") + the 1440e2c4 trio (commit `1440e2c4`, "Theme
 compliance for Dec features"), both from Linkpoint-Android main.
-**Result: LANDED** — code commit + record commit (shas in the
-cycle-81 close; local HEADs recorded below). The cycle-80 deferred
-delta is closed: status tokens now hold ≥3.0:1 against surf2, and
-the matched on-colour rule lands with the builder.
+**Result: LANDED** — remote `f0e68271` (local `95499dd`, tree
+`ff9d711b`, parent `9a612060` re-read fresh before pushing; remote
+head + tree re-verified after pushing). The record commit below
+fills in this sha. The cycle-80 deferred delta is closed: status
+tokens now hold ≥3.0:1 against surf2, and the matched on-colour
+rule lands with the builder.
 
 ## What landed here (code commit)
 
