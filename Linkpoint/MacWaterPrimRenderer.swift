@@ -88,7 +88,17 @@ import simd
 // pins the uniform names + types, the normal-map scroll
 // computation (`uWaveDir * t * coeff`, `t = uTime * 0.5`),
 // and the analytic-fallback boundary the future Filament
-// water material must satisfy. The finite-box side walls landed in cycle 88
+// water material must satisfy. The T turbulence consumer
+// landed in cycle 96 (`20ed5243`): `MacWaterTurbulenceContract.swift`
+// pins `uTurbulence` (float, 0-1, default 0) — the (1 + T)
+// boost on the 0.4/0.6 small-wave weights in the
+// normal-mapped path and on the analytic slope in the
+// fallback, T = 0 reproducing today's surface exactly —
+// and `MacWaterPrimUniforms.make` below feeds it per sync
+// (`turbulence: p.turbulence ?? 0`, the macOS shape of the
+// trunk's `p.turbulence ?: 0f`); the region water never
+// sets it, and the underwater variant and the walls do
+// not consume it. The finite-box side walls landed in cycle 88
 // (`b8e4fb27`): one `prim_blend` entity per finite-box prim,
 // tinted with the face-0 colour/alpha, lit by the live
 // lighting, and fogged by the prim's own water — see
@@ -237,6 +247,17 @@ struct MacWaterPrimUniforms: Equatable {
     /// water.mat blob `293ad0ba`).
     var waveDirection1: SIMD2<Float>
     var waveDirection2: SIMD2<Float>
+    /// `uTurbulence` — the description's T turbulence
+    /// (format §3, 0-1), resolved per sync in `make` as
+    /// `p.turbulence ?? 0` (cycle 96, trunk `20ed5243`,
+    /// the macOS shape of the trunk's
+    /// `p.turbulence ?: 0f`). The backend applies it onto
+    /// the instance's `uTurbulence` every sync; absent
+    /// means 0 means today's surface exactly. The material
+    /// side of the boost — (1 + T) on the 0.4/0.6
+    /// small-wave weights, (1 + T) on the analytic slope —
+    /// is pinned in `MacWaterTurbulenceContract`.
+    var turbulence: Float
     /// `uNormalScaleMap` — the description's wavelet normal scale.
     var normalScale: [Float]
     /// PBR glint (design §6, water bullet; session 249, E-4):
@@ -348,6 +369,7 @@ struct MacWaterPrimUniforms: Equatable {
             waterHeight: level,
             waveDirection1: wind.largeDirection,
             waveDirection2: wind.smallDirection,
+            turbulence: p.turbulence ?? 0,
             normalScale: p.waveletNormalScale,
             roughness: Float(rough),
             reflectionLod: Float(MacWaterGlint.probeLod(roughness: rough, levels: cubemapLevels)),
@@ -542,6 +564,11 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     func rebuildWaterPrimGeometry(handle: Int, geometry: MacWaterPrimRender.MacWaterPrimSurfaceGeometry)
     /// Apply the per-sync uniforms to the entity's material
     /// instance (unconditional per sync, like the region water).
+    /// `uniforms.turbulence` goes onto `uTurbulence` here
+    /// (cycle 96, trunk `20ed5243` — the material-side boost
+    /// is pinned in `MacWaterTurbulenceContract`); the region
+    /// water instance never gets it, and the underwater
+    /// instance and the walls never consume it.
     func applyWaterPrimUniforms(handle: Int, uniforms: MacWaterPrimUniforms)
     /// Remove the entity from the scene and destroy its entity,
     /// buffers, and BOTH material instances (the surface
