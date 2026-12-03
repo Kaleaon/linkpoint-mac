@@ -230,15 +230,27 @@ struct AreaSearchView: View {
                 // its full one), the same guard as Teleport and
                 // Derender. The owner name is the one Area
                 // Search already resolved; the owner id arrives
-                // with the base ObjectPropertiesFamily half
-                // (F77-B1), so the modal shows the hint until then.
+                // with the fetched properties (fetchProperties).
+                // Mirror cycle 86 (PR #18): the target is built
+                // through the `payTarget` factory — a zero owner
+                // id falls back to the fetched group id, which
+                // stands in the owner slot exactly as the trunk's
+                // ObjectProperties arm stores it — and a
+                // group-owned hit is reported to the payment
+                // adapter first, so the confirmation step
+                // resolves "<Group> (Group)" / "Group-owned"
+                // instead of the agent-name path.
                 if let objectId = UUID(uuidString: hit.id) {
                     Button("Pay L$") {
-                        paymentAdapter.openPaymentModal(target: .inWorldObject(
+                        if hit.isGroupOwned, let groupId = hit.groupIdUUID {
+                            paymentAdapter.noteGroupOwnedObject(objectId: objectId, groupId: groupId)
+                        }
+                        paymentAdapter.openPaymentModal(target: .payTarget(
                             id: objectId,
                             name: hit.displayName,
                             localId: nil,
-                            ownerId: nil,
+                            ownerId: hit.ownerIdUUID,
+                            objectOwnerId: hit.groupIdUUID,
                             ownerName: hit.ownerName))
                     }
                     .help("Pay L$ to this object — the confirmed two-step modal; nothing is sent on this click.")

@@ -169,6 +169,24 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// against this.
     private var selfId: UUID?
 
+    /// Object ids the grid reported as group-owned (the trunk's
+    /// `_groupOwnedObjects`; base has no such surface yet —
+    /// F86-B1 — so the shell tracks it from the fetched
+    /// properties the Area Search view reports via
+    /// `noteGroupOwnedObject`, and clears it per session).
+    private var groupOwnedObjectIds: Set<UUID> = []
+
+    /// Group names learned from UUIDGroupNameReply (the trunk's
+    /// `groupNames` map). Empty until the base surface lands
+    /// (F86-B1); fed through `noteGroupName`.
+    private var groupNamesById: [UUID: String] = [:]
+
+    /// Membership group names from `session.groups` (the trunk's
+    /// `_groups` fallback in `resolveGroupNameOrNull`; base HAS
+    /// this — `ViewerSession.groups`, same precedent as the
+    /// group-chat adapter). Seeded at attach.
+    private var membershipGroupNames: [UUID: String] = [:]
+
     // MARK: - Attach / detach / account
 
     /// Attach the live base session. Called by the session cycle
@@ -182,6 +200,7 @@ final class MacPaymentSessionAdapter: ObservableObject {
         // unknown), not invent a random id the guard could
         // never match.
         selfId = session.selfId.flatMap { UUID(uuidString: $0.description) }
+        refreshMembershipGroupNames()
         refreshBalance()
     }
 
@@ -192,6 +211,9 @@ final class MacPaymentSessionAdapter: ObservableObject {
         session = nil
         isConnected = false
         selfId = nil
+        groupOwnedObjectIds = []
+        groupNamesById = [:]
+        membershipGroupNames = [:]
         balance = nil
         notices = []
         paymentTarget = nil
@@ -212,6 +234,9 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// account's payment history is never shown to the next.
     func setAccount(_ account: String?) {
         _ = account
+        groupOwnedObjectIds = []
+        groupNamesById = [:]
+        membershipGroupNames = [:]
         balance = nil
         notices = []
         paymentTarget = nil
@@ -421,6 +446,44 @@ final class MacPaymentSessionAdapter: ObservableObject {
 
     // MARK: - Names
 
+    /// Re-read the membership group list into the resolver's
+    /// fallback map (the group-chat adapter's precedent:
+    /// `session.groups.value` as NSArray of
+    /// `LinkpointBase.GroupInfo`, `g.id.description` /
+    /// `g.name`). Called at attach; a later membership change
+    /// re-seeds on the next attach, and `noteGroupName` covers
+    /// names learned in between.
+    private func refreshMembershipGroupNames() {
+        guard let session else { return }
+        let rawGroups = (session.groups.value as? NSArray) ?? []
+        var names: [UUID: String] = [:]
+        for item in rawGroups {
+            guard let g = item as? LinkpointBase.GroupInfo,
+                  let id = UUID(uuidString: g.id.description) else { continue }
+            names[id] = g.name
+        }
+        membershipGroupNames = names
+    }
+
+    /// Record that the grid reported this object as group-owned
+    /// with this group id (the trunk's ObjectProperties arm:
+    /// valid group, no valid owner). Called by the Area Search
+    /// view from fetched properties until base lands the
+    /// ObjectPropertiesFamily group tracking (F86-B1).
+    func noteGroupOwnedObject(objectId: UUID, groupId: UUID) {
+        groupOwnedObjectIds.insert(objectId)
+    }
+
+    /// Record a group name learned from the grid
+    /// (UUIDGroupNameReply, once base parses it — F86-B1).
+    /// Blank or placeholder ("—") names never overwrite a
+    /// learned name — the trunk's `resolveGroupNameOrNull`
+    /// rejects those at read time; the store keeps the same rule.
+    func noteGroupName(groupId: UUID, name: String) {
+        guard !name.isEmpty, name != "—" else { return }
+        groupNamesById[groupId] = name
+    }
+
     /// The recipient / object name for the modal header: the
     /// session's cached name when the grid has told us, else the
     /// target's entry-point name, else "—" (the trunk's
@@ -434,16 +497,33 @@ final class MacPaymentSessionAdapter: ObservableObject {
         return target.initialName.isEmpty ? "—" : target.initialName
     }
 
-    /// The object-owner name for the modal header: the session's
-    /// cached name for the owner id, else the entry point's owner
-    /// hint (AreaSearch already resolved it), else "—".
+    /// The object-owner name for the modal header (the trunk's
+    /// `knownObjectOwnerName`, PR #18). Group-owned objects
+    /// resolve first: `"<Group Name> (Group)"` once the group
+    /// name is known (learned names, then the membership list),
+    /// `"Group-owned"` before that. Any other object takes the
+    /// session's cached name for the owner id, else the entry
+    /// point's owner hint (AreaSearch already resolved it),
+    /// else "—". A nil or zero owner id resolves to nothing
+    /// here — the hint is the fallback, never a zero UUID.
     func ownerDisplayName(for target: MacPaymentTarget) -> String {
         guard !target.isResident else { return "—" }
-        if let ownerId = target.ownerId,
-           let session,
-           let cached = session.nameOf(id: macCoreUuid(ownerId)),
-           !cached.isEmpty {
-            return cached
+        if let ownerId = target.ownerId {
+            let agentName: String? = {
+                guard let session,
+                      let cached = session.nameOf(id: macCoreUuid(ownerId)),
+                      !cached.isEmpty else { return nil }
+                return cached
+            }()
+            if let resolved = MacGroupOwnerResolution.resolveOwnerDisplayName(
+                objectId: target.targetId,
+                ownerId: ownerId,
+                groupOwnedObjectIds: groupOwnedObjectIds,
+                groupNames: groupNamesById,
+                membershipNames: membershipGroupNames,
+                agentName: agentName) {
+                return resolved
+            }
         }
         if let hint = target.ownerName, !hint.isEmpty { return hint }
         return "—"

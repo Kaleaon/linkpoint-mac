@@ -259,6 +259,17 @@ final class MacAreaSearchSessionAdapter: ObservableObject {
             var updated = results[index]
             updated.name = props.name
             updated.description = props.description
+            // Owner + group ids (mirror cycle 86, PR #18): the
+            // pay path needs them — a zero owner id with a group
+            // id means group-owned, and the Pay button resolves
+            // the owner slot from these two. Stored verbatim
+            // (including a zero owner id); the resolver treats
+            // zero as "no owner", never as a real id. First-
+            // Xcode-build item: confirm `ObjectProperties.ownerId`
+            // / `.groupId` export as `LinkpointBase.Uuid` with a
+            // `.description` string (the `selfId` precedent).
+            updated.ownerId = props.ownerId.description
+            updated.groupId = props.groupId.description
             results[index] = updated
             results = macAreaSearchSort(results, by: sort)
         } catch {

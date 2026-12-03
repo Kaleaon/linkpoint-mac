@@ -112,6 +112,18 @@ struct MacAreaHit: Equatable, Identifiable {
     var position: (x: Double, y: Double, z: Double)?
     var name: String?
     var ownerName: String?
+    /// The object's owner UUID string from fetched properties
+    /// (ObjectPropertiesFamily `OwnerID`), or nil when the
+    /// properties never arrived. The zero UUID
+    /// ("00000000-0000-0000-0000-000000000000") means
+    /// group-owned — the owner slot is the group id instead
+    /// (see `groupId`; mirror cycle 86, PR #18).
+    var ownerId: String? = nil
+    /// The object's group UUID string from fetched properties
+    /// (ObjectPropertiesFamily `GroupID`), or nil when the
+    /// properties never arrived or the object is not
+    /// group-owned.
+    var groupId: String? = nil
     var description: String?
     /// Metres from the self position, or nil when the self
     /// position (or the object's world position) is unknown.
@@ -139,11 +151,32 @@ struct MacAreaHit: Equatable, Identifiable {
             && lhs.position?.z == rhs.position?.z
             && lhs.name == rhs.name
             && lhs.ownerName == rhs.ownerName
+            && lhs.ownerId == rhs.ownerId
+            && lhs.groupId == rhs.groupId
             && lhs.description == rhs.description
             && lhs.distance == rhs.distance
             && lhs.isDerendered == rhs.isDerendered
             && lhs.isHidden == rhs.isHidden
             && lhs.candidateAssetIds == rhs.candidateAssetIds
+    }
+
+    /// The fetched owner id as a UUID, or nil when absent or
+    /// unparseable. May be the zero UUID for a group-owned
+    /// object — callers must run it through
+    /// `MacGroupOwnerResolution.resolvedOwnerId`, never use it raw.
+    var ownerIdUUID: UUID? { ownerId.flatMap { UUID(uuidString: $0) } }
+
+    /// The fetched group id as a UUID, or nil when absent or
+    /// unparseable.
+    var groupIdUUID: UUID? { groupId.flatMap { UUID(uuidString: $0) } }
+
+    /// True when the fetched properties say group-owned: a
+    /// (non-zero) group id is present and the owner id is
+    /// absent or zero (the trunk's ObjectProperties arm: no
+    /// valid owner, valid group — PR #18).
+    var isGroupOwned: Bool {
+        guard let groupIdUUID, groupIdUUID != MacGroupOwnerResolution.nilUuid else { return false }
+        return ownerIdUUID == nil || ownerIdUUID == MacGroupOwnerResolution.nilUuid
     }
 
     /// The row's title: the name when the properties arrived,

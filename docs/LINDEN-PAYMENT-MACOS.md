@@ -192,6 +192,101 @@ object modal stops taking the load-failed branch; the
 `ownerName` hint (F77.4) is replaced by the real owner
 lookup.
 
+## Cycle 86 — PR #18 group-owned owner resolution
+
+Mirror cycle 86 (2026-12-02): Android merge `15ea10ce`
+("fix(payments): resolve PR #3 post-merge regressions
+cleanly against latest main", diff `6f17fea9...15ea10ce`,
+3 files). The shell-side delta landed in pure Swift:
+
+- `MacGroupOwnerResolution` (`MacPaymentModel.swift`) —
+  the trunk's `knownObjectOwnerName` group branch +
+  `resolveGroupNameOrNull` + the WorldActionSheet
+  zero-UUID fallback, verbatim semantics.
+- `MacPaymentTarget.payTarget` factory — pay targets are
+  built through it; a zero owner id falls back to the
+  fetched group id, which stands in the owner slot exactly
+  as the trunk's ObjectProperties arm stores it.
+- `MacPaymentSessionAdapter` — group-owned object set +
+  learned/membership group-name maps, `noteGroupOwnedObject`
+  / `noteGroupName` seams, membership names seeded from
+  `session.groups` at attach, `ownerDisplayName` resolving
+  `"<Group> (Group)"` / `"Group-owned"` first.
+- `MacAreaHit.ownerId` / `.groupId` + `isGroupOwned`
+  (`AreaSearch.swift`), populated by `fetchProperties`
+  from base `ObjectProperties` (ownerId + groupId), and
+  the Area Search "Pay L$" button builds through the
+  factory and reports group-owned hits first.
+
+CORRECTIONS recorded this cycle (both are brief/doc
+premises, not code):
+
+- **The cycle-86 brief's premise is wrong.** It says base
+  "already has UUIDGroupNameRequest Low 237/238 per cycle
+  82 B82-4". It does not: the cycle-82 record pins TRUNK
+  blobs, and the base-seed checkout has no group-name
+  surface at all — no `Msg.UUIDGroupNameRequest` /
+  `Msg.UUIDGroupNameReply`, no `uuidGroupNameRequest`
+  builder, no `Incoming.UuidGroupNames` parse, no
+  `requestGroupNames`, no `resolveGroupNameOrNull`, no
+  `_groupOwnedObjects`, no `knownObjectOwnerName`. The
+  whole PR #18 core half is a base follow-up (F86-B1
+  below), not a spelling check.
+- **F77-B1 items 2–3 are stale.** Base-seed now HAS
+  `Msg.ObjectPropertiesFamily` (Medium 10 — base
+  `Wire.kt:60`, agreeing with the trunk's Medium 10 and
+  with PR #18's doc correction of Medium 9 → Medium 10),
+  the `Incoming.ObjectPropertiesFamily` parse storing
+  ownerId + groupId in the properties store (base
+  `ViewerSession.kt:1368`), `requestObjectProperties`
+  (`:2085`), and `Messages.requestObjectPropertiesFamily`
+  (Medium 5). What base still lacks from item 2 is only
+  the pay-price half: `Messages.requestPayPrice` +
+  `Incoming.PayPriceReply` parse (the wire numbers Low
+  161/162 exist in base `Wire.kt:111-112`). Items 1, 4,
+  5 stand as written.
+
+### Base follow-up F86-B1 (recorded, NOT claimed — U-67 in flight)
+
+Land the PR #18 core half in base commonMain, in trunk
+order (trunk `ViewerSession.kt` at merge `15ea10ce`,
+blob `70819b6b305b5adb93a691b3861a1226d0b8de28`):
+
+1. `Msg.UUIDGroupNameRequest = low(237)` /
+   `Msg.UUIDGroupNameReply = low(238)` (trunk
+   `Wire.kt:151-152`) + `Messages.uuidGroupNameRequest`
+   (1..255 ids, `u8` count + UUIDs, reliable) +
+   `Incoming.UuidGroupNames` parse (trunk
+   `Messages.kt:1763`).
+2. `requestGroupNames` (fresh = non-zero, unlearned,
+   unrequested; chunked 50) + `resolveGroupNameOrNull`
+   (learned map, then `_groups`, rejecting blank / "—")
+   + `_groupOwnedObjects` / `groupOwnedObjects` +
+   `knownObjectOwnerName` with the group branch
+   (`"<Name> (Group)"` / `"Group-owned"`, keyed on the
+   OBJECT id being in the group-owned set — PR #18 fixes
+   the pre-merge `ownerId in` check to `objectId in`).
+3. ObjectProperties arm: track `missingGroups`, remove
+   the object from `_groupOwnedObjects` when a valid
+   owner appears, `requestGroupNames(missingGroups)` after
+   the update. ObjectUpdate arm: `requestGroupNames` on
+   the group-owned path.
+4. `requestObjectPayPrice` doc: ObjectPropertiesFamily is
+   Medium 5 -> Medium 10 (already true in base
+   `Wire.kt:60`; the doc line is the only change).
+5. The `LindenPaymentTest` group test contract
+   (`groupOwnedObjectResolvesGroupOwnerNameForPaymentConfirmation`):
+   ObjectPropertiesFamily OwnerID nil + GroupID set ->
+   `"Group-owned"`, then UUIDGroupNameReply ->
+   `"Creators Guild (Group)"`.
+
+When F86-B1 lands, the shell seams close: `noteGroupName`
+is fed from the `UuidGroupNames` parse, `noteGroupOwnedObject`
+from the ObjectProperties/ObjectUpdate arms, and the
+adapter's membership seeding becomes the fallback the
+trunk already treats it as — nothing in the shell changes
+shape.
+
 ## Not mirrored (inventoried)
 
 - `MockGrid` pay-price / money-transfer fixtures (trunk
@@ -224,6 +319,15 @@ lookup.
 - **O77.4 — first live transfer (F77.7).** Joe-gated: attach
   the adapter in the session cycle, then the first real L$
   send is Joe's call.
+- **O86.1 — base PR #18 core half (F86-B1).** Land
+  `UUIDGroupNameRequest`/`Reply` (Low 237/238),
+  `requestGroupNames`, `resolveGroupNameOrNull`,
+  `_groupOwnedObjects`, and the `knownObjectOwnerName`
+  group branch in base commonMain; the shell's
+  `noteGroupOwnedObject` / `noteGroupName` seams then close
+  and the membership seeding becomes the fallback. Until
+  then the shell resolves group owners only for objects
+  whose properties Area Search fetched.
 
 ## First-Xcode-build items
 

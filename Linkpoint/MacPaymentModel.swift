@@ -384,3 +384,149 @@ enum MacPaymentDefaults {
         return false
     }
 }
+
+// MARK: - Group-owned owner resolution (mirror cycle 86, PR #18)
+//
+// Swift translation of the trunk's PR #18 delta (Android merge
+// 15ea10ce, "fix(payments): resolve PR #3 post-merge regressions
+// cleanly against latest main"; diff 6f17fea9...15ea10ce, 3 files):
+//   * `WorldActionSheet.kt` — the pay target's owner id drops a
+//     zero UUID and falls back to the object's owner id
+//     (`ownerId?.takeIf { it != UUID(0, 0) } ?: obj.ownerId`).
+//   * `ViewerSession.kt` — the ObjectProperties arm tracks
+//     missing group ids, removes the object from
+//     `_groupOwnedObjects` when a valid owner appears, and calls
+//     `requestGroupNames` for group-owned objects; the
+//     ObjectUpdate arm calls `requestGroupNames` on the
+//     group-owned path; `knownObjectOwnerName` resolves a
+//     group-owned object's owner as `"<Group Name> (Group)"`
+//     once the group name arrives, and `"Group-owned"` before
+//     that; `requestObjectPayPrice`'s doc corrects
+//     ObjectPropertiesFamily to Medium 5 -> Medium 10.
+//   * `LindenPaymentTest.kt` — the new
+//     `groupOwnedObjectResolvesGroupOwnerNameForPaymentConfirmation`
+//     test: ObjectPropertiesFamily with OwnerID nil + GroupID set
+//     -> "Group-owned", then UUIDGroupNameReply ->
+//     "Creators Guild (Group)".
+//
+// BASE (read-only; base-seed — do NOT touch): the whole
+// ViewerSession half is base work, recorded as F86-B1 in
+// docs/LINDEN-PAYMENT-MACOS.md, NOT claimed here. Verified
+// this cycle against the base-seed checkout: base has NO
+// `Msg.UUIDGroupNameRequest` / `Msg.UUIDGroupNameReply` (the
+// trunk's `Wire.kt:151-152` are `low(237)` / `low(238)`), NO
+// `Messages.uuidGroupNameRequest` builder, NO
+// `Incoming.UuidGroupNames` parse, NO `requestGroupNames`,
+// NO `resolveGroupNameOrNull`, NO `_groupOwnedObjects`, and NO
+// `knownObjectOwnerName`. (The cycle-86 brief's premise —
+// "base already has UUIDGroupNameRequest Low 237/238 per cycle
+// 82 B82-4" — is wrong for this checkout: the cycle-82 record
+// pins TRUNK blobs, and base-seed has no group-name surface at
+// all. The ObjectPropertiesFamily half base DOES have:
+// `Msg.ObjectPropertiesFamily` Medium 10, the parse storing
+// ownerId + groupId in the properties store, and
+// `requestObjectProperties` — which is what the shell reads
+// below. The F77-B1 items 2–3 claiming base lacks those are
+// stale; see the F86 note in the doc.)
+//
+// What the shell CAN mirror today, and does: the pure
+// resolution (this enum), the zero-UUID fallback in pay-target
+// construction (the `payTarget` factory on
+// `MacPaymentTarget`), and the adapter-side group-owned state
+// fed from the session's membership group list
+// (`ViewerSession.groups`, which base HAS) plus the
+// `noteGroupOwnedObject` / `noteGroupName` seams the future
+// base surface will feed. The `requestGroupNames` call sites
+// (ObjectProperties / ObjectUpdate arms) live in the core and
+// wait for F86-B1; the shell never sends a group-name request
+// itself.
+
+/// Pure group-owned owner resolution for the payment path (the
+/// trunk's `ViewerSession.knownObjectOwnerName` group branch +
+/// `resolveGroupNameOrNull`, re-expressed in Swift).
+enum MacGroupOwnerResolution {
+    /// The nil UUID — never a real owner or group (the trunk's
+    /// `UUID(0, 0)`; cf. `macAoZeroUuid` in AnimationOverride).
+    static let nilUuid = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+
+    /// The label while a group-owned object's group name has
+    /// not arrived yet (the trunk's `"Group-owned"`).
+    static let groupOwnedFallbackLabel = "Group-owned"
+
+    /// The trunk's WorldActionSheet line, verbatim: a zero
+    /// owner id is not an owner — fall back to the object's
+    /// owner id (which the macOS call sites feed with the
+    /// fetched group id, matching the trunk's `_objectOwners`
+    /// rule that a group-owned object's owner slot holds its
+    /// group id; see the `payTarget` factory).
+    static func resolvedOwnerId(ownerId: UUID?, objectOwnerId: UUID?) -> UUID? {
+        if let ownerId, ownerId != nilUuid { return ownerId }
+        return objectOwnerId
+    }
+
+    /// The trunk's `resolveGroupNameOrNull`: the learned group
+    /// names first, then the membership list (`_groups`), in
+    /// both cases rejecting blank and placeholder ("—") names.
+    static func resolveGroupName(
+        groupId: UUID,
+        groupNames: [UUID: String],
+        membershipNames: [UUID: String]
+    ) -> String? {
+        if let name = groupNames[groupId], !name.isEmpty, name != "—" { return name }
+        if let name = membershipNames[groupId], !name.isEmpty, name != "—" { return name }
+        return nil
+    }
+
+    /// The trunk's `knownObjectOwnerName` for the payment
+    /// confirmation path: a group-owned object resolves to
+    /// `"<Group Name> (Group)"` once the group name is known,
+    /// `"Group-owned"` before that; any other object resolves
+    /// to its agent name (`agentName`, the session's cached
+    /// name for the owner id). Nil when there is no usable
+    /// owner id at all (nil or zero) — the caller falls back
+    /// to the entry-point hint, then "—".
+    static func resolveOwnerDisplayName(
+        objectId: UUID,
+        ownerId: UUID?,
+        groupOwnedObjectIds: Set<UUID>,
+        groupNames: [UUID: String],
+        membershipNames: [UUID: String],
+        agentName: String?
+    ) -> String? {
+        guard let ownerId, ownerId != nilUuid else { return nil }
+        if groupOwnedObjectIds.contains(objectId) {
+            return resolveGroupName(groupId: ownerId, groupNames: groupNames, membershipNames: membershipNames)
+                .map { "\($0) (Group)" } ?? groupOwnedFallbackLabel
+        }
+        return agentName
+    }
+}
+
+extension MacPaymentTarget {
+    /// Build an in-world-object pay target the way the trunk's
+    /// WorldActionSheet does (PR #18): the owner id drops a
+    /// zero UUID and falls back to `objectOwnerId`. macOS has
+    /// one owner slot, so the call sites feed the fetched group
+    /// id as `objectOwnerId`: for a group-owned object the
+    /// fetched owner id is zero, the group id stands in the
+    /// owner slot — exactly the trunk's ObjectProperties-arm
+    /// rule (`_objectOwners[objectId] = groupId`,
+    /// `_groupOwnedObjects += objectId`) — and the adapter's
+    /// `noteGroupOwnedObject` marks it, so the confirmation
+    /// step resolves "<Group> (Group)" / "Group-owned".
+    static func payTarget(
+        id: UUID,
+        name: String,
+        localId: Int64?,
+        ownerId: UUID?,
+        objectOwnerId: UUID?,
+        ownerName: String?
+    ) -> MacPaymentTarget {
+        .inWorldObject(
+            id: id,
+            name: name,
+            localId: localId,
+            ownerId: MacGroupOwnerResolution.resolvedOwnerId(ownerId: ownerId, objectOwnerId: objectOwnerId),
+            ownerName: ownerName)
+    }
+}
