@@ -163,11 +163,11 @@ when the Filament water material lands there). Full text in
   re-read fresh immediately before pushing; remote commit read
   back after the PATCH: parent `a9560eaf`, tree `20cd6457`,
   5 files +437/−3).
-- Record: local `LOCAL_RECORD_SHA`, remote `REMOTE_RECORD_SHA`,
-  tree `LOCAL_RECORD_TREE` (parent = code `REMOTE_CODE_SHA`;
+- Record: local `a083bb233388fd65770c92c192a62a7f07ab540f`, remote `c5b9df0602e0b502856bcc8c0bbbbb0371fa865f`,
+  tree `6c710d6cc4876dc80d450e3fa8b1cc1971cf2067` (parent = code `aec3b146`;
   remote head re-read fresh immediately before pushing; remote
-  commit read back after the PATCH: parent `REMOTE_CODE_SHA`,
-  tree `LOCAL_RECORD_TREE`, 1 file).
+  commit read back after the PATCH: parent `aec3b146`,
+  tree `6c710d6c`, 1 file).
 - Follow-up: local `LOCAL_FOLLOWUP_SHA`, remote
   `REMOTE_FOLLOWUP_SHA` (remote head after this cycle).
 
