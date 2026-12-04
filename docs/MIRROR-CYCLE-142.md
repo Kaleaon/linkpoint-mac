@@ -148,5 +148,6 @@ failed. Record-tree `--landed` (R51L) run after the fill push
   (PATCH path — the branch already existed).
 - Remote head after PATCH re-verified: `04a0dd6c`, tree
   `af16614f`, parent exactly `3769ecae`.
-- Record commit sha: TBD (filled in the fill commit below).
+- Record commit sha: `30f8d1caae4488c170dbd8f39c44b1bcbccf2f2c`
+  (filled in the fill commit below).
 - Fill commit sha: TBD.
