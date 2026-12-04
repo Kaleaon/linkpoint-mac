@@ -389,8 +389,23 @@ enum MacWorldAction: String, CaseIterable, Codable {
     case sitOrStand = "SIT_OR_STAND"
     case toggleVoiceMute = "TOGGLE_VOICE_MUTE"
     case focusChat = "FOCUS_CHAT"
-    case toggleZenHud = "TOGGLE_ZEN_HUD"
+    /// O7-a slice 1 (mirror cycle 138, D-O7-3): renamed from
+    /// `TOGGLE_ZEN_HUD` — the old name still parses as an alias
+    /// (see `resolve`), serialisation writes the new name.
+    case toggleHud = "TOGGLE_HUD"
     case openQuickMenu = "OPEN_QUICK_MENU"
+
+    /// Resolve an action name from a config line, honouring the
+    /// O7 D-O7-3 rename alias: old `TOGGLE_ZEN_HUD` lines (written
+    /// before the rename) bind `toggleHud`, so old files keep
+    /// working; serialisation writes the new name. Unknown names
+    /// still resolve to nil (fail-safe skip) — the trunk's
+    /// `PcInputConfig.resolveWorldAction` (WorldInput.kt, pc
+    /// `c257520`), verbatim.
+    static func resolve(_ raw: String) -> MacWorldAction? {
+        if raw == "TOGGLE_ZEN_HUD" { return .toggleHud }
+        return MacWorldAction(rawValue: raw)
+    }
 
     var label: String {
         switch self {
@@ -416,7 +431,7 @@ enum MacWorldAction: String, CaseIterable, Codable {
         case .sitOrStand: return "Sit / Stand"
         case .toggleVoiceMute: return "Toggle Voice Mic"
         case .focusChat: return "Focus Local Chat"
-        case .toggleZenHud: return "Hide / Show HUD"
+        case .toggleHud: return "Hide / Show HUD"
         case .openQuickMenu: return "Open Quick Menu"
         }
     }
@@ -432,7 +447,7 @@ enum MacWorldAction: String, CaseIterable, Codable {
             return .camera
         case .interactReticle, .sitOrStand, .toggleVoiceMute:
             return .interaction
-        case .focusChat, .toggleZenHud, .openQuickMenu:
+        case .focusChat, .toggleHud, .openQuickMenu:
             return .interface
         }
     }
@@ -478,7 +493,7 @@ enum MacWorldAction: String, CaseIterable, Codable {
         case .sitOrStand: return "Sit / Stand"
         case .toggleVoiceMute: return "Voice Mic"
         case .focusChat: return "Local Chat"
-        case .toggleZenHud: return "Hide HUD"
+        case .toggleHud: return "Hide HUD"
         case .openQuickMenu: return "Quick Menu"
         }
     }
@@ -587,7 +602,7 @@ enum MacGamepadPreset: String, CaseIterable, Codable {
                 .turnLeft: .dpadLeft,
                 .turnRight: .dpadRight,
                 .openQuickMenu: .buttonMenu,
-                .toggleZenHud: .buttonOptions,
+                .toggleHud: .buttonOptions,
             ]
         case .slCameraOrbit:
             return [
@@ -606,7 +621,7 @@ enum MacGamepadPreset: String, CaseIterable, Codable {
                 .orbitLeft: .dpadLeft,
                 .orbitRight: .dpadRight,
                 .openQuickMenu: .buttonMenu,
-                .toggleZenHud: .buttonOptions,
+                .toggleHud: .buttonOptions,
             ]
         }
     }
@@ -727,7 +742,7 @@ struct MacGamepadMapping: Codable, Equatable {
                 continue
             }
             guard key.hasPrefix("g.") else { continue }
-            guard let action = MacWorldAction(rawValue: String(key.dropFirst(2))) else { continue }
+            guard let action = MacWorldAction.resolve(String(key.dropFirst(2))) else { continue }
             if value.isEmpty {
                 out.bindings.removeValue(forKey: action)
             } else if let button = MacGamepadButton(rawValue: value) {

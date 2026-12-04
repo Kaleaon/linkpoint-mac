@@ -1622,6 +1622,22 @@ struct LinkpointApp: App {
                 .keyboardShortcut("d", modifiers: [.control, .command])
                 Text("No 3D view yet — the overlay has nothing to overlay until the world view lands (M3).")
                     .foregroundStyle(.secondary)
+                // O7-a slice 1 (mirror cycle 138, D-O7-3): the
+                // HUD toggle as a menu-bar item — the trunk's
+                // TOGGLE_HUD action (renamed from TOGGLE_ZEN_HUD,
+                // pc `c257520`), Ctrl+Alt+H translated to macOS
+                // modifier names (Ctrl+Option+H; Ctrl+Cmd+H is
+                // taken by Chat History). It posts
+                // `.macHudToggleRequested`; the docked session
+                // store answers it. The in-window ZEN button
+                // (Ctrl+Cmd+Z) drives the same action — two
+                // chords, one toggle, by design.
+                Button("Hide / Show HUD") {
+                    NotificationCenter.default.post(name: .macHudToggleRequested, object: nil)
+                }
+                .keyboardShortcut("h", modifiers: [.control, .option])
+                .disabled(loginViewModel.session == nil)
+                .help("Hide / Show HUD — hide every dock and floating panel, leaving only the 3D view. The old name TOGGLE_ZEN_HUD still works in gamepad config files.")
             }
             CommandMenu("Teleport") {
                 Text(teleportAdapter.statusLine)

@@ -1253,6 +1253,20 @@ model (0×0 ignored), and a Diagnostics button in both window
 shapes opens a sheet with live values and the honest
 NOT CONNECTED SimStats line. No Xcode compile yet — Apple
 proof pending.
+Mirror cycle 138 (Dec 4, 2026, `docs/MIRROR-CYCLE-138.md`,
+spec in `docs/O7A-SLICE-1-MACOS.md`) landed the O7-a slice-1
+mirror of pc `c257520` (slice 1 only — the other six bundle
+slices are queued for later cycles): the HUD toggle is renamed
+`TOGGLE_HUD` with the old `TOGGLE_ZEN_HUD` kept as a gamepad-
+config parse alias, the View menu gains a "Hide / Show HUD"
+item (Ctrl+Option+H, the trunk's Ctrl+Alt+H translated) beside
+the in-window ZEN button (Ctrl+Cmd+Z kept), the layout save
+stays atomic and now logs failures, the layout file records the
+viewport it was saved at so a wide-monitor layout is never
+crushed by a small live viewport, and the session window's
+position/size/maximised state persists across launches (saved
+frame restored, one-shot zoom kept as the fallback). No Xcode
+compile yet — Apple proof pending.
 
 ## Licence
 

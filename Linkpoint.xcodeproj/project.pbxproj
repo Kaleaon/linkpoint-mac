@@ -208,6 +208,7 @@
 		A1B2C3D40001000100000127 /* DockedSessionWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000127 /* DockedSessionWindow.swift */; };
 		A1B2C3D40001000100000128 /* DockedLocalChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000128 /* DockedLocalChatView.swift */; };
 		A1B2C3D40001000100000129 /* MacRefractionToneMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000129 /* MacRefractionToneMapping.swift */; };
+		A1B2C3D4000100010000012C /* MacWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000012C /* MacWindowGeometry.swift */; };
 		A1B2C3D4000100010000012A /* MacSlerpQuat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000012A /* MacSlerpQuat.swift */; };
 		A1B2C3D4000100010000012B /* MacMemoryPressure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000012B /* MacMemoryPressure.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
@@ -430,6 +431,7 @@
 		A1B2C3D40003000300000127 /* DockedSessionWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockedSessionWindow.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000128 /* DockedLocalChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockedLocalChatView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000129 /* MacRefractionToneMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRefractionToneMapping.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000012C /* MacWindowGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWindowGeometry.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000012A /* MacSlerpQuat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSlerpQuat.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000012B /* MacMemoryPressure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMemoryPressure.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
@@ -533,6 +535,7 @@
 				A1B2C3D40003000300000127 /* DockedSessionWindow.swift */,
 				A1B2C3D40003000300000128 /* DockedLocalChatView.swift */,
 				A1B2C3D40003000300000129 /* MacRefractionToneMapping.swift */,
+				A1B2C3D4000300030000012C /* MacWindowGeometry.swift */,
 				A1B2C3D4000300030000012A /* MacSlerpQuat.swift */,
 				A1B2C3D4000300030000012B /* MacMemoryPressure.swift */,
 				A1B2C3D40003000300000049 /* ProjectorMaterial.swift */,
@@ -959,6 +962,7 @@
 				A1B2C3D40001000100000127 /* DockedSessionWindow.swift in Sources */,
 				A1B2C3D40001000100000128 /* DockedLocalChatView.swift in Sources */,
 				A1B2C3D40001000100000129 /* MacRefractionToneMapping.swift in Sources */,
+				A1B2C3D4000100010000012C /* MacWindowGeometry.swift in Sources */,
 				A1B2C3D4000100010000012A /* MacSlerpQuat.swift in Sources */,
 				A1B2C3D4000100010000012B /* MacMemoryPressure.swift in Sources */,
 			);

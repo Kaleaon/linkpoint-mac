@@ -131,13 +131,21 @@ struct SessionView: View {
                 // stay in sync. Kept on one line so the AN V-O2-2
                 // pin (flag-on root is the docked root) keeps
                 // matching the call site.
-                // O2 (mirror cycle 137): the zoom applier rides
-                // as the root's background — the docked session
-                // window opens zoomed (the macOS maximise), once
-                // per fresh window; the tabbed fallback never
-                // installs it.
+                // O2 (mirror cycle 137) + O7-a slice 1 (mirror
+                // cycle 138, D-O7-8): the geometry view rides as
+                // the root's background — a saved frame
+                // (position/size/zoomed) is restored on launch,
+                // and the one-shot zoom survives inside it as
+                // the fallback when no geometry was saved yet;
+                // the tabbed fallback never installs it. The
+                // menu-bar "Hide / Show HUD" item posts
+                // `.macHudToggleRequested`; the docked store
+                // answers it (D-O7-3).
                 MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent, onPackSwitch: { appearance.setLayoutKey($0) }, diagnosticsLines: { diagnosticsLines })
-                    .background(MacSessionWindowZoomView())
+                    .background(MacSessionWindowGeometryView(windowId: "session"))
+                    .onReceive(NotificationCenter.default.publisher(for: .macHudToggleRequested)) { _ in
+                        dockedStore.toggleZen()
+                    }
             } else {
                 scaffoldView
             }

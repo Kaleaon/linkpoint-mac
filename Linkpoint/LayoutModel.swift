@@ -1037,6 +1037,15 @@ public enum MacLayoutModel {
         out["layout.packKey"] = state.packKey
         out["layout.paletteKey"] = state.paletteKey
         out["layout.zen"] = state.zen ? "true" : "false"
+        // O7-a slice 1 (mirror cycle 138, D-O7-8): the viewport the
+        // state was saved at, so a load never crushes a wide-monitor
+        // layout with a small live viewport (the trunk's
+        // `layout.viewportWidthDp` / `layout.viewportHeightDp`,
+        // PcLayoutModel.kt, pc `c257520`). Additive keys, schema
+        // stays v1 — files written before O7 carry neither and load
+        // exactly as today (fail-open).
+        out["layout.viewportWidthDp"] = String(state.viewport.width)
+        out["layout.viewportHeightDp"] = String(state.viewport.height)
         for (id, panelState) in state.panels {
             let prefix = "layout.pack.\(state.packKey).panel.\(id)"
             out["\(prefix).open"] = panelState.open ? "true" : "false"
@@ -1114,14 +1123,32 @@ public enum MacLayoutModel {
         // and the trunk's V-O5-12 pins the named-pack form.
         let packKey = packKeyOverride.map { resolvedPackKey($0) }
             ?? resolvedPackKey(map["layout.packKey"] ?? MacLayoutPacks.default.key)
-        if version > 1 { return defaultState(packKey: packKey, viewport: viewport) }
+        // O7-a slice 1 (mirror cycle 138, D-O7-8): the file records
+        // the viewport it was saved at — load against it, so a
+        // wide-monitor layout is never crushed by a small live
+        // viewport. The live resize feed (the store's
+        // `updateViewport`) corrects to the real window size once
+        // the window is built. Files written before O7 carry no
+        // saved viewport and load exactly as today (fail-open:
+        // absent or non-positive keys fall back to the live
+        // viewport) — the trunk's `PcDockedSessionWindow.
+        // loadLayoutState` (PcDockedWindow.kt, pc `c257520`).
+        let loadViewport: MacViewport = {
+            if let w = map["layout.viewportWidthDp"].flatMap({ Int($0) }),
+               let h = map["layout.viewportHeightDp"].flatMap({ Int($0) }),
+               w > 0, h > 0 {
+                return MacViewport(widthPx: w, heightPx: h)
+            }
+            return viewport
+        }()
+        if version > 1 { return defaultState(packKey: packKey, viewport: loadViewport) }
         let paletteKey = resolvedPaletteKey(map["layout.paletteKey"], currentPaletteKey: currentPaletteKey)
         let zen = strictBool(map["layout.zen"]) ?? false
         let geo = geometryFor(packKey)
         var panels: [String: MacPanelState] = [:]
         for panelDef in registry {
             let prefix = "layout.pack.\(packKey).panel.\(panelDef.id)"
-            let `default` = defaultPanelState(panelDef, geometry: geo, viewport: viewport)
+            let `default` = defaultPanelState(panelDef, geometry: geo, viewport: loadViewport)
             if panelDef.id == "world_3d" {
                 panels[panelDef.id] = `default`
                 continue
@@ -1132,10 +1159,10 @@ public enum MacLayoutModel {
             let slotOk = panelDef.allowedSlots.contains(slot) ? slot : panelDef.defaultSlot
             let width = min(max(map["\(prefix).widthDp"].flatMap { Int($0) } ?? `default`.widthDp,
                               0),
-                          max(viewport.width, 1))
+                          max(loadViewport.width, 1))
             let height = min(max(map["\(prefix).heightDp"].flatMap { Int($0) } ?? `default`.heightDp,
                                0),
-                           max(viewport.height, 1))
+                           max(loadViewport.height, 1))
             let stackIndex = max(map["\(prefix).stackIndex"].flatMap { Int($0) } ?? 0, 0)
             let minimised = strictBool(map["\(prefix).minimised"]) ?? false
             let floatRect: MacRect? = {
@@ -1151,12 +1178,12 @@ public enum MacLayoutModel {
                        let fh = map["\(prefix).floatHeightDp"].flatMap({ Int($0) }) {
                         return clampFloatRect(
                             MacRect(xDp: fx, yDp: fy, widthDp: fw, heightDp: fh),
-                            viewport: viewport)
+                            viewport: loadViewport)
                     }
                     return centredFloatRect(
                         widthDp: geo.floatingDefaultWidthDp,
                         heightDp: geo.floatingDefaultHeightDp,
-                        viewport: viewport)
+                        viewport: loadViewport)
                 }
                 return nil
             }()
@@ -1180,7 +1207,7 @@ public enum MacLayoutModel {
         }
         let state = MacLayoutState(
             packKey: packKey, paletteKey: paletteKey, zen: zen,
-            panels: panels, viewport: viewport
+            panels: panels, viewport: loadViewport
         )
         return applyNarrowRule(state)
     }

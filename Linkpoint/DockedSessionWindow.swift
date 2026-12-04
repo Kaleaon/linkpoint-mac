@@ -163,9 +163,14 @@ public enum MacDockedLayoutProperties {
 
     /// Load the persisted layout state, or the pack default when
     /// no file (or a corrupt one) exists — fail-open, O1 D-O1-9.
-    /// The viewport comes from the shell (the schema stores no
-    /// viewport — the O1 model takes it as a parameter). The
-    /// default pack is the store's `defaultPackKey` (D126-O2-5):
+    /// The viewport comes from the shell (the live window size) —
+    /// O7-a slice 1 (mirror cycle 138, D-O7-8) records the saved
+    /// viewport in the file (`layout.viewportWidthDp` /
+    /// `layout.viewportHeightDp`) and loads against it when both
+    /// keys are present and positive, so a wide-monitor layout is
+    /// never crushed by a small live viewport; files without the
+    /// keys load against the live viewport exactly as before.
+    /// The default pack is the store's `defaultPackKey` (D126-O2-5):
     /// the appearance layoutKey, not a hardcoded polished — the
     /// trunk constructs its docked window once from
     /// `AppConfig.load().layoutKey` (Main.kt:2940).
@@ -233,9 +238,19 @@ public enum MacDockedLayoutProperties {
         do {
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // O7-a slice 1 (mirror cycle 138, D-O7-9): the write is
+            // already atomic — Foundation's `atomically: true` writes
+            // a temp file beside the target and renames it over the
+            // target, so a crash mid-write can never truncate the
+            // only copy of all packs' state (the trunk's
+            // `AtomicFiles.write`, PcDockedWindow.kt, pc `c257520`).
+            // What the trunk adds and this mirror now matches is the
+            // failure half: log via MacLog and return false instead
+            // of failing in silence.
             try text.write(to: file, atomically: true, encoding: .utf8)
             return true
         } catch {
+            MacLog.e("layout", "layout save failed: \(file.path)", error: error)
             return false
         }
     }
@@ -780,6 +795,20 @@ public final class MacDockedSessionStore: ObservableObject {
         _ = MacDockedLayoutProperties.save(
             state, file: MacDockedLayoutProperties.fileURL(for: account))
     }
+}
+
+extension Notification.Name {
+    /// O7-a slice 1 (mirror cycle 138, D-O7-3): the menu-bar
+    /// "Hide / Show HUD" item (View menu, Ctrl+Option+H — the
+    /// trunk's Ctrl+Alt+H chord translated to macOS modifier
+    /// names) posts this; the session host observes it and calls
+    /// the docked store's `toggleZen()`. A notification, not a
+    /// shared object, because the menu lives in `LinkpointApp`
+    /// while the store lives in the session window — the same
+    /// action the in-window ZEN button (Ctrl+Cmd+Z) drives.
+    /// The old action name `TOGGLE_ZEN_HUD` survives only as the
+    /// gamepad-config parse alias (`MacWorldAction.resolve`).
+    static let macHudToggleRequested = Notification.Name("com.linkpoint.mac.hudToggleRequested")
 }
 
 // MARK: - The floating window frame (O-O2-2, mirror cycle 126)
