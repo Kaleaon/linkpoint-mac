@@ -58,14 +58,24 @@ import Foundation
 //   `<account>` is the sanitized `grid-firstname.lastname`
 //   (see `MacCachePaths`); the default root before any login
 //   is `~/Library/Caches/Linkpoint/default/`.
-// - Buckets (trunk weights, unchanged): sounds 10%,
-//   streaming 25%, textures 35%, meshes+assets 20%,
-//   downloads 10%. Each bucket is a subdirectory of the root
+// - Buckets (trunk weights, rebalanced by the asset-upload
+//   commit — mirror cycle 120): sounds 8%, streaming 20%,
+//   textures 30%, meshes+assets 20%, downloads 7%, glTF
+//   assets 15%. Each bucket is a subdirectory of the root
 //   (`sounds/`, `streaming/`, `textures/`, `meshes_assets/`,
-//   `downloads/`); the streaming controller keeps its own
-//   `downloads_http/` + `downloads_coil/` subdirectories for
-//   the HTTP response cache and the map-tile/web-image cache
-//   (see `MacStreamingCacheController`).
+//   `downloads/`, `gltf_assets/`); the streaming controller
+//   keeps its own `downloads_http/` + `downloads_coil/`
+//   subdirectories for the HTTP response cache and the
+//   map-tile/web-image cache (see
+//   `MacStreamingCacheController`).
+// - Purge priority (lower is purged first): downloads 0,
+//   sounds 1, streaming 2, meshes+assets 3, textures 4,
+//   glTF assets 5 — avatar-critical glTF + textures are
+//   protected longest. `MacDiskSpacePolicy` (min free 512
+//   MiB, high-water 0.90, low-water 0.75, max age 14 days,
+//   auto-purge on) drives `autoPurgeIfNeeded` (stale-age
+//   sweep, then low-disk, then high-water; LOW_DISK_SPACE
+//   wins over high-water).
 // - Total default 2 GiB (2048 MiB), minimum 256 MiB, maximum
 //   100 GiB (102400 MiB = 107,374,182,400 bytes). 64-bit
 //   arithmetic throughout — Swift `Int64`, the trunk's `Long`.
@@ -78,6 +88,11 @@ import Foundation
 //   (SHA-256 of the cache key, lowercase hex); writes are
 //   atomic (`.tmp` then rename, copy fallback); stray `.tmp`
 //   files are deleted on scan; non-`.dat` files are ignored.
+// - `put` takes a background writer hook (the background
+//   asset cache engine's queue) and falls back to a
+//   synchronous `putImmediate`; `get`/`contains` read
+//   through the pending reader first so in-flight
+//   background writes are visible before they hit disk.
 // - Disabling a bucket reallocates its weight to the enabled
 //   buckets (same formula as the trunk); a disabled bucket's
 //   limit is 0 and its entries are NOT deleted by the toggle
@@ -139,6 +154,22 @@ import Foundation
 // shell files here become thin wrappers. Until then this
 // file is the shell-local cache surface.
 //
+// - D120.1 (mirror cycle 120) The trunk's asset-upload
+//   commit rebalanced the bucket weights (sounds 0.10 ->
+//   0.08, streaming 0.25 -> 0.20, textures 0.35 -> 0.30,
+//   downloads 0.10 -> 0.07) and added the `GLTF_ASSETS`
+//   bucket (weight 0.15, purge priority 5) plus the
+//   `DiskSpacePolicy` / auto-purge surface — all mirrored
+//   here. The trunk manager's `allDiskCaches()` order
+//   (downloads, sounds, meshesAssets, textures, gltfAssets)
+//   is kept; the macOS streaming bucket stays external-only
+//   (no `MacDiskCache`, same as the trunk — the streaming
+//   controller supplies the external providers).
+// - D120.2 The trunk's `DiskByteCache.put` takes an explicit
+//   `timestampMs`; the macOS `put` keeps its two-argument
+//   call sites (`put(key, data:)`) and adds the timestamp as
+//   a defaulted parameter — same bytes, same names.
+//
 // FIRST XCODE BUILD items (correct in this file only — no
 // Xcode on this VM, Apple proof pending):
 //   * CryptoKit import — standard since macOS 10.15, no extra
@@ -154,6 +185,7 @@ enum MacCacheBucket: String, CaseIterable, Equatable {
     case textures
     case meshesAssets
     case downloads
+    case gltfAssets
 
     /// The bucket's subdirectory name under the cache root.
     var dirName: String {
@@ -163,6 +195,7 @@ enum MacCacheBucket: String, CaseIterable, Equatable {
         case .textures: return "textures"
         case .meshesAssets: return "meshes_assets"
         case .downloads: return "downloads"
+        case .gltfAssets: return "gltf_assets"
         }
     }
 
@@ -174,6 +207,7 @@ enum MacCacheBucket: String, CaseIterable, Equatable {
         case .textures: return "Textures"
         case .meshesAssets: return "Meshes, Anims & Assets"
         case .downloads: return "Additional Downloads"
+        case .gltfAssets: return "glTF & PBR Assets"
         }
     }
 
@@ -185,19 +219,93 @@ enum MacCacheBucket: String, CaseIterable, Equatable {
         case .textures: return "Compressed J2C/JP2 scene, avatar, sky & UI textures"
         case .meshesAssets: return "Meshes, sculpt maps, PBR materials, animations, notecards & gestures"
         case .downloads: return "Map tiles, playlists, web images & general HTTP asset downloads"
+        case .gltfAssets: return "glTF 2.0 PBR materials, converted .glb/.gltf models & avatar PBR data"
         }
     }
 
-    /// The bucket's share of the total limit (trunk `weight`).
+    /// The bucket's share of the total limit (trunk `weight`
+    /// — rebalanced by the asset-upload commit, cycle 120).
     var weight: Double {
         switch self {
-        case .sounds: return 0.10
-        case .streaming: return 0.25
-        case .textures: return 0.35
+        case .sounds: return 0.08
+        case .streaming: return 0.20
+        case .textures: return 0.30
         case .meshesAssets: return 0.20
-        case .downloads: return 0.10
+        case .downloads: return 0.07
+        case .gltfAssets: return 0.15
         }
     }
+
+    /// The purge priority (trunk `purgePriority`): lower is
+    /// purged first — avatar-critical glTF + textures are
+    /// protected longest.
+    var purgePriority: Int {
+        switch self {
+        case .downloads: return 0
+        case .sounds: return 1
+        case .streaming: return 2
+        case .meshesAssets: return 3
+        case .textures: return 4
+        case .gltfAssets: return 5
+        }
+    }
+}
+
+/// The result of a purge (trunk `PurgeResult`): how many
+/// files were removed and how many bytes were freed.
+struct MacPurgeResult: Equatable {
+    var filesRemoved: Int = 0
+    var bytesFreed: Int64 = 0
+
+    static func + (lhs: MacPurgeResult, rhs: MacPurgeResult) -> MacPurgeResult {
+        MacPurgeResult(
+            filesRemoved: lhs.filesRemoved + rhs.filesRemoved,
+            bytesFreed: lhs.bytesFreed + rhs.bytesFreed)
+    }
+}
+
+/// Why a purge ran (trunk `PurgeReason`).
+enum MacPurgeReason: String, Equatable {
+    case none = "NONE"
+    case lowDiskSpace = "LOW_DISK_SPACE"
+    case cacheHighWater = "CACHE_HIGH_WATER"
+    case staleAge = "STALE_AGE"
+    case manualMaintenance = "MANUAL_MAINTENANCE"
+}
+
+/// Threshold policy controlling automatic background
+/// eviction of older cached assets (trunk
+/// `DiskSpacePolicy`).
+struct MacDiskSpacePolicy: Equatable {
+    static let minFreeDiskMb: Int = 128
+    static let defaultMinFreeDiskMb: Int = 512
+    static let maxFreeDiskMb: Int = 4096
+    static let defaultMaxAssetAgeMs: Int64 = 14 * 24 * 60 * 60 * 1000 // 14 days
+
+    /// Minimum free disk headroom to preserve; dropping
+    /// below triggers automatic oldest-first purging.
+    var minFreeDiskBytes: Int64 = Int64(defaultMinFreeDiskMb) * MacAssetCacheManager.bytesPerMiB
+    /// Cache utilization ratio (0..1) that triggers
+    /// proactive trimming down to `lowWaterRatio`.
+    var highWaterRatio: Float = 0.90
+    /// Target utilization ratio (0..1) after a high-water
+    /// purge sweep.
+    var lowWaterRatio: Float = 0.75
+    /// Maximum untouched age before an asset becomes
+    /// eligible for periodic stale eviction (0 disables).
+    var maxAssetAgeMs: Int64 = defaultMaxAssetAgeMs
+    /// Master switch for automatic threshold-based purging.
+    var autoPurgeEnabled: Bool = true
+}
+
+/// The summary of one `autoPurgeIfNeeded` run (trunk
+/// `AutoPurgeSummary`).
+struct MacAutoPurgeSummary: Equatable {
+    var filesRemoved: Int = 0
+    var bytesFreed: Int64 = 0
+    var reason: MacPurgeReason = .none
+    var timestampMs: Int64 = 0
+    var diskPressureActive: Bool = false
 }
 
 /// One bucket's stats (trunk `BucketStats`).
@@ -219,6 +327,13 @@ struct MacCacheOverview: Equatable {
     var externalLocation: Bool
     var rootPath: String
     var buckets: [MacBucketStats]
+    var minFreeDiskBytes: Int64 = 0
+    var autoPurgeEnabled: Bool = true
+    var diskPressureActive: Bool = false
+    var totalAutoPurgedFiles: Int = 0
+    var totalAutoPurgedBytes: Int64 = 0
+    var lastAutoPurgeMs: Int64 = 0
+    var lastPurgeReason: MacPurgeReason = .none
 }
 
 /// The cache root paths (macOS parameters — Caches
@@ -300,6 +415,20 @@ final class MacDiskCache {
     /// `@Volatile enabled`).
     private(set) var enabled: Bool
 
+    /// Hook for in-flight background writes: when set, `get`
+    /// / `contains` check it first so a write queued by the
+    /// background engine is visible before it hits disk
+    /// (trunk `pendingReader`). Set by the background asset
+    /// cache engine while it runs; nil otherwise.
+    var pendingReader: ((String) -> Data?)?
+    /// Hook for background writes: when set, `put` offers the
+    /// write to it first; a `true` return means the engine
+    /// accepted the write (trunk `backgroundWriter`).
+    var backgroundWriter: ((String, Data, Int64) -> Bool)?
+    /// Called with the byte count after a synchronous write
+    /// lands (trunk `onBytesWritten`).
+    var onBytesWritten: ((Int64) -> Void)?
+
     init(directory: URL, maxBytes: Int64, enabled: Bool = true) {
         self.dir = directory
         self.maxBytes = max(0, maxBytes)
@@ -307,7 +436,7 @@ final class MacDiskCache {
         lock.lock()
         defer { lock.unlock() }
         scanDirectoryLocked()
-        trimToSizeLocked(self.maxBytes)
+        _ = trimToSizeLocked(self.maxBytes)
     }
 
     /// The directory this cache writes to.
@@ -347,7 +476,7 @@ final class MacDiskCache {
     func setMaxBytes(_ newMaxBytes: Int64) {
         lock.lock(); defer { lock.unlock() }
         maxBytes = max(0, newMaxBytes)
-        trimToSizeLocked(maxBytes)
+        _ = trimToSizeLocked(maxBytes)
     }
 
     /// Enable or disable serving/storing (the bucket toggle).
@@ -373,14 +502,21 @@ final class MacDiskCache {
         order.removeAll()
         bytesUsed = 0
         scanDirectoryLocked()
-        trimToSizeLocked(maxBytes)
+        _ = trimToSizeLocked(maxBytes)
     }
 
     /// The cached bytes for `key`, or nil on a miss / when
     /// disabled / when the file vanished. A hit refreshes
     /// recency (in-memory order + best-effort mtime touch).
+    /// In-flight background writes are served first via
+    /// `pendingReader` (trunk `get`).
     func get(_ key: String) -> Data? {
         guard enabled else { return nil }
+        if let pending = pendingReader?(key) {
+            lock.lock(); defer { lock.unlock() }
+            hits += 1
+            return pending
+        }
         let fileName = Self.hashedFileName(key)
         lock.lock(); defer { lock.unlock() }
         guard var entry = entries[fileName] else {
@@ -412,9 +548,11 @@ final class MacDiskCache {
         }
     }
 
-    /// True when `key` is cached and its file exists.
+    /// True when `key` is cached and its file exists (or an
+    /// in-flight background write holds it).
     func contains(_ key: String) -> Bool {
         guard enabled else { return false }
+        if pendingReader?(key) != nil { return true }
         let fileName = Self.hashedFileName(key)
         lock.lock(); defer { lock.unlock() }
         guard let entry = entries[fileName] else { return false }
@@ -428,9 +566,24 @@ final class MacDiskCache {
 
     /// Store `data` under `key` (no-op when disabled, empty,
     /// over the limit, or when the directory cannot be made).
-    /// Makes room first, writes atomically (`.tmp` then
-    /// rename, copy fallback), then trims to the limit.
-    func put(_ key: String, data: Data) {
+    /// Offers the write to `backgroundWriter` first — when
+    /// the background engine accepts it, the write happens
+    /// off this thread and this call returns immediately
+    /// (trunk `put`); otherwise it falls back to a
+    /// synchronous `putImmediate`.
+    func put(_ key: String, data: Data, timestampMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) {
+        guard enabled, !data.isEmpty else { return }
+        if let writer = backgroundWriter, writer(key, data, timestampMs) {
+            return
+        }
+        putImmediate(key, data: data, timestampMs: timestampMs)
+    }
+
+    /// Store `data` under `key` synchronously: makes room
+    /// first, writes atomically (`.tmp` then rename, copy
+    /// fallback), then trims to the limit (trunk
+    /// `putImmediate`).
+    func putImmediate(_ key: String, data: Data, timestampMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) {
         guard enabled, !data.isEmpty else { return }
         let size = Int64(data.count)
         let fileName = Self.hashedFileName(key)
@@ -445,7 +598,7 @@ final class MacDiskCache {
             bytesUsed = max(0, bytesUsed - old.sizeBytes)
             order.removeAll { $0 == fileName }
         }
-        trimToSizeLocked(max(0, maxBytes - size))
+        _ = trimToSizeLocked(max(0, maxBytes - size))
         let target = dir.appendingPathComponent(fileName)
         let tmp = dir.appendingPathComponent(fileName + ".tmp")
         do {
@@ -459,23 +612,66 @@ final class MacDiskCache {
                 try FileManager.default.copyItem(at: tmp, to: target)
                 try? FileManager.default.removeItem(at: tmp)
             }
-            let now = Int64(Date().timeIntervalSince1970 * 1000)
             try? FileManager.default.setAttributes(
-                [.modificationDate: Date(timeIntervalSince1970: Double(now) / 1000)],
+                [.modificationDate: Date(timeIntervalSince1970: Double(timestampMs) / 1000)],
                 ofItemAtPath: target.path)
-            entries[fileName] = Entry(fileName: fileName, sizeBytes: size, lastAccessMs: now)
+            entries[fileName] = Entry(fileName: fileName, sizeBytes: size, lastAccessMs: timestampMs)
             order.append(fileName)
             bytesUsed += size
-            trimToSizeLocked(maxBytes)
+            _ = trimToSizeLocked(maxBytes)
+            onBytesWritten?(size)
         } catch {
             try? FileManager.default.removeItem(at: tmp)
         }
     }
 
-    /// Trim to `targetBytes` (LRU first).
-    func trimToSize(_ targetBytes: Int64) {
+    /// Trim to `targetBytes` (LRU first); returns what was
+    /// removed (trunk `trimToSize`).
+    @discardableResult
+    func trimToSize(_ targetBytes: Int64) -> MacPurgeResult {
         lock.lock(); defer { lock.unlock() }
-        trimToSizeLocked(max(0, targetBytes))
+        return trimToSizeLocked(max(0, targetBytes))
+    }
+
+    /// Evict the least-recently-used entries until at least
+    /// `bytesToFree` bytes have been reclaimed (trunk
+    /// `evictOldest`).
+    @discardableResult
+    func evictOldest(_ bytesToFree: Int64) -> MacPurgeResult {
+        if bytesToFree <= 0 { return MacPurgeResult() }
+        lock.lock(); defer { lock.unlock() }
+        let target = max(0, bytesUsed - bytesToFree)
+        return trimToSizeLocked(target)
+    }
+
+    /// Purge entries whose last-access timestamp is strictly
+    /// older than `cutoffEpochMs` (trunk `purgeOlderThan`).
+    @discardableResult
+    func purgeOlderThan(_ cutoffEpochMs: Int64) -> MacPurgeResult {
+        if cutoffEpochMs <= 0 { return MacPurgeResult() }
+        lock.lock(); defer { lock.unlock() }
+        var removed = 0
+        var freed: Int64 = 0
+        var index = 0
+        while index < order.count {
+            let fileName = order[index]
+            guard let entry = entries[fileName] else {
+                order.remove(at: index)
+                continue
+            }
+            if entry.lastAccessMs < cutoffEpochMs {
+                let file = dir.appendingPathComponent(entry.fileName)
+                try? FileManager.default.removeItem(at: file)
+                freed += entry.sizeBytes
+                removed += 1
+                bytesUsed = max(0, bytesUsed - entry.sizeBytes)
+                entries.removeValue(forKey: fileName)
+                order.remove(at: index)
+            } else {
+                index += 1
+            }
+        }
+        return MacPurgeResult(filesRemoved: removed, bytesFreed: freed)
     }
 
     /// Delete every entry and reset the counters.
@@ -531,8 +727,11 @@ final class MacDiskCache {
         }
     }
 
-    /// Evict oldest-first until `bytesUsed <= limit`.
-    private func trimToSizeLocked(_ limit: Int64) {
+    /// Evict oldest-first until `bytesUsed <= limit`;
+    /// returns what was removed.
+    private func trimToSizeLocked(_ limit: Int64) -> MacPurgeResult {
+        var removed = 0
+        var freed: Int64 = 0
         while bytesUsed > limit, let oldest = order.first {
             guard let entry = entries[oldest] else {
                 order.removeFirst()
@@ -540,10 +739,13 @@ final class MacDiskCache {
             }
             let file = dir.appendingPathComponent(entry.fileName)
             try? FileManager.default.removeItem(at: file)
+            freed += entry.sizeBytes
+            removed += 1
             bytesUsed = max(0, bytesUsed - entry.sizeBytes)
             entries.removeValue(forKey: oldest)
             order.removeFirst()
         }
+        return MacPurgeResult(filesRemoved: removed, bytesFreed: freed)
     }
 
     /// Drop one entry from the map + order + accounting.
@@ -630,11 +832,16 @@ final class MacAssetCacheManager {
     /// the trunk's.
     private var externalLocation: Bool = false
     private var totalLimitBytes: Int64
+    private var policy: MacDiskSpacePolicy = MacDiskSpacePolicy()
     private var bucketEnabled: [MacCacheBucket: Bool] = [:]
     private let externalBytesProvider: (MacCacheBucket) -> Int64
     private let externalEntryCountProvider: (MacCacheBucket) -> Int
     private let externalClearer: (MacCacheBucket) -> Void
     private let freeSpaceProvider: (URL) -> Int64
+    private var totalAutoPurgedFiles: Int = 0
+    private var totalAutoPurgedBytes: Int64 = 0
+    private var lastAutoPurgeMs: Int64 = 0
+    private var lastPurgeReason: MacPurgeReason = .none
 
     /// The sounds bucket (its own `MacDiskCache`).
     let sounds: MacDiskCache
@@ -642,6 +849,8 @@ final class MacAssetCacheManager {
     let textures: MacDiskCache
     /// The meshes/assets bucket.
     let meshesAssets: MacDiskCache
+    /// The glTF & PBR assets bucket (cycle 120).
+    let gltfAssets: MacDiskCache
     /// The downloads bucket.
     let downloads: MacDiskCache
 
@@ -678,10 +887,25 @@ final class MacAssetCacheManager {
         self.sounds = MacDiskCache(directory: rootDir.appendingPathComponent(MacCacheBucket.sounds.dirName, isDirectory: true), maxBytes: 1)
         self.textures = MacDiskCache(directory: rootDir.appendingPathComponent(MacCacheBucket.textures.dirName, isDirectory: true), maxBytes: 1)
         self.meshesAssets = MacDiskCache(directory: rootDir.appendingPathComponent(MacCacheBucket.meshesAssets.dirName, isDirectory: true), maxBytes: 1)
+        self.gltfAssets = MacDiskCache(directory: rootDir.appendingPathComponent(MacCacheBucket.gltfAssets.dirName, isDirectory: true), maxBytes: 1)
         self.downloads = MacDiskCache(directory: rootDir.appendingPathComponent(MacCacheBucket.downloads.dirName, isDirectory: true), maxBytes: 1)
         lock.lock()
         defer { lock.unlock() }
         recomputeLimitsLocked()
+    }
+
+    /// The disk-backed buckets in the trunk's
+    /// `allDiskCaches()` order (downloads, sounds,
+    /// meshesAssets, textures, gltfAssets — the streaming
+    /// bucket is external-only and is not listed).
+    func allDiskCaches() -> [(MacCacheBucket, MacDiskCache)] {
+        [
+            (.downloads, downloads),
+            (.sounds, sounds),
+            (.meshesAssets, meshesAssets),
+            (.textures, textures),
+            (.gltfAssets, gltfAssets),
+        ]
     }
 
     /// The cache root directory.
@@ -694,6 +918,28 @@ final class MacAssetCacheManager {
     func totalLimitBytes() -> Int64 {
         lock.lock(); defer { lock.unlock() }
         return totalLimitBytes
+    }
+
+    /// The current disk-space policy.
+    func diskSpacePolicy() -> MacDiskSpacePolicy {
+        lock.lock(); defer { lock.unlock() }
+        return policy
+    }
+
+    /// Replace the disk-space policy, clamping the ratios
+    /// the way the trunk does: high-water 0.50..0.99,
+    /// low-water 0.25..high-water (clamped), min-free and
+    /// max-age at least 0 (trunk `setDiskSpacePolicy`).
+    func setDiskSpacePolicy(_ newPolicy: MacDiskSpacePolicy) {
+        lock.lock(); defer { lock.unlock() }
+        let highWater = min(max(newPolicy.highWaterRatio, 0.50), 0.99)
+        let lowWater = min(max(newPolicy.lowWaterRatio, 0.25), highWater)
+        policy = MacDiskSpacePolicy(
+            minFreeDiskBytes: max(0, newPolicy.minFreeDiskBytes),
+            highWaterRatio: highWater,
+            lowWaterRatio: lowWater,
+            maxAssetAgeMs: max(0, newPolicy.maxAssetAgeMs),
+            autoPurgeEnabled: newPolicy.autoPurgeEnabled)
     }
 
     /// Set the total limit in MiB (clamped to the trunk's
@@ -739,6 +985,7 @@ final class MacAssetCacheManager {
         sounds.switchDirectory(newRootDir.appendingPathComponent(MacCacheBucket.sounds.dirName, isDirectory: true), clearPreviousDir: clearOldLocation)
         textures.switchDirectory(newRootDir.appendingPathComponent(MacCacheBucket.textures.dirName, isDirectory: true), clearPreviousDir: clearOldLocation)
         meshesAssets.switchDirectory(newRootDir.appendingPathComponent(MacCacheBucket.meshesAssets.dirName, isDirectory: true), clearPreviousDir: clearOldLocation)
+        gltfAssets.switchDirectory(newRootDir.appendingPathComponent(MacCacheBucket.gltfAssets.dirName, isDirectory: true), clearPreviousDir: clearOldLocation)
         downloads.switchDirectory(newRootDir.appendingPathComponent(MacCacheBucket.downloads.dirName, isDirectory: true), clearPreviousDir: clearOldLocation)
         if clearOldLocation {
             try? FileManager.default.removeItem(at: oldRoot)
@@ -768,6 +1015,7 @@ final class MacAssetCacheManager {
         sounds.clear()
         textures.clear()
         meshesAssets.clear()
+        gltfAssets.clear()
         downloads.clear()
         for bucket in MacCacheBucket.allCases {
             externalClearer(bucket)
@@ -792,46 +1040,159 @@ final class MacAssetCacheManager {
                 enabled: bucketEnabled[bucket] ?? true)
         }
         let totalUsed = buckets.reduce(0) { $0 + $1.bytesUsed }
-        let freeDisk = max(0, freeSpaceProvider(rootDir))
+        let freeDisk = queryFreeDiskBytesLocked()
+        let diskPressure = policy.minFreeDiskBytes > 0 && freeDisk < policy.minFreeDiskBytes
         return MacCacheOverview(
             totalBytesUsed: totalUsed,
             totalLimitBytes: totalLimitBytes,
             freeDiskBytes: freeDisk,
             externalLocation: externalLocation,
             rootPath: rootDir.path,
-            buckets: buckets)
+            buckets: buckets,
+            minFreeDiskBytes: policy.minFreeDiskBytes,
+            autoPurgeEnabled: policy.autoPurgeEnabled,
+            diskPressureActive: diskPressure,
+            totalAutoPurgedFiles: totalAutoPurgedFiles,
+            totalAutoPurgedBytes: totalAutoPurgedBytes,
+            lastAutoPurgeMs: lastAutoPurgeMs,
+            lastPurgeReason: lastPurgeReason)
     }
 
-    /// Enforce the global budget: recompute limits, then trim
-    /// the controllable disk buckets largest-first until the
-    /// global usage fits (the trunk's overflow rule).
+    /// Evaluate disk space headroom, the global cache
+    /// high-water threshold, and max asset age, purging the
+    /// oldest assets in avatar-preserving priority order
+    /// when any threshold is crossed (trunk
+    /// `autoPurgeIfNeeded`).
+    ///
+    /// Eviction order preserves avatar-critical caches
+    /// (`gltfAssets` and `textures`) longest, reclaiming
+    /// `downloads`, `sounds`, and older `meshesAssets`
+    /// first. `LOW_DISK_SPACE` wins over high-water as the
+    /// reported reason.
+    func autoPurgeIfNeeded(nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000), forceSweep: Bool = false) -> MacAutoPurgeSummary {
+        lock.lock(); defer { lock.unlock() }
+        let currentPolicy = policy
+        let freeDisk = queryFreeDiskBytesLocked()
+        let diskPressure = currentPolicy.minFreeDiskBytes > 0 && freeDisk < currentPolicy.minFreeDiskBytes
+        if !currentPolicy.autoPurgeEnabled && !forceSweep {
+            return MacAutoPurgeSummary(diskPressureActive: diskPressure)
+        }
+
+        var reclaimed = MacPurgeResult()
+        var reason: MacPurgeReason = .none
+
+        // 1. Stale age sweep: evict untouched assets older
+        // than maxAssetAgeMs across all buckets.
+        if currentPolicy.maxAssetAgeMs > 0 {
+            let cutoff = nowMs - currentPolicy.maxAssetAgeMs
+            if cutoff > 0 {
+                for (_, cache) in allDiskCaches() {
+                    reclaimed = reclaimed + cache.purgeOlderThan(cutoff)
+                }
+                if reclaimed.filesRemoved > 0 {
+                    reason = .staleAge
+                }
+            }
+        }
+
+        // 2. Low free disk space threshold: reclaim enough
+        // bytes to restore minFreeDiskBytes + a safety
+        // headroom (minFree/6, at most 128 MiB).
+        let afterAgeFreeDisk = queryFreeDiskBytesLocked()
+        let liveFreeDisk = max(afterAgeFreeDisk, freeDisk + reclaimed.bytesFreed)
+        if currentPolicy.minFreeDiskBytes > 0 && liveFreeDisk < currentPolicy.minFreeDiskBytes {
+            let safetyHeadroom = min(currentPolicy.minFreeDiskBytes / 6, 128 * Self.bytesPerMiB)
+            let bytesNeeded = max(0, currentPolicy.minFreeDiskBytes + safetyHeadroom - liveFreeDisk)
+            let freedForDisk = purgeOldestAcrossBucketsLocked(bytesNeeded)
+            reclaimed = reclaimed + freedForDisk
+            if freedForDisk.filesRemoved > 0 {
+                reason = .lowDiskSpace
+            }
+        }
+
+        // 3. Cache budget high-water mark: when total usage
+        // reaches highWaterRatio (or forceSweep), trim oldest
+        // assets down to lowWaterRatio so subsequent avatar
+        // bursts never stall.
+        let totalUsedNow = totalBytesUsedLocked()
+        let highWaterBytes = Int64((Double(totalLimitBytes) * Double(currentPolicy.highWaterRatio)).rounded())
+        let lowWaterBytes = Int64((Double(totalLimitBytes) * Double(currentPolicy.lowWaterRatio)).rounded())
+        if totalLimitBytes > 0 && (totalUsedNow > highWaterBytes || (forceSweep && totalUsedNow > lowWaterBytes)) {
+            let overflow = max(0, totalUsedNow - lowWaterBytes)
+            let freedForBudget = purgeOldestAcrossBucketsLocked(overflow)
+            reclaimed = reclaimed + freedForBudget
+            if freedForBudget.filesRemoved > 0 && reason != .lowDiskSpace {
+                reason = (forceSweep && totalUsedNow <= highWaterBytes)
+                    ? .manualMaintenance
+                    : .cacheHighWater
+            }
+        }
+
+        if reclaimed.filesRemoved > 0 {
+            totalAutoPurgedFiles += reclaimed.filesRemoved
+            totalAutoPurgedBytes += reclaimed.bytesFreed
+            lastAutoPurgeMs = nowMs
+            lastPurgeReason = reason
+        }
+
+        let finalFree = max(queryFreeDiskBytesLocked(), freeDisk + reclaimed.bytesFreed)
+        return MacAutoPurgeSummary(
+            filesRemoved: reclaimed.filesRemoved,
+            bytesFreed: reclaimed.bytesFreed,
+            reason: reason,
+            timestampMs: reclaimed.filesRemoved > 0 ? nowMs : 0,
+            diskPressureActive: currentPolicy.minFreeDiskBytes > 0 && finalFree < currentPolicy.minFreeDiskBytes)
+    }
+
+    /// Enforce the global budget: recompute limits, then
+    /// purge oldest-first in avatar-preserving priority
+    /// order until the global usage fits (trunk
+    /// `enforceGlobalBudget`).
     func enforceGlobalBudget() {
         lock.lock(); defer { lock.unlock() }
         recomputeLimitsLocked()
-        let externalUsed = MacCacheBucket.allCases.reduce(0 as Int64) { total, bucket in
-            let diskUsed = diskCacheFor(bucket)?.bytesUsed() ?? 0
-            return total + diskUsed + max(0, externalBytesProvider(bucket))
-        }
-        var overflow = max(0, externalUsed - totalLimitBytes)
+        let overflow = max(0, totalBytesUsedLocked() - totalLimitBytes)
         if overflow <= 0 { return }
-        let shrinkOrder = [textures, meshesAssets, sounds, downloads]
-            .sorted { $0.bytesUsed() > $1.bytesUsed() }
-        for cache in shrinkOrder {
-            if overflow <= 0 { break }
-            let used = cache.bytesUsed()
-            if used <= 0 { continue }
-            let take = min(used, overflow)
-            cache.trimToSize(max(0, used - take))
-            overflow -= take
-        }
+        _ = purgeOldestAcrossBucketsLocked(overflow)
     }
 
     // MARK: - Private
+
+    /// Reclaim `bytesToFree` across the disk buckets in
+    /// purge-priority order (downloads first, glTF last).
+    private func purgeOldestAcrossBucketsLocked(_ bytesToFree: Int64) -> MacPurgeResult {
+        if bytesToFree <= 0 { return MacPurgeResult() }
+        var remaining = bytesToFree
+        var total = MacPurgeResult()
+        let ordered = allDiskCaches().sorted { $0.0.purgePriority < $1.0.purgePriority }
+        for (_, cache) in ordered {
+            if remaining <= 0 { break }
+            let used = cache.bytesUsed()
+            if used <= 0 { continue }
+            let take = min(used, remaining)
+            let res = cache.evictOldest(take)
+            total = total + res
+            remaining = max(0, remaining - res.bytesFreed)
+        }
+        return total
+    }
+
+    private func totalBytesUsedLocked() -> Int64 {
+        MacCacheBucket.allCases.reduce(0 as Int64) { total, bucket in
+            let diskUsed = diskCacheFor(bucket)?.bytesUsed() ?? 0
+            return total + diskUsed + max(0, externalBytesProvider(bucket))
+        }
+    }
+
+    private func queryFreeDiskBytesLocked() -> Int64 {
+        max(0, freeSpaceProvider(rootDir))
+    }
 
     private func recomputeLimitsLocked() {
         sounds.setMaxBytes(bucketLimitBytesLocked(.sounds))
         textures.setMaxBytes(bucketLimitBytesLocked(.textures))
         meshesAssets.setMaxBytes(bucketLimitBytesLocked(.meshesAssets))
+        gltfAssets.setMaxBytes(bucketLimitBytesLocked(.gltfAssets))
         downloads.setMaxBytes(bucketLimitBytesLocked(.downloads))
     }
 
@@ -850,6 +1211,7 @@ final class MacAssetCacheManager {
         case .sounds: return sounds
         case .textures: return textures
         case .meshesAssets: return meshesAssets
+        case .gltfAssets: return gltfAssets
         case .downloads: return downloads
         case .streaming: return nil
         }
