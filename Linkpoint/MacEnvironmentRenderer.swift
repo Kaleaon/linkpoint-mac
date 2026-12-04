@@ -56,6 +56,18 @@ import simd
 // animated — rather than relying on the `.mat` default
 // (which matc's reflection does not expose). The prim water
 // sets it per sync instead (`MacWaterPrimRenderer`).
+// The same creation-time rule applies to the water layer
+// (cycle 117, trunk `9ec76b87`): the backend builds the
+// region water entity with layer mask water-only —
+// `.layerMask(WATER_LAYER_SELECT, WATER_LAYER_VALUES)`
+// (select 0x03, values 0x02, `MacWaterRenderLayers`) —
+// when it creates the region water instance, so the
+// region water never appears in the refraction pass's
+// behind-water target, while the main View (which opts
+// into the water layer) still draws it. The prim water
+// takes the same assignment per entity
+// (`MacWaterPrimRendererBackend.createWaterPrim` /
+// `createWallPrim`).
 //
 // The water.mat contract this bind serves is pinned in
 // `WaterReflectionEnvTest` (6 tests — see F93-4): the cubemap is

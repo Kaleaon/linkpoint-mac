@@ -135,7 +135,19 @@ import simd
 // below resolves the plan from the prim's already-resolved params
 // every sync; no material consumes the plan yet (no screen-sample
 // pass on the trunk or on macOS — contract-only, RESOLVED not
-// consumed). The analytic four-wave fallback port
+// consumed). The render-target pass scaffold landed in cycle
+// 117 (`9ec76b87`): `MacWaterRenderLayers.swift` pins the water
+// layer (bit 1 — renderables default to layer 0, Views show
+// layer 0 by default, so both Views opt explicitly: the main
+// View shows layer 0 + water, the refraction View shows layer
+// 0 only) and `MacRefractionPass.swift` holds the second-View /
+// half-res offscreen-target shape (the R/D/P plan above is what
+// its texture will be sampled with — the shader consumption is
+// the next chunk, O117.1); the backend builds every water entity
+// on the water layer only (see `createWaterPrim` /
+// `createWallPrim` below), so the refraction pass never sees
+// water in the behind-water target. Scaffold only — no pixel
+// changes on either side. The analytic four-wave fallback port
 // landed in cycle 97 (`20ed5243`, the same trunk commit
 // — D96-3, the Windows bridge has no analytic fallback
 // at all): `MacWaterAnalyticFallbackContract.swift`
@@ -680,7 +692,16 @@ struct MacWaterDisplacerSlots: Equatable {
 /// `receiveShadows(false)`), exactly like the trunk.
 protocol MacWaterPrimRendererBackend: AnyObject {
     /// Create one water entity for `entry` with `uniforms`
-    /// applied, and return its backend handle.
+    /// applied, and return its backend handle. The entity is
+    /// built on the water layer only (cycle 117, trunk
+    /// `9ec76b87`): `.layerMask(WATER_LAYER_SELECT,
+    /// WATER_LAYER_VALUES)` — select 0x03, values 0x02 — so
+    /// the refraction pass (which deselects the water bit)
+    /// never sees it in the behind-water target, while the
+    /// main View (which opts into the water layer) still
+    /// draws it. The mask is computed by
+    /// `MacWaterRenderLayers.waterOnlyLayerMask` when the
+    /// backend starts from an existing mask.
     func createWaterPrim(entry: MacWaterPrimRendererEntry, uniforms: MacWaterPrimUniforms) -> Int
     /// Rebuild the entity's geometry after the footprint moved
     /// (the trunk destroys + rebuilds the vertex/index buffers).
@@ -759,7 +780,11 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// own side faces, which is what other viewers show for the
     /// same prim (format §2: the plain prim stays a fair
     /// stand-in). Built with culling off and no shadows, exactly
-    /// like the surface entity. Trunk
+    /// like the surface entity. The wall entity is built on
+    /// the water layer only too (cycle 117, trunk `9ec76b87`)
+    /// — the same `.layerMask(WATER_LAYER_SELECT,
+    /// WATER_LAYER_VALUES)` — so the walls never appear in the
+    /// behind-water target either. Trunk
     /// `WaterPrimRenderer.createWall` (cycle 88, `b8e4fb27`).
     func createWallPrim(entry: MacWaterPrimRendererEntry, fog: MacWaterPrimWallFog) -> Int
     /// Rebuild the wall entity's geometry after the walls moved
