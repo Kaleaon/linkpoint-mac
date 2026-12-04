@@ -1137,6 +1137,24 @@ viewerVersion`) ready to wire once linkpoint-base lands the
 `LoginRequest` fields — the wire still carries the constant
 version and the hardcoded flags until that base follow-up
 lands.
+The O1 layout-model core landed Dec 3, 2026 (mirror cycle 122,
+`docs/MIRROR-CYCLE-122.md`, spec in
+`docs/O1-LAYOUT-MODEL-MACOS.md`): a pure-Swift mirror of the Windows
+bridge `LpLayoutModel` (linkpoint-pc `6347fa00`) — the 32-entry dock
+registry (21 coded design screens plus 11 codeless bridge extras),
+the six-pack geometry table, and the pure panel operations
+(open/close/minimise/move/float/dock/pack-switch/Zen) with the exact
+union-area unobstructed-fraction math and the byte-identical
+persistence schema — translated to macOS parameters (points are the
+unit, one layout state per window, the system menu bar unmodelled,
+orbital/compact resolve to polished geometry for layout). The
+spec's 0.85 default budget is not attainable with the spec's own
+default-open set — the measured default fraction is 0.558, asserted
+as measured, and the 0.85 number is Joe/design's call, not a model
+failure. The model is not wired to any view yet (no `LayoutView`,
+no app-level layout store); that is the next chunk. The same cycle
+also landed the cycle-121 follow-up (asset-upload LinkpointApp
+wiring + parity doc + vectors, AK harness 126/0).
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 

@@ -202,6 +202,7 @@
 		A1B2C3D40001000100000121 /* MacMeshAssetDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000121 /* MacMeshAssetDiagnostics.swift */; };
 		A1B2C3D40001000100000122 /* MacMeshUploadEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000122 /* MacMeshUploadEncoder.swift */; };
 		A1B2C3D40001000100000123 /* MacPredictiveTexturePreloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000123 /* MacPredictiveTexturePreloader.swift */; };
+		A1B2C3D40001000100000124 /* LayoutModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000124 /* LayoutModel.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -416,6 +417,7 @@
 		A1B2C3D40003000300000121 /* MacMeshAssetDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMeshAssetDiagnostics.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000122 /* MacMeshUploadEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMeshUploadEncoder.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000123 /* MacPredictiveTexturePreloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPredictiveTexturePreloader.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000124 /* LayoutModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutModel.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
@@ -511,6 +513,7 @@
 				A1B2C3D40003000300000121 /* MacMeshAssetDiagnostics.swift */,
 				A1B2C3D40003000300000122 /* MacMeshUploadEncoder.swift */,
 				A1B2C3D40003000300000123 /* MacPredictiveTexturePreloader.swift */,
+				A1B2C3D40003000300000124 /* LayoutModel.swift */,
 				A1B2C3D40003000300000049 /* ProjectorMaterial.swift */,
 				A1B2C3D40003000300000051 /* WaterFog.swift */,
 				A1B2C3D40003000300000053 /* Director.swift */,
@@ -929,6 +932,7 @@
 				A1B2C3D40001000100000121 /* MacMeshAssetDiagnostics.swift in Sources */,
 				A1B2C3D40001000100000122 /* MacMeshUploadEncoder.swift in Sources */,
 				A1B2C3D40001000100000123 /* MacPredictiveTexturePreloader.swift in Sources */,
+				A1B2C3D40001000100000124 /* LayoutModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
