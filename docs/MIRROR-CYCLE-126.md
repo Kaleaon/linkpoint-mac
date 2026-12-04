@@ -102,9 +102,9 @@ flow), `:1310` (nearby → LOCAL, sessionId null), `:1612-1614`
 
 ## 4. Verification (actually run)
 
-- **Part AO vectors: 114 passed, 3 failed** (combined AL+AN+AO
-  slice: AL 36/1, AN 71/2, AO 43/1 — the AO slice itself is
-  43/44). Appended to `cycle74-macos-vectors.py` as a new
+- **Part AO vectors: 115 passed, 2 failed** (combined AL+AN+AO
+  slice: AL 36/1, AN 71/2, AO 44/0 — the AO slice itself is
+  44/44; final re-run after the record-fix push). Appended to `cycle74-macos-vectors.py` as a new
   trailing script section (trunk pins against the `c126-macos`
   refs, Python mirrors of the frame-resolver chain +
   screen flip/clamp, the per-pack dock-width table +
@@ -114,16 +114,20 @@ flow), `:1310` (nearby → LOCAL, sessionId null), `:1612-1614`
   AN slice (the file's plain run stops after Parts A–J; the AO
   driver execs the preamble + `_strip_swift` + the AL slice +
   the AN slice with their exits neutralized + AO, so the AL/AN
-  regression pins run too). The three failures are all
-  expected, none of them AO logic:
+  regression pins run too). The two failures are both
+  expected, neither of them AO logic:
   - AL4c — the STALE cycle-122 pin asserting `...125` is free
     (cycle 123 claimed it); left untouched per the brief.
   - AN4j — the cycle-125 pin asserting `...128` is free; this
     cycle claimed `...128`, so the pin is now stale in exactly
     the AL4c way — left untouched, and AO5f pins the new
     next-free block `...129`.
-  - AO5i — the record pinning the pushed remote sha; it passes
-    on the re-run after the fill commit (the AN4m pattern).
+  - AO5i — the record pinning the pushed remote sha; it FAILED
+    on the first post-fill re-run because the fill commit had
+    wrapped `remote \`4ec6964a…\`` across two lines (the pin's
+    regex needs sha on the same line as `remote`), and PASSED
+    on the re-run after the record-wrap-fix push (remote
+    `7f94398a`, below).
   `cycle74-macos-vectors.py` as a new trailing script
   section: trunk pins against the `c126-macos` refs, Python
   mirrors of the frame-resolver chain + screen flip/clamp, the
@@ -159,7 +163,12 @@ flow), `:1310` (nearby → LOCAL, sessionId null), `:1612-1614`
   `4654f7cc50943f80a232e77398b4d8832a9f9c7e` == local code
   tree; remote head + tree re-read fresh after the PATCH).
   This fill commit records the remote sha (same pattern as
-  cycle 125).
+  cycle 125). A second record commit followed: local
+  `b0a2ae2e5198fec5deabbd3d907d322742e1fdb1`, remote
+  `7f94398a527ae4f963e903194025f244f0ee1bec` (tree
+  `2c7bcef6f9ea74b1c4e97392cb7edf9ff6ddc6be`), re-wrapping
+  the `remote \`4ec6964a…\`` line so the AO5i pin matches;
+  remote main now stands at `7f94398a`.
 
 ## Open items
 
