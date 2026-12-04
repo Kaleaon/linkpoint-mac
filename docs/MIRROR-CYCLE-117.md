@@ -220,7 +220,7 @@ the layer constants + the pass shape; the trunk's
   docs/RENDER-TARGET-PASS-MACOS.md +
   docs/WATER-PRIMS-MACOS.md + README cycle-117
   sentence) — sha filled below after its push.
-- Record commit sha: <fill>
+- Record commit sha: 071a3c86f427d52fb74f58ca805e483f4a1b7a67
 
 ## Open items
 
