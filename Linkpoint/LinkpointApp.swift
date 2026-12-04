@@ -286,6 +286,16 @@ struct LinkpointApp: App {
     // writes nothing. It drives `preferredColorScheme` on the main
     // window group from the resolved theme's light/dark polarity.
     @StateObject private var appearanceStore = MacAppearanceStore()
+    // The docked session window store lives at the app level so the
+    // session window's docked root and the floating-panel windows
+    // (separate WindowGroup scenes — a scene cannot reach another
+    // scene's environment) read the same object (mirror cycle 125,
+    // O2 docked session window). Its account follows the login (see
+    // the onChange below); signed out it holds the pack defaults
+    // and writes nothing. The flag itself lives in the appearance
+    // settings (`dockedLayoutEnabled`); this store owns the layout
+    // state + the floating windows.
+    @StateObject private var dockedLayoutStore = MacDockedSessionStore()
     // The accessibility store lives at the app level so the
     // Settings window's ACCESSIBILITY pane reads the same object
     // the session cycle will read when the base half lands
@@ -571,7 +581,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore)
                 }
             }
             // The appearance store's account follows the login: a
@@ -637,6 +647,13 @@ struct LinkpointApp: App {
                 // yet — the GCController binding picks the values
                 // up on attach.
                 gamepadMappingStore.setAccount(newValue)
+                // The docked layout follows the same login
+                // (mirror cycle 125, O2): the store points at
+                // the new account, the old account's floating
+                // windows die with its session, and that
+                // account's layout file loads (or the defaults
+                // when it has none).
+                dockedLayoutStore.setAccount(newValue)
                 // The viewer mode follows the same login (U-56,
                 // mirror cycle 61): the store points at the new
                 // account, and the session cycle loads that
@@ -949,6 +966,20 @@ struct LinkpointApp: App {
                 adapter: assetUploadAdapter)
         }
         .defaultSize(width: 1000, height: 680)
+        // The docked floating panels (O2, mirror cycle 125): one
+        // resizable desktop window per floating panel id — floating
+        // panels are separate windows on macOS, never dialogs inside
+        // the session window (D125-O2-10). The store owns which ids
+        // are open; this scene renders one window per id, with the
+        // same provider the docked root uses. The window's frame
+        // comes from the model's float rect only as placement
+        // intent — `WindowGroup` has no per-window frame API, so
+        // the default 480x360 applies until the AppKit follow-up
+        // (TODO(first-Xcode-build)).
+        WindowGroup(id: "docked-floating", for: String.self) { panelId in
+            MacDockedFloatingPanelView(store: dockedLayoutStore, panelId: panelId)
+        }
+        .defaultSize(width: 480, height: 360)
         // The create-account window (U-64, mirror cycle 20): its
         // own resizable desktop window — a WKWebView hosting
         // Linden's JoinURL page with the SLapp bridge interceptor

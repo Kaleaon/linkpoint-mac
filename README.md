@@ -1169,6 +1169,22 @@ clusters as native Buttons, rebind sheet, per-account
 persistence). The live GCController binding is the follow-up:
 the diagram configures the mapping now and the pressed-button
 highlights stay empty until it lands.
+The O2 docked session window landed Dec 4, 2026 (mirror cycle
+125, `docs/MIRROR-CYCLE-125.md`, spec in
+`docs/O2-DOCKED-SESSION-WINDOW-MACOS.md`): a SwiftUI adapter
+over the O1 layout model, translating the Windows bridge
+`PcDockedSessionWindow` (linkpoint-pc `ee11e998`) — the docked
+root (BASE + side docks + bottom Chat with LOCAL/IM/GROUP modes
++ minimap corner + MORE · LEGACY strip of 15 panels), floating
+panels as separate desktop windows (one per panel id,
+close-to-HIDDEN with the same window on reopen), Zen, and the
+per-account `layout.properties` persistence with the O2
+float-rect open gate (a closed panel loads no float rect).
+The flag (`dockedLayoutEnabled`, default off, Settings
+Appearance pane) is read once at session-window build time and
+takes effect at the next login. The 3D view is the honest
+"could not start" note until the Filament world view lands;
+panels with no embeddable view yet show the honest placeholder.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 

@@ -70,6 +70,12 @@ import Foundation
 // Apple proof pending: no Xcode compile on this VM. Verified by the
 // Part AL vectors (Python mirrors of the V-O1 goldens + Swift surface
 // pins + balance + pbxproj pins) and the local OpenSim leg.
+//
+// O2 (mirror cycle 125): the float-rect open gate in
+// `fromProperties` — a closed panel loads no float rect (V-O2-9),
+// mirroring the Windows `PcLayoutModel` change at linkpoint-pc
+// `ee11e998` (`if (open && slotOk == FLOATING)`). Everything else
+// in this file is the O1 core, unchanged.
 
 /// Dock slots (spec §3.1). BASE is the 3D world only; HIDDEN is a real slot.
 public enum MacDockSlot: String, CaseIterable, Equatable {
@@ -1086,7 +1092,12 @@ public enum MacLayoutModel {
             let stackIndex = max(map["\(prefix).stackIndex"].flatMap { Int($0) } ?? 0, 0)
             let minimised = strictBool(map["\(prefix).minimised"]) ?? false
             let floatRect: MacRect? = {
-                if slotOk == .floating {
+                // A closed panel carries no float rect (O1 V-O1-6
+                // canonical closed representation, O2 V-O2-9): without
+                // the open gate, a closed panel whose def floats
+                // would load a centred rect the default state does
+                // not have, breaking the persistence round-trip.
+                if open && slotOk == .floating {
                     if let fx = map["\(prefix).floatXdp"].flatMap({ Int($0) }),
                        let fy = map["\(prefix).floatYdp"].flatMap({ Int($0) }),
                        let fw = map["\(prefix).floatWidthDp"].flatMap({ Int($0) }),

@@ -77,6 +77,15 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
+                Toggle("Docked layout (experimental)", isOn: dockedBinding)
+                    .help("Show the session window as docked panels around the 3D view instead of the diagnostics scaffold — takes effect at your next login.")
+            } footer: {
+                Text("Replaces the session window's diagnostics scaffold with docked panels around the 3D view — Chat at the bottom, Friends left, Nearby right, minimap corner, floating windows for Offers, Settings, Camera and Voice. Panels that have not migrated yet stay in a MORE · LEGACY strip. Off by default. Takes effect at your next login.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Picker("Colour family", selection: $selectedFamily) {
                     ForEach(MacPaletteFamily.allCases, id: \.self) { family in
                         Text(family.shortLabel).tag(family)
@@ -196,6 +205,19 @@ struct AppearanceSettingsView: View {
             get: { store.settings.paletteKey },
             set: { newValue in
                 store.setPaletteKey(newValue)
+                onChange?(store.settings)
+            }
+        )
+    }
+
+    /// The docked-layout flag (O2, mirror cycle 125): persisted per
+    /// account by the store; read once at session-window build time,
+    /// so it takes effect at the next login, never mid-session.
+    private var dockedBinding: Binding<Bool> {
+        Binding(
+            get: { store.settings.dockedLayoutEnabled },
+            set: { newValue in
+                store.setDockedLayoutEnabled(newValue)
                 onChange?(store.settings)
             }
         )

@@ -93,9 +93,42 @@ struct SessionView: View {
     // one-line status — it never claims an upload the grid
     // has not accepted.
     @ObservedObject var assetUploadAdapter: MacAssetUploadSessionAdapter
+    // The docked session window (O2, mirror cycle 125): the store
+    // is the persistence owner (the per-account layout file) and
+    // the floating-window owner; the flag lives in the appearance
+    // settings. The session screen shows the docked root instead
+    // of the scaffold when the flag was on at build time — never
+    // mid-session (D-O2-1/D-O2-2).
+    @ObservedObject var dockedStore: MacDockedSessionStore
     @Environment(\.openWindow) private var openWindow
 
+    /// The docked-layout flag as read once, at session-window
+    /// build time (first appear): toggling the flag takes effect
+    /// at the next login, never mid-session — there is no live
+    /// container swap (D-O2-2). Nil until the first appear.
+    @State private var dockedLayoutAtBuild: Bool?
+
     var body: some View {
+        Group {
+            if dockedLayoutAtBuild == true && viewModel.session != nil {
+                MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent)
+            } else {
+                scaffoldView
+            }
+        }
+        .onAppear {
+            if dockedLayoutAtBuild == nil {
+                dockedLayoutAtBuild = appearance.settings.dockedLayoutEnabled
+            }
+        }
+    }
+
+    /// The flag-off session window (the diagnostics scaffold) —
+    /// the session screen as built before O2: login facts, the
+    /// per-adapter diagnostics cards, the window-opening buttons
+    /// and Log Out. Untouched by the docked path (D-O2-12): the
+    /// flag-off path stays maintained and is the default.
+    private var scaffoldView: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let session = viewModel.session {
                 Text("Logged in as \(session.fullName)")
@@ -313,6 +346,7 @@ struct SessionView: View {
                     groupChatAdapter.resetOnDisconnected()
                     inventoryAdapter.resetOnDisconnected()
                     assetUploadAdapter.resetOnDisconnected()
+                    dockedStore.disposeFloatingWindows()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -338,6 +372,28 @@ struct SessionView: View {
                 store: viewerModeStore,
                 adapter: viewerModeAdapter,
                 loginFirstLogin: viewModel.session?.firstLogin)
+        }
+    }
+
+    /// The docked root's panel-content provider (O2, D-O2-3): the
+    /// panels whose window views can be hosted in a dock as-is.
+    /// Map hosts the live minimap strip; Teleport hosts the
+    /// progress panel (the same view the scaffold embeds). Every
+    /// other panel returns nil — the adapter shows the honest
+    /// placeholder in its slot until O4 migrates it (the Groups /
+    /// Camera / Inventory window views are full-window layouts,
+    /// not yet dock-width — O-O2-4). Chat has no local-chat view
+    /// in the shell yet; Friends / Radar / Voice / Offers /
+    /// Settings have none either.
+    private func dockedPanelContent(_ id: String) -> AnyView? {
+        switch id {
+        case "map":
+            return AnyView(MinimapView(adapter: minimapAdapter, account: viewModel.session?.fullName))
+        case "teleport":
+            guard let session = viewModel.session else { return nil }
+            return AnyView(TeleportProgressView(adapter: teleportAdapter, account: session.fullName, resolvedTheme: appearance.resolved, submitOnReturn: false))
+        default:
+            return nil
         }
     }
 

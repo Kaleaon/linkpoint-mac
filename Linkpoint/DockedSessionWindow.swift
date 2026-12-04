@@ -1,0 +1,974 @@
+import Foundation
+import SwiftUI
+
+// MARK: - O2 docked session window (mirror cycle 125)
+//
+// SwiftUI adapter over the cycle-122 O1 piece (`MacLayoutModel` in
+// `Linkpoint/LayoutModel.swift`), translating the Windows bridge
+// `PcDockedSessionWindow`
+// (`app/src/main/kotlin/app/linkpoint/pc/layout/swing/PcDockedWindow.kt`
+// at linkpoint-pc remote main `ee11e998`, local `eb41fed`; blob
+// `ffe637a5593286d0fe23cb833443954f3f8ff530`, verified against the
+// API) + its SelfTest vectors `runO2DockedWindowChecks` (V-O2-1..
+// V-O2-12) in `SelfTest.kt` at the same commit (blob
+// `cf102ba2abb7481ad9d2ad9507537da49344fdc9`). The O2 model change —
+// the float-rect open gate in `PcLayoutModel.fromProperties` (blob
+// `bd5a5260632a29d5bdab96aefa2c4a0edf2f597e`) — lands in
+// `LayoutModel.swift` this cycle (V-O2-9). The flag
+// (`AppConfig.dockedLayoutEnabled`, key `layout.docked.enabled`,
+// blob `324331ed2a158e1fa99e68ae35937537bf4ffec5`) lands in
+// `MacAppearanceSettings.dockedLayoutEnabled` (see `MacTheme.swift`).
+// Refs snapshotted in the Apple goal
+// `hidden_files/c125-macos/`. Parity spec:
+// `docs/O2-DOCKED-SESSION-WINDOW-MACOS.md` (decisions D125-O2-1..
+// D125-O2-16, vectors V-O2-1..V-O2-12 mapped, findings, open
+// items).
+//
+// The adapter never constructs panels: the session host (see
+// `SessionView.dockedPanelContent`) hands it a provider
+// (`id -> AnyView?`) plus the panel ids it serves, and the adapter
+// only decides CONTAINERS — which panel lives in which dock, which
+// floats in its own window, which sits in the MORE · LEGACY strip —
+// and re-renders from the model state as it changes (D-O2-11).
+//
+// macOS TRANSLATION (DIFFERENT PARAMETERS RULE — this is a
+// translation to macOS parameters, never a copy of the Swing
+// adapter and never a copy of the iOS piece):
+// - Floating panels are separate resizable desktop windows
+//   (`WindowGroup(id: "docked-floating", for: String.self)` in
+//   `LinkpointApp`), one window per panel id — never dialogs
+//   inside the session window, never a JDialog analogue.
+//   `WindowGroup` has no per-window frame API, so the model's
+//   float rect is kept as placement intent (persisted, clamped)
+//   and the window opens at the 480x360 default; exact frame
+//   placement from the rect is a first-Xcode-build AppKit
+//   follow-up (TODO(first-Xcode-build), D125-O2-10).
+// - Side docks are SwiftUI `VStack`s (the Windows adapter's
+//   `BoxLayout` stack, translated) — no draggable dividers: a
+//   divider would fight the model's equal-split math, exactly as
+//   on Windows (G-O2-6 invoked at implementation time). If Joe
+//   wants draggable dividers, the model gains divider state
+//   first; the adapter follows the model.
+// - The legacy strip is a SwiftUI `TabView` ("MORE · LEGACY") in
+//   the RIGHT stack, fixed 240-point band, with the RIGHT panels
+//   scaled into what is left — the Windows `JTabbedPane` +
+//   `STRIP_HEIGHT_DP` 240, translated.
+// - The Chat panel's LOCAL / IM / GROUP switcher is a segmented
+//   `Picker` in the chat bar header (G-O2-7 implementation
+//   choice); GROUP is the chip + GROUPS raise button (the one
+//   groups list lives in the Groups panel).
+// - The minimap corner is a view of the Map panel, not a second
+//   Map: while the Map panel is open the corner stays empty.
+// - Zen hides every dock, floating window and the minimap corner;
+//   the system menu bar stays (D122-O1-4) and the Zen button
+//   itself stays (48-point hit target, top-right, Ctrl+Cmd+Z).
+// - Swift has no exceptions across the view-builder boundary, so
+//   unavailability is `nil` from the provider — never a throw —
+//   and the adapter shows the honest placeholder in the slot
+//   (D-O2-9). The provider returns view VALUES, so there is no
+//   expensive construction to cache the way Kotlin caches
+//   components; the V-O2-10 drill becomes "nil yields the
+//   placeholder, the window still opens".
+// - The flag is read once, at session-window build time
+//   (`SessionView` captures it in `dockedLayoutAtBuild` on first
+//   appear); toggling takes effect at the next login, never
+//   mid-session (D-O2-1/D-O2-2).
+//
+// Apple proof pending: no Xcode compile on this VM. Verified by
+// the Part AN vectors (Python mirrors of the V-O2 goldens + the
+// floating-window state machine + Swift surface pins + balance +
+// pbxproj pins) and the local OpenSim leg.
+//
+// TODO(first-Xcode-build): confirm the `dismissWindow(id:value:)`
+// overload + the `WindowGroup(id:for:)` value form against the
+// deployment target (two-parameter `onChange` + `dismissWindow`
+// need macOS 14); confirm the `TabView` string-selection binding
+// renders tabs in the 240-point strip; wire the floating window's
+// frame from the model's float rect (AppKit follow-up, D125-O2-10);
+// confirm the module name / export shapes on first build.
+
+// MARK: - Panel content provider
+
+/// One panel's content, or nil when the shell has no embeddable
+/// content for it yet — nil yields the honest placeholder in its
+/// slot, never a trap (D-O2-9).
+public typealias MacDockedPanelContent = (String) -> AnyView?
+
+/// The Chat panel's modes (spec §2): LOCAL is the local-chat
+/// content, IM is the Messages content, GROUP is the chip + GROUPS
+/// raise button.
+public enum MacDockedChatMode: String, CaseIterable {
+    case local
+    case im
+    case group
+}
+
+/// Where one of the 25 O2 tab slots lives right now (V-O2-4).
+public enum MacDockedPanelHome: String, Equatable {
+    case base
+    case chatMode
+    case floating
+    case corner
+    case docked
+    case strip
+    case nowhere
+}
+
+// MARK: - Properties persistence (O1 §7 schema)
+
+/// The layout state's `.properties` file, next to the appearance
+/// file's convention: per-account, under Application Support.
+/// The key schema is byte-identical to the Windows schema, so a
+/// layout saved on one desktop shell loads on the other
+/// (D122-O1-5). The writer emits sorted `key=value` lines and no
+/// escapes; the reader is fail-open — garbage lines load defaults,
+/// and only a malformed `\u` escape fails the whole file (the Java
+/// `Properties.load` behaviour the V-O2-9 corrupt case pins).
+public enum MacDockedLayoutProperties {
+
+    public static func directory(for account: String) -> URL {
+        let support = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return support
+            .appendingPathComponent("Linkpoint")
+            .appendingPathComponent("Layout")
+            .appendingPathComponent(MacAppearanceStore.sanitizedAccount(account))
+    }
+
+    public static func fileURL(for account: String) -> URL {
+        directory(for: account).appendingPathComponent("layout.properties")
+    }
+
+    /// Load the persisted layout state, or the pack default when
+    /// no file (or a corrupt one) exists — fail-open, O1 D-O1-9.
+    /// The viewport comes from the shell (the schema stores no
+    /// viewport — the O1 model takes it as a parameter).
+    public static func load(viewport: MacViewport, file: URL?) -> MacLayoutState {
+        guard let file = file,
+              let text = try? String(contentsOf: file, encoding: .utf8),
+              let map = parse(text) else {
+            return MacLayoutModel.defaultState(
+                packKey: MacAppearanceSettings.defaultLayoutKey, viewport: viewport)
+        }
+        return MacLayoutModel.fromProperties(map, viewport: viewport)
+    }
+
+    /// Persist the layout state (per-pack namespaced keys, O1 §7).
+    @discardableResult
+    public static func save(_ state: MacLayoutState, file: URL?) -> Bool {
+        guard let file = file else { return false }
+        let text = render(MacLayoutModel.toProperties(state))
+        do {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: file, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Parse `key=value` lines into a map, or nil when the text
+    /// carries a malformed `\u` escape. A line with no separator
+    /// is a key with an empty value (the Java `Properties.load`
+    /// rule — the V-O2-9 garbage line is harmless); `#`/`!` lines
+    /// are comments.
+    public static func parse(_ text: String) -> [String: String]? {
+        if hasMalformedUnicodeEscape(text) { return nil }
+        var out: [String: String] = [:]
+        for rawLine in text.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("!") { continue }
+            if let eq = line.firstIndex(of: "=") {
+                let key = String(line[..<eq]).trimmingCharacters(in: .whitespaces)
+                let value = String(line[line.index(after: eq)...]).trimmingCharacters(in: .whitespaces)
+                if !key.isEmpty { out[key] = value }
+            } else if let colon = line.firstIndex(of: ":") {
+                let key = String(line[..<colon]).trimmingCharacters(in: .whitespaces)
+                let value = String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+                if !key.isEmpty { out[key] = value }
+            } else {
+                out[line] = ""
+            }
+        }
+        return out
+    }
+
+    /// Render a map as sorted `key=value` lines. Values in the O1
+    /// schema contain no `=`, newline or backslash, so no escaping
+    /// is ever emitted.
+    public static func render(_ map: [String: String]) -> String {
+        map.keys.sorted().map { "\($0)=\(map[$0] ?? "")" }.joined(separator: "\n") + "\n"
+    }
+
+    /// True when any `\u` is not followed by exactly four hex
+    /// digits — the one malformed input that fails the whole file.
+    static func hasMalformedUnicodeEscape(_ text: String) -> Bool {
+        var idx = text.startIndex
+        while idx < text.endIndex {
+            if text[idx] == "\\" {
+                let next = text.index(after: idx)
+                if next < text.endIndex && text[next] == "u" {
+                    var j = text.index(after: next)
+                    var count = 0
+                    while j < text.endIndex && count < 4 && text[j].isHexDigit {
+                        count += 1
+                        j = text.index(after: j)
+                    }
+                    if count != 4 { return true }
+                    idx = j
+                    continue
+                }
+            }
+            idx = text.index(after: idx)
+        }
+        return false
+    }
+}
+
+// MARK: - The docked session window store
+
+/// The O2 docked session window (spec §2/§4).
+///
+/// Owns one `MacLayoutState` + the floating-window sets + the chat
+/// mode, and renders the model state into containers. The session
+/// frame, header, status line and the scaffold's diagnostics stay
+/// the session host's — the store never touches frame chrome
+/// (D-O2-7). The model is the only source of dock truth (D-O2-11):
+/// every gesture is a model transition, persisted on every change,
+/// and the floating windows follow the model through
+/// `syncFloatingWindows` (the `syncDialogVisibility` mirror).
+///
+/// Floating windows, macOS shape (D125-O2-10): `floatingIds` is the
+/// set of live windows (it drives the `WindowGroup(id:
+/// "docked-floating", for: String.self)` scene); `knownFloatingIds`
+/// is the handle map — every panel that has ever had a window, kept
+/// hidden-but-alive after close so reopening re-shows the SAME
+/// window value at its saved rect. Closing hides the window and
+/// moves the panel to HIDDEN — it never disposes the panel. The
+/// map is cleared only by `disposeFloatingWindows` at frame close.
+/// `storeDismissedIds` marks windows the store dismissed (Zen,
+/// dispose, dock) so their `onDisappear` knows the close was not
+/// the user's — a user close (red button) is the only disappear
+/// that moves the panel to HIDDEN.
+@MainActor
+public final class MacDockedSessionStore: ObservableObject {
+
+    /// The session window's first-run size (Windows `Main.kt`
+    /// `preferredSize` 880x560, spec §4) — the store's viewport
+    /// until the root view reports the live window size.
+    public static let defaultViewport = MacViewport(widthPx: 880, heightPx: 560)
+
+    /// The legacy strip's fixed band in the RIGHT stack (an O2
+    /// adapter choice — the model holds no strip rect; the panels
+    /// stay visible and nothing clips, at the cost of the model's
+    /// equal-split heights shrinking while the strip is present).
+    public static let legacyStripHeightPt = 240
+
+    /// The header-strip height the model reserves (48 points, O1).
+    public static let headerStripPt: Int = MacLayoutModel.headerStripDp
+
+    /// Panels migrated in O2 (spec §3): chat (BOTTOM, with IM
+    /// mode), friends (LEFT), radar (RIGHT, Nearby is its alias
+    /// view), map (RIGHT/corner), world_3d (BASE),
+    /// offers/settings/camera/voice (FLOATING).
+    public static let migratedPanelIds: Set<String> = [
+        "world_3d", "chat", "chat.im", "friends", "radar", "map",
+        "offers", "settings", "camera", "voice",
+    ]
+
+    /// The 25 O2 tab slots (Windows `Main.kt`'s 25 `addTab` ids,
+    /// in build order) — the V-O2-4 home check runs over exactly
+    /// these. "chat.im" is the IM-mode content of the Chat panel
+    /// (the Messages tab); "asset_upload" is the bridge extra
+    /// added after O1, with no registry entry.
+    public static let o2TabIds: [String] = [
+        "world_3d", "chat", "chat.im", "friends", "radar", "map",
+        "offers", "groups", "transactions", "mute_list", "inventory",
+        "search", "profile", "area_search", "blacklist",
+        "animation_override", "poser", "photo_tools", "material_editor",
+        "asset_upload", "settings", "automation", "text_mode", "camera",
+        "voice",
+    ]
+
+    @Published public private(set) var state: MacLayoutState
+    /// Live floating windows, one per panel id. Drives the
+    /// `docked-floating` WindowGroup scene.
+    @Published public private(set) var floatingIds: Set<String> = []
+    @Published public private(set) var chatMode: MacDockedChatMode = .local
+    /// The strip tab the TabView shows (the `legacyStripTabIndex`
+    /// call site, folded into the store — D125-O2-15).
+    @Published public var selectedLegacyPanelId: String?
+
+    public private(set) var account: String?
+
+    /// The handle map (D-O2-10): every panel that has ever had a
+    /// floating window. A closed window stays in this map (hidden,
+    /// undisposed) so reopening re-shows the SAME window value.
+    private var knownFloatingIds: Set<String> = []
+    /// Windows the store dismissed (Zen, dispose, dock) — their
+    /// `onDisappear` consumes the mark and does nothing, so only a
+    /// user close moves the panel to HIDDEN.
+    private var storeDismissedIds: Set<String> = []
+
+    /// The session host's panel-content provider (set by the docked
+    /// root view on appear — the floating WindowGroup reads it from
+    /// here). Nil for a panel with no embeddable content yet.
+    public var panelContent: MacDockedPanelContent = { _ in nil }
+    /// The ids the provider serves (the V-O2-4 home check + the
+    /// strip's non-registry arm read this, not the registry alone).
+    public var panelIds: Set<String> = Set(o2TabIds)
+
+    public init(account: String? = nil, viewport: MacViewport = defaultViewport) {
+        self.account = account
+        if let account = account {
+            self.state = MacDockedLayoutProperties.load(
+                viewport: viewport,
+                file: MacDockedLayoutProperties.fileURL(for: account))
+        } else {
+            self.state = MacLayoutModel.defaultState(
+                packKey: MacAppearanceSettings.defaultLayoutKey, viewport: viewport)
+        }
+        self.selectedLegacyPanelId = legacyStripIds.first
+    }
+
+    /// Point the store at another account (called when the login
+    /// changes): the old account's floating windows die with its
+    /// session, and that account's layout file loads (or the
+    /// defaults when it has none). A nil account clears back to
+    /// the defaults — another account's layout never leaks in.
+    public func setAccount(_ account: String?) {
+        disposeFloatingWindows()
+        self.account = account
+        let viewport = state.viewport
+        if let account = account {
+            state = MacDockedLayoutProperties.load(
+                viewport: viewport,
+                file: MacDockedLayoutProperties.fileURL(for: account))
+        } else {
+            state = MacLayoutModel.defaultState(
+                packKey: MacAppearanceSettings.defaultLayoutKey, viewport: viewport)
+        }
+        chatMode = .local
+        selectedLegacyPanelId = legacyStripIds.first
+    }
+
+    // ---- Panel construction (lazy + guarded, D-O2-9) ----
+
+    /// The content for a panel id, or the honest placeholder when
+    /// the provider has none — the window still opens.
+    public func panelView(_ id: String) -> AnyView {
+        if let content = panelContent(id) {
+            return content
+        }
+        let title = id == "chat.im" ? "Messages" : (MacLayoutModel.def(id)?.title ?? id)
+        return AnyView(MacDockedPanelPlaceholderView(title: title))
+    }
+
+    // ---- Rendering (D-O2-11: the model is the only source of truth) ----
+
+    /// The MORE · LEGACY strip ids (D-O2-4): every registry panel
+    /// not migrated in O2 that the provider serves, in registry
+    /// order, plus provider ids with no registry entry (bridge
+    /// extras added after O1) in O2 tab order. Panels that were
+    /// never tabs (Notices, Teleport, Objects, Parcel, Cache,
+    /// Diagnostics) are NOT here — the provider does not serve
+    /// them, so the strip never hosts them (G-O2-1).
+    public var legacyStripIds: [String] {
+        var ids = MacLayoutModel.registry
+            .filter { !Self.migratedPanelIds.contains($0.id) && panelIds.contains($0.id) }
+            .map { $0.id }
+        for id in Self.o2TabIds where MacLayoutModel.def(id) == nil
+            && panelIds.contains(id) && !ids.contains(id)
+            && !Self.migratedPanelIds.contains(id) {
+            ids.append(id)
+        }
+        return ids
+    }
+
+    /// The legacy strip's tab index for `id`, or -1 when the panel
+    /// is not in the strip (the raise path selects it there).
+    public func legacyStripIndex(_ id: String) -> Int {
+        legacyStripIds.firstIndex(of: id) ?? -1
+    }
+
+    /// Where one of the 25 O2 tab slots lives right now (V-O2-4):
+    /// exactly one home per slot, or NOWHERE. STRIP is checked
+    /// before the floating-default arm, so unmigrated floating
+    /// panels (profile/transactions) map to the strip, where the
+    /// adapter hosts them today; a closed panel whose def floats
+    /// and which is NOT in the strip is a migrated floating panel
+    /// (offers/settings/camera/voice) — its home is the window it
+    /// opens on raise. The live slot reads HIDDEN for every closed
+    /// panel (O1 V-O1-6), so the FLOATING arm above cannot see it.
+    public func homeFor(_ id: String) -> MacDockedPanelHome {
+        if id == "world_3d" { return .base }
+        if id == "chat.im" { return .chatMode }
+        if state.panels[id]?.slot == .floating { return .floating }
+        if id == "map" && state.panels[id]?.open == false { return .corner }
+        if state.panels[id]?.open == true { return .docked }
+        if legacyStripIndex(id) >= 0 { return .strip }
+        if MacLayoutModel.def(id)?.defaultSlot == .floating { return .floating }
+        return .nowhere
+    }
+
+    /// How many floating windows are known (live + hidden handles
+    /// — the `floatingCount` test seam: exactly one handle per
+    /// floating panel).
+    public func floatingCount() -> Int {
+        knownFloatingIds.count
+    }
+
+    /// True when `id` has a live floating window right now.
+    public func isFloatingOpen(_ id: String) -> Bool {
+        floatingIds.contains(id)
+    }
+
+    // ---- Gestures (D-O2-11: every gesture is a model transition) ----
+
+    private func transition(_ next: MacLayoutState) {
+        if next == state { return }
+        state = next
+        syncFloatingWindows()
+        saveLayoutState()
+    }
+
+    /// Floating-window visibility follows the model: a floating
+    /// window is live exactly when its panel is open, floating,
+    /// and Zen is off. Docked/closed/hidden panels never show a
+    /// window. Known handles are re-shown here too — reopening a
+    /// closed floating panel re-shows its SAME window (V-O2-7).
+    private func syncFloatingWindows() {
+        for id in knownFloatingIds {
+            let panel = state.panels[id]
+            let visible = !state.zen && panel?.open == true && panel?.slot == .floating
+            if visible {
+                floatingIds.insert(id)
+            } else if floatingIds.contains(id) {
+                storeDismissedIds.insert(id)
+                floatingIds.remove(id)
+            }
+        }
+    }
+
+    /// Open a panel (restores its previous slot — O1 V-O1-3).
+    public func openPanel(_ id: String) {
+        transition(MacLayoutModel.openPanel(state, id: id))
+    }
+
+    /// Close a panel (moves it to HIDDEN, keeps placement — O1
+    /// V-O1-3). A floating panel closes through its window (hide,
+    /// keep the handle for reopening); a docked panel closes in
+    /// the model.
+    public func closePanel(_ id: String) {
+        if knownFloatingIds.contains(id) {
+            closeFloating(id)
+        } else {
+            transition(MacLayoutModel.closePanel(state, id: id))
+        }
+    }
+
+    /// Float a panel at a rect (clamped to the viewport — O1 V-O1-13).
+    public func floatPanel(_ id: String, rect: MacRect) {
+        transition(MacLayoutModel.floatPanel(state, id: id, rect: rect))
+        _ = openFloating(id)
+    }
+
+    /// Dock a panel into a slot (float rect discarded — O1 V-O1-4).
+    /// Docking disposes the floating window (the panel is leaving
+    /// the floating world; closing-to-HIDDEN is for closes, not
+    /// docks).
+    public func dockPanel(_ id: String, slot: MacDockSlot) {
+        if knownFloatingIds.contains(id) {
+            storeDismissedIds.insert(id)
+            floatingIds.remove(id)
+            knownFloatingIds.remove(id)
+        }
+        transition(MacLayoutModel.dockPanel(state, id: id, slot: slot))
+    }
+
+    /// Zen toggle (O1 §6): Zen never mutates panels, so toggling
+    /// twice round-trips to the identical state by construction.
+    /// The windows follow through `syncFloatingWindows`: Zen ON
+    /// hides them, Zen OFF re-shows the known ones.
+    public func toggleZen() {
+        transition(MacLayoutModel.setZen(state, on: !state.zen))
+    }
+
+    /// Pack switch (O1 D-O1-8): open panels stay open, floating
+    /// rects re-clamp, dock sizes re-derive from the new pack.
+    public func applyPack(_ packKey: String) {
+        transition(MacLayoutModel.applyPack(state, packKey: packKey))
+    }
+
+    /// The live window size, from the root view's GeometryReader.
+    /// Re-runs the narrow rule over the same state; nothing in the
+    /// model assumes a single window. Not persisted — the persisted
+    /// viewport is whatever the last gesture saved; a resize is
+    /// render-only until the next gesture.
+    public func updateViewport(_ size: CGSize) {
+        let viewport = MacViewport(widthPx: Int(size.width), heightPx: Int(size.height))
+        if viewport == state.viewport { return }
+        var next = state
+        next.viewport = viewport
+        next = MacLayoutModel.applyNarrowRule(next)
+        if next != state {
+            state = next
+        }
+    }
+
+    /// Show a Chat panel mode ("chat", "chat.im", or "chat.group")
+    /// — the Messages selection path when the docked window is
+    /// live. Opens the Chat panel first when it is closed.
+    public func showChatMode(_ mode: MacDockedChatMode) {
+        openPanel("chat")
+        chatMode = mode
+    }
+
+    // ---- Floating windows (D-O2-10) ----
+
+    /// Open (or re-show) the floating window for `id` at the
+    /// model's rect. Closing hides the window and moves the panel
+    /// to HIDDEN; reopening re-shows the SAME window value at its
+    /// saved rect. Returns false when the panel cannot float or
+    /// the model does not have it open and floating.
+    @discardableResult
+    public func openFloating(_ id: String) -> Bool {
+        guard let def = MacLayoutModel.def(id), def.canFloat else { return false }
+        guard let panel = state.panels[id], panel.open, panel.slot == .floating else { return false }
+        knownFloatingIds.insert(id)
+        floatingIds.insert(id)
+        return true
+    }
+
+    /// Close a floating window to HIDDEN (never disposes the
+    /// panel — the handle stays known, hidden, for reopening).
+    public func closeFloating(_ id: String) {
+        if floatingIds.contains(id) {
+            storeDismissedIds.insert(id)
+            floatingIds.remove(id)
+        }
+        transition(MacLayoutModel.closePanel(state, id: id))
+    }
+
+    /// A floating window disappeared. A store-dismissed window
+    /// (Zen, dispose, dock) consumes its mark and does nothing;
+    /// any other disappear is the user closing the window, which
+    /// closes the panel to HIDDEN (D-O2-10).
+    public func noteFloatingWindowDisappeared(_ id: String) {
+        if storeDismissedIds.contains(id) {
+            storeDismissedIds.remove(id)
+            return
+        }
+        closeFloating(id)
+    }
+
+    /// Dispose every floating window with the frame (D-O2-8/D-O2-10).
+    /// No model change — the frame is dying, not the layout.
+    public func disposeFloatingWindows() {
+        storeDismissedIds.formUnion(floatingIds)
+        floatingIds.removeAll()
+        knownFloatingIds.removeAll()
+        selectedLegacyPanelId = nil
+    }
+
+    /// Raise a panel: floating panels show their window, docked
+    /// panels are already visible, legacy-strip panels are
+    /// selected in the strip (D125-O2-15).
+    public func raisePanel(_ id: String) {
+        guard state.panels[id] != nil else { return }
+        if state.panels[id]?.open != true {
+            openPanel(id)
+        }
+        // Re-read the state: openPanel() replaced it, so a captured
+        // panel state still reads HIDDEN for a freshly opened
+        // floating panel — without this, the first raise of a closed
+        // floating panel opens it in the model but shows no window
+        // (V-O2-11).
+        if state.panels[id]?.slot == .floating {
+            _ = openFloating(id)
+        } else if legacyStripIndex(id) >= 0 {
+            selectedLegacyPanelId = id
+        }
+    }
+
+    // ---- Persistence ----
+
+    private func saveLayoutState() {
+        guard let account = account else { return }
+        _ = MacDockedLayoutProperties.save(
+            state, file: MacDockedLayoutProperties.fileURL(for: account))
+    }
+}
+
+// MARK: - The docked root view
+
+/// The O2 docked root: the session window's content when the
+/// `dockedLayoutEnabled` flag is on (spec §2). BASE fills the
+/// root; the side docks stack their open panels (model rects,
+/// equal split); the Chat panel sits at the BOTTOM; the minimap
+/// corner overlays the bottom-right while the Map panel is closed;
+/// the MORE · LEGACY strip rides the RIGHT stack. Zen leaves only
+/// the BASE and the Zen button. The root reports the live window
+/// size into the store and drives the floating-window scene from
+/// `store.floatingIds` (open for added ids, dismiss for removed).
+public struct MacDockedSessionRootView: View {
+    @ObservedObject var store: MacDockedSessionStore
+    var panelContent: MacDockedPanelContent
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    public init(store: MacDockedSessionStore, panelContent: @escaping MacDockedPanelContent) {
+        self.store = store
+        self.panelContent = panelContent
+    }
+
+    public var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                baseView
+                    .frame(
+                        width: CGFloat(store.state.viewport.width),
+                        height: CGFloat(store.state.viewport.height))
+                if !store.state.zen {
+                    leftDockView
+                    rightDockView
+                    bottomChatView
+                    minimapCornerView
+                }
+                zenButton
+            }
+            .onAppear {
+                store.panelContent = panelContent
+                store.updateViewport(geo.size)
+            }
+            .onChange(of: geo.size) { _, newSize in
+                store.updateViewport(newSize)
+            }
+            .onChange(of: store.floatingIds) { oldIds, newIds in
+                for id in newIds.subtracting(oldIds) {
+                    openWindow(id: "docked-floating", value: id)
+                }
+                for id in oldIds.subtracting(newIds) {
+                    dismissWindow(id: "docked-floating", value: id)
+                }
+            }
+        }
+    }
+
+    /// The BASE (the 3D view): kept across renders, never rebuilt
+    /// — the M5.1 lesson, applied to the container. While the
+    /// Filament world view is unbuilt the BASE is the honest
+    /// "could not start" note (D-O2-6), full-viewport, and every
+    /// other panel still works.
+    private var baseView: some View {
+        Group {
+            if let content = panelContent("world_3d") {
+                content
+            } else {
+                Text("The 3D view could not start on this machine — the world view is not built yet. Everything else works.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .accessibilityLabel("The 3D view could not start on this machine.")
+            }
+        }
+    }
+
+    /// The content for a panel id in a dock, or the honest
+    /// placeholder when the provider has none.
+    private func panelView(_ id: String) -> AnyView {
+        if let content = panelContent(id) {
+            return content
+        }
+        let title = id == "chat.im" ? "Messages" : (MacLayoutModel.def(id)?.title ?? id)
+        return AnyView(MacDockedPanelPlaceholderView(title: title))
+    }
+
+    /// Open panels in a side dock, in stack order.
+    private func sideStack(_ slot: MacDockSlot) -> [MacPanelDef] {
+        MacLayoutModel.registry.filter { def in
+            guard let panel = store.state.panels[def.id] else { return false }
+            return panel.open && panel.slot == slot
+        }.sorted {
+            (store.state.panels[$0.id]?.stackIndex ?? 0)
+                < (store.state.panels[$1.id]?.stackIndex ?? 0)
+        }
+    }
+
+    /// The LEFT dock: one vertical stack, model rects, equal split
+    /// (the Windows `BoxLayout` stack, translated — G-O2-6).
+    private var leftDockView: some View {
+        let state = store.state
+        let geo = MacLayoutModel.geometryFor(state.packKey)
+        let panels = sideStack(.left)
+        let width = MacLayoutModel.dockWidth(state)
+        let stackH = max(state.viewport.height - geo.toolbarHeightDp - geo.chatBarHeightDp, 0)
+        return Group {
+            if !panels.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(panels, id: \.id) { def in
+                        panelView(def.id)
+                            .frame(
+                                width: CGFloat(width),
+                                height: CGFloat(MacLayoutModel.panelRect(state, def)?.heightDp ?? 0))
+                    }
+                }
+                .frame(width: CGFloat(width), height: CGFloat(stackH), alignment: .top)
+                .position(
+                    x: CGFloat(width) / 2,
+                    y: CGFloat(geo.toolbarHeightDp) + CGFloat(stackH) / 2)
+            }
+        }
+    }
+
+    /// The RIGHT dock: the same stack, with the MORE · LEGACY strip
+    /// riding below Radar (spec §2). The strip takes a fixed
+    /// 240-point band and the open RIGHT panels scale into what is
+    /// left (the Windows `renderSideDock` formula, translated — an
+    /// O2 adapter choice; the model gains a strip rect if Joe
+    /// wants exact geometry).
+    private var rightDockView: some View {
+        let state = store.state
+        let geo = MacLayoutModel.geometryFor(state.packKey)
+        let panels = sideStack(.right)
+        let width = MacLayoutModel.dockWidth(state)
+        let stackH = max(state.viewport.height - geo.toolbarHeightDp - geo.chatBarHeightDp, 0)
+        let stripShown = !store.legacyStripIds.isEmpty
+        let stripH = stripShown ? MacDockedSessionStore.legacyStripHeightPt : 0
+        let totalModelH = panels
+            .compactMap { MacLayoutModel.panelRect(state, $0)?.heightDp }
+            .reduce(0, +)
+        let panelSpaceH = max(stackH - stripH, 0)
+        let scale = totalModelH > 0 ? Double(panelSpaceH) / Double(totalModelH) : 1.0
+        return Group {
+            if !panels.isEmpty || stripShown {
+                VStack(spacing: 0) {
+                    ForEach(panels, id: \.id) { def in
+                        panelView(def.id)
+                            .frame(
+                                width: CGFloat(width),
+                                height: CGFloat(Double(MacLayoutModel.panelRect(state, def)?.heightDp ?? 0) * scale))
+                    }
+                    if stripShown {
+                        legacyStripView
+                            .frame(width: CGFloat(width), height: CGFloat(stripH))
+                    }
+                }
+                .frame(width: CGFloat(width), height: CGFloat(stackH), alignment: .top)
+                .position(
+                    x: CGFloat(state.viewport.width) - CGFloat(width) / 2,
+                    y: CGFloat(geo.toolbarHeightDp) + CGFloat(stackH) / 2)
+            }
+        }
+    }
+
+    /// The MORE · LEGACY strip (D-O2-4): a `TabView` holding every
+    /// panel that has not migrated yet in O4, in registry order,
+    /// plus bridge extras added after O1. Labelled so Joe can see
+    /// what is still tabbed; it shrinks panel by panel as O4 lands
+    /// and disappears with the last panel.
+    private var legacyStripView: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("MORE · LEGACY")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+            TabView(selection: Binding(
+                get: { store.selectedLegacyPanelId ?? store.legacyStripIds.first ?? "" },
+                set: { store.selectedLegacyPanelId = $0 }
+            )) {
+                ForEach(store.legacyStripIds, id: \.self) { id in
+                    panelView(id)
+                        .tabItem { Text(MacLayoutModel.def(id)?.title ?? id) }
+                        .tag(id)
+                }
+            }
+        }
+    }
+
+    /// The BOTTOM dock: the Chat panel (LOCAL / IM / GROUP modes
+    /// in one panel, spec §2).
+    private var bottomChatView: some View {
+        Group {
+            if let def = MacLayoutModel.def("chat"),
+               let rect = MacLayoutModel.panelRect(store.state, def) {
+                MacDockedChatPanelView(store: store, panelContent: panelContent)
+                    .frame(width: CGFloat(rect.widthDp), height: CGFloat(rect.heightDp))
+                    .position(
+                        x: CGFloat(rect.xDp) + CGFloat(rect.widthDp) / 2,
+                        y: CGFloat(rect.yDp) + CGFloat(rect.heightDp) / 2)
+            }
+        }
+    }
+
+    /// The minimap corner: the Map panel's compact form — it IS the
+    /// map content, re-hosted (a view of the Map panel, not a
+    /// second Map). While the Map panel is open the corner stays
+    /// empty: the full map is visible in the dock.
+    private var minimapCornerView: some View {
+        Group {
+            if store.state.panels["map"]?.open == false,
+               store.panelIds.contains("map"),
+               let corner = MacLayoutModel.chromeRects(store.state).last {
+                panelView("map")
+                    .frame(width: CGFloat(corner.widthDp), height: CGFloat(corner.heightDp))
+                    .position(
+                        x: CGFloat(corner.xDp) + CGFloat(corner.widthDp) / 2,
+                        y: CGFloat(corner.yDp) + CGFloat(corner.heightDp) / 2)
+            }
+        }
+    }
+
+    /// The Zen toggle (spec §2): top-right, 48-point hit target,
+    /// Ctrl+Cmd+Z. It is the one control that stays in Zen — the
+    /// viewport is the world only plus the toggle itself.
+    private var zenButton: some View {
+        Button(store.state.zen ? "Exit Zen" : "ZEN") {
+            store.toggleZen()
+        }
+        .keyboardShortcut("z", modifiers: [.control, .command])
+        .help(store.state.zen
+            ? "Leave Zen — restore the docks and floating panels."
+            : "Zen — hide every dock and floating panel, leaving only the 3D view.")
+        .frame(minWidth: 48, minHeight: 48)
+        .position(
+            x: CGFloat(store.state.viewport.width) - 24,
+            y: 24)
+    }
+}
+
+// MARK: - The Chat panel (LOCAL / IM / GROUP modes)
+
+/// The Chat panel: LOCAL / IM / GROUP modes in one panel (spec
+/// §2). LOCAL is the local-chat content, IM is the Messages
+/// content, GROUP is a chip + a GROUPS raise button (the one
+/// groups list lives in the Groups panel — O4-groups D-O4-groups-2
+/// — so GROUP mode carries a chip + a GROUPS raise button, not a
+/// second list).
+public struct MacDockedChatPanelView: View {
+    @ObservedObject var store: MacDockedSessionStore
+    var panelContent: MacDockedPanelContent
+
+    public init(store: MacDockedSessionStore, panelContent: @escaping MacDockedPanelContent) {
+        self.store = store
+        self.panelContent = panelContent
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            Picker("Chat mode", selection: Binding(
+                get: { store.chatMode },
+                set: { store.showChatMode($0) }
+            )) {
+                Text("LOCAL").tag(MacDockedChatMode.local)
+                Text("IM").tag(MacDockedChatMode.im)
+                Text("GROUP").tag(MacDockedChatMode.group)
+            }
+            .pickerStyle(.segmented)
+            .padding(4)
+            Divider()
+            Group {
+                switch store.chatMode {
+                case .local:
+                    chatContent("chat")
+                case .im:
+                    chatContent("chat.im")
+                case .group:
+                    HStack {
+                        Text("Group chat lives in the Groups panel — pick a group there.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("GROUPS") {
+                            store.raisePanel("groups")
+                        }
+                        .help("Raise the Groups panel.")
+                    }
+                    .padding(8)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func chatContent(_ id: String) -> AnyView {
+        if let content = panelContent(id) {
+            return content
+        }
+        let title = id == "chat.im" ? "Messages" : (MacLayoutModel.def(id)?.title ?? id)
+        return AnyView(MacDockedPanelPlaceholderView(title: title))
+    }
+}
+
+// MARK: - One floating panel window
+
+/// One floating panel's window (`WindowGroup(id:
+/// "docked-floating", for: String.self)` in `LinkpointApp`):
+/// title + content + a Close button that closes to HIDDEN. The
+/// window disappearing for any other reason (the red button) is
+/// the same close — the store tells the two apart by the
+/// store-dismissed mark (see `MacDockedSessionStore`).
+public struct MacDockedFloatingPanelView: View {
+    @ObservedObject var store: MacDockedSessionStore
+    var panelId: String
+
+    public init(store: MacDockedSessionStore, panelId: String) {
+        self.store = store
+        self.panelId = panelId
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(MacLayoutModel.def(panelId)?.title ?? panelId)
+                    .font(.headline)
+                Spacer()
+                Button("Close") {
+                    store.closeFloating(panelId)
+                }
+                .keyboardShortcut(.cancelAction)
+                .help("Close this panel — it hides, keeping its place for reopening.")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            Divider()
+            Group {
+                if let content = store.panelContent(panelId) {
+                    content
+                } else {
+                    MacDockedPanelPlaceholderView(
+                        title: MacLayoutModel.def(panelId)?.title ?? panelId)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onDisappear {
+            store.noteFloatingWindowDisappeared(panelId)
+        }
+    }
+}
+
+// MARK: - The honest placeholder (D-O2-9)
+
+/// A panel whose provider has no content: the honest "not
+/// available" label in its slot, never a trap, never a crash.
+/// The window still opens around it.
+public struct MacDockedPanelPlaceholderView: View {
+    var title: String
+
+    public init(title: String) {
+        self.title = title
+    }
+
+    public var body: some View {
+        Text("The \(title) panel is not available in this build.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .accessibilityLabel("The \(title) panel is not available in this build.")
+    }
+}

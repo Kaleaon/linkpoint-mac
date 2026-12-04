@@ -250,11 +250,22 @@ enum MacThemeBuilder {
 // MARK: - Appearance settings (per account)
 
 /// The persisted appearance choice: one layout pack key + one colour
-/// pack key. Defaults match Android's `Prefs` defaults
-/// (palette "ink", layout "polished").
+/// pack key + the docked-layout flag. Defaults match Android's `Prefs` defaults
+/// (palette "ink", layout "polished", docked layout off).
 struct MacAppearanceSettings: Codable, Equatable {
     var paletteKey: String = MacAppearanceSettings.defaultPaletteKey
     var layoutKey: String = MacAppearanceSettings.defaultLayoutKey
+    /// Docked layout (desktop overhaul O2, mirror cycle 125): the
+    /// session window's docked (docked-panels) shape vs the
+    /// diagnostics scaffold. Default OFF — the overhaul never
+    /// strands Joe without a working viewer. The Windows key is
+    /// `layout.docked.enabled` (`AppConfig.dockedLayoutEnabled`);
+    /// this JSON field is the macOS store's name for the same flag.
+    /// Read once, at session-window build time; toggling takes
+    /// effect at the next login, never mid-session (D-O2-1/D-O2-2).
+    /// A missing key in an older file decodes to false (the
+    /// Codable default), so existing appearances stay flag-off.
+    var dockedLayoutEnabled: Bool = false
 
     static let defaultPaletteKey = "ink"
     static let defaultLayoutKey = "polished"
@@ -347,6 +358,14 @@ final class MacAppearanceStore: ObservableObject {
     func setLayoutKey(_ key: String) {
         var next = settings
         next.layoutKey = key
+        update(next)
+    }
+
+    /// Flip the docked-layout flag (O2, mirror cycle 125): persisted
+    /// per account like the pack keys; takes effect at the next login.
+    func setDockedLayoutEnabled(_ enabled: Bool) {
+        var next = settings
+        next.dockedLayoutEnabled = enabled
         update(next)
     }
 
