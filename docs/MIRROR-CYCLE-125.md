@@ -135,8 +135,10 @@ was NOT edited (the iOS leg owns it this cycle).
 - Parent: local `417f671` (remote `a7bfe114`, tree
   `7cb8fb4d…` == local parent tree — re-read fresh
   immediately before pushing).
-- Code commit: local `(pending)`, remote **(pending — filled
-  by the fill commit below)**. This fill commit records the
+- Code commit: local `38fd2dbbd346910db2c5f1078a4a167080f61c36`,
+  remote `74c83877be5cb8d96b9c2c1b067548016aa03584` (tree
+  `7cc8bdbe…` == local code tree; remote head + tree re-read
+  fresh after the PATCH). This fill commit records the
   remote sha (same pattern as cycle 123).
 
 ## Open items
