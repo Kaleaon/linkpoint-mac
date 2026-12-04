@@ -209,7 +209,86 @@ enum MinimapGeometry {
         let dy = Double(to.y - from.y) * 256.0
         return distance(dx: dx, dy: dy)
     }
+
+    // MARK: Range rings + camera wedge (pass 2, mirror cycle 141)
+
+    /// A ring's radius in canvas points at [spanMetres] (the
+    /// same scale as [point]: `scale = mapSize / spanMeters`).
+    static func ringRadiusPx(rangeMetres: Double, spanMetres: Double, mapSize: Double) -> Double {
+        rangeMetres * (mapSize / spanMetres)
+    }
+
+    /// The rings that fit inside the edge circle at this zoom
+    /// (a ring larger than the span is not drawn, never
+    /// clipped into a lie).
+    static func visibleRangeRings(spanMetres: Double, mapSize: Double) -> [MacMinimapRangeRing] {
+        MAC_MINIMAP_RANGE_RINGS.filter {
+            ringRadiusPx(rangeMetres: $0.rangeMetres, spanMetres: spanMetres, mapSize: mapSize) <= mapSize / 2.0
+        }
+    }
+
+    /// The camera's bearing on the north-up minimap, from the
+    /// orbit camera's yaw: forward2d is (-sin yaw, cos yaw),
+    /// whose bearing (atan2(dx, dy), clockwise from north) is
+    /// exactly -yaw. Normalised to [0, 360).
+    static func cameraBearingDegrees(yawRadians: Double) -> Double {
+        var degrees = (-yawRadians * 180.0 / Double.pi).truncatingRemainder(dividingBy: 360.0)
+        if degrees < 0 { degrees += 360.0 }
+        return degrees
+    }
+
+    /// A point on the canvas at [bearingDeg] and [radiusPx]
+    /// from the centre (north-up).
+    static func bearingPoint(centre: MacMapPoint, bearingDeg: Double, radiusPx: Double) -> MacMapPoint {
+        let radians = bearingDeg * Double.pi / 180.0
+        return MacMapPoint(
+            x: centre.x + radiusPx * sin(radians),
+            y: centre.y - radiusPx * cos(radians))
+    }
+
+    /// The camera FOV wedge polygon (centre + two edge points
+    /// at ±[halfAngleDeg] around [bearingDeg]).
+    static func cameraWedgePoints(centre: MacMapPoint, bearingDeg: Double, radiusPx: Double, halfAngleDeg: Double = 30.0) -> [MacMapPoint] {
+        [
+            centre,
+            bearingPoint(centre: centre, bearingDeg: bearingDeg - halfAngleDeg, radiusPx: radiusPx),
+            bearingPoint(centre: centre, bearingDeg: bearingDeg + halfAngleDeg, radiusPx: radiusPx),
+        ]
+    }
 }
+
+// MARK: - Range rings + camera wedge (modernization pass 2, mirror cycle 141)
+//
+// Pure-Swift mirror of the pc's Minimap.kt slice (+83 lines in
+// c257520): the SL voice/chat ranges — whisper 10 m, say 20 m,
+// shout 96 m — drawn as concentric rings around the self marker
+// (Firestorm minimap parity), and the camera FOV wedge from the
+// orbit camera's yaw. The ranges are the SL chat ranges the
+// official viewer / Firestorm publish — not invented here.
+//
+// macOS parameters: rings + wedge draw on the resizable desktop
+// canvas in points (the pc's pixels); the RINGS toggle is a
+// SwiftUI Toggle beside the zoom picker (keyboard-operable); the
+// wedge draws ONLY when the adapter's camera-yaw provider yields
+// a yaw — the macOS shell has no 3D view yet, so the provider is
+// nil until the 3D view lands and no wedge is drawn meanwhile
+// (never invented). The D-U79-5 gate therefore retires only
+// halfway: the wedge geometry + drawing land now; the live
+// heading still waits on the 3D view (O141-1).
+
+/// One chat-range ring: the SL voice/chat ranges — whisper 10 m,
+/// say 20 m, shout 96 m (Firestorm minimap parity).
+struct MacMinimapRangeRing: Equatable {
+    var label: String
+    var rangeMetres: Double
+}
+
+/// The three range rings, in metres.
+let MAC_MINIMAP_RANGE_RINGS: [MacMinimapRangeRing] = [
+    MacMinimapRangeRing(label: "Whisper", rangeMetres: 10.0),
+    MacMinimapRangeRing(label: "Chat", rangeMetres: 20.0),
+    MacMinimapRangeRing(label: "Shout", rangeMetres: 96.0),
+]
 
 // MARK: - Markers (spec §5)
 

@@ -1298,6 +1298,19 @@ menu (star prefix on the row, saved atomically under
 `~/Library/Application Support/Linkpoint/` in the pc's
 byte-compatible serial form, fail-open load). No Xcode
 compile yet — Apple proof pending.
+Mirror cycle 141 (Dec 4, 2026, `docs/MIRROR-CYCLE-141.md`,
+spec in `docs/MINIMAP-RANGE-RINGS-CAMERA-WEDGE-MACOS.md`)
+landed the minimap range rings + camera wedge slice of pc
+`be19cf5b` (slice 4 only — the other bundle slices are queued
+for later cycles): the SL chat ranges as concentric rings
+around your position (Whisper 10 m, Chat 20 m, Shout 96 m —
+Firestorm parity, a ring larger than the span is never drawn),
+with a RINGS toggle beside the zoom picker (default on); and
+the camera FOV wedge from the orbit camera's yaw (bearing =
+−yaw, ±30° half-angle), drawn only when a camera-yaw provider
+is wired — the macOS shell has no 3D view yet, so the provider
+stays nil and no wedge is drawn meanwhile, never invented.
+No Xcode compile yet — Apple proof pending.
 
 ## Licence
 

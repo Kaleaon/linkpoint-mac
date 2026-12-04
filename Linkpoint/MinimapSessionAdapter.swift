@@ -69,8 +69,13 @@ import SwiftUI
 //   the direct-handle verb lands (G-U79-9); the adapter
 //   carries no teleport call and never synthesises one from
 //   `teleport(regionName, …)` (D-U79-S6).
-// - Self arrow + FOV wedge: M3, with the heading (D-U79-5).
-//   M2 draws a plain dot + `YOU`.
+// - Self arrow + FOV wedge: the wedge geometry + drawing landed
+//   in mirror cycle 141 (pass 2) with a camera-yaw provider seam
+//   on this adapter; the wedge draws only when the provider
+//   yields a yaw, and the macOS shell has no 3D view yet, so the
+//   provider is nil until the 3D view lands (O141-1) and no wedge
+//   is drawn meanwhile — never invented. D-U79-5 retires
+//   halfway: the self arrow is still M3 (no arrow is drawn).
 // - Beacon column: M3 (§6.7) — no 3D view, no beacon.
 // - Muted-avatar dots: render normally in M2; the setting
 //   row shows the honest line `Muted-avatar dots arrive with
@@ -195,6 +200,23 @@ final class MacMinimapSessionAdapter: ObservableObject {
     @Published private(set) var selfPosition: (x: Double, y: Double, z: Double)?
     @Published private(set) var markers: [MacMinimapMarker] = []
     @Published private(set) var zoom: MacMinimapZoom = .medium
+    /// Range rings on/off (pass 2, mirror cycle 141): the pc's
+    /// RINGS toggle, as adapter state — default ON, the rings
+    /// draw around SELF whenever the map draws.
+    @Published private(set) var showRangeRings: Bool = true
+    /// Camera heading provider (pass 2, mirror cycle 141): the
+    /// orbit camera's yaw in radians, or nil when no 3D view
+    /// exists — the wedge is simply not drawn then, never
+    /// invented. The 3D view wires this when it lands (O141-1).
+    var cameraYawProvider: (() -> Double?)?
+
+    /// The camera's bearing on the north-up minimap, or nil
+    /// when no camera yaw is available (no wedge is drawn).
+    var cameraBearing: Double? {
+        cameraYawProvider?().map {
+            MinimapGeometry.cameraBearingDegrees(yawRadians: $0)
+        }
+    }
     /// The cross-region waypoint's region bearing, when the
     /// waypoint is in another region (§6.3) — the minimap
     /// draws the bearing line from the self marker to the edge
@@ -348,8 +370,10 @@ final class MacMinimapSessionAdapter: ObservableObject {
         var next: [MacMinimapMarker] = []
 
         // Self: always centred, a plain dot + YOU in M2 — no
-        // arrow, no FOV wedge (D-U79-5: a north-pointing arrow
-        // would be a lie whenever the avatar faces elsewhere).
+        // arrow (D-U79-5: a north-pointing arrow would be a lie
+        // whenever the avatar faces elsewhere). The camera FOV
+        // wedge is drawn by the view from `cameraBearing`,
+        // not by the marker layer.
         next.append(MacMinimapMarker(
             id: "self", name: "YOU", kind: .selfMarker,
             x: selfPosition.x, y: selfPosition.y, z: selfPosition.z))
@@ -455,6 +479,14 @@ final class MacMinimapSessionAdapter: ObservableObject {
         // A zoom change re-clamps the edge arrows against the
         // new span — re-derive from the last feed.
         if lastFeed != nil { deriveMarkers(now: Date()) }
+    }
+
+    /// Set the range-rings toggle (pass 2, mirror cycle 141).
+    /// The view reads `showRangeRings` on every draw, so no
+    /// re-derive is needed — the rings are drawn from the zoom
+    /// span, not from the feed.
+    func setShowRangeRings(_ show: Bool) {
+        showRangeRings = show
     }
 
     // MARK: - Waypoint set paths (spec §6.2)

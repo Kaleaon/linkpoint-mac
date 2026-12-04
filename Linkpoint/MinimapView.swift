@@ -31,7 +31,10 @@ import SwiftUI
 // - NO ROTATE: the toggle is shown disabled with the honest
 //   line (D-U79-4). No heading is guessed, and the north
 //   indicator points north.
-// - NO self arrow / FOV wedge (D-U79-5): a plain dot + `YOU`.
+// - NO self arrow (D-U79-5): a plain dot + `YOU`. The camera
+//   FOV wedge (pass 2, mirror cycle 141) DOES draw — from the
+//   adapter's camera-yaw provider only; with no 3D view yet
+//   the provider is nil and no wedge appears (O141-1).
 // - NO TELEPORT TO WAYPOINT button (D-U79-8): the row never
 //   offers TELEPORT until the direct-handle verb lands. A
 //   double-click SETS the waypoint only (§6.4) — it never
@@ -149,6 +152,17 @@ struct MinimapView: View {
             .pickerStyle(.segmented)
             .disabled(!adapter.isConnected)
             .help("Zoom span: CLOSE 64 m, MEDIUM 128 m, FAR 256 m. The exact SL spans are unpinned — these are the shell's stand-in steps.")
+
+            // RINGS (pass 2, mirror cycle 141): the pc's RINGS
+            // toggle-button, as a macOS Toggle beside the zoom
+            // picker — keyboard-operable, default ON. The rings
+            // are the SL chat ranges around your position.
+            Toggle("RINGS", isOn: Binding(
+                get: { adapter.showRangeRings },
+                set: { adapter.setShowRangeRings($0) }
+            ))
+            .disabled(!adapter.isConnected)
+            .help("Whisper / Chat / Shout range rings around your position.")
 
             // ROTATE (spec §4.3, D-U79-4): shown disabled with
             // the honest line. The minimap stays north-up; no
@@ -375,6 +389,43 @@ struct MinimapView: View {
                 width: radius * 2, height: radius * 2)),
             with: .color(.secondary.opacity(0.5)),
             lineWidth: 1)
+        // Range rings (pass 2, mirror cycle 141): whisper /
+        // chat / shout around SELF — a ring larger than the
+        // span is not drawn, never clipped into a lie. The
+        // label sits just inside the ring's top, the pc's
+        // (centre + 3, centre − r + 11) in points.
+        if adapter.showRangeRings {
+            for ring in MinimapGeometry.visibleRangeRings(
+                spanMetres: adapter.zoom.spanMeters, mapSize: mapSize) {
+                let ringRadius = MinimapGeometry.ringRadiusPx(
+                    rangeMetres: ring.rangeMetres,
+                    spanMetres: adapter.zoom.spanMeters, mapSize: mapSize)
+                context.stroke(
+                    Path(ellipseIn: CGRect(
+                        x: centre.x - ringRadius, y: centre.y - ringRadius,
+                        width: ringRadius * 2, height: ringRadius * 2)),
+                    with: .color(.white.opacity(110.0 / 255.0)),
+                    lineWidth: 1)
+                context.draw(
+                    Text(ring.label).font(.caption).foregroundStyle(.secondary),
+                    at: CGPoint(x: centre.x + 3, y: centre.y - ringRadius + 11))
+            }
+        }
+        // Camera-direction wedge (pass 2, mirror cycle 141):
+        // where the 3D camera looks, from its real yaw — absent
+        // provider, no wedge. Radius 55% of the half-size, the
+        // pc's `centre * 0.55`; yellow at the pc's alpha 70.
+        if let bearing = adapter.cameraBearing {
+            let wedge = MinimapGeometry.cameraWedgePoints(
+                centre: centre, bearingDeg: bearing,
+                radiusPx: radius * 0.55)
+            var wedgePath = Path()
+            wedgePath.move(to: CGPoint(x: wedge[0].x, y: wedge[0].y))
+            wedgePath.addLine(to: CGPoint(x: wedge[1].x, y: wedge[1].y))
+            wedgePath.addLine(to: CGPoint(x: wedge[2].x, y: wedge[2].y))
+            wedgePath.closeSubpath()
+            context.fill(wedgePath, with: .color(.yellow.opacity(70.0 / 255.0)))
+        }
         // North indicator: "N" at the top — north-up only in
         // M2, and the indicator points north, never anywhere
         // a guessed heading would put it.
