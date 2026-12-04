@@ -1284,6 +1284,20 @@ Snooze menu; torn-off IM as real separate `NSWindow`s (one per
 partner, frame autosave, Conversations menu to bring to front
 or reattach — closing a window keeps the conversation
 detached). No Xcode compile yet — Apple proof pending.
+Mirror cycle 140 (Dec 4, 2026, `docs/MIRROR-CYCLE-140.md`,
+spec in `docs/INVENTORY-FAVOURITES-FILTER-TABS-MACOS.md`)
+landed the inventory favourites + filter tabs slice of pc
+`be19cf5b` (slice 3 only — the other bundle slices are queued
+for later cycles): Firestorm-style filter tabs (All, ★
+Favourites, Textures, Objects, Wearables, Sound & Anim,
+Scripts, Other — the pc's verbatim asset-family table) as a
+segmented control under the inventory search, composed after
+the text query, with folders surviving only on a kept item's
+path; per-install favourites starred from the item's action
+menu (star prefix on the row, saved atomically under
+`~/Library/Application Support/Linkpoint/` in the pc's
+byte-compatible serial form, fail-open load). No Xcode
+compile yet — Apple proof pending.
 
 ## Licence
 

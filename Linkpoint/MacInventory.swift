@@ -124,6 +124,10 @@ public enum MacInventoryAssetType {
     public static let gesture = 21
     public static let mesh = 49
     public static let settings = 56
+    /// Material (LLAssetType `AT_MATERIAL = 57` — the PBR
+    /// material asset; the pc slice's TEXTURES tab family is
+    /// texture (0) + material (57)).
+    public static let material = 57
 }
 
 /// The viewer asset-type label for an inventory asset type
@@ -152,6 +156,7 @@ public func macInventoryAssetTypeLabel(_ type: Int) -> String {
     case MacInventoryAssetType.gesture: return "Gesture"
     case 49: return "Mesh"
     case 56: return "Settings"
+    case MacInventoryAssetType.material: return "Material"
     default: return "Item (\(type))"
     }
 }
@@ -289,6 +294,26 @@ public struct MacInventoryState: Equatable {
             }
         }
         return result
+    }
+
+    /// True when [folderId] itself or any folder below it holds a
+    /// loaded item matching [predicate] (the folder-survival test
+    /// for the filter tabs: a folder shows under a tab only when
+    /// something matchable sits on its path — the pc tree rule,
+    /// `filterInventoryTreeByTab`, flattened for the shell's
+    /// folder + item lists).
+    public func subtreeHasItem(_ folderId: String, where predicate: (MacInventoryItem) -> Bool) -> Bool {
+        var queue = [folderId]
+        var visited = Set<String>()
+        while !queue.isEmpty {
+            let current = queue.removeFirst()
+            if !visited.insert(current).inserted { continue }
+            if (items[current] ?? []).contains(where: predicate) { return true }
+            for f in folders.values where f.parentId == current && !visited.contains(f.id) {
+                queue.append(f.id)
+            }
+        }
+        return false
     }
 
     /// Human-readable `/` path for [folderId] (e.g. `My Inventory
@@ -689,5 +714,184 @@ private extension Int {
     /// read past the asset).
     func clamped(to range: ClosedRange<Int>) -> Int {
         Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
+    }
+}
+
+// MARK: - Inventory filter tabs + favourites (pc be19cf5b slice 3)
+//
+// Mirror cycle 140. The pc slice is Firestorm's custom filter
+// tabs + the official viewer's Favourites, in one row, over the
+// pc's `Inventory.kt` (`PcInventoryFilterTab`,
+// `inventoryItemMatchesTab`, `filterInventoryTreeByTab`,
+// `PcInventoryFavourites`, `SelfTest.runPass2Checks` V-P2
+// inventory vectors). The asset-family table is verbatim from
+// the pc slice; the tree filter is flattened for the shell's
+// folder + item lists (see `subtreeHasItem` above); the
+// favourites file format is byte-compatible with the pc's
+// (`# linkpoint-inventory-favourites v1`, one UUID per line,
+// sorted) so a resident switching platforms keeps their stars.
+//
+// macOS parameters (DIFFERENT PARAMETERS RULE, Joe Nov 30):
+// the tab row is a segmented control under the search field
+// (keyboard navigable, arrow keys move between segments —
+// the pc's row of toggle buttons, translated, not copied);
+// starring is a row in the item's action menu / context menu,
+// not a bottom action bar; favourites persist per install
+// under Application Support (the macOS convention — the pc
+// writes beside `user.dir`), never in the keychain and never
+// as grid state (bridge-local by design, per the pc comment).
+
+/// One inventory filter tab (pc `PcInventoryFilterTab`,
+/// verbatim labels — the star is part of the Favourites label
+/// on every platform).
+public enum MacInventoryFilterTab: String, CaseIterable, Equatable {
+    case all = "All"
+    case favourites = "★ Favourites"
+    case textures = "Textures"
+    case objects = "Objects"
+    case wearables = "Wearables"
+    case media = "Sound & Anim"
+    case scripts = "Scripts"
+    case other = "Other"
+
+    public var label: String { rawValue }
+}
+
+/// True when [item] belongs to [tab]'s family (pc
+/// `inventoryItemMatchesTab`, verbatim — ALL always true;
+/// FAVOURITES is handled by the caller, which also applies
+/// the favourites set). Asset types are the Second Life
+/// `LLAssetType` numbers: texture 0 / material 57, object 6 /
+/// mesh 49, clothing 5 / body part 13, sound 1 / animation 20 /
+/// gesture 21, script 10.
+public func macInventoryItemMatchesTab(_ item: MacInventoryItem, tab: MacInventoryFilterTab) -> Bool {
+    switch tab {
+    case .all, .favourites:
+        return true
+    case .textures:
+        return item.assetType == MacInventoryAssetType.texture
+            || item.assetType == MacInventoryAssetType.material
+    case .objects:
+        return item.assetType == MacInventoryAssetType.object
+            || item.assetType == MacInventoryAssetType.mesh
+    case .wearables:
+        return item.assetType == MacInventoryAssetType.clothing
+            || item.assetType == MacInventoryAssetType.bodyPart
+    case .media:
+        return item.assetType == MacInventoryAssetType.sound
+            || item.assetType == MacInventoryAssetType.animation
+            || item.assetType == MacInventoryAssetType.gesture
+    case .scripts:
+        return item.assetType == MacInventoryAssetType.script
+    case .other:
+        return ![MacInventoryAssetType.texture,
+                 MacInventoryAssetType.material,
+                 MacInventoryAssetType.object,
+                 MacInventoryAssetType.mesh,
+                 MacInventoryAssetType.clothing,
+                 MacInventoryAssetType.bodyPart,
+                 MacInventoryAssetType.sound,
+                 MacInventoryAssetType.animation,
+                 MacInventoryAssetType.gesture,
+                 MacInventoryAssetType.script].contains(item.assetType)
+    }
+}
+
+/// Inventory favourites (pc `PcInventoryFavourites`, verbatim
+/// serial form): a per-install set of item ids, starred from
+/// the Inventory panel. Persisted as one id per line under
+/// `~/Library/Application Support/Linkpoint/`; fail-open load —
+/// a corrupt or missing file means no favourites, never a
+/// broken panel. Bridge-local by design: favourites are a
+/// viewer convenience, not grid state.
+public enum MacInventoryFavourites {
+    public static let fileName = "linkpoint-inventory-favourites.txt"
+    public static let fileHeader = "# linkpoint-inventory-favourites v1"
+
+    public static func fileURL() -> URL {
+        let support = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return support
+            .appendingPathComponent("Linkpoint")
+            .appendingPathComponent(fileName)
+    }
+
+    public static func serialize(ids: Set<String>) -> String {
+        var out = fileHeader + "\n"
+        for id in ids.sorted() { out += id + "\n" }
+        return out
+    }
+
+    /// Parses the serial form; blank lines, `#` comments, and
+    /// lines that are not UUIDs are skipped (the pc's
+    /// `Uuid.parse` junk-line rule, via `UUID(uuidString:)`).
+    public static func parse(_ text: String?) -> Set<String> {
+        guard let text, !text.isEmpty else { return [] }
+        var out = Set<String>()
+        for raw in text.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            if UUID(uuidString: line) != nil { out.insert(line) }
+        }
+        return out
+    }
+
+    public static func toggle(ids: Set<String>, itemId: String) -> Set<String> {
+        if ids.contains(itemId) { return ids.subtracting([itemId]) }
+        return ids.union([itemId])
+    }
+
+    public static func load() -> Set<String> {
+        guard let text = try? String(contentsOf: fileURL(), encoding: .utf8) else { return [] }
+        return parse(text)
+    }
+
+    /// Atomic write (`.atomic` — a crash mid-save never leaves
+    /// a half-written favourites file). Creates the
+    /// `Linkpoint` support folder on first save. Returns false
+    /// on failure; the in-memory set stays authoritative.
+    @discardableResult
+    public static func save(_ ids: Set<String>) -> Bool {
+        let url = fileURL()
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try serialize(ids: ids).write(
+                to: url, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
+extension MacInventoryActionLogic {
+    /// Keeps only the entries matching [tab] (and, for
+    /// FAVOURITES, only [favouriteIds]) — the pc's
+    /// `filterInventoryTreeByTab` applied after the text query
+    /// (the view composes it after `resolveVisibleEntries`).
+    /// ALL returns the entries untouched. Folders survive only
+    /// when their subtree holds a kept item (the pc rule that
+    /// folders survive only on a kept item's path).
+    public static func filterVisibleEntriesByTab(
+        state: MacInventoryState,
+        entries: MacInventoryVisibleEntries,
+        tab: MacInventoryFilterTab,
+        favouriteIds: Set<String>
+    ) -> MacInventoryVisibleEntries {
+        if tab == .all { return entries }
+        func keep(_ item: MacInventoryItem) -> Bool {
+            macInventoryItemMatchesTab(item, tab: tab)
+                && (tab != .favourites || favouriteIds.contains(item.id))
+        }
+        let keptItems = entries.items.filter(keep)
+        let keptFolders = entries.folders.filter { folder in
+            state.subtreeHasItem(folder.id, where: keep)
+        }
+        return MacInventoryVisibleEntries(
+            isGlobalSearch: entries.isGlobalSearch,
+            folders: keptFolders,
+            items: keptItems)
     }
 }

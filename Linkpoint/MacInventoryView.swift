@@ -13,6 +13,13 @@ import SwiftUI
 // / landmark confirm) are macOS alerts and sheets; the notecard
 // reader is a sheet with selectable text and SLurl teleport chips.
 //
+// Filter tabs + favourites (mirror cycle 140, pc `be19cf5b`
+// slice 3 — Firestorm's filter tabs + the official viewer's
+// Favourites): a segmented control under the search field
+// filters by asset family or to starred items only; starring
+// is a row in the item's action menu, and starred rows carry a
+// "★ " prefix. See `docs/INVENTORY-FAVOURITES-FILTER-TABS-MACOS.md`.
+//
 // D83-5 (this cycle's uniform rule): rows whose base verb exists
 // are live; rows whose base verb is missing are shown DISABLED
 // with the one-line base follow-up reason, never omitted and
@@ -32,6 +39,11 @@ public struct MacInventoryView: View {
     var slurlDeepLink: MacSlurlDeepLinkHandler?
 
     @FocusState private var searchFocused: Bool
+    @State private var filterTab: MacInventoryFilterTab = .all
+    /// Per-install favourites, loaded once at view creation
+    /// (fail-open — a corrupt file means no favourites, never a
+    /// broken panel) and saved on every toggle.
+    @State private var favouriteIds: Set<String> = MacInventoryFavourites.load()
     @State private var createFolderParentId: String?
     @State private var newFolderName: String = ""
     @State private var renamingTarget: MacInventoryTarget?
@@ -55,8 +67,28 @@ public struct MacInventoryView: View {
         guard let current = currentFolderId else {
             return MacInventoryVisibleEntries(isGlobalSearch: false, folders: [], items: [])
         }
-        return MacInventoryActionLogic.resolveVisibleEntries(
-            state: adapter.state, currentFolderId: current, query: adapter.searchQuery)
+        // The text query runs first, the tab filter second —
+        // the pc's composition in `rebuildTree` (`Inventory.kt`).
+        return MacInventoryActionLogic.filterVisibleEntriesByTab(
+            state: adapter.state,
+            entries: MacInventoryActionLogic.resolveVisibleEntries(
+                state: adapter.state, currentFolderId: current, query: adapter.searchQuery),
+            tab: filterTab,
+            favouriteIds: favouriteIds)
+    }
+
+    /// Tab-aware empty-state line (the Favourites tab explains
+    /// itself instead of reporting "this folder is empty").
+    private var emptyStateText: String {
+        if filterTab == .favourites {
+            return "No favourites yet — star items from their action menu."
+        }
+        if filterTab != .all {
+            return "Nothing in this folder matches the \(filterTab.label) tab."
+        }
+        return adapter.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+            ? "This folder is empty."
+            : "No loaded folders or items match \"\(adapter.searchQuery.trimmingCharacters(in: .whitespaces))\"."
     }
 
     private var isTrash: Bool {
@@ -128,6 +160,20 @@ public struct MacInventoryView: View {
                     .help("Search loaded folders & items (⌘F). A non-blank query searches everywhere loaded, not just this folder.")
                     .onSubmit { searchFocused = false }
 
+                // Filter tabs (pc `PcInventoryFilterTab` — the
+                // segmented control is the macOS translation of
+                // the pc's row of toggle buttons; arrow keys move
+                // between segments, no mouse needed).
+                Picker("Inventory filter", selection: $filterTab) {
+                    ForEach(MacInventoryFilterTab.allCases, id: \.self) { tab in
+                        Text(tab.label).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+                .help("Filter the inventory by type, or show only favourites (Firestorm filter tabs + the official viewer's Favourites).")
+
                 // Error line (the trunk's polite live-region error).
                 if let error = adapter.lastError ?? actionError {
                     Text(error)
@@ -141,9 +187,7 @@ public struct MacInventoryView: View {
                 if visible.folders.isEmpty && visible.items.isEmpty && !adapter.mutationBusy {
                     VStack {
                         Spacer()
-                        Text(adapter.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty
-                             ? "This folder is empty."
-                             : "No loaded folders or items match \"\(adapter.searchQuery.trimmingCharacters(in: .whitespaces))\".")
+                        Text(emptyStateText)
                             .foregroundStyle(.secondary)
                         Spacer()
                     }
@@ -163,6 +207,7 @@ public struct MacInventoryView: View {
                             MacInventoryItemRow(
                                 item: item,
                                 state: adapter.state,
+                                isFavourite: favouriteIds.contains(item.id),
                                 showLocation: visible.isGlobalSearch,
                                 onPrimaryTap: { handlePrimaryTap(item) },
                                 actions: { self.actionMenu(for: .item(item)) })
@@ -314,6 +359,15 @@ public struct MacInventoryView: View {
         let caps = MacInventoryActionLogic.capabilitiesFor(state: adapter.state, target: target)
         Group {
             if case .item(let item) = target {
+                // Starring (the pc's "★ Favourite" button,
+                // translated to the row's action menu — the star
+                // appears on the row immediately; the set saves
+                // on every toggle, per install).
+                Button(favouriteIds.contains(item.id) ? "Remove from Favourites" : "Add to Favourites") {
+                    favouriteIds = MacInventoryFavourites.toggle(ids: favouriteIds, itemId: item.id)
+                    _ = MacInventoryFavourites.save(favouriteIds)
+                }
+                Divider()
                 switch item.assetType {
                 case MacInventoryAssetType.landmark:
                     Button("Teleport to Landmark…") {
@@ -475,6 +529,10 @@ private struct MacInventoryFolderRow<Actions: View>: View {
 private struct MacInventoryItemRow<Actions: View>: View {
     let item: MacInventoryItem
     let state: MacInventoryState
+    /// Starred from the action menu (the pc prefixes "★ " in
+    /// its cell renderer; the star is the only favourite marker
+    /// on the row).
+    let isFavourite: Bool
     let showLocation: Bool
     let onPrimaryTap: () -> Void
     let actions: () -> Actions
@@ -485,7 +543,7 @@ private struct MacInventoryItemRow<Actions: View>: View {
                 HStack {
                     Image(systemName: item.assetType == MacInventoryAssetType.landmark ? "mappin" : item.assetType == MacInventoryAssetType.notecard ? "doc.text" : "doc")
                     VStack(alignment: .leading) {
-                        Text(item.name)
+                        Text((isFavourite ? "★ " : "") + item.name)
                         Text(subtitle)
                             .font(.caption)
                             .foregroundStyle(.secondary)
