@@ -126,5 +126,6 @@ corrected checks re-run ALL PASS.
 - `--landed` re-run: all 10 code files' remote blob SHAs (from
   the recursive tree of `e9305c00`, 402 entries, not truncated)
   match the local commit `c8233f6` exactly — zero mismatches.
-- Record commit sha: TBD (filled in the fill commit below).
+- Record commit sha: `d7b801af15f4125b0b35f83a0defaf9f852a1a0c`
+  (filled in the fill commit below).
 - Fill commit sha: TBD.
