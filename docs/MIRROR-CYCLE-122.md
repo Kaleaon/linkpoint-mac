@@ -116,8 +116,11 @@ cross-platform reference.
 - Parent: local `498d0ec3` (the cycle-121 follow-up, remote
   `e668efe3`, tree `9857ed2c…` == local parent tree — re-read fresh
   immediately before pushing).
-- O1 commit (local sha + remote sha, filled after the push — see the
-  fill commit, same pattern as cycle 121):
+- O1 code commit: local `8d880ee5c3f4217858c228f9d11da7de87817be8`,
+  remote **`7b8ddee7237e2dd2f54ab44596b814c443257af7`** (parent
+  `e668efe3`, tree `e9c7f7c2…` == local tree, read back via API).
+  This fill commit records the remote sha (same pattern as cycle
+  121).
 - O-O1-2 (view wiring) and O-O1-4 (first Xcode build) are the next
   chunks; the model is not wired to any view this cycle.
 
