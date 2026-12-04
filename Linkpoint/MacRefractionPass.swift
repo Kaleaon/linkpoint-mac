@@ -262,7 +262,21 @@ final class MacRefractionPass {
     /// the first frame (the pass simply renders nothing
     /// until then). Called by the world view on its size
     /// change — the macOS shape of the trunk's
-    /// `surfaceChanged` call.
+    /// `surfaceChanged` call. ORDERING (cycle 136, trunk
+    /// `a3349b9a` — `WorldRenderer.surfaceChanged`):
+    /// the caller MUST unbind the water refraction map
+    /// first (`MacWaterPrimSessionAdapter.
+    /// resizeRefractionPasses` does this — it binds nil,
+    /// resizes the passes, then rebinds the new mono
+    /// texture) — a resize destroys the target texture
+    /// the water material instances still reference, so
+    /// a resize without the unbind leaves them holding
+    /// a destroyed texture; the rebind lands the new
+    /// target immediately instead of waiting up to ~1 s
+    /// for the next environment sync. This method alone
+    /// cannot unbind — the pass does not own the water
+    /// binds — so a direct call from anywhere else must
+    /// keep the same order.
     func resize(viewportWidth: Int, viewportHeight: Int) {
         if state.resize(viewportWidth: viewportWidth, viewportHeight: viewportHeight) {
             backend.recreateRefractionTarget(width: state.targetWidth, height: state.targetHeight)

@@ -467,6 +467,24 @@ public protocol MacPredictiveScene: AnyObject {
     var version: Int64 { get }
 }
 
+/// Iterate live scene objects without allocating a
+/// snapshot list copy (trunk `SceneStore.forEachObject`,
+/// cycle 136, Android `a3349b9a` — the allocation the
+/// trunk removed from the `checkObjectMedia` /
+/// `checkWaterPrimMarkers` hot paths, and the same class
+/// of allocation behind Joe's OOM bug report in that
+/// commit: `ViewerSession.pruneMediaImpls` built a
+/// `HashSet` over the scene snapshot on a 201 MB heap).
+/// The default implementation iterates the snapshot, so
+/// existing conformances compile unchanged — a scene
+/// that can walk its live objects without a copy
+/// overrides this and the copy disappears.
+extension MacPredictiveScene {
+    func forEachObject(_ action: (MacSceneObject) -> Void) {
+        for object in snapshot() { action(object) }
+    }
+}
+
 // MARK: - Requests + telemetry
 
 /// One predictive low-resolution mipmap preload decision
@@ -1192,6 +1210,37 @@ public final class MacProgressiveTextureStore {
         lock.lock(); defer { lock.unlock() }
         entries[id]?.hasMip = false
         entries[id]?.isPreviewMip = false
+    }
+
+    /// Drop completed preview mipmap entries + the
+    /// raw-J2K promotion ring under OS memory pressure
+    /// (trunk `TextureFetcher.trimMemory`, cycle 136,
+    /// Android `a3349b9a` — the mip half + the raw-ring
+    /// clear). Raw J2K codestreams stay in the disk
+    /// cache, so any visible texture still needed
+    /// re-decodes without hitting the network. Full
+    /// entries are NOT dropped here: this store tracks
+    /// only state flags, not decoded pixels — the
+    /// pixels live in the fetcher, and the uploaded full
+    /// textures live in `GpuTextureCache` (released by
+    /// `handleMemoryPressure`). Returns the counts
+    /// dropped, so the pressure diagnostics can say
+    /// what a trim actually freed.
+    @discardableResult
+    public func trimMemory() -> (mipsDropped: Int, rawEntriesDropped: Int) {
+        lock.lock(); defer { lock.unlock() }
+        var mips = 0
+        for id in entries.keys {
+            if entries[id]?.hasMip == true {
+                entries[id]?.hasMip = false
+                entries[id]?.isPreviewMip = false
+                mips += 1
+            }
+        }
+        let raw = rawRing.count
+        rawRing.removeAll()
+        rawOrder.removeAll()
+        return (mips, raw)
     }
 
     /// Drop every tier (the trunk's `release`).

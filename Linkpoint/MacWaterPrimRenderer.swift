@@ -861,8 +861,13 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// `uRefractionMap` sampler when the material lands
     /// (O87-1). Called only when the texture identity
     /// moved — the renderer's identity gate, never per
-    /// sync.
-    func applyRefractionMapBind(handle: Int, texture: AnyObject?)
+    /// sync. The sampler is `MacRefractionSampler.
+    /// clampLinear` (cycle 136, trunk `a3349b9a` —
+    /// `Materials.clampLinearSampler`): linear / linear
+    /// / clamp-to-edge, one mip level — never the
+    /// repeating mipmap sampler, or refracted UVs near
+    /// the viewport edges wrap to the opposite side.
+    func applyRefractionMapBind(handle: Int, texture: AnyObject?, sampler: MacRefractionSampler = .clampLinear)
 
     /// Create one `prim_blend` wall entity for `entry` with
     /// `fog` applied, and return its backend handle. The walls
@@ -1024,7 +1029,11 @@ final class MacWaterPrimRenderer {
     /// per eye through the same method
     /// (`MacWaterPrimSessionAdapter.
     /// bindStereoEyeRefractionMap`, cycle 119) — the same
-    /// two binds, one eye's texture at a time.
+    /// two binds, one eye's texture at a time. Every
+    /// bind uses `MacRefractionSampler.clampLinear`
+    /// (cycle 136, trunk `a3349b9a`): linear / linear /
+    /// clamp-to-edge, one mip level — never the
+    /// repeating mipmap sampler.
     func bindRefractionMap(_ texture: AnyObject?) {
         if texture === appliedRefractionMap { return }
         for state in prims.values {
@@ -1037,7 +1046,7 @@ final class MacWaterPrimRenderer {
     /// material instance, through the backend that owns
     /// it.
     private func applyRefractionMapBind(handle: Int, texture: AnyObject?) {
-        backend.applyRefractionMapBind(handle: handle, texture: texture)
+        backend.applyRefractionMapBind(handle: handle, texture: texture, sampler: .clampLinear)
     }
 
     /// Number of marked water prims currently drawn — the trunk's

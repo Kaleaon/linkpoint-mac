@@ -123,6 +123,53 @@ import Foundation
 //
 // No Xcode compile exists on this VM — Apple proof pending.
 
+/// The sampler for a screen-space refraction map
+/// (cycle 136, trunk `a3349b9a` — `Materials.
+/// clampLinearSampler`, `TextureSampler(LINEAR,
+/// LINEAR, CLAMP_TO_EDGE)`). Pure value, no Filament:
+/// the backend translates it onto its Metal sampler
+/// when the material lands (O87-1). The single-level
+/// offscreen target is why min is `linear` (no mip
+/// chain to filter) and wrap is `clampToEdge` (no UV
+/// wrap at the viewport edges).
+struct MacRefractionSampler: Equatable {
+    /// Minification filter.
+    enum MinFilter: Equatable {
+        /// No mipmaps — the target has one level.
+        case linear
+        /// Mipmapped — the general texture sampler, never
+        /// for a refraction target.
+        case linearMipmapLinear
+    }
+    /// Magnification filter.
+    enum MagFilter: Equatable {
+        case linear
+    }
+    /// UV wrap mode.
+    enum WrapMode: Equatable {
+        /// Clamp to the edge texel — refracted UVs near
+        /// the viewport edges stay on this side.
+        case clampToEdge
+        /// Wrap to the opposite side — the bug this
+        /// sampler fixes; never for `uRefractionMap`.
+        case `repeat`
+    }
+
+    var minFilter: MinFilter
+    var magFilter: MagFilter
+    var wrapMode: WrapMode
+    /// Mipmap levels in the sampled target (1 = a
+    /// single-level offscreen target, no chain).
+    var mipLevels: Int
+
+    /// The refraction-map sampler: linear / linear /
+    /// clamp-to-edge, one level. Every `uRefractionMap`
+    /// bind on both water kinds uses this value.
+    static let clampLinear = MacRefractionSampler(
+        minFilter: .linear, magFilter: .linear,
+        wrapMode: .clampToEdge, mipLevels: 1)
+}
+
 /// One prim's refraction parameters, ready for the
 /// screen-sample pass. Trunk
 /// `WaterPrimRefraction.RefractionPlan`.
@@ -192,6 +239,27 @@ enum MacWaterRefractionContract {
     /// and does not consume R/D/P — on the trunk or on
     /// macOS.
     static let underwaterConsumesRefraction = false
+
+    /// The sampler every `uRefractionMap` bind uses
+    /// (cycle 136, trunk `a3349b9a` — `Materials.
+    /// clampLinearSampler`): `LINEAR` min / `LINEAR`
+    /// mag / `CLAMP_TO_EDGE` wrap, one mip level. The
+    /// refraction target is a single-level offscreen
+    /// target, so `LINEAR` (not `LINEAR_MIPMAP_LINEAR`)
+    /// matches it; `CLAMP_TO_EDGE` (not `REPEAT`)
+    /// stops refracted UVs near the viewport edges from
+    /// wrapping to the opposite side of the screen.
+    /// The previous sampler — linear-mipmap-linear +
+    /// repeat, the general texture sampler — must never
+    /// bind `uRefractionMap` on either water kind
+    /// (region water via `MacEnvironmentRenderer.
+    /// bindRefractionMap`, prim water via
+    /// `MacWaterPrimRenderer.bindRefractionMap`); both
+    /// bind sites pass this value to their backend, and
+    /// the backend applies it when the material lands
+    /// (O87-1). The value is pure data — the Metal /
+    /// Filament sampler object is the backend's work.
+    static let refractionSampler = MacRefractionSampler.clampLinear
 
     /// Per-channel offset multipliers (r, g, b) from P:
     /// (1 + P, 1, 1 − P). P = 0 samples all channels at

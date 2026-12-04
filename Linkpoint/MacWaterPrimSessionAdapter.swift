@@ -524,6 +524,45 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
         syncRefractionMaps(refractionTexture: monoTexture, regionWater: regionWater, primRenderer: primRenderer)
     }
 
+    /// Resize the refraction passes for a world-view
+    /// window size change (cycle 136, trunk `a3349b9a`
+    /// — `WorldRenderer.surfaceChanged`): the macOS
+    /// shape of the trunk's resize hunk, and the ONLY
+    /// resize path the world view should call. Order
+    /// matters — the trunk unbinds before resizing and
+    /// rebinds after, and this method keeps that order:
+    /// 1. unbind the water refraction map (nil) on both
+    ///    water kinds, so no material instance retains a
+    ///    reference to a texture the resize destroys
+    ///    inside `recreateRefractionTarget`;
+    /// 2. resize the mono pass, then the left eye pass
+    ///    (`width / 2`) and the right eye pass
+    ///    (`width - width / 2`) — the trunk's split, the
+    ///    odd pixel to the right;
+    /// 3. rebind the NEW mono texture immediately, so
+    ///    the water does not wait up to ~1 s for the
+    ///    next environment sync to see the new target.
+    /// The per-eye binds still happen per eye in the
+    /// frame loop (`bindStereoEyeRefractionMap`) — this
+    /// method only restores the mono bind the resize
+    /// broke. `mono.texture` is nil before the first
+    /// resize, and the binds' own nil policy makes that
+    /// rebind a no-op, so calling this before the first
+    /// frame is safe.
+    func resizeRefractionPasses(
+        viewportWidth: Int,
+        viewportHeight: Int,
+        mono: MacRefractionPass,
+        stereo: MacStereoRefractionPasses,
+        regionWater: MacEnvironmentRenderer,
+        primRenderer: MacWaterPrimRenderer
+    ) {
+        syncRefractionMaps(refractionTexture: nil, regionWater: regionWater, primRenderer: primRenderer)
+        mono.resize(viewportWidth: viewportWidth, viewportHeight: viewportHeight)
+        stereo.resize(viewportWidth: viewportWidth, viewportHeight: viewportHeight)
+        syncRefractionMaps(refractionTexture: mono.texture, regionWater: regionWater, primRenderer: primRenderer)
+    }
+
     /// Drop the cached plan for `objectId` (description
     /// re-fetched, prim left, or face-0 colour changed).
     func invalidate(objectId: UUID) {

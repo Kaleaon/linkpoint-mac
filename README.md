@@ -1224,6 +1224,19 @@ nothing on screen changes until one lands. The same push
 repaired a cycle-132 miss: `MacRefractionToneMapping.swift`
 was on disk but absent from the project file. No Xcode compile
 yet — Apple proof pending.
+Mirror cycle 136 (Dec 4, 2026, `docs/MIRROR-CYCLE-136.md`,
+spec in `docs/MEMORY-PRESSURE-TEXTURE-PERF-MACOS.md`)
+landed the memory / texture perf mirror of trunk `a3349b9a`:
+a DispatchSource memory-pressure source (`MacMemoryPressure.
+swift`, graded warning/critical like the trunk's `onTrimMemory`
+tiers) wired to purge uploaded textures not used this frame,
+a `trimMemory()` on the progressive texture store (preview
+mips + raw-J2K ring), the avatar prefetch warming 128 px mips
+instead of full-res decodes, the clamp-to-edge linear sampler
+for every `uRefractionMap` bind, and the unbind → resize →
+rebind ordering for refraction-pass resizes. Joe's OOM bug
+report in the same trunk commit is tracked, not copied. No
+Xcode compile yet — Apple proof pending.
 
 ## Licence
 

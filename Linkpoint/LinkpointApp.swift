@@ -56,6 +56,24 @@ struct LinkpointApp: App {
     // no Filament scene exists yet, so the diagnostics honestly
     // read zero.
     @StateObject private var textureCache = GpuTextureCache()
+    // The macOS memory-pressure source (mirror cycle 136,
+    // Android `a3349b9a` — `LinkpointApp.onTrimMemory` +
+    // `ViewerHost.trimMemory`): one DispatchSource
+    // memory-pressure source for the whole app — macOS
+    // has no `onTrimMemory` lifecycle call, and a
+    // multi-window desktop app shares one set of caches
+    // across windows, so one source (not one per window)
+    // is the macOS shape. Started in the launch `.task`
+    // below, beside `backgroundAssetCacheEngine.start()`;
+    // `start()` is idempotent, so a re-run of that task
+    // (login/session view swap) is a no-op. The pressure
+    // handler purges uploaded textures not used this
+    // frame (`GpuTextureCache.handleMemoryPressure` —
+    // the trunk's non-aggressive tier); the critical
+    // tier's meshes/materials/sounds and the preview-mip
+    // trim ride the same source once their seams are
+    // wired (O-136-1, O-136-2 — open, never faked).
+    @StateObject private var memoryPressure = MacMemoryPressure()
     // The camera window's model lives at the app level so the
     // window, the session screen, and the Settings pane share it —
     // and so the session cycle can attach the live ViewerSession's
@@ -731,6 +749,23 @@ struct LinkpointApp: App {
                 // re-run of this task (login/session view swap)
                 // is a no-op.
                 backgroundAssetCacheEngine.start()
+                // The macOS memory-pressure source (mirror
+                // cycle 136, Android `a3349b9a`): the
+                // DispatchSource delivers `.warning` /
+                // `.critical` on its own queue and hops to the
+                // main actor before calling this handler, so
+                // the purge runs where the cache lives. The
+                // handler releases uploaded textures not used
+                // this frame at either level (the trunk's
+                // non-aggressive tier); the critical tier's
+                // meshes/materials/sounds + preview-mip trim
+                // are still unwired (O-136-1, O-136-2) — the
+                // source still delivers + counts critical
+                // events, so the grading stays observable.
+                memoryPressure.onPressure = { _ in
+                    textureCache.handleMemoryPressure()
+                }
+                memoryPressure.start()
                 await diagnosticsCenter.flushIfEnabled()
             }
             // The appearance store is the environment for the whole

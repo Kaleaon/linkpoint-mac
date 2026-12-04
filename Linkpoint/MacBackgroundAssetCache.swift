@@ -60,6 +60,20 @@ public struct MacAvatarPrefetchHooks {
     public var requestMaterial: (UUID) -> Void = { _ in }
     public var peekMaterial: (UUID) -> MacGltfMaterialLite? = { _ in nil }
     public var requestTexture: (UUID) -> Void = { _ in }
+    /// Prefer a lower-resolution texture mipmap for an
+    /// off-screen avatar texture (cycle 136, Android
+    /// `a3349b9a` — `ViewerHost` routes the avatar
+    /// prefetch `requestTexture` through
+    /// `textures.requestMip(it,
+    /// TextureFetcher.AVATAR_PRELOAD_MIP_DIM)` = 128 px,
+    /// so off-screen avatars warm raw J2K + a lightweight
+    /// 128 px preview instead of decoding full 512 px
+    /// RGBA8 bitmaps into heap). Nil until the session /
+    /// world-view wiring binds it to the progressive
+    /// store's `requestMip` — nil means `warmTexture`
+    /// falls back to `requestTexture` (full), never
+    /// silently drops the request.
+    public var requestTextureMip: ((UUID, Int) -> Void)? = nil
     public var requestSculpt: (UUID) -> Void = { _ in }
     public var requestAnim: (UUID) -> Void = { _ in }
 
@@ -68,6 +82,7 @@ public struct MacAvatarPrefetchHooks {
         requestMaterial: @escaping (UUID) -> Void = { _ in },
         peekMaterial: @escaping (UUID) -> MacGltfMaterialLite? = { _ in nil },
         requestTexture: @escaping (UUID) -> Void = { _ in },
+        requestTextureMip: ((UUID, Int) -> Void)? = nil,
         requestSculpt: @escaping (UUID) -> Void = { _ in },
         requestAnim: @escaping (UUID) -> Void = { _ in }
     ) {
@@ -75,6 +90,7 @@ public struct MacAvatarPrefetchHooks {
         self.requestMaterial = requestMaterial
         self.peekMaterial = peekMaterial
         self.requestTexture = requestTexture
+        self.requestTextureMip = requestTextureMip
         self.requestSculpt = requestSculpt
         self.requestAnim = requestAnim
     }
@@ -212,19 +228,24 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
         hooks: MacAvatarPrefetchHooks,
         maxAvatars: Int = defaultPrefetchMaxAvatars
     ) -> Int {
-        let all = scene.snapshot()
-        guard !all.isEmpty else { return 0 }
-
+        // Walk the live scene without allocating a
+        // snapshot list copy (cycle 136, Android
+        // `a3349b9a` — `SceneStore.forEachObject`; the
+        // same class of allocation behind Joe's OOM bug
+        // report in that commit, and this poll runs
+        // every 1.5 s). The empty-scene case is covered
+        // by the `avatars.isEmpty` guard below, so no
+        // snapshot is needed to test for it.
         var avatars: [MacSceneObject] = []
         var bodyAttachments: [Int64: [MacSceneObject]] = [:]
-        for object in all {
+        scene.forEachObject { object in
             if object.isAvatar {
                 avatars.append(object)
             } else {
-                guard let root = scene.attachmentRoot(for: object) else { continue }
-                guard !root.attachmentPointIsHud else { continue }
+                guard let root = scene.attachmentRoot(for: object) else { return }
+                guard !root.attachmentPointIsHud else { return }
                 guard let owner = root.parentId.flatMap({ scene.object(localId: $0) }),
-                      owner.isAvatar else { continue }
+                      owner.isAvatar else { return }
                 bodyAttachments[owner.localId, default: []].append(object)
             }
         }
@@ -257,7 +278,21 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
                   id != MacAvatarTextureSlots.imgInvisible,
                   id != MacAvatarTextureSlots.imgDefaultAvatar else { return }
             if seenTextures.insert(id).inserted {
-                hooks.requestTexture(id)
+                // Off-screen avatar textures warm as a
+                // 128 px preview mip when the session
+                // wiring bound `requestTextureMip`
+                // (cycle 136, Android `a3349b9a` —
+                // `AVATAR_PRELOAD_MIP_DIM` = 128, the
+                // same constant the preloader already
+                // uses for near avatars in
+                // `selectTargetMipDimension`); without
+                // that binding, fall back to the full
+                // request — never drop the warm.
+                if let requestMip = hooks.requestTextureMip {
+                    requestMip(id, MacProgressiveTextureStore.avatarPreloadMipDim)
+                } else {
+                    hooks.requestTexture(id)
+                }
             }
         }
 

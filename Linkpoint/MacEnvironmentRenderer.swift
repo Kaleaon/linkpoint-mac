@@ -145,8 +145,15 @@ protocol MacRegionWaterEnvironmentBackend: AnyObject {
     /// binding 4 in the trunk's recompiled water.filamat
     /// (matc 1.81, v81 unlit); the macOS backend binds it
     /// onto the same `uRefractionMap` sampler when the
-    /// material lands (O87-1).
-    func applyRegionRefractionMap(texture: AnyObject?, useRefraction: Bool)
+    /// material lands (O87-1). The sampler is
+    /// `MacRefractionSampler.clampLinear` (cycle 136,
+    /// trunk `a3349b9a` — `Materials.
+    /// clampLinearSampler`): linear / linear /
+    /// clamp-to-edge, one mip level — the single-level
+    /// offscreen target must never be sampled with the
+    /// repeating mipmap sampler, or refracted UVs near
+    /// the viewport edges wrap to the opposite side.
+    func applyRegionRefractionMap(texture: AnyObject?, useRefraction: Bool, sampler: MacRefractionSampler = .clampLinear)
     /// Apply one resolved R/D/P plan to the region water's
     /// material instance (cycle 118, trunk `11b5e5d2` —
     /// the trunk's `EnvironmentRenderer` water block):
@@ -259,13 +266,18 @@ final class MacEnvironmentRenderer {
     /// texture identity moves — the pass rebuilds its
     /// target as a fresh texture object on resize, and the
     /// same object is passed every sync in between.
+    /// The bind uses `MacRefractionSampler.clampLinear`
+    /// (cycle 136, trunk `a3349b9a`): linear / linear /
+    /// clamp-to-edge, one mip level — never the
+    /// repeating mipmap sampler, or refracted UVs near
+    /// the viewport edges wrap to the opposite side.
     func bindRefractionMap(_ texture: AnyObject?) {
         if texture === appliedRefractionMap { return }
         if let texture {
-            backend.applyRegionRefractionMap(texture: texture, useRefraction: true)
+            backend.applyRegionRefractionMap(texture: texture, useRefraction: true, sampler: .clampLinear)
             if !refractionMapEnabled { refractionMapEnabled = true }
         } else if refractionMapEnabled {
-            backend.applyRegionRefractionMap(texture: nil, useRefraction: false)
+            backend.applyRegionRefractionMap(texture: nil, useRefraction: false, sampler: .clampLinear)
             refractionMapEnabled = false
         }
         appliedRefractionMap = texture

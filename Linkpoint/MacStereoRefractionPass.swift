@@ -217,7 +217,15 @@ final class MacStereoRefractionPasses {
     /// stereo branch never binds a null eye texture
     /// once the window has been sized. Called by the
     /// world view on its size change — the macOS shape
-    /// of the trunk's `surfaceChanged` call.
+    /// of the trunk's `surfaceChanged` call. ORDERING
+    /// (cycle 136, trunk `a3349b9a`): resize only
+    /// through `MacWaterPrimSessionAdapter.
+    /// resizeRefractionPasses` — it unbinds the water
+    /// refraction map, resizes the mono pass and then
+    /// both eye passes, and rebinds the new mono
+    /// texture — so no water material instance retains
+    /// a reference to a texture destroyed inside the
+    /// resize.
     func resize(viewportWidth: Int, viewportHeight: Int) {
         let widths = Self.eyeViewportWidths(viewportWidth: viewportWidth)
         left.resize(viewportWidth: widths.left, viewportHeight: viewportHeight)
