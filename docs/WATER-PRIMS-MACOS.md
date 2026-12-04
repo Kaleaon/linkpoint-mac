@@ -3096,6 +3096,242 @@ which stays a separate chunk.
   base-seed untouched, U-67 in flight, NO WORK-QUEUE
   claim).
 
+## Cycle 117 — Render-target pass scaffold: water layer + second View + offscreen target (2026-12-03)
+
+Target: Android `9ec76b87` ("feat(water):
+render-target pass scaffold — water layer + second
+View + offscreen target", parent `738b1860`, tree
+`a36a4d0c`, committed 2026-12-03T22:59:31Z =
+16:59:31 CST; 6 files +288/−3: new
+`WaterRenderLayers.kt` +69/−0, new
+`WaterRenderLayersTest.kt` +60/−0, new
+`RefractionPass.kt` +122/−0, `WorldRenderer.kt`
++20/−0, `WaterPrimRenderer.kt` +11/−2,
+`EnvironmentRenderer.kt` +6/−1), read in full from
+the GitHub API by the macOS leg itself — never
+briefed from a summary alone; refs in
+`hidden_files/c117-ref-android/` (commit JSON,
+`WaterRenderLayers.kt` blob `e2912daa` (2,947 B),
+`WaterRenderLayersTest.kt` blob `6e9c7e9c` (2,122 B),
+`RefractionPass.kt` blob `09b1d311` (5,052 B),
+`WorldRenderer.kt` blob `80a62181` (143,756 B),
+`WaterPrimRenderer.kt` blob `16cc7327` (29,622 B),
+`EnvironmentRenderer.kt` blob `befb9893` (46,069 B)
+— all six blob SHAs recomputed and matching the
+API-reported file list; the parent blobs proving the
+old builder lines are in the same dir
+(`parent-WorldRenderer.kt` `390573c0`,
+`parent-WaterPrimRenderer.kt` `6bf64893`,
+`parent-EnvironmentRenderer.kt` `cff4f24a` — also
+SHA-verified; none carries a `WaterRenderLayers` /
+`setLayerEnabled` / `layerMask` reference).
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form;
+the XR push is untouched. This cycle is the
+RENDER-TARGET-PASS SCAFFOLD PORT: the water layer
+(bit 1) + the second-View / half-res offscreen-target
+shape. It does NOT port a screen-sample readback — it
+does not exist yet (the next chunk, O117.1) — and it
+does NOT claim refraction from the scaffold alone.
+
+### What landed
+
+- `Linkpoint/MacWaterRenderLayers.swift` (new) — the
+  pure Swift mirror of the trunk's `WaterRenderLayers`:
+  water layer bit 1, masks (water 0x02, default 0x01,
+  main view 0x03, refraction view 0x01, select 0x03,
+  values 0x02), `waterOnlyLayerMask` (bits 0–1
+  replaced, higher bits kept), `isOnWaterLayer`,
+  `waterVisible`.
+- `Linkpoint/MacRefractionPass.swift` (new) — the
+  macOS shape of the trunk's `RefractionPass`: the
+  half-res target-size computation
+  (`MacRefractionTargetSize`), the lifecycle state
+  (`MacRefractionPassState` — the resize no-op rule,
+  `isReady`, destroy), the Filament Metal backend
+  protocol (`MacRefractionPassBackend`), and the pass
+  class (`MacRefractionPass` — create / resize /
+  render / destroy, one per world-view window).
+- `Linkpoint/MacWaterPrimRenderer.swift` — the layer
+  seam: `createWaterPrim` / `createWallPrim` build the
+  entity on the water layer only (`.layerMask(
+  WATER_LAYER_SELECT, WATER_LAYER_VALUES)`); the header
+  records the cycle-117 landing.
+- `Linkpoint/MacEnvironmentRenderer.swift` — the
+  region-water creation-time rule: the backend builds
+  the region water entity with layer mask water-only
+  when it creates the instance.
+- `Linkpoint.xcodeproj/project.pbxproj` — the new files
+  wired in (ids `...118` / `...119`, next after cycle
+  116's `...116` / `...117`).
+- `docs/RENDER-TARGET-PASS-MACOS.md` (new) — the parity
+  spec (decisions D117-1–D117-7, divergences
+  D-117-1–D-117-5, findings F117.1–F117.12, base
+  follow-up BF-117-1, open items O117.1–O117.3).
+- `docs/MIRROR-CYCLE-117.md` (the record).
+
+### What was NOT mirrored (honest scope)
+
+- No base work: `WaterRenderLayers` belongs in
+  linkpoint-base commonMain with the rest of the
+  water-prims core when it lands there (BF-117-1
+  recorded only; base-seed untouched, U-67 in flight,
+  NO WORK-QUEUE claim).
+- No screen-sample readback, no shader consumption:
+  the trunk has none and macOS has none — the pass
+  texture is unconsumed on both sides (O117.1). No
+  pixel changes on either side from this chunk.
+- No `.mat` / `.filamat` change: the trunk's chunk also
+  changes no `.mat`, so there is nothing to translate.
+- No stereo / cubemap per-eye pass: the trunk's mono
+  path only renders the pass; macOS has no stereo
+  preview or 360° capture either (O117.2).
+- No live caller creates a pass yet (O117.3): no world
+  view — the pass class + backend protocol are the spec
+  the world view must satisfy when it lands.
+- No live rendering leg: no Filament world view, no
+  Metal texture, no water on screen (O87-1, O85-1).
+
+### Decisions (cycle 117)
+
+- D117-1: two new files, following the
+  one-contract-per-key pattern (cycle 109 C / cycle 111
+  V / cycle 112 R/D/P): `MacWaterRenderLayers` (pure
+  constants + helpers) and `MacRefractionPass` (the pass
+  shape — target size + lifecycle state + backend
+  protocol + pass class).
+- D117-2: the trunk's `WaterRenderLayers` object is
+  mirrored as a Swift enum with lowerCamelCase statics
+  (the `MacWaterRefractionContract` pattern), the three
+  functions transliterated line-for-line; the Kotlin
+  `WATER_LAYER_SELECT.inv()` becomes Swift
+  `~waterLayerSelect`.
+- D117-3: the pass's GPU handles live behind
+  `MacRefractionPassBackend` (the
+  `MacWaterPrimRendererBackend` precedent) — the pure
+  half is data the vectors pin without a GPU; the
+  backend owns the View, the textures, and the
+  RenderTarget.
+- D117-4: one pass per world-view window (one per
+  surface): each window has its own viewport + camera,
+  so its own half-res target; the session shares the
+  R/D/P plans, not the target.
+- D117-5: resize has no `surfaceChanged` on macOS —
+  the world view resizes the pass on its window's size
+  change (the NSView frame / window resize in the world
+  view's layout pass), at the same cadence the driving
+  camera's projection is recomputed.
+- D117-6: the trunk's `WaterRenderLayersTest` is pinned
+  as source text + transliterated in Python (Part AH),
+  not run — no JVM here, and the macOS side has no
+  Xcode compile either (O85-1).
+- D117-7: the view-layer contract lives in the pass file
+  (main View 0x03, refraction View 0x01) and the
+  entity-layer contract lives at the creation sites
+  (prim renderer backend + region-water creation-time
+  rule) — the trunk splits the same way.
+
+### Divergences (cycle 117)
+
+- D-117-1: no screen-sample consumption on macOS —
+  the trunk has none either, so this is a shared
+  absence, not a divergence in behaviour.
+- D-117-2: no `.mat` on macOS — the trunk's chunk also
+  changes no `.mat`, so there is nothing to translate.
+- D-117-3: macOS `MacRefractionPassState` splits the
+  trunk's `RefractionPass` into pure state + backend
+  protocol; the trunk's class holds the View/textures
+  directly. Same observable behaviour (resize no-op
+  rule, render no-op before resize, destroy order
+  target-then-view).
+- D-117-4: Swift `Int` is 64-bit; the trunk's `Int` is
+  32-bit — the masks are small constants (0x00–0xFF),
+  so no overflow divergence at these widths;
+  `waterOnlyLayerMask(0xFF)` is 0xFE on both.
+- D-117-5: the trunk creates the pass in the
+  `WorldRenderer` constructor and resizes in
+  `surfaceChanged`; macOS creates it with the world
+  view and resizes on window size change — same
+  lifecycle, different call sites.
+
+### Findings (cycle 117)
+
+- F117.1: trunk target SHA-verified — commit
+  `9ec76b87`, parent exactly `738b1860`, tree
+  `a36a4d0c`, committed 2026-12-03T22:59:31Z
+  (16:59:31 CST — the committer date; the author date
+  is 22:59:21Z, 10 s earlier, and the first AH1d run
+  caught the author-date read); 6 files +288/−3. All
+  six blobs
+  recomputed and matching the API-reported file list.
+- F117.2: CI #56 + Publish #77 both completed/success
+  on `9ec76b87`; release v2.0.0.77 live with APK +
+  SHA-256 (verified via the Actions + Releases APIs).
+- F117.3: the commit message's verify-plan.sh line —
+  175 core incl. `WaterRenderLayersTest` 10/10 + 50
+  material tests, WORLD COMPILE OK — is taken from
+  the message, not re-run (no JVM/Gradle here). The
+  test file carries exactly 10 `@Test` methods.
+- F117.4: the trunk's layer rules, pinned line by line:
+  water layer bit 1 (mask 0x02), default mask 0x01,
+  main view 0x03, refraction view 0x01, select 0x03 /
+  values 0x02, `waterOnlyLayerMask` =
+  `(mask & ~select) | values`, `isOnWaterLayer` /
+  `waterVisible` = bit tests.
+- F117.5: the trunk's pass rules, pinned from the
+  fetched `RefractionPass.kt`: half-res target
+  (`(w / 2).coerceAtLeast(1)`), colour RGBA8 SAMPLEABLE
+  + depth DEPTH24, levels 1, viewport (0, 0, w, h),
+  resize no-op when unchanged, render between
+  beginFrame/endFrame before the main view, mono only,
+  destroy target-then-view.
+- F117.6: the three builder hunks + the two View hunks,
+  pinned from the diffs against the parent blobs:
+  walls + surface + region water each get
+  `.layerMask(SELECT, VALUES)` (2 + 1 occurrences, 0
+  in the parents); `WorldRenderer` gains the
+  `refractionPass` field (4 mentions), the main-View
+  `setLayerEnabled(WATER_LAYER, true)`, the
+  `surfaceChanged` resize, the `doFrame` render before
+  the main view, and the `destroy` call.
+- F117.7: `WorldRenderer.kt` needs no new import — the
+  wildcard `import app.linkpoint.core.scene.*` (:13)
+  already covers `WaterRenderLayers`; the other two
+  modified files add the explicit import.
+- F117.8: the trunk's 10 new test contracts, all
+  transliterated in Part AH (see the record doc for
+  the list). Defaults: water bit 1 / 0x02, default
+  0x01, main 0x03, refraction 0x01, select 0x03 /
+  values 0x02; 0x01 → 0x02, 0xFF → 0xFE, 0x02 → 0x02.
+- F117.9: no base-seed touch (U-67 in flight), no
+  WORK-QUEUE claim; disk 53 GB free at cycle start —
+  BELOW the 55 GB floor (source-only, no downloads;
+  already reported once — do not re-report).
+- F117.10: the stranded cycle-88 record commit `c40ef47`
+  (branch `stranded-c88-record`) is untouched; s287
+  honoured (PR #6 never fetched).
+- F117.11: the shared Apple STATE.md on disk ends at
+  mirror cycle 76 (Dec 2, 15:20 CST) — the cycle-116
+  record's "session 548" marker is not in this file.
+  The iOS leg owns the file; flagged here, not
+  reconciled here. The lock does not apply (last marker
+  complete) and this cycle does NOT edit the file, per
+  brief.
+- F117.12: the parent `WorldRenderer.kt` is blob
+  `390573c0` — the same blob cycle 116 recorded
+  (142,507 B) — so this cycle's trunk diff sits on top
+  of the cycle-116 render-settings half.
+
+### Base follow-ups (cycle 117, not landed)
+
+- BF-117-1: `WaterRenderLayers` belongs in
+  linkpoint-base commonMain with the rest of the
+  water-prims core when it lands there (the layer
+  constants + the pass shape; the trunk's
+  `WaterRenderLayers` is the shape to port;
+  base-seed untouched, U-67 in flight, NO WORK-QUEUE
+  claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
@@ -3145,7 +3381,18 @@ which stays a separate chunk.
   `macWaterPrimRefractionPlan(entry:eyeBelowWater:)` every
   sync beside the underwater params (cycle 112 — the
   screen-sample pass applies the plan to the sampled scene
-  behind the water when it lands), drive the
+  behind the water when it lands), implement
+  `MacRefractionPassBackend` (cycle 117 — the second View
+  on the same Scene/Camera with the water layer
+  deselected, the half-res RGBA8 + DEPTH24 target,
+  rendered before the main view, destroyed
+  target-then-view; one pass per world-view window,
+  resized on window size change; the main View opts into
+  the water layer, `setLayerEnabled(WATER_LAYER, true)`),
+  and build every water entity on the water layer only
+  (region water at creation, prim surfaces + walls in
+  `createWaterPrim` / `createWallPrim` — cycle 117),
+  drive the
   environment sync on the ~1/s cadence (manager `update` from
   the resolved sky sample, then the adapter's
   `syncEnvironmentMaps` — teardown-null AND rebuild, region

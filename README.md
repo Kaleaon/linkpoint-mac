@@ -1064,6 +1064,18 @@ swatches + "Active: <name>"), translated to native
 macOS `DisclosureGroup`s — same group order, same
 verbatim taglines, same preview-swatches rule; the
 expanded set is transient pane state, not persisted.
+The render-target pass scaffold landed Dec 3, 2026
+(mirror cycle 117, `docs/MIRROR-CYCLE-117.md`, spec in
+`docs/RENDER-TARGET-PASS-MACOS.md`): the water layer
+(bit 1) + the second-View / half-res offscreen-target
+shape from Android `9ec76b87` — water entities (region
+water, prim-water surfaces, finite-box walls) move onto
+the water layer only, the main View shows layer 0 +
+water, and the new refraction View shows layer 0 only
+into its half-res RGBA8 + DEPTH24 target, rendered
+before the main view; the texture is unconsumed by any
+shader yet (shader consumption is the next chunk), so
+nothing on screen changes.
 The render settings landed Dec 3, 2026 (mirror cycle 116,
 `docs/MIRROR-CYCLE-116.md`, spec in
 `docs/RENDER-SETTINGS-MACOS.md`): the Second Life–style
