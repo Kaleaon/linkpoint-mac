@@ -361,6 +361,19 @@ struct LinkpointApp: App {
     // (see the onChange below); signed out it holds the
     // viewer defaults and writes nothing.
     @StateObject private var worldInputStore = MacWorldInputSettingsStore()
+    // The gamepad mapping (mirror cycle 123, the Android
+    // gamepad controller mapping visualizer): the store at
+    // the app level for the same reason as the world-input
+    // one — so the Settings window's CONTROLLER MAPPING
+    // pane reads the same object the follow-up GCController
+    // binding applies on attach. There is no adapter yet
+    // (the live GCController binding is the follow-up), so
+    // the pane's values persist only — the LOD precedent —
+    // and the binding picks them up when it lands. The
+    // store's account follows the login (see the onChange
+    // below); signed out it holds the viewer defaults and
+    // writes nothing.
+    @StateObject private var gamepadMappingStore = MacGamepadMappingStore()
     // The viewer mode (U-56, mirror cycle 61): the mode store +
     // adapter, at the app level for the same reason as the AO
     // ones — so the Settings window's VIEWER MODE pane reads the
@@ -618,6 +631,12 @@ struct LinkpointApp: App {
                 // account. There is no adapter to push into yet
                 // — the world view picks the values up on attach.
                 worldInputStore.setAccount(newValue)
+                // The gamepad mapping follows the same login
+                // (mirror cycle 123): the store points at the
+                // new account. There is no adapter to push into
+                // yet — the GCController binding picks the values
+                // up on attach.
+                gamepadMappingStore.setAccount(newValue)
                 // The viewer mode follows the same login (U-56,
                 // mirror cycle 61): the store points at the new
                 // account, and the session cycle loads that
@@ -1321,6 +1340,26 @@ struct LinkpointApp: App {
                     worldInputStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Controls") }
+                // The CONTROLLER MAPPING pane (mirror cycle 123,
+                // the Android gamepad controller mapping
+                // visualizer): the preset picker, the left-stick
+                // mode picker, and the interactive controller
+                // diagram with the rebind sheet. Keyboard-first,
+                // per-account persistence. The pane reads the
+                // app-level gamepad-mapping store; the invert
+                // flags come from the Controls pane's store (the
+                // right-stick role line). There is no adapter
+                // yet — the live GCController binding is the
+                // follow-up — so the pane's values persist only,
+                // and the binding picks them up on attach.
+                MacGamepadMappingView(
+                    store: gamepadMappingStore,
+                    invertLookX: worldInputStore.settings.invertLookX,
+                    invertLookY: worldInputStore.settings.invertLookY)
+                .onAppear {
+                    gamepadMappingStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Controller Mapping") }
                 // The VIEWER MODE pane (mirror cycle 61, U-56
                 // simplified / onboarding mode): the mode picker
                 // (Simplified / Extended), the draw distance and

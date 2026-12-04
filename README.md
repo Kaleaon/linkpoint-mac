@@ -1155,6 +1155,20 @@ failure. The model is not wired to any view yet (no `LayoutView`,
 no app-level layout store); that is the next chunk. The same cycle
 also landed the cycle-121 follow-up (asset-upload LinkpointApp
 wiring + parity doc + vectors, AK harness 126/0).
+The gamepad controller mapping visualizer landed Dec 4, 2026
+(mirror cycle 123, `docs/MIRROR-CYCLE-123.md`, spec in
+`docs/GAMEPAD-VISUALIZER-MACOS.md`): a macOS translation of
+the Android `738b1860` visualizer — the mapping model (16
+physical buttons by GameController element key, never Android
+KeyEvent codes; 24 world actions; SL Standard + SL Camera &
+Flycam presets with rebind/unbind semantics and a
+serialization round-trip) plus the interactive diagram in a
+new Settings-window Controller Mapping pane (preset picker,
+left-stick mode picker, shoulder/D-pad/face/center/stick
+clusters as native Buttons, rebind sheet, per-account
+persistence). The live GCController binding is the follow-up:
+the diagram configures the mapping now and the pressed-button
+highlights stay empty until it lands.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
 
