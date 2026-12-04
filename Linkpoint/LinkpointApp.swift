@@ -181,6 +181,18 @@ struct LinkpointApp: App {
     // the login (see the onChange below); signed out it holds
     // no archive and writes nothing.
     @StateObject private var chatHistoryAdapter = MacChatHistorySessionAdapter()
+    // The chat-modernisation adapter lives at the app level so
+    // the Groups window (snooze store) and the Conversations menu
+    // (torn-off IM windows) read the same object the session
+    // cycle attaches the live ViewerSession's chat flow to once
+    // a session exists (mirror cycle 139, pc be19cf5b slice 2).
+    // Until then it holds no session and every verb refuses
+    // honestly; the snooze store and the torn-off manager still
+    // work per account (they need no session), so the Groups list
+    // and the Conversations menu are live before login. Its
+    // account follows the login (see the onChange below); signed
+    // out it holds no snoozes and no detached windows.
+    @StateObject private var chatModernisationAdapter = MacChatModernisationSessionAdapter()
     // The group-chat adapter lives at the app level so the
     // Groups window reads the same object the session cycle
     // attaches the live ViewerSession's groups / chat /
@@ -637,6 +649,7 @@ struct LinkpointApp: App {
                 areaSearchAdapter.setAccount(newValue)
                 paymentAdapter.setAccount(newValue)
                 chatHistoryAdapter.setAccount(newValue)
+                chatModernisationAdapter.setAccount(newValue)
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
@@ -991,7 +1004,7 @@ struct LinkpointApp: App {
         // then it shows the no-session state. 900×640 fits the
         // sidebar + transcript + notices panel without crowding.
         WindowGroup(id: "groups") {
-            MacGroupChatView(adapter: groupChatAdapter)
+            MacGroupChatView(adapter: groupChatAdapter, snoozeStore: chatModernisationAdapter.snoozeStore)
         }
         .defaultSize(width: 900, height: 640)
         // The Inventory window (PR #15, mirror cycle 83): the
@@ -1579,6 +1592,32 @@ struct LinkpointApp: App {
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(loginViewModel.session == nil)
+            }
+            // The Conversations menu (mirror cycle 139, pc
+            // be19cf5b slice 2): the torn-off IM windows. Each
+            // detached conversation lists here with Bring to
+            // Front (reopens its window when it was closed — a
+            // closed window stays detached) and Reattach (closes
+            // the window and moves the conversation back). Empty
+            // until a conversation is torn off; the 1:1 IM
+            // transcript view lands with the session cycle, so
+            // the Detach action itself lives there, not here.
+            CommandMenu("Conversations") {
+                if chatModernisationAdapter.tornOffManager.detached.isEmpty {
+                    Text("No torn-off conversations")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(chatModernisationAdapter.tornOffManager.detached.sorted(by: { $0.value < $1.value }), id: \.key) { partner in
+                        Menu(partner.value) {
+                            Button("Bring to Front") {
+                                chatModernisationAdapter.bringDetachedToFront(partnerId: partner.key)
+                            }
+                            Button("Reattach to Conversations") {
+                                chatModernisationAdapter.reattachConversation(partnerId: partner.key)
+                            }
+                        }
+                    }
+                }
             }
             CommandMenu("Voice") {
                 Text(voiceAdapter.statusText)

@@ -314,14 +314,40 @@ public final class MacDockedLocalChatAdapter: ObservableObject {
 /// sender, never relabelled.
 public struct MacDockedLocalChatView: View {
     @ObservedObject var adapter: MacDockedLocalChatAdapter
+    /// The signed-in resident's full name, for mention
+    /// highlighting in the transcript (mirror cycle 139): the
+    /// session cycle supplies it once a session exists; nil
+    /// until then, and the transcript renders unstyled.
+    var mentionFullName: String? = nil
     @State private var draft = ""
     /// The composer chat type (the core's `ChatEntry.chatType`):
     /// 0 whisper, 1 say, 2 shout. Default Say.
     @State private var chatType: Int32 = 1
     @State private var sending = false
+    /// @mention completion state (mirror cycle 139): the
+    /// selected candidate, and whether Escape dismissed the list
+    /// for the current token (cleared whenever the draft changes).
+    @State private var mentionSelection = 0
+    @State private var completionSuppressed = false
 
-    public init(adapter: MacDockedLocalChatAdapter) {
+    public init(adapter: MacDockedLocalChatAdapter, mentionFullName: String? = nil) {
         self.adapter = adapter
+        self.mentionFullName = mentionFullName
+    }
+
+    /// The @mention candidates for the token the caret is
+    /// completing, from the transcript's senders (the nearby
+    /// residents) — the caret is taken at the end of the draft,
+    /// the typing case; editing mid-draft offers no completion.
+    /// Empty when suppressed (Escape), when no token is being
+    /// typed, or when no sender matches.
+    private var mentionCandidates: [String] {
+        guard !completionSuppressed,
+              let match = MacMentionCompletion.tokenAtCaret(draft: draft, caret: draft.count) else {
+            return []
+        }
+        let senders = Array(Set(adapter.lines.map { $0.fromName })).sorted()
+        return MacMentionCompletion.candidates(token: match.token, names: senders)
     }
 
     public var body: some View {
@@ -379,17 +405,44 @@ public struct MacDockedLocalChatView: View {
                 .font(.callout)
                 .fontWeight(.semibold)
                 .foregroundStyle(line.isSystem ? .secondary : .primary)
-            Text(line.text)
-                .font(.callout)
-                .italic(line.chatType == 0)
-                .fontWeight(line.chatType == 2 ? .semibold : .regular)
-                .foregroundStyle(line.isSystem ? .secondary : .primary)
+            if let mentionFullName {
+                // Mirror cycle 139: mention runs in the line's
+                // text are emphasised; history/system lines never
+                // count as mentions, so they render unstyled here
+                // (the detector's history/outgoing rules live in
+                // the adapter — this view only styles the text).
+                Text(macMentionAttributedText(line.text, fullName: mentionFullName))
+                    .font(.callout)
+                    .italic(line.chatType == 0)
+                    .fontWeight(line.chatType == 2 ? .semibold : .regular)
+                    .foregroundStyle(line.isSystem ? .secondary : .primary)
+            } else {
+                Text(line.text)
+                    .font(.callout)
+                    .italic(line.chatType == 0)
+                    .fontWeight(line.chatType == 2 ? .semibold : .regular)
+                    .foregroundStyle(line.isSystem ? .secondary : .primary)
+            }
         }
         .accessibilityLabel("\(line.fromName): \(line.text)")
     }
 
     private var composerView: some View {
         VStack(spacing: 4) {
+            // Mirror cycle 139: the @mention completion list
+            // sits above the composer while a token is being
+            // typed — arrow keys move, Return / Tab accept,
+            // Escape dismisses (the handlers live on the field
+            // below; the list never takes focus).
+            if !mentionCandidates.isEmpty {
+                MacMentionCompletionList(
+                    candidates: mentionCandidates,
+                    selection: $mentionSelection,
+                    onSelect: { applyMentionCompletion($0) },
+                    onDismiss: { completionSuppressed = true }
+                )
+                .padding(.horizontal, 8)
+            }
             HStack(spacing: 8) {
                 Picker("Chat type", selection: $chatType) {
                     Text("Whisper").tag(Int32(0))
@@ -401,8 +454,37 @@ public struct MacDockedLocalChatView: View {
                 TextField("Say something…", text: $draft)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { sendDraft() }
-                    .help("Type a nearby-chat line — Return sends it.")
+                    .help("Type a nearby-chat line — Return sends it. Type @ plus a name to mention a nearby resident.")
                     .disabled(!adapter.isSessionAttached || sending)
+                    .onChange(of: draft) { _, _ in
+                        mentionSelection = 0
+                        completionSuppressed = false
+                    }
+                    .onKeyPress(.upArrow) {
+                        guard !mentionCandidates.isEmpty else { return .ignored }
+                        mentionSelection = max(mentionSelection - 1, 0)
+                        return .handled
+                    }
+                    .onKeyPress(.downArrow) {
+                        guard !mentionCandidates.isEmpty else { return .ignored }
+                        mentionSelection = min(mentionSelection + 1, mentionCandidates.count - 1)
+                        return .handled
+                    }
+                    .onKeyPress(.return) {
+                        guard !mentionCandidates.isEmpty else { return .ignored }
+                        applyMentionCompletion(mentionCandidates[mentionSelection])
+                        return .handled
+                    }
+                    .onKeyPress(.tab) {
+                        guard !mentionCandidates.isEmpty else { return .ignored }
+                        applyMentionCompletion(mentionCandidates[mentionSelection])
+                        return .handled
+                    }
+                    .onKeyPress(.escape) {
+                        guard !mentionCandidates.isEmpty else { return .ignored }
+                        completionSuppressed = true
+                        return .handled
+                    }
                 Button("Send") {
                     sendDraft()
                 }
@@ -422,6 +504,15 @@ public struct MacDockedLocalChatView: View {
             }
         }
         .padding(.bottom, 6)
+    }
+
+    /// Accept a completion candidate: replace the token being
+    /// typed with "@Full Name " and keep typing after it.
+    private func applyMentionCompletion(_ candidate: String) {
+        guard let match = MacMentionCompletion.tokenAtCaret(draft: draft, caret: draft.count) else { return }
+        let result = MacMentionCompletion.apply(draft: draft, tokenRange: match.range, candidate: candidate)
+        draft = result.draft
+        mentionSelection = 0
     }
 
     /// Send the draft (D126-O2-8): the adapter classifies and

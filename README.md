@@ -1267,6 +1267,23 @@ crushed by a small live viewport, and the session window's
 position/size/maximised state persists across launches (saved
 frame restored, one-shot zoom kept as the fallback). No Xcode
 compile yet — Apple proof pending.
+Mirror cycle 139 (Dec 4, 2026, `docs/MIRROR-CYCLE-139.md`,
+spec in `docs/CHAT-MODERNISATION-MACOS.md`) landed the chat
+modernisation slice of pc `be19cf5b` (slice 2 only — the other
+five bundle slices are queued for later cycles): @mentions
+ported line-for-line from the trunk's detector (whole-token,
+case-insensitive, longest form first, outgoing/history/self
+excluded) with keyboard-first completion in the local composer
+(arrow keys / Return / Tab / Escape, candidates from the
+transcript's senders) and mention highlighting in transcript
+lines once the session cycle supplies the full name; per-group
+snooze (Catznip 1h / 8h / until turned back on, per account,
+chat still renders, no unread surface) in the Groups list
+("Snoozed" capsule + context menu) and the detail header's
+Snooze menu; torn-off IM as real separate `NSWindow`s (one per
+partner, frame autosave, Conversations menu to bring to front
+or reattach — closing a window keeps the conversation
+detached). No Xcode compile yet — Apple proof pending.
 
 ## Licence
 

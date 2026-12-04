@@ -29,6 +29,13 @@ import UniformTypeIdentifiers
 /// adapter's status line, never a live-looking empty list.
 public struct MacGroupChatView: View {
     @ObservedObject var adapter: MacGroupChatSessionAdapter
+    /// The per-group snooze store (mirror cycle 139, pc be19cf5b
+    /// slice 2): the app injects the chat-modernisation
+    /// adapter's store, so the list and the detail header share
+    /// one snooze map with the Conversations menu. Nil only
+    /// before the app wires it — the snooze controls then hide
+    /// rather than act on a store that does not exist.
+    @ObservedObject var snoozeStore: MacGroupSnoozeStore? = nil
     @State private var showNotices = false
     @State private var showCompose = false
     @State private var noticeFilter: String? = nil
@@ -45,8 +52,9 @@ public struct MacGroupChatView: View {
     @State private var liveChatAnnouncement = ""
     @State private var chatAnnouncementTask: Task<Void, Never>?
 
-    public init(adapter: MacGroupChatSessionAdapter) {
+    public init(adapter: MacGroupChatSessionAdapter, snoozeStore: MacGroupSnoozeStore? = nil) {
         self.adapter = adapter
+        self.snoozeStore = snoozeStore
     }
 
     public var body: some View {
@@ -121,6 +129,21 @@ public struct MacGroupChatView: View {
                                         .background(Color.secondary.opacity(0.2))
                                         .clipShape(Capsule())
                                 }
+                                // Mirror cycle 139 (pc be19cf5b
+                                // slice 2): the trunk's snoozed tag
+                                // (Main.kt:1987 " [snoozed]") — the
+                                // group still shows its chat, it
+                                // just raises no unread surface.
+                                if let store = snoozeStore, store.isSnoozed(groupId: session.id) {
+                                    Text("Snoozed")
+                                        .font(.caption)
+                                        .fontWeight(.bold)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.orange.opacity(0.2))
+                                        .clipShape(Capsule())
+                                        .accessibilityLabel(store.snoozeLabel(groupId: session.id) ?? "Snoozed")
+                                }
                             }
                             Text(session.preview)
                                 .font(.subheadline)
@@ -130,7 +153,12 @@ public struct MacGroupChatView: View {
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(adapter.selectedGroupId == session.id ? Color.accentColor.opacity(0.15) : Color.clear)
-                    .accessibilityLabel("\(session.name.isEmpty ? "Unnamed group" : session.name), \(session.preview)")
+                    .accessibilityLabel("\(session.name.isEmpty ? "Unnamed group" : session.name), \(session.preview)\((snoozeStore?.isSnoozed(groupId: session.id) == true) ? ", snoozed" : "")")
+                    .contextMenu {
+                        if let store = snoozeStore {
+                            snoozeMenuItems(groupId: session.id, store: store)
+                        }
+                    }
                 }
             }
         }
@@ -188,6 +216,15 @@ public struct MacGroupChatView: View {
                 showNotices.toggle()
             }
             .help("Show or hide this group's received notices.")
+            // Mirror cycle 139 (pc be19cf5b slice 2): the Snooze
+            // menu — the same durations as the list's context
+            // menu (1 hour, 8 hours, until turned back on).
+            if let store = snoozeStore {
+                Menu("Snooze") {
+                    snoozeMenuItems(groupId: groupId, store: store)
+                }
+                .help("Snooze this group's notifications — chat still shows, it just raises no unread surface (Catznip pattern).")
+            }
             Button("New Notice…") {
                 showCompose = true
             }
@@ -206,6 +243,27 @@ public struct MacGroupChatView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    /// The snooze menu items shared by the list's context menu
+    /// and the detail header's Snooze menu (mirror cycle 139):
+    /// the trunk's three durations, or Turn back on when the
+    /// group is already snoozed.
+    @ViewBuilder
+    private func snoozeMenuItems(groupId: String, store: MacGroupSnoozeStore) -> some View {
+        if store.isSnoozed(groupId: groupId) {
+            Button("Turn snooze back on") {
+                store.unsnooze(groupId: groupId)
+            }
+        } else {
+            ForEach(MacGroupSnooze.menuDurations, id: \.label) { duration in
+                Button(duration.label == "Until I turn it back on"
+                    ? "Snooze until I turn it back on"
+                    : "Snooze for \(duration.label.lowercased())") {
+                    store.snooze(groupId: groupId, durationMs: duration.ms)
+                }
+            }
+        }
     }
 
     private var invitesRow: some View {
