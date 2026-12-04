@@ -406,6 +406,7 @@ enum MacViewerModeWindowEntry: String, CaseIterable {
     case chatHistory
     case groups
     case inventory
+    case assetUpload
 
     /// True when this entry is hidden in the given mode.
     func isHidden(in mode: MacViewerMode) -> Bool {

@@ -161,6 +161,46 @@ to commit for it (it is not a new file).
   (source-only, no downloads; already reported once
   — do not re-report).
 
+## Follow-up (cycle 121 correction)
+
+The coordinator's correction to the re-push brief
+arrived after the code + record + fill commits were
+already on remote main: the job was bigger than a
+re-push — LinkpointApp wiring, docs, and vectors
+were still owed (the cycle-120 leg had written the
+9 Swift files + the `MacDiskCache` edit but no
+wiring, no parity doc, and no vectors). This follow-up
+commit lands those on top of `7710da31`:
+
+- LinkpointApp wiring: `assetUploadAdapter` as
+  `@StateObject` at app level; `backgroundAssetCache-
+  Engine` constructed in `init()` from the same
+  `MacAssetCacheManager` and started once per launch
+  from the main window's `.task`; `WindowGroup(id:
+  "asset-upload")` with the studio view (view model
+  built per window with `gltfCache:
+  cacheManager.gltfAssets`); Window-menu "Upload
+  Asset" entry (⌃⌘U, new `MacViewerModeWindowEntry.
+  assetUpload` case, NOT disabled without a session —
+  the offline half works); `SessionView` button +
+  Log Out reset.
+- `MacAssetUploadSessionAdapter`: `statusLine` +
+  `resetOnDisconnected()` added (the cycle-120 file
+  had neither).
+- `docs/ASSET-UPLOAD-MACOS.md` (new parity doc —
+  decisions D121-1–D121-13, findings F121-1–F121-8,
+  base follow-ups F120-B1/B2, open items O-UPL-*).
+- Vectors Part AK in `cycle74-macos-vectors.py`
+  (trunk pins, Python mirrors of the trunk test
+  contracts, Swift surface pins, balance + pbxproj
+  pins, wiring pins, docs pins, OpenSim leg).
+- Scope re-verified: AvatarAppearance / AvatarRig /
+  SceneStore carry zero upload hunks (diffed
+  `trunk-before/` vs `trunk-after/` — §13
+  ride-alongs only); TextureData hunks are covered
+  by the preloader's in-file two-tier store, so no
+  `MacTextureData` port.
+
 ## Push
 
 - Code commit sha: 7710da31468e123b3dc82ba4a80e7225a1efe275 (local 2edda3c)
@@ -179,15 +219,17 @@ to commit for it (it is not a new file).
 - O-UPL-3: diagnostics scene scanner +
   `formatMarkdownReport` unmirrored — needs a live
   `SceneStore` / `MeshFetcher` / `SculptFetcher`.
-- O-UPL-4: `docs/ASSET-STREAMING-MACOS.md` (cycle 28,
-  U-69) predates this work and was not updated by
-  either the cycle-120 or the cycle-121 leg — its
-  upload-workflow section is now stale relative to
-  this landing; a doc refresh is owed, not a code
-  change.
+- O-UPL-4: SUPERSEDED by the follow-up —
+  `docs/ASSET-UPLOAD-MACOS.md` is the upload parity
+  doc; `ASSET-STREAMING-MACOS.md` stays the cycle-28
+  U-69 doc and is not refreshed.
 - O-UPL-5: first Xcode build, Simulator/device login,
   renderer remainder (Filament world view replacing
   ConnectedView) — Apple proof pending for this leg
   like every macOS leg.
+- O-UPL-6: session-cycle attach seam — no caller of
+  any adapter's `attach(session:)` exists in the
+  shell yet; the upload adapter waits on the session
+  cycle like every other adapter.
 - macOS cycle-88 record `c40ef47` still stranded
   locally, recovery conditional on Joe's go-ahead.

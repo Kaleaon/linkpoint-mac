@@ -105,6 +105,11 @@ public final class MacAssetUploadSessionAdapter: ObservableObject {
     @Published public private(set) var capabilityState: MacUploadCapabilityState = .notConnected
     /// Whether a live session is attached.
     @Published public private(set) var isSessionAttached: Bool = false
+    /// One-line status for the session screen's Upload Asset
+    /// button (the inventory adapter's `statusLine` pattern —
+    /// added in the cycle-121 follow-up, when the app wiring
+    /// landed).
+    @Published public private(set) var statusLine: String = "No session — asset upload is unavailable until login."
     /// True while an upload is in flight.
     @Published public private(set) var uploadBusy: Bool = false
     /// The last upload error, shown as the window's error
@@ -144,6 +149,15 @@ public final class MacAssetUploadSessionAdapter: ObservableObject {
         isSessionAttached = false
         capabilityState = .notConnected
         lastError = nil
+        statusLine = "No session — asset upload is unavailable until login."
+    }
+
+    /// Reset on disconnect (the Log Out button's call):
+    /// detach and clear the snapshot (the inventory
+    /// adapter's `resetOnDisconnected` pattern — added in
+    /// the cycle-121 follow-up, when the app wiring landed).
+    public func resetOnDisconnected() {
+        detach()
     }
 
     /// Note the region's capability map (called by the
@@ -407,13 +421,16 @@ public final class MacAssetUploadSessionAdapter: ObservableObject {
     private func refreshCapabilityState() {
         if !isSessionAttached {
             capabilityState = .notConnected
+            statusLine = "No session — asset upload is unavailable until login."
         } else if hasUploadCapability {
             let folderName = inventoryState.folders.values
                 .first(where: { $0.typeDefault == MacUploadAssetKind.mesh.defaultFolderType })?.name
                 ?? "Objects / Meshes"
             capabilityState = .gridReady(targetFolderName: folderName)
+            statusLine = "Asset Upload — Grid Ready (\\(folderName))."
         } else {
             capabilityState = .regionLacksCapability
+            statusLine = "Asset Upload — this region has no upload capability."
         }
     }
 }

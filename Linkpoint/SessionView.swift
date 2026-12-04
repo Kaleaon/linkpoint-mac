@@ -85,6 +85,14 @@ struct SessionView: View {
     // (opening the Inventory window) and the one-line status —
     // it never claims inventory the grid has not sent.
     @ObservedObject var inventoryAdapter: MacInventorySessionAdapter
+    // The asset-upload studio (mirror cycle 120/121): the
+    // adapter is the session surface for the upload
+    // capability, the target folder, and the seven per-kind
+    // upload verbs. The session screen shows the Upload Asset
+    // button (opening the Upload Asset window) and the
+    // one-line status — it never claims an upload the grid
+    // has not accepted.
+    @ObservedObject var assetUploadAdapter: MacAssetUploadSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -280,6 +288,11 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("i", modifiers: [.control, .command])
                 .help("Open the Inventory window (PR #15) — folder source list, contents, search, and the rename / move / trash / delete / landmark / notecard actions. \(inventoryAdapter.statusLine)")
+                Button("Upload Asset") {
+                    openWindow(id: "asset-upload")
+                }
+                .keyboardShortcut("u", modifiers: [.control, .command])
+                .help("Open the Upload Asset window (mirror cycle 120) — the asset-upload studio: meshes (.dae → glTF 2.0), images, animations, sounds, materials & scripts, with offline conversion + local .glb save. \(assetUploadAdapter.statusLine)")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -299,6 +312,7 @@ struct SessionView: View {
                     paymentAdapter.resetOnDisconnected()
                     groupChatAdapter.resetOnDisconnected()
                     inventoryAdapter.resetOnDisconnected()
+                    assetUploadAdapter.resetOnDisconnected()
                     viewModel.logOut()
                 }
                 .keyboardShortcut(.defaultAction)

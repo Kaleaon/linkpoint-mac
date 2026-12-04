@@ -179,6 +179,17 @@ struct LinkpointApp: App {
     // is no setAccount — the session cycle owns attach, and Log
     // Out owns detach (see `MacInventorySessionAdapter.attach`).
     @StateObject private var inventoryAdapter = MacInventorySessionAdapter()
+    // The asset-upload adapter lives at the app level so the
+    // Upload Asset window reads the same object the session
+    // cycle attaches the live ViewerSession's upload verbs to
+    // once a session exists (mirror cycle 120/121). Until then
+    // it holds no capability and the window shows the
+    // no-session state: offline conversion + local .glb save
+    // stay available, no grid send is ever attempted. It holds
+    // no per-account state, so there is no setAccount — the
+    // session cycle owns attach, and Log Out owns detach (see
+    // `MacAssetUploadSessionAdapter.attach`).
+    @StateObject private var assetUploadAdapter = MacAssetUploadSessionAdapter()
     // The Area Search adapter lives at the app level so the
     // search floater reads the same object the session cycle
     // attaches the live ViewerSession's searchArea / derender
@@ -411,6 +422,14 @@ struct LinkpointApp: App {
     @StateObject private var cacheSettingsStore = MacCacheSettingsStore()
     private let cacheManager: MacAssetCacheManager
     private let streamingCacheController: MacStreamingCacheController
+    // The background asset cache engine (mirror cycle
+    // 120/121): constructed from the same manager in init()
+    // and started once per launch from the main window's
+    // task — it attaches the write-behind hooks to every
+    // managed disk cache and runs the writer + periodic
+    // auto-purge monitor. It holds no session and needs
+    // none until the avatar prefetcher runs (O-UPL-3).
+    private let backgroundAssetCacheEngine: MacBackgroundAssetCacheEngine
     // The self-updater (mirror cycle 76): the controller lives at
     // the app level so the main window's gate popup and the
     // Settings window's UPDATES pane read the same object —
@@ -452,6 +471,7 @@ struct LinkpointApp: App {
         storedCache.apply(to: manager, controller: controller)
         self.streamingCacheController = controller
         self.cacheManager = manager
+        self.backgroundAssetCacheEngine = MacBackgroundAssetCacheEngine(cacheManager: manager)
     }
 
     // MARK: - External SLurl deep links (mirror cycle 74)
@@ -538,7 +558,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -649,6 +669,14 @@ struct LinkpointApp: App {
                 // same pair and re-applies the same settings.
                 mediaPlaybackAdapter.attachProducer(objectMediaAdapter)
                 mediaPlaybackAdapter.applySettings(mediaPlaybackStore.settings)
+                // The background asset cache engine (mirror
+                // cycle 120/121): attach the write-behind hooks
+                // to every managed disk cache and start the
+                // writer + periodic auto-purge monitor — once
+                // per launch. `start()` is idempotent, so a
+                // re-run of this task (login/session view swap)
+                // is a no-op.
+                backgroundAssetCacheEngine.start()
                 await diagnosticsCenter.flushIfEnabled()
             }
             // The appearance store is the environment for the whole
@@ -883,6 +911,23 @@ struct LinkpointApp: App {
         // teleporting.
         WindowGroup(id: "inventory") {
             MacInventoryView(adapter: inventoryAdapter, slurlDeepLink: slurlDeepLink)
+        }
+        .defaultSize(width: 1000, height: 680)
+        // The Upload Asset window (mirror cycle 120/121):
+        // the asset-upload studio as its own resizable
+        // desktop window — the macOS translation of the
+        // trunk's `MeshUploadDialog` sheet (a phone dialog
+        // becomes a desktop window, like Inventory). It
+        // reads the same upload adapter the session cycle
+        // attaches the live ViewerSession to once a session
+        // exists; until then it shows the no-session state
+        // with offline conversion + local .glb save still
+        // available. 1000×680 fits the two-pane studio
+        // (selection + metadata) without crowding.
+        WindowGroup(id: "asset-upload") {
+            MacAssetUploadView(
+                model: MacAssetUploadViewModel(gltfCache: cacheManager.gltfAssets),
+                adapter: assetUploadAdapter)
         }
         .defaultSize(width: 1000, height: 680)
         // The create-account window (U-64, mirror cycle 20): its
@@ -1584,6 +1629,26 @@ struct LinkpointApp: App {
                     .keyboardShortcut("i", modifiers: [.control, .command])
                     .disabled(loginViewModel.session == nil)
                     .help("Open the Inventory window (PR #15) — folder source list with a keyboard-first contents list, global search, and the rename / move / trash / delete / landmark / notecard actions.")
+                }
+                // The Upload Asset entry (mirror cycle 120/121):
+                // the asset-upload studio as its own desktop
+                // window — meshes (.dae → glTF 2.0), images,
+                // animations, sounds, materials & scripts, with
+                // offline conversion + local .glb save before any
+                // grid send. NOT disabled without a session (the
+                // Message Rules precedent): the studio's offline
+                // half works with no session, and the window says
+                // so in its no-session state. Uploading is a
+                // Build-family tool, so it shares the
+                // Simplified-mode hiding rule with the Live
+                // Material Editor — no restart when the mode flips
+                // to Extended.
+                if !MacViewerModeWindowEntry.assetUpload.isHidden(in: viewerModeStore.state.mode) {
+                    Button("Upload Asset") {
+                        openWindow(id: "asset-upload")
+                    }
+                    .keyboardShortcut("u", modifiers: [.control, .command])
+                    .help("Open the Upload Asset window (mirror cycle 120) — the asset-upload studio: meshes (.dae → glTF 2.0), images, animations, sounds, materials & scripts, with offline conversion + local .glb save. \\(assetUploadAdapter.statusLine)")
                 }
                 // The Live Material Editor entry is hidden in
                 // Simplified mode (U-56, mirror cycle 61): material
