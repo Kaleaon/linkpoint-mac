@@ -75,7 +75,7 @@ iOS leg owns it this cycle).
 
 ## 2. Verification (actually run)
 
-- **Part AM vectors: TBD/0** — appended to
+- **Part AM vectors: 33/0 GREEN** — appended to
   `cycle74-macos-vectors.py` as a new trailing script
   section (trunk pins against the `c123-macos` refs,
   Python mirrors of the V123 goldens — SL_STANDARD
@@ -105,11 +105,11 @@ iOS leg owns it this cycle).
 - Parent: local `e542407` (remote `c28dc722`, tree
   `305724e0…` == local parent tree — re-read fresh
   immediately before pushing).
-- Code commit: local TBD, remote **TBD** (parent `c28dc722`,
-  tree TBD == local tree, read back via API). This fill
-  commit records the remote sha (same pattern as cycle
-  122).
-- Fill commit: local TBD, remote **TBD**.
+- Code commit: local `d19df2028b199262fa6389d56c2a9cbdd777f21d`,
+  remote **`edb874bae4506108c3a5010e1f0c1706bc899fde`**
+  (parent `c28dc722`, tree `5f78e086…` == local tree, read
+  back via API — 7 files, exactly the cycle's set). This fill
+  commit records the remote sha (same pattern as cycle 122).
 
 ## Open items
 
