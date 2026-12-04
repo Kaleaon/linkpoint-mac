@@ -310,7 +310,14 @@ Session 2 flag stands) and makes NO WORK-QUEUE claim.
   Until then the texture is unconsumed on both sides
   and R/D/P still change no pixel.
 - O117.2: per-eye pass for stereo preview / 360°
-  capture (trunk follow-up; macOS has neither yet).
+  capture — the PER-EYE half CLOSED in cycle 119
+  (trunk `e5839404`, macOS `MacStereoRefractionPasses`
+  + the adapter's per-eye bind drivers); the 360°
+  capture half stays open by design (neither side
+  has a per-eye pass there — the capture samples the
+  mono texture). macOS has no stereo preview yet
+  (O87-1), so the per-eye half is contract + bind
+  wiring + doc until the world view lands.
 - O117.3: live caller — the world view must create the
   pass, resize on window size change, render before
   the main view, destroy on teardown; the main View

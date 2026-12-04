@@ -1093,6 +1093,22 @@ double tone-mapping, the transparent-blend ghost at low
 opacity, stereo sampling the last mono-pass texture)
 carry over from the trunk. No live world view drives a
 bind yet, so nothing on screen changes.
+The per-eye refraction pass landed Dec 3, 2026
+(mirror cycle 119, `docs/MIRROR-CYCLE-119.md`, spec
+in `docs/PER-EYE-REFRACTION-MACOS.md`): two per-eye
+passes sharing the mono pass's scene and camera from
+Android `e5839404` — each eye renders its own
+behind-water scene into its own target at half its
+eye viewport and the matching texture is bound before
+that eye's main render, a null eye texture leaves the
+bind alone, and leaving stereo restores the mono
+texture; the cubemap capture still samples the mono
+texture. This closes the known point "stereo samples
+the last mono-pass texture" (the other two — possible
+double tone-mapping, the transparent-blend ghost at
+low opacity — stay open). No live stereo preview
+exists in the macOS shell yet, so nothing on screen
+changes.
 The render settings landed Dec 3, 2026 (mirror cycle 116,
 `docs/MIRROR-CYCLE-116.md`, spec in
 `docs/RENDER-SETTINGS-MACOS.md`): the Second Life–style

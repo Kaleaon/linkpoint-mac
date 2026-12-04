@@ -3547,6 +3547,84 @@ and the `uUseRefraction` 0-until-first-bind guard.
   base-seed untouched, U-67 in flight, NO WORK-QUEUE
   claim).
 
+## Cycle 119 — Per-eye refraction pass: each eye renders its own behind-water scene (2026-12-03)
+
+Target: Android `e5839404` ("feat(water): per-eye
+refraction pass for the stereoscopic preview",
+parent `11b5e5d2`, tree `f368666b`, committed
+2026-12-04T01:48:08Z = 19:48:08 CST Dec 3; 3 files
++88/−18), read in full from the GitHub API by the
+macOS leg itself — never briefed from a summary
+alone; refs in `hidden_files/c119-ref-android/`
+(commit JSON, `RefractionPass-e5839404.kt` blob
+`887c04e0` (5,157 B), `WorldRenderer-e5839404.kt`
+blob `5baee35d` (148,701 B), `water-e5839404.mat`
+blob `7c2c0a51` (27,342 B) — all three blob SHAs
+recomputed and matching the API-reported file list;
+the parent blobs proving the per-eye hunks are new
+are in the same dir (`parent-RefractionPass.kt`
+`09b1d311` (5,052 B), `parent-WorldRenderer.kt`
+`69e63ee2` (144,562 B), `water-11b5e5d2.mat`
+`5570e66d` (27,281 B) — also SHA-verified; none
+carries a `refractionPassLeft` /
+`refractionPassRight` / `bindWaterRefractionMap`
+reference, and the parent water.mat still carries
+the stale stereo comment the trunk corrects here).
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form;
+the XR push is untouched. This cycle is the PER-EYE
+REFRACTION PORT — this chunk CLOSES O118.3 (cycle
+118's "stereo samples the last mono-pass texture")
+and the per-eye half of O117.2.
+
+### What landed
+
+- `Linkpoint/MacStereoRefractionPass.swift` (new) —
+  `MacStereoEye` + `MacStereoRefractionPassBackendFactory`
+  + `MacStereoRefractionPasses` (two per-eye
+  `MacRefractionPass` instances sharing the mono
+  pass's scene/camera; `resize` splits the viewport
+  `width / 2` / `width - width / 2`; `render(eye:)`;
+  `eyeTexture(_:)`; `destroy()`). One owner per
+  world-view window.
+- `Linkpoint/MacRefractionPass.swift` — `texture`
+  (new, via backend `refractionTexture()`) + the
+  stale-note corrections (the 'unconsumed' paragraph,
+  the mono-only frame-loop paragraph, the `render()`
+  doc).
+- `Linkpoint/MacWaterPrimSessionAdapter.swift` —
+  `bindStereoEyeRefractionMap` (nil eye texture
+  leaves the bind alone) + `restoreMonoRefractionMap`
+  (mono texture restore on leaving stereo) + the
+  `syncRefractionMaps` doc correction.
+- `Linkpoint/MacEnvironmentRenderer.swift` — the
+  header correction (O118.1–O118.3 → O118.1–O118.2).
+- `Linkpoint/MacWaterPrimRenderer.swift` — the
+  `bindRefractionMap` doc gains the stereo-caller
+  sentence.
+- `Linkpoint.xcodeproj/project.pbxproj` — the new
+  file registered (`...11A` build + ref).
+- `docs/PER-EYE-REFRACTION-MACOS.md` (new) — the
+  parity spec (decisions D119-1–D119-10,
+  divergences D-119-1–D-119-6, findings
+  F119.1–F119.12, base follow-up BF-119-1, open
+  items O119.1–O119.4).
+- `docs/MIRROR-CYCLE-119.md` (the record).
+
+### What was NOT mirrored (honest scope)
+
+- No live stereo preview: macOS has no stereo
+  preview and no world view yet (O87-1) — contract +
+  bind wiring + doc only, nothing on screen changes.
+- No base work (BF-119-1 recorded only; base-seed
+  untouched, U-67 in flight, NO WORK-QUEUE claim).
+- No `.mat` / `.filamat` change (trunk: comment
+  only).
+- No new unit test (trunk: none; macOS: vectors
+  Part AJ).
+- No iOS code (repo rule; the iOS leg mirrors
+  separately).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module
