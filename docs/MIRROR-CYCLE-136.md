@@ -155,5 +155,6 @@ new; Sources defs 202 == disk 202; phase entries
   SHAs (from the recursive tree of `e01d5772`, 396
   entries, not truncated) match the local commit
   `d969bf4` exactly — zero mismatches.
-- Record commit sha: TBD (fill after this push —
-  see below).
+- Record commit sha: `d92565d9a7151dca07862beac4cdf88880a24475`
+  (filled in the fill commit below).
+- Fill commit sha: TBD.
