@@ -192,7 +192,7 @@ text in `docs/RENDER-SETTINGS-MACOS.md`.
 - Record: this commit (docs/MIRROR-CYCLE-116.md +
   docs/RENDER-SETTINGS-MACOS.md + README cycle-116
   sentence) — sha filled below after its push.
-- Record commit sha: TBD
+- Record commit sha: 7f7bb8ace85e101786be6f8a5f60f7edf060c219
 
 ## Open items
 
