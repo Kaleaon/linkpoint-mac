@@ -257,15 +257,19 @@ struct MacAppearanceSettings: Codable, Equatable {
     var layoutKey: String = MacAppearanceSettings.defaultLayoutKey
     /// Docked layout (desktop overhaul O2, mirror cycle 125): the
     /// session window's docked (docked-panels) shape vs the
-    /// diagnostics scaffold. Default OFF — the overhaul never
-    /// strands Joe without a working viewer. The Windows key is
-    /// `layout.docked.enabled` (`AppConfig.dockedLayoutEnabled`);
-    /// this JSON field is the macOS store's name for the same flag.
-    /// Read once, at session-window build time; toggling takes
-    /// effect at the next login, never mid-session (D-O2-1/D-O2-2).
-    /// A missing key in an older file decodes to false (the
-    /// Codable default), so existing appearances stay flag-off.
-    var dockedLayoutEnabled: Bool = false
+    /// diagnostics scaffold. Default ON since the 2026-12-04
+    /// modernization programme (Joe's order: "fix and modernize
+    /// all of linkpoint-pc", mirror cycle 137) — the world-first
+    /// docked window is the default experience, and the scaffold
+    /// stays reachable by unchecking the Settings toggle (an
+    /// explicitly stored "false" is honoured forever; only a
+    /// missing key defaults to docked — the Codable default
+    /// below). The Windows key is `layout.docked.enabled`
+    /// (`AppConfig.dockedLayoutEnabled`); this JSON field is the
+    /// macOS store's name for the same flag. Read once, at
+    /// session-window build time; toggling takes effect at the
+    /// next login, never mid-session (D-O2-1/D-O2-2).
+    var dockedLayoutEnabled: Bool = true
 
     static let defaultPaletteKey = "ink"
     static let defaultLayoutKey = "polished"

@@ -1237,6 +1237,22 @@ for every `uRefractionMap` bind, and the unbind → resize →
 rebind ordering for refraction-pass resizes. Joe's OOM bug
 report in the same trunk commit is tracked, not copied. No
 Xcode compile yet — Apple proof pending.
+Mirror cycle 137 (Dec 4, 2026, `docs/MIRROR-CYCLE-137.md`,
+spec in `docs/O3-LOGIN-DIAGNOSTICS-MACOS.md`) landed the O3
+login + O2 docked-default + G-D1 diagnostics mirror of pc
+`e044a841`: the login screen names itself LOGIN · 4010 in the
+active pack's header treatment, saved profiles live in the
+sidebar source list (Save profile / Remove, Keychain secrets,
+fail-open load), the grid picker already carried
+Agni/Aditi/OSgrid/Kitely/Local (verified, not re-landed), the
+login window is resizable + fullscreen-capable with the form
+column capped at 480 pt, the docked window is now the default
+(explicit off still honoured), the session window opens zoomed
+via the standard traffic light with live resize feeding the
+model (0×0 ignored), and a Diagnostics button in both window
+shapes opens a sheet with live values and the honest
+NOT CONNECTED SimStats line. No Xcode compile yet — Apple
+proof pending.
 
 ## Licence
 

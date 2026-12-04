@@ -681,7 +681,12 @@ public final class MacDockedSessionStore: ObservableObject {
     /// model assumes a single window. Not persisted — the persisted
     /// viewport is whatever the last gesture saved; a resize is
     /// render-only until the next gesture.
+    /// Live resize (PC `resizeViewport` V-O2-12, mirror cycle
+    /// 137): a non-positive size is ignored — a minimising window
+    /// reports 0×0 on some platforms, and that must never become
+    /// a viewport. A same-size resize is a no-op, as before.
     public func updateViewport(_ size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
         let viewport = MacViewport(widthPx: Int(size.width), heightPx: Int(size.height))
         if viewport == state.viewport { return }
         var next = state
@@ -943,6 +948,68 @@ private final class MacFloatingFrameNSView: NSView {
     }
 }
 
+// MARK: - The session window zoom (O2, mirror cycle 137)
+
+/// Zooms the session window once, on first open in docked mode —
+/// the macOS translation of the PC's "the docked session window
+/// opens MAXIMISED" (modernization 2026-12-04): `NSWindow.zoom`
+/// is the native maximise, reached through the standard green
+/// traffic-light control, never a Windows-style maximise. One
+/// shot per view lifetime: a fresh session window zooms once on
+/// open; a user restore (green button again) is never fought,
+/// and a later login zooms its own fresh window. Installed as a
+/// background view of the docked root by the session host, so it
+/// lives in the session window itself and reaches that window
+/// through its own `NSView.window` — no window lookup by title
+/// or id. The tabbed fallback never installs it.
+public struct MacSessionWindowZoomView: NSViewRepresentable {
+    public init() {}
+
+    public func makeNSView(context: Context) -> NSView {
+        let view = MacSessionZoomNSView()
+        let coordinator = context.coordinator
+        view.onWindow = { [weak coordinator] window in
+            coordinator?.zoomOnce(window: window)
+        }
+        return view
+    }
+
+    public func updateNSView(_ nsView: NSView, context: Context) {
+        guard let window = nsView.window else { return }
+        context.coordinator.zoomOnce(window: window)
+    }
+
+    public func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    /// Remembers whether this view lifetime already zoomed, so a
+    /// re-render never toggles the window back.
+    public final class Coordinator {
+        public var didZoom = false
+
+        public func zoomOnce(window: NSWindow) {
+            guard !didZoom else { return }
+            didZoom = true
+            window.zoom(nil)
+        }
+    }
+}
+
+/// The zoom applier's host view: reports when it gains a window,
+/// so the zoom fires on first open even if `updateNSView` ran
+/// before the view was installed in the window.
+private final class MacSessionZoomNSView: NSView {
+    var onWindow: ((NSWindow) -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window = window {
+            onWindow?(window)
+        }
+    }
+}
+
 // MARK: - The docked root view
 
 /// The O2 docked root: the session window's content when the
@@ -963,17 +1030,25 @@ public struct MacDockedSessionRootView: View {
     /// second, D-O5-10). SessionView passes the appearance store's
     /// `setLayoutKey`; nil keeps the root standalone (no theme half).
     var onPackSwitch: ((String) -> Void)?
+    /// G-D1 (mirror cycle 137): the host's diagnostics lines —
+    /// computed by the session host on open (live values only) and
+    /// shown in the header's Diagnostics sheet. Nil keeps the
+    /// button hidden (the root standalone, no session to report).
+    var diagnosticsLines: (() -> [String])? = nil
+    @State private var showDiagnosticsSheet = false
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     public init(
         store: MacDockedSessionStore,
         panelContent: @escaping MacDockedPanelContent,
-        onPackSwitch: ((String) -> Void)? = nil
+        onPackSwitch: ((String) -> Void)? = nil,
+        diagnosticsLines: (() -> [String])? = nil
     ) {
         self.store = store
         self.panelContent = panelContent
         self.onPackSwitch = onPackSwitch
+        self.diagnosticsLines = diagnosticsLines
     }
 
     public var body: some View {
@@ -1203,6 +1278,18 @@ public struct MacDockedSessionRootView: View {
             .pickerStyle(.menu)
             .frame(width: 180)
             .help("Switch layout pack — each pack remembers its own panels; the switch is live, no relogin.")
+            // Diagnostics (modernization 2026-12-04, G-D1, mirror
+            // cycle 137): the header button in the docked shape —
+            // the scaffold's button row is the other shape's. The
+            // dialog is the reachable surface today (the
+            // registry's Diagnostics panel stays HIDDEN until its
+            // O4 migration, the PC's reason verbatim).
+            if diagnosticsLines != nil {
+                Button("Diagnostics") {
+                    showDiagnosticsSheet = true
+                }
+                .help("Open the diagnostics dialog — version, grid, region, queued bug reports, cache limit, log ring, and the honest SimStats line.")
+            }
             zenButton
         }
         .frame(
@@ -1212,6 +1299,9 @@ public struct MacDockedSessionRootView: View {
         .position(
             x: CGFloat(store.state.viewport.width) / 2,
             y: 24)
+        .sheet(isPresented: $showDiagnosticsSheet) {
+            MacDiagnosticsSheetView(lines: diagnosticsLines?() ?? [])
+        }
     }
 
     /// The Zen toggle (spec §2): 48-point hit target, Ctrl+Cmd+Z.

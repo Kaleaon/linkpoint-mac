@@ -114,6 +114,12 @@ struct SessionView: View {
     /// container swap (D-O2-2). Nil until the first appear.
     @State private var dockedLayoutAtBuild: Bool?
 
+    /// The G-D1 diagnostics dialog (mirror cycle 137): the sheet
+    /// the scaffold's Diagnostics button and the docked header's
+    /// Diagnostics button both open. The lines are computed on
+    /// open (`diagnosticsLines` below) — live values only.
+    @State private var showDiagnosticsSheet = false
+
     var body: some View {
         Group {
             if dockedLayoutAtBuild == true && viewModel.session != nil {
@@ -125,7 +131,13 @@ struct SessionView: View {
                 // stay in sync. Kept on one line so the AN V-O2-2
                 // pin (flag-on root is the docked root) keeps
                 // matching the call site.
-                MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent, onPackSwitch: { appearance.setLayoutKey($0) })
+                // O2 (mirror cycle 137): the zoom applier rides
+                // as the root's background — the docked session
+                // window opens zoomed (the macOS maximise), once
+                // per fresh window; the tabbed fallback never
+                // installs it.
+                MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent, onPackSwitch: { appearance.setLayoutKey($0) }, diagnosticsLines: { diagnosticsLines })
+                    .background(MacSessionWindowZoomView())
             } else {
                 scaffoldView
             }
@@ -141,7 +153,9 @@ struct SessionView: View {
     /// the session screen as built before O2: login facts, the
     /// per-adapter diagnostics cards, the window-opening buttons
     /// and Log Out. Untouched by the docked path (D-O2-12): the
-    /// flag-off path stays maintained and is the default.
+    /// flag-off path stays maintained as the fallback — the docked
+    /// window is the default since the 2026-12-04 modernization
+    /// (mirror cycle 137).
     private var scaffoldView: some View {
         VStack(alignment: .leading, spacing: 16) {
             if let session = viewModel.session {
@@ -340,6 +354,15 @@ struct SessionView: View {
                 }
                 .keyboardShortcut("u", modifiers: [.control, .command])
                 .help("Open the Upload Asset window (mirror cycle 120) — the asset-upload studio: meshes (.dae → glTF 2.0), images, animations, sounds, materials & scripts, with offline conversion + local .glb save. \(assetUploadAdapter.statusLine)")
+                // Diagnostics (modernization 2026-12-04, G-D1,
+                // mirror cycle 137): the header button in the
+                // scaffold shape — the docked root's header is
+                // the other shape's. The dialog is the reachable
+                // surface today.
+                Button("Diagnostics") {
+                    showDiagnosticsSheet = true
+                }
+                .help("Open the diagnostics dialog — version, grid, region, queued bug reports, cache limit, log ring, and the honest SimStats line.")
                 Spacer()
                 Button("Log Out") {
                     voiceAdapter.resetOnDisconnected()
@@ -369,6 +392,9 @@ struct SessionView: View {
         }
         .padding(24)
         .frame(minWidth: 480, minHeight: 320)
+        .sheet(isPresented: $showDiagnosticsSheet) {
+            MacDiagnosticsSheetView(lines: diagnosticsLines)
+        }
         .sheet(
             isPresented: Binding(
                 get: { dialogAdapter.current != nil },
@@ -414,6 +440,26 @@ struct SessionView: View {
         default:
             return nil
         }
+    }
+
+    /// The G-D1 diagnostics dialog's lines (mirror cycle 137):
+    /// live values only, computed on open — version from the
+    /// bundle, grid from the login form, region as the session's
+    /// coordinates (the session holds no region NAME — the
+    /// coordinates are the real value, never a guessed name),
+    /// the bug-report queue + crash count from the diagnostics
+    /// center, the cache limit from the cache settings, the log
+    /// ring's line count. No session, no region — the summary
+    /// says "not connected" instead of inventing one.
+    private var diagnosticsLines: [String] {
+        MacDiagnosticsSummary.lines(
+            version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
+            gridKey: viewModel.grid.key,
+            regionName: viewModel.session.map { "(\($0.regionX), \($0.regionY))" } ?? "",
+            pendingReports: MacDiagnosticsCenter.shared.pendingCount,
+            pendingCrashes: MacDiagnosticsCenter.shared.reporter.pendingCrashCount,
+            cacheLimitMb: MacCacheSettingsStore.load(from: .standard).totalLimitMb,
+            logLines: MacLog.buffer.size)
     }
 
     /// One honest line for the viewer mode: the mode the live

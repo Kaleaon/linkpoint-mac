@@ -8,9 +8,14 @@ import SwiftUI
 //     waits on the session cycle).
 //   * Menu bar: the app has a full menu bar (File, Account, Window,
 //     Help) — the iOS app has none.
-//   * Login window: centered and fixed-size per design B.3 —
-//     `.windowResizability(.contentSize)` with the login form's own
-//     size, not full-screen. Session windows are resizable
+//   * Login window: centered per design B.3 — `.defaultSize`
+//     680×480 + `.defaultPosition(.center)`; resizable +
+//     fullscreen-capable since the 2026-12-04 modernization
+//     (O3 spec §7, mirror cycle 137) — `.windowResizability
+//     (.automatic)` so the standard traffic lights zoom the
+//     window and it enters fullscreen, with the login form
+//     column capped at 480 pt (`MacLoginFormGeometry`) instead
+//     of stretching. Session windows are resizable too
 //     (SessionView carries its own minimum size).
 //   * Mouse + keyboard input throughout; no touch assumptions.
 //   * Create-account (U-64) is its own resizable desktop window
@@ -838,7 +843,7 @@ struct LinkpointApp: App {
             // the Settings UPDATES pane carries those.
             .modifier(MacUpdateGateModifier(controller: updateController))
         }
-        .windowResizability(.contentSize)
+        .windowResizability(.automatic)
         .defaultSize(width: 680, height: 480)
         .defaultPosition(.center)
         // The /lua console (U-59): its own resizable desktop window,

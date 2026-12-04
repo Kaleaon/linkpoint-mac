@@ -77,10 +77,10 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                Toggle("Docked layout (experimental)", isOn: dockedBinding)
+                Toggle("Docked layout (world-first)", isOn: dockedBinding)
                     .help("Show the session window as docked panels around the 3D view instead of the diagnostics scaffold — takes effect at your next login.")
             } footer: {
-                Text("Replaces the session window's diagnostics scaffold with docked panels around the 3D view — Chat at the bottom, Friends left, Nearby right, minimap corner, floating windows for Offers, Settings, Camera and Voice. Panels that have not migrated yet stay in a MORE · LEGACY strip. Off by default. Takes effect at your next login.")
+                Text("Replaces the session window's diagnostics scaffold with docked panels around the 3D view — Chat at the bottom, Friends left, Nearby right, minimap corner, floating windows for Offers, Settings, Camera and Voice. Panels that have not migrated yet stay in a MORE · LEGACY strip. On by default since the 2026-12-04 modernization; uncheck to return to the diagnostics scaffold at next login.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

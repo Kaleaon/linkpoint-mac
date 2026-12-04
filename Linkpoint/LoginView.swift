@@ -4,10 +4,19 @@ import SwiftUI
 // MARK: - Login screen (design B.3, macOS form)
 //
 // macOS parameters, translated — never copied from the iOS form:
-//   * Centered, fixed-size login window, not full-screen; the traffic
-//     lights stay system-drawn (A.4).
+//   * Centered login window with system traffic lights (A.4);
+//     resizable + fullscreen-capable since the 2026-12-04
+//     modernization (O3 spec §7, mirror cycle 137) — the green
+//     traffic light zooms the window and the form column caps at
+//     480 pt instead of stretching across a maximised screen
+//     (`MacLoginFormGeometry`, the PC `loginFormColumnWidth`
+//     rule). The default open stays the centred 680×480 until
+//     Joe answers O-3 (D-O3-3) — capable, not forced.
 //   * Saved accounts are a source-list style list in the login
-//     window's sidebar area (B.3), not the iOS picker.
+//     window's sidebar area (B.3), not the iOS picker — and
+//     since mirror cycle 137 the sidebar IS the saved-profiles
+//     surface (O3 spec §3/§6): Save profile / Remove buttons,
+//     each row named with its grid, secrets in the Keychain.
 //   * Tab order follows the visual order (grid → first name → last
 //     name → password → ToS acceptance → Create Account → Log In); Return submits; Escape dismisses
 //     the add-grid sheet.
@@ -23,6 +32,25 @@ import SwiftUI
 
 private enum LoginField: Hashable {
     case grid, firstName, lastName, password, customStart
+}
+
+/// The login screen's canonical title (O3 spec §3, PC
+/// `LOGIN_SCREEN_TITLE`, mirror cycle 137): the screen names
+/// itself — LOGIN · 4010.
+enum MacLoginScreen {
+    static let title = "LOGIN · 4010"
+}
+
+/// The login form's centred-column cap (O3 spec §4/§7, PC
+/// `loginFormColumnWidth`, mirror cycle 137): at any window size
+/// the form column never stretches past 480 pt; at smaller sizes
+/// it takes the full width. Pure, so the vectors pin the
+/// fullscreen-capable rule without a window.
+enum MacLoginFormGeometry {
+    static let maxColumnWidth: CGFloat = 480
+    static func columnWidth(for availableWidth: CGFloat) -> CGFloat {
+        max(0, min(availableWidth, maxColumnWidth))
+    }
 }
 
 struct LoginView: View {
@@ -65,7 +93,21 @@ struct LoginView: View {
         NavigationSplitView {
             savedAccountsSidebar
         } detail: {
-            loginForm
+            // O3 spec §7 (mirror cycle 137): the form lives in a
+            // centring wrapper that caps its column at 480 pt
+            // instead of letting the fields stretch across a
+            // maximised/fullscreen window. At the default 680 pt
+            // open the cap is a no-op (the detail is ~480 pt
+            // already); at narrower sizes the form takes the
+            // full width.
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    loginForm
+                        .frame(width: MacLoginFormGeometry.columnWidth(for: geo.size.width))
+                    Spacer(minLength: 0)
+                }
+            }
         }
         .navigationSplitViewStyle(.balanced)
         // The resolved theme (mirror cycle 35): the login window
@@ -104,15 +146,49 @@ struct LoginView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(viewModel.savedAccounts) { account in
-                        Label(account.fullName, systemImage: "person.crop.circle")
-                            .tag(account)
-                            .contextMenu {
-                                Button("Remove account", role: .destructive) {
-                                    viewModel.removeSavedAccount(account)
-                                }
+                        // O3 spec §3 (mirror cycle 137): the row
+                        // names its grid — the PC profile label
+                        // "name (gridKey)" as a two-line macOS
+                        // source-list row (name + grid label).
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label(account.fullName, systemImage: "person.crop.circle")
+                            Text(viewModel.gridLabel(for: account))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .tag(account)
+                        .contextMenu {
+                            Button("Remove account", role: .destructive) {
+                                viewModel.removeSavedAccount(account)
                             }
+                        }
                     }
                 }
+            }
+            // O3 spec §3/§6 (mirror cycle 137): the sidebar IS
+            // the saved-profiles surface — Save profile stores
+            // the form's current name + grid + start WITHOUT a
+            // login and WITHOUT a password (profile-only, the
+            // Keychain hash is written only by a real login's
+            // remember-account); Remove deletes the selected
+            // profile + its Keychain hash. Both are keyboard
+            // reachable — the context-menu remove is not the
+            // only path.
+            Section("Profiles") {
+                Button("Save profile") {
+                    _ = viewModel.saveProfileFromForm()
+                }
+                .disabled(viewModel.firstName.trimmingCharacters(in: .whitespaces).isEmpty
+                    || viewModel.lastName.trimmingCharacters(in: .whitespaces).isEmpty
+                    || viewModel.isLoggingIn)
+                .help("Save the form's current name, grid and start location as a profile — no login needed, no password stored.")
+                Button("Remove selected profile", role: .destructive) {
+                    if let selected = viewModel.selectedSavedAccount {
+                        viewModel.removeSavedAccount(selected)
+                    }
+                }
+                .disabled(viewModel.selectedSavedAccount == nil || viewModel.isLoggingIn)
+                .help("Remove the selected saved profile (and its Keychain hash, if any).")
             }
             Section("Grids") {
                 Button {
@@ -184,6 +260,22 @@ struct LoginView: View {
 
     private var loginForm: some View {
         Form {
+            // O3 spec §3 (mirror cycle 137): the screen names
+            // itself — LOGIN · 4010 — in the active pack's header
+            // treatment (letter spacing + primary colour), the
+            // PC title bar translated to the macOS form. The bar
+            // spans the column at any window size; the form below
+            // it stays a centred column.
+            Section {
+                Text(MacLoginScreen.title)
+                    .font(.title2)
+                    .bold()
+                    .tracking(appearance.layout.headerLetterSpacing)
+                    .foregroundStyle(appearance.resolved.primaryColor)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityAddTraits(.isHeader)
+            }
+
             // The logo lockup (mirror cycle 81, PR #7): the
             // LINKPOINT / SECONDLIFE COMMUNICATOR wordmark as
             // composable Text nodes (never Canvas-drawn glyphs),

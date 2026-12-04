@@ -1,5 +1,6 @@
 import Foundation
 import os
+import SwiftUI
 
 // MARK: - Automated bug / log reporting — macOS shell side (Joe's order, Dec 1, 2026)
 //
@@ -35,6 +36,75 @@ import os
 // `bug-reports/` and flush retries at launch/login. Capture and
 // queue work from day one; delivery starts the day the endpoint
 // deploys. Nothing here fakes a delivery.
+
+// MARK: - Diagnostics summary (G-D1, mirror cycle 137)
+//
+// The Diagnostics surface's lines (PC `diagnosticsSummaryLines`,
+// modernization 2026-12-04, closes bridge gap G-D1 at the surface
+// level): everything shown is a real value read from the running
+// app, and the one surface the base does not have yet — simulator
+// statistics — is named NOT CONNECTED rather than estimated (the
+// honest-state rule; base B3.13 owns the decoder). Pure, so the
+// vectors pin the wording without a window. macOS translations:
+// the log line names the in-memory ring (macOS keeps no on-disk
+// log file — the ring holds the last 300 lines); the renderer
+// line names Filament on Metal AND that the world view is not
+// built yet, so no frame is drawn.
+
+enum MacDiagnosticsSummary {
+    static func lines(
+        version: String,
+        gridKey: String,
+        regionName: String,
+        pendingReports: Int,
+        pendingCrashes: Int,
+        cacheLimitMb: Int,
+        logLines: Int
+    ) -> [String] {
+        [
+            "Linkpoint macOS v\(version) — Diagnostics · 5020",
+            "Grid: \(gridKey)",
+            "Region: \(regionName.isEmpty ? "not connected" : regionName)",
+            "Queued bug reports: \(pendingReports) (crash reports: \(pendingCrashes))",
+            "Asset cache limit: \(cacheLimitMb) MB",
+            "Log: \(logLines) lines in the in-memory ring (no on-disk log file on macOS — the ring holds the last 300 lines)",
+            "Simulator statistics (ping / packet loss / frame time): NOT CONNECTED — the shared core has no SimStats surface yet, so nothing here is estimated.",
+            "3D renderer: Filament on Metal (native shell) — the world view is not built yet, so no frame is drawn.",
+        ]
+    }
+}
+
+/// The G-D1 diagnostics dialog surface (mirror cycle 137): a
+/// sheet listing the summary lines, opened from the session
+/// window's Diagnostics button in BOTH window shapes (the
+/// scaffold's button row and the docked root's header). The lines
+/// are computed by the host on open — live values only, refreshed
+/// on every open.
+struct MacDiagnosticsSheetView: View {
+    var lines: [String]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Diagnostics")
+                .font(.headline)
+            ForEach(lines, id: \.self) { line in
+                Text(line)
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+            }
+            HStack {
+                Spacer()
+                Button("Close") {
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding()
+        .frame(minWidth: 480, idealWidth: 560)
+    }
+}
 
 // MARK: - Log buffer + facade (core `LogBuffer.kt:21` / `LpLog`, :52)
 //
@@ -384,6 +454,15 @@ final class MacDiagnosticsReporter {
         lock.lock()
         defer { lock.unlock() }
         return pending.count
+    }
+
+    /// How many queued reports are crashes — the diagnostics
+    /// dialog's crash count (G-D1, mirror cycle 137). Decodes
+    /// the queued JSON; an undecodable entry counts as neither
+    /// (it stays queued, never miscounted as a crash).
+    var pendingCrashCount: Int {
+        pendingJson().compactMap { try? MacBugReportJson.decode($0) }
+            .filter { $0.kind == .crash }.count
     }
 
     /// The queued reports as JSON texts — the shell persists

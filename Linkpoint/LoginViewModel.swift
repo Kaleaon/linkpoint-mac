@@ -23,6 +23,76 @@ struct SavedAccount: Codable, Hashable, Identifiable {
     var fullName: String { "\(firstName) \(lastName)" }
 }
 
+// MARK: - Saved login profiles (O3 spec §3/§6, PC `PcLoginProfile`, mirror cycle 137)
+//
+// The macOS translation of the PC's saved-profiles surface: the
+// sidebar source list IS the profile surface (B.3) — no dropdown
+// is added — and these pure helpers are the SAVE / REMOVE rules
+// the sidebar buttons drive. A profile is a name + grid + start;
+// NEVER a password — the secret lives in the Keychain (see
+// `MacKeychainStore`), never in this record.
+
+/// Upsert a saved profile by (full name, grid key) — PC
+/// `upsertLoginProfile`, translated: an existing entry with the
+/// same name + grid is replaced, a new one appends. The one
+/// deliberate difference: the replacement goes to the FRONT, not
+/// in place — the sidebar is recency-ordered (newest first), so
+/// "replace" is remove-then-insert-at-0, the `saveCurrentAccount`
+/// precedent. A blank name never saves.
+func upsertSavedAccount(_ account: SavedAccount, into accounts: [SavedAccount]) -> [SavedAccount] {
+    guard !account.fullName.trimmingCharacters(in: .whitespaces).isEmpty else { return accounts }
+    var next = accounts.filter { !($0.fullName == account.fullName && $0.gridKey == account.gridKey) }
+    next.insert(account, at: 0)
+    return next
+}
+
+/// Remove the saved profile with this exact name + grid key — PC
+/// `removeLoginProfile`, translated (the PC matches on name +
+/// gridKey; the macOS record's start and custom URL ride along
+/// with the match, never as match keys).
+func removeSavedAccount(_ account: SavedAccount, from accounts: [SavedAccount]) -> [SavedAccount] {
+    accounts.filter { !($0.fullName == account.fullName && $0.gridKey == account.gridKey) }
+}
+
+extension SavedAccount {
+    /// The macOS grid keys a saved profile may name (O3 spec §6):
+    /// the built-ins' keys, including the macOS local key
+    /// "local-opensim" (the PC's "local" is the same grid under
+    /// the PC's key — never conflated). Anything else loads as
+    /// Agni (fail-open, PC V-O3-5).
+    static var knownGridKeys: Set<String> {
+        ["agni", "aditi", "osgrid", "kitely", "local-opensim", "custom"]
+    }
+
+    /// Fail-open load rule (PC `PcLoginProfile.sanitized` V-O3-5):
+    /// an unknown grid key loads as Agni, a start that is neither
+    /// "last" / "home" nor a `uri:` start that actually parses
+    /// (`MacSlurlParser.parse` — the same parser the custom-start
+    /// field and the saved-account restore path use) loads as
+    /// "last"; a blank name drops the entry (nil). Applied on
+    /// every load — a hand-edited defaults file can never wedge
+    /// the login.
+    static func sanitized(_ account: SavedAccount) -> SavedAccount? {
+        let first = account.firstName.trimmingCharacters(in: .whitespaces)
+        let last = account.lastName.trimmingCharacters(in: .whitespaces)
+        guard !first.isEmpty, !last.isEmpty else { return nil }
+        let gridKey = knownGridKeys.contains(account.gridKey) ? account.gridKey : "agni"
+        let start: String
+        if account.start == "last" || account.start == "home" {
+            start = account.start
+        } else if account.start.lowercased().hasPrefix("uri:"),
+                  MacSlurlParser.parse(account.start) != nil {
+            start = account.start
+        } else {
+            start = "last"
+        }
+        return SavedAccount(
+            firstName: first, lastName: last,
+            gridKey: gridKey, gridLoginUrl: account.gridLoginUrl,
+            start: start)
+    }
+}
+
 @MainActor
 final class LoginViewModel: ObservableObject {
     // Form state — tab order follows the visual order (B.3):
@@ -360,8 +430,41 @@ final class LoginViewModel: ObservableObject {
         refreshTosAcceptance()
     }
 
+    /// Save the form's current name + grid + start as a profile
+    /// (O3 spec §3/§6, PC SAVE PROFILE, mirror cycle 137): upsert
+    /// into the sidebar WITHOUT a login and WITHOUT a Keychain
+    /// hash — the profile-only half of `saveCurrentAccount` (the
+    /// `saveAccountProfileOnly` precedent). The selection is
+    /// deliberately NOT changed: selecting the profile would call
+    /// `selectSavedAccount`, which replaces the password field
+    /// with the Keychain hash — empty for a profile-only account
+    /// — and wipe a typed password. Returns false when the name
+    /// is blank (the button is disabled then, so this is the
+    /// belt under the braces).
+    @discardableResult
+    func saveProfileFromForm() -> Bool {
+        let first = firstName.trimmingCharacters(in: .whitespaces)
+        let last = lastName.trimmingCharacters(in: .whitespaces)
+        guard !first.isEmpty, !last.isEmpty else { return false }
+        let account = SavedAccount(
+            firstName: first, lastName: last,
+            gridKey: grid.key, gridLoginUrl: grid.loginUrl,
+            start: startLocation)
+        savedAccounts = upsertSavedAccount(account, into: savedAccounts)
+        persistSavedAccounts()
+        return true
+    }
+
+    /// The sidebar row's grid line (O3 spec §3, PC `label`
+    /// "name (gridKey)", mirror cycle 137): the resolved grid's
+    /// human label, or the stored key when the grid no longer
+    /// resolves (a custom grid deleted since the save).
+    func gridLabel(for account: SavedAccount) -> String {
+        grid(forKey: account.gridKey, loginUrl: account.gridLoginUrl)?.label ?? account.gridKey
+    }
+
     func removeSavedAccount(_ account: SavedAccount) {
-        savedAccounts.removeAll { $0 == account }
+        savedAccounts = removeSavedAccount(account, from: savedAccounts)
         MacKeychainStore.removePasswordHash(account: account.fullName)
         persistSavedAccounts()
         if selectedSavedAccount == account {
@@ -407,7 +510,10 @@ final class LoginViewModel: ObservableObject {
             savedAccounts = []
             return
         }
-        savedAccounts = decoded
+        // O3 fail-open (PC V-O3-5, mirror cycle 137): a stored
+        // profile with an unknown grid, a bad start, or a blank
+        // name loads sanitized — or not at all — never a throw.
+        savedAccounts = decoded.compactMap { SavedAccount.sanitized($0) }
     }
 
     private func persistSavedAccounts() {
