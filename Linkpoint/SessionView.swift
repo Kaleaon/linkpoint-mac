@@ -117,7 +117,15 @@ struct SessionView: View {
     var body: some View {
         Group {
             if dockedLayoutAtBuild == true && viewModel.session != nil {
-                MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent)
+                // O5 (mirror cycle 131, D-O5-5/D-O5-10): the
+                // quick-switcher's theme half — geometry first
+                // (the store's switchPack, already run by the
+                // Picker), then the appearance key persist +
+                // theme re-resolve, so the two switcher surfaces
+                // stay in sync. Kept on one line so the AN V-O2-2
+                // pin (flag-on root is the docked root) keeps
+                // matching the call site.
+                MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent, onPackSwitch: { appearance.setLayoutKey($0) })
             } else {
                 scaffoldView
             }

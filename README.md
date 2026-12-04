@@ -1201,6 +1201,16 @@ transcript (LOCAL / object / system lines) with a whisper/say/
 shout composer that sends through the core's `sendChatLine`
 (`/lua` lines run as macros). The trunk has no pack-switch call
 site, so that wiring is macOS-first.
+Mirror cycle 131 (Dec 4, 2026, `docs/MIRROR-CYCLE-131.md`)
+landed the O5 layout-pack switcher on the same trunk
+(`67d11c48`): `switchPack` loads the target pack's stored state
+(each pack remembers its own panels — the C-O5-7 persistence
+fix: named-pack loader + merge-save in the one layout file),
+the Settings pick now switches instead of re-geometrising the
+current pack, and a menu Picker beside ZEN in the docked root
+is the header quick-switcher (geometry first, theme second;
+Zen and palette carry across the switch). No Xcode compile yet
+— Apple proof pending.
 
 ## Licence
 

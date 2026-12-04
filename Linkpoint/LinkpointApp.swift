@@ -1232,17 +1232,21 @@ struct LinkpointApp: App {
                 // segmented family filter), per-account persistence.
                 // The pane reads the same appearance store the main
                 // window's colour scheme and the login window read.
-                // A layout-pack pick re-geometries the live docked
-                // root (mirror cycle 126, O-O2-3): the onChange
-                // hands the new pack to the docked store, which
-                // re-derives dock widths, chat-bar height and the
-                // floating rects from the new pack and persists
-                // the switch — the trunk has no such call site
-                // (its docked window is built once from
-                // `AppConfig.load().layoutKey`), so this wiring
-                // is macOS-first (D126-O2-5).
+                // A layout-pack pick switches the live docked root
+                // (mirror cycle 131, O5, D131-O5-4): the onChange
+                // hands the new pack to the docked store's
+                // switchPack, which loads that pack's stored state
+                // (per-pack memory, D-O5-3) or its defaults on first
+                // use — not the cycle-126 applyPack, which only
+                // re-geometrised the CURRENT pack's state. The
+                // trunk has no such call site (its docked window is
+                // built once from `AppConfig.load().layoutKey`), so
+                // this wiring is macOS-first (D126-O2-5). A
+                // palette-only pick no-ops the switch (the key is
+                // unchanged) and only re-themes.
                 AppearanceSettingsView(store: appearanceStore, onChange: { settings in
-                    dockedLayoutStore.applyPack(settings.layoutKey)
+                    dockedLayoutStore.switchPack(
+                        settings.layoutKey, paletteKey: settings.paletteKey)
                 })
                 .onAppear {
                     appearanceStore.setAccount(loginViewModel.session?.fullName)

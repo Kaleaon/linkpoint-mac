@@ -97,6 +97,17 @@ import SwiftUI
 // follows the pack variant (D126-O2-6) and the local-chat view
 // (`DockedLocalChatView.swift`, D126-O2-7..D126-O2-11) sits in the
 // bottom chat dock as the Chat panel's LOCAL mode.
+//
+// Cycle 131 (O5): `switchPack` (D-O5-3 per-pack memory over the
+// existing docked-window model — the O5 piece is the switch entry
+// point + quick-switcher + per-pack persistence, not the
+// re-geometry, which cycle 126 already landed) + the header
+// quick-switcher Picker beside ZEN + the merge-save /
+// `fromPropertiesForPack` named-pack loader in the properties
+// layer (the trunk's C-O5-7 fix) + `chromePlacementFor` (the §4.2
+// navChrome table as data). The Settings Appearance pane's onChange
+// now calls `switchPack` (load-or-default) instead of `applyPack`
+// (re-geometry of the current state) — D131-O5-4.
 
 // MARK: - Panel content provider
 
@@ -171,11 +182,54 @@ public enum MacDockedLayoutProperties {
         return MacLayoutModel.fromProperties(map, viewport: viewport)
     }
 
+    /// Load the persisted layout state FOR THE NAMED PACK, or that
+    /// pack's defaults when no file (or a corrupt one) exists —
+    /// fail-open, O1 D-O1-9. O5: this loads the named pack's
+    /// namespaced keys (see `MacLayoutModel.fromPropertiesForPack`);
+    /// the pre-O5 `load` reads the file's top-level packKey instead,
+    /// so a switch into lcars loaded polished's stored panels.
+    public static func loadForPack(
+        _ packKey: String, viewport: MacViewport, file: URL?,
+        currentPaletteKey: String = "ink"
+    ) -> MacLayoutState {
+        guard let file = file,
+              let text = try? String(contentsOf: file, encoding: .utf8),
+              let map = parse(text) else {
+            return MacLayoutModel.defaultState(
+                packKey: packKey, viewport: viewport)
+        }
+        return MacLayoutModel.fromPropertiesForPack(
+            map, packKey: packKey, viewport: viewport,
+            currentPaletteKey: currentPaletteKey)
+    }
+
     /// Persist the layout state (per-pack namespaced keys, O1 §7).
+    /// O5: MERGE, never overwrite — the file holds one namespaced
+    /// state per pack, and a plain overwrite would destroy every
+    /// other pack's stored state on the first switch (D-O5-3 needs
+    /// per-pack memory). This pack's stale keys are dropped first
+    /// (a panel that stopped floating leaves floatXdp behind
+    /// otherwise); every other pack's keys survive untouched. The
+    /// top-level layout.packKey/paletteKey/zen are the last-saved
+    /// session values, as before. A file that fails to parse starts
+    /// from an empty map (fail-open, O1 D-O1-9) rather than keeping
+    /// corrupt keys.
     @discardableResult
     public static func save(_ state: MacLayoutState, file: URL?) -> Bool {
         guard let file = file else { return false }
-        let text = render(MacLayoutModel.toProperties(state))
+        var merged: [String: String] = [:]
+        if let text = try? String(contentsOf: file, encoding: .utf8),
+           let existing = parse(text) {
+            merged = existing
+        }
+        let prefix = "layout.pack.\(state.packKey)."
+        for key in merged.keys where key.hasPrefix(prefix) {
+            merged.removeValue(forKey: key)
+        }
+        for (key, value) in MacLayoutModel.toProperties(state) {
+            merged[key] = value
+        }
+        let text = render(merged)
         do {
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -563,6 +617,65 @@ public final class MacDockedSessionStore: ObservableObject {
         transition(MacLayoutModel.applyPack(state, packKey: packKey))
     }
 
+    /// The nav-chrome placement for a pack (O5 spec §4.2): the
+    /// adapter switches on the pack's `navChrome` value, never the
+    /// pack key, so a future pack lands in the table by
+    /// construction. macOS has no movable toolbar component to
+    /// re-home today — the header row is frame chrome (D-O5-8) and
+    /// the chat bar is a panel — so this is the placement as data,
+    /// pinned by the V-O5-11 vector; the component move waits on a
+    /// toolbar component existing (the trunk's C-O5-5).
+    public func chromePlacementFor(_ pack: MacLayoutPack) -> MacNavChrome {
+        pack.navChrome
+    }
+
+    /// The nav-chrome placement for a pack key (unknown keys resolve
+    /// to polished, D-O1-10 — the placement follows the resolved pack).
+    public func chromePlacementForPackKey(_ key: String) -> MacNavChrome {
+        MacLayoutPacks.byKey(MacLayoutModel.resolvedPackKey(key)).navChrome
+    }
+
+    /// O5 pack switch (spec §3.1 — the user-facing switcher; the
+    /// model half lives here, the theme half lives in the appearance
+    /// store, which the host calls after this so geometry lands
+    /// before theme — D-O5-10). Steps: resolve (unknown -> polished,
+    /// no throw); no-op when already on the pack; load the TARGET
+    /// pack's stored state from the layout file (per-pack memory,
+    /// D-O5-3) or its defaults on first use (D-O5-4); repair pass via
+    /// `MacLayoutModel.applyPack`; transition (persists via the
+    /// merge-save, syncs floating-window visibility, re-renders).
+    /// Zen and the palette are session-level, not per-pack, so the
+    /// current values are carried into the loaded state (D-O5-7,
+    /// D-O5-9) — a switch in Zen stays in Zen, and the stored
+    /// palette never clobbers the live one. Returns the new state.
+    /// The appearance layoutKey persist is the host's step (the
+    /// store never touches the appearance store); pass the live
+    /// palette through `paletteKey` when the caller knows it (the
+    /// Settings pane does), else the state's palette carries.
+    @discardableResult
+    public func switchPack(
+        _ requestedKey: String, paletteKey: String? = nil
+    ) -> MacLayoutState {
+        let key = MacLayoutModel.resolvedPackKey(requestedKey)
+        if key == state.packKey { return state }
+        let loaded = MacDockedLayoutProperties.loadForPack(
+            key, viewport: state.viewport,
+            file: account.map { MacDockedLayoutProperties.fileURL(for: $0) },
+            currentPaletteKey: state.paletteKey)
+        // Step-4 repair pass (spec §3.1): applyPack is a no-op here by
+        // construction — the forced loader already returns the
+        // requested pack's state with clamped rects, and the root
+        // reads live geometryFor() — but the call pins the sequence,
+        // so a future geometry-record change that needs a repair pass
+        // has its hook (the trunk's C-O5-8).
+        var next = loaded
+        next.zen = state.zen
+        next.paletteKey = paletteKey ?? state.paletteKey
+        next = MacLayoutModel.applyPack(next, packKey: key)
+        transition(next)
+        return state
+    }
+
     /// The live window size, from the root view's GeometryReader.
     /// Re-runs the narrow rule over the same state; nothing in the
     /// model assumes a single window. Not persisted — the persisted
@@ -844,12 +957,23 @@ private final class MacFloatingFrameNSView: NSView {
 public struct MacDockedSessionRootView: View {
     @ObservedObject var store: MacDockedSessionStore
     var panelContent: MacDockedPanelContent
+    /// O5: the host's theme half of a pack switch — the appearance
+    /// layoutKey persist (+ theme re-resolve), called with the landed
+    /// pack key after `store.switchPack` (geometry first, theme
+    /// second, D-O5-10). SessionView passes the appearance store's
+    /// `setLayoutKey`; nil keeps the root standalone (no theme half).
+    var onPackSwitch: ((String) -> Void)?
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
-    public init(store: MacDockedSessionStore, panelContent: @escaping MacDockedPanelContent) {
+    public init(
+        store: MacDockedSessionStore,
+        panelContent: @escaping MacDockedPanelContent,
+        onPackSwitch: ((String) -> Void)? = nil
+    ) {
         self.store = store
         self.panelContent = panelContent
+        self.onPackSwitch = onPackSwitch
     }
 
     public var body: some View {
@@ -865,7 +989,7 @@ public struct MacDockedSessionRootView: View {
                     bottomChatView
                     minimapCornerView
                 }
-                zenButton
+                headerControls
             }
             .onAppear {
                 store.panelContent = panelContent
@@ -1051,9 +1175,49 @@ public struct MacDockedSessionRootView: View {
         }
     }
 
-    /// The Zen toggle (spec §2): top-right, 48-point hit target,
-    /// Ctrl+Cmd+Z. It is the one control that stays in Zen — the
-    /// viewport is the world only plus the toggle itself.
+    /// The header controls (O5, D-O5-5): the layout-pack
+    /// quick-switcher beside the ZEN button, top-right, docked mode
+    /// only — this view IS the docked root. The Picker lists the six
+    /// layout packs (the ones with geometry records); orbital/compact
+    /// are appearance packs, not layout packs (D122-O1-1), and keep
+    /// their identity in the Settings pane. The Picker stays enabled
+    /// in Zen (D-O5-9): Joe may pick the pack he returns to, and the
+    /// switch lands under Zen until Zen toggles off. Geometry first,
+    /// theme second (D-O5-10): the store switches the layout, then
+    /// the host persists the appearance key (the theme half). The
+    /// row stays visible in Zen — it is the way back out, with the
+    /// ZEN button.
+    private var headerControls: some View {
+        HStack(spacing: 8) {
+            Picker("Layout pack", selection: Binding(
+                get: { store.state.packKey },
+                set: { requested in
+                    store.switchPack(requested)
+                    onPackSwitch?(store.state.packKey)
+                }
+            )) {
+                ForEach(MacLayoutModel.packKeys, id: \.self) { key in
+                    Text(MacLayoutPacks.byKey(key).name).tag(key)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(width: 180)
+            .help("Switch layout pack — each pack remembers its own panels; the switch is live, no relogin.")
+            zenButton
+        }
+        .frame(
+            width: CGFloat(store.state.viewport.width), height: 48,
+            alignment: .trailing)
+        .padding(.trailing, 8)
+        .position(
+            x: CGFloat(store.state.viewport.width) / 2,
+            y: 24)
+    }
+
+    /// The Zen toggle (spec §2): 48-point hit target, Ctrl+Cmd+Z.
+    /// It is the one control that stays in Zen — the viewport is the
+    /// world only plus the toggle itself. It rides in
+    /// `headerControls` beside the pack quick-switcher (O5).
     private var zenButton: some View {
         Button(store.state.zen ? "Exit Zen" : "ZEN") {
             store.toggleZen()
@@ -1063,9 +1227,6 @@ public struct MacDockedSessionRootView: View {
             ? "Leave Zen — restore the docks and floating panels."
             : "Zen — hide every dock and floating panel, leaving only the 3D view.")
         .frame(minWidth: 48, minHeight: 48)
-        .position(
-            x: CGFloat(store.state.viewport.width) - 24,
-            y: 24)
     }
 }
 

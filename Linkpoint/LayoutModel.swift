@@ -76,6 +76,17 @@ import Foundation
 // mirroring the Windows `PcLayoutModel` change at linkpoint-pc
 // `ee11e998` (`if (open && slotOk == FLOATING)`). Everything else
 // in this file is the O1 core, unchanged.
+//
+// O5 (mirror cycle 131): `fromPropertiesForPack` — the named-pack
+// loader (the trunk's C-O5-7 fix: the pre-O5 loader read
+// `layout.packKey` from the file and the pre-O5 save overwrote the
+// file with one pack, so per-pack memory did not exist) — plus the
+// `fromProperties`/`fromPropertiesForPack` split over a shared
+// `fromPropertiesOrDefaults`, mirroring the trunk's
+// `PcLayoutModel` at linkpoint-pc `67d11c48`. `fromProperties`
+// itself is unchanged in behaviour (V-O1-6/7 depend on it) except
+// the version>1 fallback, which now yields the map pack's
+// defaults per the trunk (D131-O5-2).
 
 /// Dock slots (spec §3.1). BASE is the 3D world only; HIDDEN is a real slot.
 public enum MacDockSlot: String, CaseIterable, Equatable {
@@ -1065,9 +1076,45 @@ public enum MacLayoutModel {
         _ map: [String: String], viewport: MacViewport,
         currentPaletteKey: String = "ink"
     ) -> MacLayoutState {
+        fromPropertiesOrDefaults(
+            map, viewport: viewport, currentPaletteKey: currentPaletteKey)
+    }
+
+    /// O5: load the NAMED pack's namespaced keys from a map that may
+    /// hold several packs (the layout file after the O5 merge-save).
+    /// Unlike [fromProperties] this never reads `layout.packKey` from
+    /// the map — the caller names the pack, so a switch into lcars
+    /// loads lcars' stored panels, not whatever pack was saved last
+    /// (the pre-O5 loader read the file's top-level packKey and the
+    /// pre-O5 save overwrote the file with one pack, so per-pack
+    /// memory did not exist — D-O5-3 was unimplementable until this
+    /// function + the merged save landed; the trunk's C-O5-7).
+    /// Unknown key -> polished; schemaVersion > 1 -> the named
+    /// pack's defaults; never throws.
+    public static func fromPropertiesForPack(
+        _ map: [String: String], packKey: String, viewport: MacViewport,
+        currentPaletteKey: String = "ink"
+    ) -> MacLayoutState {
+        fromPropertiesOrDefaults(
+            map, viewport: viewport, currentPaletteKey: currentPaletteKey,
+            packKeyOverride: packKey)
+    }
+
+    private static func fromPropertiesOrDefaults(
+        _ map: [String: String], viewport: MacViewport,
+        currentPaletteKey: String, packKeyOverride: String? = nil
+    ) -> MacLayoutState {
         let version = map["layout.schemaVersion"].flatMap { Int($0) } ?? 1
-        if version > 1 { return defaultState(packKey: MacLayoutPacks.default.key, viewport: viewport) }
-        let packKey = resolvedPackKey(map["layout.packKey"] ?? MacLayoutPacks.default.key)
+        // O5: the forced pack resolves first, so the > 1 fallback is
+        // that pack's defaults (not polished's) when a pack is named —
+        // the trunk's fromPropertiesOrDefaults shape (D131-O5-2). The
+        // unforced path follows the trunk too: a version-99 map now
+        // yields the map pack's defaults, where the pre-O5 code
+        // hardcoded polished — no prior vector pins the old shape,
+        // and the trunk's V-O5-12 pins the named-pack form.
+        let packKey = packKeyOverride.map { resolvedPackKey($0) }
+            ?? resolvedPackKey(map["layout.packKey"] ?? MacLayoutPacks.default.key)
+        if version > 1 { return defaultState(packKey: packKey, viewport: viewport) }
         let paletteKey = resolvedPaletteKey(map["layout.paletteKey"], currentPaletteKey: currentPaletteKey)
         let zen = strictBool(map["layout.zen"]) ?? false
         let geo = geometryFor(packKey)
