@@ -103,7 +103,8 @@ file bugs: the apply-caret golden said 23 where the
 inserted "@Kaleaon Resident " is 18 chars (caret 22), and
 the highlight-span golden put the second "Kaleaon" at 17–24
 where the text puts it at 18–25; corrected checks re-run
-ALL PASS.
+ALL PASS. Record-tree `--landed` (R48L) run after the fill
+push — see the run log.
 
 - OpenSim probe: HTTP 404 (grid listening).
 - No Xcode compile — Apple proof pending (O139-1).
@@ -123,5 +124,6 @@ ALL PASS.
   exists), then PATCH 200.
 - Remote head after PATCH re-verified: `b819b464`, tree
   `f69a8342`, parent exactly `c9045426`.
-- Record commit sha: TBD (filled in the fill commit below).
+- Record commit sha: `377af390a8c1204dbd5a78e4a400a11a7f1f8328`
+  (filled in the fill commit below).
 - Fill commit sha: TBD.
