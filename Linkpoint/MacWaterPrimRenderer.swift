@@ -1020,7 +1020,11 @@ final class MacWaterPrimRenderer {
     /// flag stays 0, so the texture is never read).
     /// Rebinds only when the texture identity moves; a
     /// prim created after a bind starts in the bound
-    /// state — see `sync`.
+    /// state — see `sync`. The stereo frame loop binds
+    /// per eye through the same method
+    /// (`MacWaterPrimSessionAdapter.
+    /// bindStereoEyeRefractionMap`, cycle 119) — the same
+    /// two binds, one eye's texture at a time.
     func bindRefractionMap(_ texture: AnyObject?) {
         if texture === appliedRefractionMap { return }
         for state in prims.values {

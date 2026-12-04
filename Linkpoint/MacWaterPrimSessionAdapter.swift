@@ -442,11 +442,17 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     /// so the texture is per-window, not per-session —
     /// the caller passes its window's texture each sync
     /// and the identity gates make the re-drive a no-op
-    /// when nothing moved. The stereoscopic preview has
-    /// no refraction pass — it samples the last mono-pass
-    /// texture there (a per-eye pass is a follow-up,
-    /// O118.3). The region water's per-sync plan rides
-    /// beside this call (`MacEnvironmentRenderer.
+    /// when nothing moved. This is the MONO bind: the
+    /// stereoscopic preview re-binds per eye in the
+    /// frame loop (`bindStereoEyeRefractionMap`, cycle
+    /// 119 — the left/right pass textures, before each
+    /// eye's main render), and the mono branch restores
+    /// this bind when leaving stereo
+    /// (`restoreMonoRefractionMap`) — so this sync only
+    /// ever (re)asserts the mono texture (O118.3 closed
+    /// in cycle 119, trunk `e5839404`). The region
+    /// water's per-sync plan rides beside this call
+    /// (`MacEnvironmentRenderer.
     /// syncRefractionPlan`, every environment sync);
     /// the prim water's plan rides its own per-sync
     /// uniforms (`MacWaterPrimUniforms.refractionPlan`).
@@ -457,6 +463,65 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     ) {
         regionWater.bindRefractionMap(refractionTexture)
         primRenderer.bindRefractionMap(refractionTexture)
+    }
+
+    /// Bind one eye's refraction texture to BOTH water
+    /// kinds for that eye's main render (cycle 119,
+    /// trunk `e5839404`, `WorldRenderer.doFrame` stereo
+    /// branch — the `refractionPassLeft.texture?.let {
+    /// bindWaterRefractionMap(it) }` / right lines, the
+    /// trunk's `bindWaterRefractionMap` being this same
+    /// pair of binds). The world view calls it per eye
+    /// in the stereo branch — after that eye's pass
+    /// renders and before that eye's main render — with
+    /// its window's `MacStereoRefractionPasses.
+    /// eyeTexture(_:)`; region first, then prim (the
+    /// trunk's order). A nil eye texture (pass not yet
+    /// resized) leaves the current bind alone: the
+    /// method returns WITHOUT calling the binds, so no
+    /// unbind happens and refraction does not switch
+    /// off for that eye. The binds land after `update()`
+    /// and before each main render, so they win over
+    /// the ~1/s mono bind this sync applies for that
+    /// frame; the binds' identity gates make
+    /// re-binding the texture already applied a no-op.
+    /// There is NO session state for the eye texture:
+    /// the passes are one owner per world-view window
+    /// (D117-4), so the caller passes its window's eye
+    /// texture each frame.
+    func bindStereoEyeRefractionMap(
+        eyeTexture: AnyObject?,
+        regionWater: MacEnvironmentRenderer,
+        primRenderer: MacWaterPrimRenderer
+    ) {
+        if let eyeTexture {
+            syncRefractionMaps(refractionTexture: eyeTexture, regionWater: regionWater, primRenderer: primRenderer)
+        }
+    }
+
+    /// Restore the mono refraction texture when leaving
+    /// the stereo preview (cycle 119, trunk `e5839404`,
+    /// `WorldRenderer.doFrame` mono branch — the `if
+    /// (lastStereoApplied) {
+    /// bindWaterRefractionMap(refractionPass.texture);
+    /// lastStereoApplied = false }` lines): the water
+    /// materials still hold the right-eye texture —
+    /// restore the mono texture now instead of waiting
+    /// up to a second for the next environment sync.
+    /// `monoTexture` is the world view's mono
+    /// `MacRefractionPass` texture (nil before the first
+    /// resize — the binds' own nil policy restores the
+    /// white placeholder + flag 0 on it, the trunk's
+    /// mono-restore bind which may pass null). Called
+    /// once, on the frame the preview leaves stereo —
+    /// not every mono frame (the ~1/s sync re-asserts
+    /// it after that).
+    func restoreMonoRefractionMap(
+        monoTexture: AnyObject?,
+        regionWater: MacEnvironmentRenderer,
+        primRenderer: MacWaterPrimRenderer
+    ) {
+        syncRefractionMaps(refractionTexture: monoTexture, regionWater: regionWater, primRenderer: primRenderer)
     }
 
     /// Drop the cached plan for `objectId` (description

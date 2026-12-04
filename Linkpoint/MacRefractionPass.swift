@@ -27,24 +27,30 @@ import Foundation
 // The target is half the viewport size (same aspect, so
 // the main Camera's projection stays valid) with its own
 // depth texture — the pass renders a full 3D scene, so it
-// needs depth testing, not just a colour attachment. The
-// texture is NOT consumed by any shader yet: this chunk
-// is the scaffold only (layer assignment + View + target
-// + frame-loop hook). Shader consumption is the next
-// chunk (O117.1).
+// needs depth testing, not just a colour attachment.
+// water.mat samples the texture with the resolved R/D/P
+// offset (see `MacWaterRefractionContract` +
+// `macWaterPrimRefractionPlan`, cycle 112); the caller
+// binds it (see `MacWaterPrimSessionAdapter.
+// syncRefractionMaps`, cycle 118). (Cycle 119, trunk
+// `e5839404` — this corrects the stale 'unconsumed'
+// note the scaffold carried: the texture HAS been
+// consumed since cycle 118, trunk `11b5e5d2`.)
 //
 // The trunk's frame-loop hook, translated to the macOS
 // world view (which does not exist yet — O87-1): the pass
 // is created with the world view, resized on the world
 // view's size change, rendered in the frame loop BEFORE
 // the main view, and destroyed with the world view. The
-// mono path only renders the pass; the stereoscopic
-// preview and the 360° cubemap capture do not get a
-// refraction pass yet — the texture is unconsumed, and a
-// per-eye pass is a follow-up for the shader-consumption
-// chunk. macOS has no stereo preview or 360° capture
-// either, so the same mono-only rule carries over
-// unchanged.
+// trunk owns three instances of this class (one mono
+// pass, and one per eye for the stereoscopic preview,
+// cycle 119); macOS mirrors that with one mono pass per
+// window plus one `MacStereoRefractionPasses` owner
+// holding the two per-eye passes. The 360° cubemap
+// capture has no pass and samples the mono texture.
+// macOS has no stereo preview or 360° capture yet
+// either, so the per-eye half is the contract + bind
+// wiring + doc until the world view lands (O87-1).
 //
 // macOS parameters (translation, never a copy of the
 // Android surface shape):
@@ -192,6 +198,16 @@ protocol MacRefractionPassBackend: AnyObject {
     /// Render the refraction View into its target (called
     /// between beginFrame/endFrame, before the main view).
     func renderRefractionView()
+    /// The pass's colour texture — the scene behind the
+    /// water, water entities excluded — for the caller to
+    /// bind (cycle 119, trunk `e5839404` — the trunk's
+    /// `RefractionPass.texture`). Nil until the first
+    /// resize; the per-eye bind driver leaves the current
+    /// bind alone on nil instead of switching refraction
+    /// off (`MacStereoRefractionPasses.eyeTexture` /
+    /// `MacWaterPrimSessionAdapter.
+    /// bindStereoEyeRefractionMap`).
+    func refractionTexture() -> AnyObject?
     /// Destroy the target (RenderTarget, then both
     /// textures) and then the refraction View.
     func destroyRefractionPass()
@@ -223,6 +239,14 @@ final class MacRefractionPass {
         (state.targetWidth, state.targetHeight)
     }
 
+    /// The pass's colour texture — the scene behind the
+    /// water, water entities excluded — for the caller to
+    /// bind. Nil until the first [resize]. Trunk
+    /// `RefractionPass.texture` (cycle 119, trunk
+    /// `e5839404` — the per-eye bind reads it per eye;
+    /// the mono bind reads it every environment sync).
+    var texture: AnyObject? { backend.refractionTexture() }
+
     /// Create the pass: the backend creates the second
     /// View on the world view's Scene + Camera (water
     /// layer deselected). The target does not exist until
@@ -250,10 +274,13 @@ final class MacRefractionPass {
     /// `endFrame`, BEFORE the main view; no-op before the
     /// first [resize]. The caller owns the camera pose —
     /// this pass shares the main Camera, so it renders
-    /// whatever the main view is about to render. Mono
-    /// path only — no per-eye pass (the texture is
-    /// unconsumed; a per-eye pass is a follow-up for the
-    /// shader-consumption chunk).
+    /// whatever the main view is about to render. This
+    /// method is the mono render; the stereoscopic
+    /// preview renders its own per-eye passes
+    /// (`MacStereoRefractionPasses`, cycle 119 — each eye
+    /// renders from its eye's pose and binds that eye's
+    /// texture before its main render). The 360° cubemap
+    /// capture has no pass and samples the mono texture.
     func render() {
         if state.isReady {
             backend.renderRefractionView()

@@ -192,6 +192,7 @@
 		A1B2C3D40001000100000117 /* GraphicsQualitySettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000117 /* GraphicsQualitySettingsView.swift */; };
 		A1B2C3D40001000100000118 /* MacWaterRenderLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000118 /* MacWaterRenderLayers.swift */; };
 		A1B2C3D40001000100000119 /* MacRefractionPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000119 /* MacRefractionPass.swift */; };
+		A1B2C3D4000100010000011A /* MacStereoRefractionPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000011A /* MacStereoRefractionPass.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
 		A1B2C3D40001000100000008 /* LinkpointBase.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -396,6 +397,7 @@
 		A1B2C3D40003000300000117 /* GraphicsQualitySettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GraphicsQualitySettingsView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000118 /* MacWaterRenderLayers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWaterRenderLayers.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000119 /* MacRefractionPass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRefractionPass.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000011A /* MacStereoRefractionPass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacStereoRefractionPass.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D40003000300000008 /* LinkpointBase.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LinkpointBase.xcframework; sourceTree = "<group>"; };
@@ -611,6 +613,7 @@
 				A1B2C3D40003000300000117 /* GraphicsQualitySettingsView.swift */,
 				A1B2C3D40003000300000118 /* MacWaterRenderLayers.swift */,
 				A1B2C3D40003000300000119 /* MacRefractionPass.swift */,
+				A1B2C3D4000300030000011A /* MacStereoRefractionPass.swift */,
 				A1B2C3D40003000300000007 /* Linkpoint.entitlements */,
 				A1B2C3D400030003000000E4 /* Info.plist */,
 			);
@@ -889,6 +892,7 @@
 				A1B2C3D40001000100000117 /* GraphicsQualitySettingsView.swift in Sources */,
 				A1B2C3D40001000100000118 /* MacWaterRenderLayers.swift in Sources */,
 				A1B2C3D40001000100000119 /* MacRefractionPass.swift in Sources */,
+				A1B2C3D4000100010000011A /* MacStereoRefractionPass.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -100,7 +100,10 @@ import simd
 // block). The underwater variant has no surface to refract
 // through and does not consume R/D/P. The known unverified
 // points carry over from the trunk's .mat comment
-// (O118.1–O118.3). No live world view drives a bind or a
+// (O118.1–O118.2 — O118.3, stereo sampling the last
+// mono-pass texture, closed in cycle 119 by the per-eye
+// passes; the trunk's water.mat comment says the same).
+// No live world view drives a bind or a
 // sync yet (O87-1) — the seam is the spec the world view
 // must satisfy when it lands.
 //
