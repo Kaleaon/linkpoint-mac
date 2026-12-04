@@ -1311,6 +1311,22 @@ the camera FOV wedge from the orbit camera's yaw (bearing =
 is wired — the macOS shell has no 3D view yet, so the provider
 stays nil and no wedge is drawn meanwhile, never invented.
 No Xcode compile yet — Apple proof pending.
+Mirror cycle 142 (Dec 4, 2026, `docs/MIRROR-CYCLE-142.md`,
+spec in `docs/ADAPTIVE-QUALITY-MACOS.md`) landed the adaptive
+quality (DeltaFPS) slice of pc `be19cf5b` (slice 5 only — the
+other bundle slices are queued for later cycles): the pc's
+sustained-evidence quality controller mirrored verbatim
+(step down after 6 samples below 24 FPS, step back up after
+20 samples above 55 FPS, 10-sample cooldown, never above the
+preset you picked, manual picks re-pin the ceiling), as a
+pure-Swift core + session adapter + a toggle and status line
+in the Settings window's GRAPHICS tab (keyboard-first, menu
+bar ⌘, — the ceiling is the preset you picked, persisted
+per account). The FPS sampling seam mirrors the pc's
+`View3DPanel.onFpsSample` hook and stays unwired until the
+3D view exists — no sample is ever fabricated, so the level
+stays at your preset meanwhile. No Xcode compile yet — Apple
+proof pending.
 
 ## Licence
 

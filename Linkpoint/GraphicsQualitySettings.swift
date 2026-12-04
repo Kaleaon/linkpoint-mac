@@ -1236,6 +1236,13 @@ struct MacGraphicsQualitySettings: Equatable {
     /// the pane shows it as stored-but-inert. No haptics are
     /// implemented, triggered, or faked.
     var hapticFeedbackEnabled: Bool = true
+    /// Adaptive quality (DeltaFPS, pc be19cf5b slice 5, cycle
+    /// 142): when on, the frame-rate controller steps the
+    /// applied preset down on sustained low FPS and back up on
+    /// sustained headroom, never above the preset the user
+    /// picked. On by default; the 3D view does not exist yet,
+    /// so no FPS sample arrives and the level stays put (O142-1).
+    var adaptiveQualityEnabled: Bool = true
 
     var vsyncMode: MacVSyncMode { MacVSyncMode.byKey(vsyncModeKey) }
 
@@ -1443,6 +1450,9 @@ final class MacGraphicsQualitySettingsStore: ObservableObject {
         if defaults.object(forKey: "\(prefix).haptic_feedback_enabled") != nil {
             settings.hapticFeedbackEnabled = defaults.bool(forKey: "\(prefix).haptic_feedback_enabled")
         }
+        if defaults.object(forKey: "\(prefix).adaptive_quality_enabled") != nil {
+            settings.adaptiveQualityEnabled = defaults.bool(forKey: "\(prefix).adaptive_quality_enabled")
+        }
         return settings
     }
 
@@ -1461,6 +1471,7 @@ final class MacGraphicsQualitySettingsStore: ObservableObject {
         defaults.set(settings.vsyncModeKey, forKey: "\(prefix).vsync_mode")
         defaults.set(settings.predictiveTexturePreloading, forKey: "\(prefix).predictive_texture_preloading")
         defaults.set(settings.hapticFeedbackEnabled, forKey: "\(prefix).haptic_feedback_enabled")
+        defaults.set(settings.adaptiveQualityEnabled, forKey: "\(prefix).adaptive_quality_enabled")
     }
 
     private func savePresets() {

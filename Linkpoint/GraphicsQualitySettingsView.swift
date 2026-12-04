@@ -67,6 +67,21 @@ struct GraphicsQualitySettingsSections: View {
     @State private var newPresetName = ""
     @State private var saveError: String?
 
+    /// The adaptive-quality adapter for this session: owns the
+    /// DeltaFPS controller and the FPS sampling seam (cycle 142).
+    /// Held here so the pane's toggle, status line and manual
+    /// preset picks all share one controller.
+    @StateObject private var adaptiveQuality: MacAdaptiveQualitySessionAdapter
+
+    init(store: MacGraphicsQualitySettingsStore, onChange: ((MacGraphicsQualitySettings) -> Void)? = nil) {
+        self.store = store
+        self.onChange = onChange
+        _adaptiveQuality = StateObject(wrappedValue: MacAdaptiveQualitySessionAdapter(store: store))
+        _monitor = StateObject(wrappedValue: MacDisplayPowerMonitor())
+        _newPresetName = State(initialValue: "")
+        _saveError = State(initialValue: nil)
+    }
+
     private var snapshot: MacGraphicsQualitySnapshot { store.settings.snapshot() }
     private var exactPreset: MacGraphicsPreset? {
         MacWorldRenderOptimization.matchingPreset(snapshot)
@@ -131,6 +146,7 @@ struct GraphicsQualitySettingsSections: View {
                 ForEach(MacGraphicsPreset.allCases, id: \.self) { preset in
                     Button(preset.shortLabel) {
                         store.applyPreset(preset)
+                        adaptiveQuality.onUserPreset(level: preset.level)
                         onChange?(store.settings)
                     }
                     .buttonStyle(.bordered)
@@ -138,6 +154,17 @@ struct GraphicsQualitySettingsSections: View {
                     .help("\(preset.label): \(preset.summary)")
                 }
             }
+        }
+
+        Section("Adaptive quality (DeltaFPS)") {
+            Toggle("Adaptive quality", isOn: binding(\.adaptiveQualityEnabled))
+                .help("Steps the applied quality preset down on sustained low FPS and back up on sustained headroom, never above the preset you picked. Off keeps the preset you picked, always.")
+            Text(adaptiveQuality.statusText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Low FPS is below 24, headroom above 55; a level changes only after 6 low samples (drop) or 20 high samples (restore), with a 10-sample cooldown between changes — a single busy frame or teleport spike never flaps the settings.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
 
         Section("Saved graphics presets (\(store.savedPresets.count)/\(MacSavedGraphicsPresetCodec.maxSavedPresets))") {
@@ -170,6 +197,7 @@ struct GraphicsQualitySettingsSections: View {
                     HStack {
                         Button(preset.name) {
                             store.applySavedPreset(preset)
+                            adaptiveQuality.onUserPreset(level: MacWorldRenderOptimization.nearestPresetLevel(preset.snapshot.clamped()))
                             onChange?(store.settings)
                         }
                         .buttonStyle(.bordered)
@@ -222,6 +250,7 @@ struct GraphicsQualitySettingsSections: View {
         Section {
             Button("Reset Graphics to Recommended (\(MacGraphicsPreset.recommended.label))") {
                 store.resetToRecommended()
+                adaptiveQuality.onUserPreset(level: MacGraphicsPreset.recommended.level)
                 onChange?(store.settings)
             }
             .help("Apply the Mid preset's graphics settings (128 m draw · 1000 objects · 1.25x LOD).")
@@ -271,6 +300,7 @@ struct GraphicsQualitySettingsSections: View {
             set: { newValue in
                 let target = MacGraphicsPreset.byLevel(Int(newValue.rounded()))
                 store.applyPreset(target)
+                adaptiveQuality.onUserPreset(level: target.level)
                 onChange?(store.settings)
             }
         )
