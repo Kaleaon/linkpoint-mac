@@ -100,6 +100,6 @@ no R50 check failed. Record-tree `--landed`
   (PATCH path — the branch already existed).
 - Remote head after PATCH re-verified: `af4f2dfe`, tree
   `eb961e72`, parent exactly `43e8bd08`.
-- Record commit sha: TBD
+- Record commit sha: `a3c82f56209ad6be7ee49ac079ba16ad74934cc4`
   (filled in the fill commit below).
 - Fill commit sha: TBD.
