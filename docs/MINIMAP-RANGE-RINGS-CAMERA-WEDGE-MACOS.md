@@ -34,7 +34,12 @@ draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
   invented); a `showRangeRings` toggle (default true) with a
   `RINGS` toggle button; drawing (rings white alpha 110,
   labels at (centre + 3, centre − r + 11); wedge yellow alpha
-  70, radius centre × 0.55).
+  70, radius centre × 0.55). The Shout value 96.0 is
+  as-shipped: the SL wiki documents shout as 100 m, and 96
+  appears nowhere else in the pc tree (no corroborating
+  constant) — the 96-vs-100 question is open, see O141-4.
+  The macOS leg mirrors 96 as-shipped and does NOT silently
+  change it to 100.
 - F141.2 — The pc's SelfTest vectors for the slice (V-P2):
   radius scales with span (20 m at span 128, size 300 =
   46.875 px); shout hidden at CLOSE/MEDIUM spans, all three
@@ -71,7 +76,8 @@ draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
 
 - D141-1 — The ring table is verbatim from the pc slice:
   Whisper 10.0, Chat 20.0, Shout 96.0 — labels and metres
-  unchanged. No range is re-decided on macOS.
+  unchanged. No range is re-decided on macOS. Shout 96.0 is
+  as-shipped — the open 96-vs-100 question is O141-4.
 - D141-2 — The ring radius, visibility rule, bearing, bearing
   point, and wedge polygon are the pc's formulas verbatim,
   in points: `radius = range * (mapSize / spanMetres)`;
@@ -162,6 +168,15 @@ draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
   pending, as for every Apple leg.
 - O141-3 — No live session yet — no live ring/wedge
   observation in a connected session is claimed.
+- O141-4 — Shout range 96 m vs 100 m (cross-platform
+  question, raised by the Windows leg after cycle 141
+  landed): the pc slice ships Shout as 96 m, but the SL wiki
+  documents shout as 100 m, and 96 appears nowhere else in
+  the pc tree — no corroborating constant. Mirrored
+  as-shipped (96) on all five platforms; Firestorm-source
+  confirmation is owed, and the coordinator will confirm
+  and fix all five together if 100 is right. No platform
+  changes this value alone.
 
 ## NOT landed (queued for later cycles — NOT folded in)
 
