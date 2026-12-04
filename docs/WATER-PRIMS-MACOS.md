@@ -3332,6 +3332,221 @@ does NOT claim refraction from the scaffold alone.
   base-seed untouched, U-67 in flight, NO WORK-QUEUE
   claim).
 
+## Cycle 118 — Screen-space refraction consumption: water.mat samples the RefractionPass texture (2026-12-03)
+
+Target: Android `11b5e5d2` ("feat(water):
+screen-space refraction — water.mat samples the
+RefractionPass texture (R/D/P)", parent `9ec76b87`,
+tree `1d34a3b9`, committed 2026-12-04T00:52:51Z =
+18:52:51 CST; 9 files +422/−23), read in full from
+the GitHub API by the macOS leg itself — never
+briefed from a summary alone; refs in
+`hidden_files/c118-ref-android/` (commit JSON,
+`water.mat` blob `5570e66d` (27,281 B),
+`WaterPrimRenderer.kt` blob `3148b86f` (33,284 B),
+`EnvironmentRenderer.kt` blob `b150854e` (49,325 B),
+`WorldRenderer.kt` blob `69e63ee2` (144,562 B),
+`WaterPrimRefraction.kt` blob `5504fd3a` (4,810 B),
+`WaterPrimRender.kt` blob `3e8e7061` (26,281 B),
+`WaterRefractionMaterialTest.kt` blob `df332104`
+(10,823 B), `WaterPrimRefractionTest.kt` blob
+`61c94cd6` (4,574 B), `water.filamat` blob `40ab81a6`
+(33,157 B) — all nine blob SHAs recomputed and
+matching the API-reported file list; the parent blobs
+proving the bind + uniform hunks are new are in the
+same dir (`parent-WaterPrimRenderer.kt` `16cc7327`,
+`parent-EnvironmentRenderer.kt` `befb9893`,
+`parent-WorldRenderer.kt` `80a62181`,
+`parent-WaterPrimRefraction.kt` `a255a7eb`,
+`parent-WaterPrimRender.kt` `90851560`,
+`parent-WaterPrimRefractionTest.kt` `88f27b1e` — also
+SHA-verified; none carries a `bindRefractionMap` /
+`uRefractionMap` / `uUseRefraction` reference).
+RESTRICTION (s287): PR #6's merge `9d206282` was NOT
+fetched, checked out, read, or mirrored in any form;
+the XR push is untouched. This cycle is the
+SCREEN-SPACE REFRACTION CONSUMPTION PORT — this
+chunk IS the cycle-117 record's named next chunk
+(O117.1): the `uRefraction*` uniform contract +
+`bindRefractionMap` (identity-gated, cubemap-bind
+pattern) for region water + prim-water surfaces,
+per-sync plan resolution with eye-side-aware eta,
+and the `uUseRefraction` 0-until-first-bind guard.
+
+### What landed
+
+- `Linkpoint/MacWaterRefractionContract.swift` —
+  eye-side-aware eta (1/1.33 above, 1.33 below for
+  IOR, nil for SIMPLE) + the scope note now records
+  the screen sample existing on the trunk + the macOS
+  seam consuming the plan + the
+  `screenSamplePassExists` / `surfaceConsumesRefraction`
+  flags flipped to true (the Metal material file
+  itself still pending, O87-1).
+- `Linkpoint/MacWaterPrimRenderer.swift` —
+  `MacWaterPrimUniforms.refractionPlan` (resolved in
+  `make` every sync) + `bindRefractionMap` +
+  `applyRefractionMapBind` (+ the backend protocol
+  method) + the create-time bind in `sync`.
+- `Linkpoint/MacEnvironmentRenderer.swift` —
+  `bindRefractionMap` + `refractionMapEnabled` flag +
+  `applyRegionRefractionMap` /
+  `applyRegionRefractionPlan` (+ the backend protocol
+  methods) + `refractionPlan(eep:cameraHeight:
+  waterHeight:)` + `syncRefractionPlan`.
+- `Linkpoint/MacWaterPrimSessionAdapter.swift` —
+  `syncRefractionMaps(refractionTexture:regionWater:
+  primRenderer:)` driving both binds beside the
+  cubemap binds (no session state for the per-window
+  texture).
+- `Linkpoint/MacWaterPrimMaterialContract.swift` —
+  the six `uRefraction*` uniform pins + the fragment
+  recipe verbatim + `refractionFogFactor` +
+  `refractionSampleOffset` pure helpers.
+- `docs/WATER-REFRACTION-CONSUMPTION-MACOS.md` (new)
+  — the parity spec (decisions D118-1–D118-7,
+  divergences D-118-1–D-118-5, findings F118.1–F118.10,
+  base follow-up BF-118-1, open items O118.1–O118.4).
+- `docs/MIRROR-CYCLE-118.md` (the record).
+
+### What was NOT mirrored (honest scope)
+
+- No base work: `WaterPrimRefraction` /
+  `WaterPrimRender` are trunk `core/`, NOT
+  linkpoint-base commonMain (BF-118-1 recorded only;
+  base-seed untouched, U-67 in flight, NO WORK-QUEUE
+  claim).
+- No `.mat` / `.filamat` change: mac-seed holds no
+  material file — the trunk recompiled water.filamat
+  with matc 1.81 (v81 unlit, new uniforms + sampler
+  binding 4); the macOS material arrives with the
+  world view (O87-1).
+- No live caller drives a bind or applies a uniform
+  yet (O118.4): no world view — the bind methods +
+  `syncRefractionMaps` + `syncRefractionPlan` are the
+  spec the world view must satisfy when it lands.
+- No stereo / cubemap per-eye pass: the trunk's mono
+  path only renders the pass and samples the last
+  mono-pass texture in the stereoscopic preview; macOS
+  has no stereo preview or 360° capture either
+  (O118.3).
+- No live rendering leg: no Filament world view, no
+  Metal texture, no water on screen (O87-1, O85-1).
+
+### Decisions (cycle 118)
+
+- D118-1: no new files — the whole chunk lands in the
+  five existing files; no pbxproj change.
+- D118-2: the prim bind mirrors the trunk's own shape
+  (identity gate, loop over live prims) — NOT
+  refactored onto the cycle-91 resolver.
+- D118-3: the region bind keeps its own
+  `appliedRefractionMap` / `refractionMapEnabled` flag
+  and inline policy, mirroring the trunk's region bind
+  verbatim.
+- D118-4: the per-sync plan rides the per-sync
+  uniforms struct for prim water (`make`), and a
+  `syncRefractionPlan` method for region water (which
+  has no per-sync uniforms struct on macOS yet).
+- D118-5: `syncRefractionMaps` holds NO session state
+  (no `currentRefractionMap`): the pass is one per
+  world-view window (D117-4), so the texture is
+  per-window, not per-session.
+- D118-6: the three cycle-112 non-pins flip to true
+  (`screenSamplePassExists`,
+  `surfaceConsumesRefraction`) with the macOS meaning
+  documented on the flag; the cycle-112 vectors' AE4b/AE4c
+  checks are updated in place with SUPERSEDED notes.
+- D118-7: the trunk's `WaterRefractionMaterialTest`
+  is pinned as source text + transliterated in Python
+  (Part AI), not run — no JVM here, no Xcode either.
+
+### Divergences (cycle 118)
+
+- D-118-1: no `.mat` / `.filamat` on macOS — the
+  material side is the contract until the world view
+  brings a material (O87-1).
+- D-118-2: the trunk's `refract()` /
+  `getNormalizedViewportCoord()` / `texture()` calls
+  live in the `.mat` fragment, which macOS does not
+  have — the Swift side pins the recipe as the
+  contract the future Metal material must satisfy
+  verbatim.
+- D-118-3: macOS `bindRefractionMap` takes
+  `AnyObject?` (the opaque Filament Metal texture
+  handle) where the trunk takes `Texture?`.
+- D-118-4: Swift `Float` is 32-bit, the trunk's `Float`
+  is 32-bit — no width divergence at these constants.
+- D-118-5: the trunk binds in `WorldRenderer.
+  syncEnvironment` (every sync); macOS binds in
+  `syncRefractionMaps` (every environment sync) — the
+  same call site in the macOS shape, same order
+  (region first, then prim).
+
+### Findings (cycle 118)
+
+- F118.1: trunk target SHA-verified — commit
+  `11b5e5d2`, parent exactly `9ec76b87`, tree
+  `1d34a3b9`, committed 2026-12-04T00:52:51Z
+  (18:52:51 CST); 9 files +422/−23. All nine blobs
+  recomputed; the six parent blobs carry no
+  `bindRefractionMap` / `uRefractionMap` /
+  `uUseRefraction` reference.
+- F118.2: CI on `11b5e5d2` — 4/4 check runs completed
+  success. The test files carry exactly 11 `@Test`
+  methods each (parent `WaterPrimRefractionTest` had
+  10), matching the message's "11/11" claims.
+- F118.3: the trunk's `.mat` rules, pinned line by
+  line from the fetched `water.mat`: six new uniforms,
+  the `uUseRefraction > 0.5` gate read in exactly one
+  place, `getNormalizedViewportCoord().xy`,
+  `refract(-viewDir, normal, eta)` with the
+  `dot(refr, refr) > 0.0001` fallback, per-channel
+  spread `(1+P, 1, 1−P)`, `refractFog = 1 -
+  exp(-uFogDensity * 0.6 * uRefractionDepth)`,
+  `refracted = mix(sampled, refracted, refractFog)`,
+  block after the analytic refracted colour and before
+  the caustics modulation.
+- F118.4: the trunk's resolver change is one line —
+  `eta = if (resolvedMode == RefractionMode.IOR) (if
+  (eyeBelowWater) IOR else 1f / IOR) else null` — plus
+  the KDoc scope rewrite.
+- F118.5: the trunk's bind hunks, pinned from the
+  diffs: prim renderer 4 `bindRefractionMap` mentions
+  (0 in the parent), region renderer 3 (0 in the
+  parent), `WorldRenderer` 2 (0 in the parent),
+  outside the IBL if/else.
+- F118.6: the trunk's `WaterPrimRender.kt` hunk is
+  KDoc-only (+5/−4) — the plan shape is unchanged,
+  only its consumer arrived.
+- F118.7: one `MacWaterPrimUniforms` construction site
+  (in `make`), no concrete backend conformance in the
+  tree — the two new protocol methods break no
+  implementer.
+- F118.8: the three known-unverified points are
+  carried verbatim from the trunk's `.mat` comment
+  (O118.1–O118.3).
+- F118.9: no base-seed touch (U-67 in flight), no
+  WORK-QUEUE claim; disk 53 GB free at cycle start —
+  BELOW the 55 GB floor (source-only, no downloads;
+  already reported once — do not re-report).
+- F118.10: the stranded cycle-88 record commit
+  `c40ef47` is untouched; s287 honoured (PR #6 never
+  fetched). Local mac-seed HEAD at cycle start
+  `600c34d` (tree `37e9ea0a` == remote head
+  `e18f4b3e`'s tree).
+
+### Base follow-ups (cycle 118, not landed)
+
+- BF-118-1: `WaterPrimRefraction` / `WaterPrimRender`
+  belong in linkpoint-base commonMain with the rest
+  of the water-prims core when they land there (the
+  resolver + the plan shape, now with the eye-side-aware
+  eta and the shader consumer; the trunk's
+  `WaterPrimRefraction` is the shape to port;
+  base-seed untouched, U-67 in flight, NO WORK-QUEUE
+  claim).
+
 ## Open items
 
 - O85-1: first Xcode build + Simulator/device leg (module

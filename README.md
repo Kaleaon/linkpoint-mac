@@ -1076,6 +1076,23 @@ into its half-res RGBA8 + DEPTH24 target, rendered
 before the main view; the texture is unconsumed by any
 shader yet (shader consumption is the next chunk), so
 nothing on screen changes.
+The screen-space refraction consumption landed Dec 3,
+2026 (mirror cycle 118, `docs/MIRROR-CYCLE-118.md`,
+spec in `docs/WATER-REFRACTION-CONSUMPTION-MACOS.md`):
+the `uRefraction*` uniform contract + the
+identity-gated `bindRefractionMap` for both water
+kinds + the per-sync R/D/P plan resolution with
+eye-side-aware IOR eta (1/1.33 above the surface, 1.33
+below it) from Android `11b5e5d2` — the region water
+takes the EEP a/b scales with the SIMPLE defaults and
+both water kinds bind the RefractionPass texture
+beside the cubemap bind, guarded by `uUseRefraction`
+0 until the first bind lands, so unbound water renders
+exactly as before; the known unverified points (possible
+double tone-mapping, the transparent-blend ghost at low
+opacity, stereo sampling the last mono-pass texture)
+carry over from the trunk. No live world view drives a
+bind yet, so nothing on screen changes.
 The render settings landed Dec 3, 2026 (mirror cycle 116,
 `docs/MIRROR-CYCLE-116.md`, spec in
 `docs/RENDER-SETTINGS-MACOS.md`): the Second Life–style
