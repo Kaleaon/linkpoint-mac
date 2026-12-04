@@ -154,10 +154,13 @@ flow), `:1310` (nearby → LOCAL, sessionId null), `:1612-1614`
 - Parent: local `aa821a2` (remote `db3dc508`, tree
   `ccfd6f3a…` == local parent tree — re-read fresh
   immediately before pushing).
-- Code commit: local `PENDING`, remote `PENDING` (tree
-  `PENDING` == local code tree; remote head + tree re-read
-  fresh after the PATCH). This fill commit records the
-  remote sha (same pattern as cycle 125).
+- Code commit: local
+  `78a55f38098ea503e7bed9c855cab845a635339d`, remote
+  `4ec6964a05870bb44abc16c6a7484a52832f8c93` (tree
+  `4654f7cc50943f80a232e77398b4d8832a9f9c7e` == local code
+  tree; remote head + tree re-read fresh after the PATCH).
+  This fill commit records the remote sha (same pattern as
+  cycle 125).
 
 ## Open items
 
