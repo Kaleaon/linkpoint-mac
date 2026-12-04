@@ -1211,6 +1211,19 @@ current pack, and a menu Picker beside ZEN in the docked root
 is the header quick-switcher (geometry first, theme second;
 Zen and palette carry across the switch). No Xcode compile yet
 — Apple proof pending.
+Mirror cycle 133 (Dec 4, 2026, `docs/MIRROR-CYCLE-133.md`)
+landed the slerp .anim rotation fix on the same trunk
+(`8b9d7f38`): `MacSlerpQuat.swift` ports `slerpQuat` verbatim —
+shortest arc, nlerp fallback when near-identical (dot >
+1 − 1e-6) — plus the `sampleRotation` and blend-accumulation
+seams, so a future local player interpolates rotations at
+constant angular velocity like the official viewer instead of
+the old normalized lerp (22.5° at a quarter of a 90° turn, not
+~21.6°). Seam only: macOS has no local `.anim` player yet, so
+nothing on screen changes until one lands. The same push
+repaired a cycle-132 miss: `MacRefractionToneMapping.swift`
+was on disk but absent from the project file. No Xcode compile
+yet — Apple proof pending.
 
 ## Licence
 
