@@ -133,9 +133,11 @@ import simd
 // side (EEP defaults 0.0299 / 0.2), depth D (default 1.0 m), dispersion
 // P (channel scales 1+P / 1 / 1−P) — and `macWaterPrimRefractionPlan`
 // below resolves the plan from the prim's already-resolved params
-// every sync; no material consumes the plan yet (no screen-sample
-// pass on the trunk or on macOS — contract-only, RESOLVED not
-// consumed). The render-target pass scaffold landed in cycle
+// every sync; the plan was contract-only, RESOLVED not consumed,
+// until cycle 118 (`11b5e5d2`) landed the shader consumption
+// (see the cycle-118 note below) — the screen-sample pass now
+// exists on the trunk and the macOS seam consumes the plan per
+// sync. The render-target pass scaffold landed in cycle
 // 117 (`9ec76b87`): `MacWaterRenderLayers.swift` pins the water
 // layer (bit 1 — renderables default to layer 0, Views show
 // layer 0 by default, so both Views opt explicitly: the main
@@ -147,7 +149,39 @@ import simd
 // on the water layer only (see `createWaterPrim` /
 // `createWallPrim` below), so the refraction pass never sees
 // water in the behind-water target. Scaffold only — no pixel
-// changes on either side. The analytic four-wave fallback port
+// changes on either side. The screen-space refraction
+// consumption landed in cycle 118 (`11b5e5d2` — this
+// chunk IS the cycle-117 record's named next chunk,
+// O117.1): the `uRefractionMap` / `uUseRefraction` /
+// `uRefractionOffset` / `uRefractionEta` /
+// `uRefractionDispersion` / `uRefractionDepth` uniform
+// contract (`MacWaterPrimMaterialContract`, the trunk's
+// `water.mat` block verbatim — screen UV, SIMPLE
+// wave-normal / IOR Snell offset, per-channel
+// dispersion spread, depth fog toward the analytic
+// tint, gated on `uUseRefraction > 0.5`, caustics
+// still modulating the sampled colour) +
+// `bindRefractionMap` below (identity-gated, the
+// cubemap-bind pattern — the trunk's
+// `WaterPrimRenderer.bindRefractionMap`, with the
+// region water's bind beside it in
+// `MacEnvironmentRenderer`) + the per-sync plan
+// resolution (`MacWaterPrimUniforms.refractionPlan`,
+// resolved in `make` every sync — the eye side picks
+// the active a/b scale and inverts the IOR eta under
+// the surface, cycle 118's eye-side-aware eta) +
+// `MacWaterPrimSessionAdapter.syncRefractionMaps`
+// driving both binds from the world view's environment
+// sync beside the cubemap binds (the trunk's
+// `WorldRenderer.syncEnvironment` hunk). The known
+// unverified points carry over from the trunk's .mat
+// comment (O118.1–O118.3): possible double
+// tone-mapping of the sample, the transparent-blend
+// ghost at low opacity, stereo sampling the last
+// mono-pass texture. No live world view applies the
+// uniforms or drives a bind yet (O87-1) — the seam is
+// the spec the world view must satisfy when it lands.
+// The analytic four-wave fallback port
 // landed in cycle 97 (`20ed5243`, the same trunk commit
 // — D96-3, the Windows bridge has no analytic fallback
 // at all): `MacWaterAnalyticFallbackContract.swift`
@@ -351,6 +385,31 @@ struct MacWaterPrimUniforms: Equatable {
     /// sets it, and the underwater variant and the walls
     /// do not consume it.
     var caustics: Float
+    /// The resolved R/D/P refraction plan for this prim
+    /// (cycle 118, trunk `11b5e5d2`): the mode (R), the
+    /// active offset scale (a above the surface, b below
+    /// it), the assumed depth D, the dispersion P, the
+    /// eye-side-aware IOR eta (1/1.33 above, 1.33 below,
+    /// nil for SIMPLE), and the per-channel scales
+    /// (1+P, 1, 1−P). Resolved per sync in `make` via
+    /// `macWaterPrimRefractionPlan` (the eye side from
+    /// the camera-vs-level test, the same test as
+    /// `MacWaterPrimRender.isEyeInsideVolume`); the
+    /// backend applies it onto the instance's
+    /// `uRefractionOffset` / `uRefractionEta` /
+    /// `uRefractionDispersion` / `uRefractionDepth`
+    /// every sync, set unconditionally like the other
+    /// water uniforms — the shader only reads them while
+    /// `uUseRefraction` is 1 (see `bindRefractionMap`).
+    /// The underwater variant does not consume R/D/P
+    /// (no surface to refract through), and the walls
+    /// do not consume them either. The material side of
+    /// the sample — screen UV, SIMPLE wave-normal /
+    /// IOR Snell offset, dispersion spread, depth fog
+    /// toward the analytic tint, the `uUseRefraction >
+    /// 0.5` gate — is pinned in
+    /// `MacWaterPrimMaterialContract`.
+    var refractionPlan: MacWaterRefractionPlan
     /// `uNormalScaleMap` — the description's wavelet normal scale.
     var normalScale: [Float]
     /// PBR glint (design §6, water bullet; session 249, E-4):
@@ -469,6 +528,8 @@ struct MacWaterPrimUniforms: Equatable {
             turbulence: p.turbulence ?? 0,
             dynamicWaves: p.dynamicWaves == false ? 0 : 1,
             caustics: p.caustics ?? 0,
+            refractionPlan: MacWaterRefractionContract.refractionPlan(
+                for: p, eyeBelowWater: camera.z < level),
             normalScale: p.waveletNormalScale,
             roughness: Float(rough),
             reflectionLod: Float(MacWaterGlint.probeLod(roughness: rough, levels: cubemapLevels)),
@@ -579,7 +640,8 @@ func macWaterPrimUnderwaterParams(
 }
 
 /// The per-sync refraction-plan feed (cycle 112, trunk
-/// `d7fb4747`): resolve the R/D/P plan for one marked prim
+/// `d7fb4747`; consumed per sync since cycle 118, trunk
+/// `11b5e5d2`): resolve the R/D/P plan for one marked prim
 /// from its already-resolved params
 /// (`MacResolvedWaterParams` — description over EEP, see
 /// `MacWaterPrimRender.planFor`) and the eye side. The
@@ -587,12 +649,13 @@ func macWaterPrimUnderwaterParams(
 /// test — the same test as
 /// `MacWaterPrimRender.isEyeInsideVolume` (camera below
 /// the prim's water level means the eye looks through the
-/// surface from below, so `b` is active). The future
-/// screen-sample pass calls this every sync beside the
-/// underwater params and applies the plan to the sampled
-/// scene behind the water; until it lands (O87-1) nothing
-/// calls this and nothing on screen changes — the plan is
-/// contract-only, RESOLVED not consumed, exactly as the
+/// surface from below, so `b` is active). `MacWaterPrimUniforms.make`
+/// calls this shape every sync (via
+/// `MacWaterRefractionContract.refractionPlan`) and the
+/// backend applies the plan to the sampled scene behind
+/// the water; until the world view lands (O87-1) nothing
+/// applies it and nothing on screen changes — the plan is
+/// resolved per sync, consumed by the seam, exactly as the
 /// trunk's `WaterPrimRefraction` is. Returns nil when the
 /// entry's plan is not `.water`.
 func macWaterPrimRefractionPlan(
@@ -723,6 +786,16 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// shimmer is pinned in `MacWaterCausticsContract`);
     /// the region water instance never gets it, and the
     /// underwater instance and the walls never consume it.
+    /// `uniforms.refractionPlan` goes onto
+    /// `uRefractionOffset` / `uRefractionEta` /
+    /// `uRefractionDispersion` / `uRefractionDepth` here
+    /// (cycle 118, trunk `11b5e5d2` — the material-side
+    /// sample is pinned in `MacWaterPrimMaterialContract`);
+    /// set unconditionally every sync like the other
+    /// water uniforms — the shader only reads them while
+    /// `uUseRefraction` is 1 (see `bindRefractionMap`
+    /// below). The underwater instance and the walls
+    /// never consume R/D/P.
     func applyWaterPrimUniforms(handle: Int, uniforms: MacWaterPrimUniforms)
     /// Remove the entity from the scene and destroy its entity,
     /// buffers, and BOTH material instances (the surface
@@ -770,6 +843,26 @@ protocol MacWaterPrimRendererBackend: AnyObject {
     /// only when `bind.changed` is true — the resolver's
     /// no-change verdict writes nothing.
     func applyEnvironmentMapBind(handle: Int, bind: MacEnvironmentMapBind<AnyObject>)
+
+    /// Apply one refraction-texture bind to the entity's
+    /// water material instance (cycle 118, trunk
+    /// `11b5e5d2` — the trunk's
+    /// `WaterPrimRenderer.applyRefractionMapBind`): when
+    /// `texture` is non-nil the backend binds that
+    /// texture (the RefractionPass colour texture, cast
+    /// to its Filament Metal texture type) to
+    /// `uRefractionMap` and sets `uUseRefraction` to 1;
+    /// when it is nil the backend restores the white
+    /// placeholder texture and sets `uUseRefraction` to
+    /// 0, so the analytic refracted colour resumes. The
+    /// texture is bound as sampler binding 4 in the
+    /// trunk's recompiled water.filamat (matc 1.81, v81
+    /// unlit); the macOS backend binds it onto the same
+    /// `uRefractionMap` sampler when the material lands
+    /// (O87-1). Called only when the texture identity
+    /// moved — the renderer's identity gate, never per
+    /// sync.
+    func applyRefractionMapBind(handle: Int, texture: AnyObject?)
 
     /// Create one `prim_blend` wall entity for `entry` with
     /// `fog` applied, and return its backend handle. The walls
@@ -859,6 +952,21 @@ final class MacWaterPrimRenderer {
     /// Filament-free.
     private var appliedEnvironmentMap: AnyObject? = nil
 
+    /// Refraction texture currently bound to prim water's
+    /// `uRefractionMap` (cycle 118, trunk `11b5e5d2`):
+    /// the RefractionPass colour texture (the scene
+    /// behind the water, water entities excluded). Same
+    /// applied-id pattern as the cubemap bind: the pass
+    /// rebuilds its target as a fresh Texture object on
+    /// resize, so an identity check is the rebind
+    /// trigger. Nil until the first resize — the water
+    /// keeps the analytic refracted colour until then
+    /// (`uUseRefraction` stays 0, so the texture is
+    /// never read). The handle is opaque here (the
+    /// backend casts it to its Filament Metal texture
+    /// type).
+    private var appliedRefractionMap: AnyObject? = nil
+
     /// The 16-bit index cap: the trunk's index buffer is USHORT,
     /// so a footprint over 65535 vertices is skipped, not drawn.
     static let maxFootprintVertices = 65535
@@ -895,6 +1003,37 @@ final class MacWaterPrimRenderer {
     /// material instance, through the backend that owns it.
     private func applyEnvironmentMapBind(handle: Int, bind: MacEnvironmentMapBind<AnyObject>) {
         backend.applyEnvironmentMapBind(handle: handle, bind: bind)
+    }
+
+    /// Bind the refraction texture into every live
+    /// prim-water instance (cycle 118, trunk
+    /// `11b5e5d2` — the trunk's
+    /// `WaterPrimRenderer.bindRefractionMap`). The caller
+    /// is the world view's environment sync, beside the
+    /// region water's bind (`MacWaterPrimSessionAdapter.
+    /// syncRefractionMaps`, the trunk's
+    /// `WorldRenderer.syncEnvironment` hunk), so both
+    /// water kinds always see the same texture:
+    /// `texture` is the world view's `MacRefractionPass`
+    /// colour texture, or nil before the first resize. A
+    /// null bind leaves the analytic path in place (the
+    /// flag stays 0, so the texture is never read).
+    /// Rebinds only when the texture identity moves; a
+    /// prim created after a bind starts in the bound
+    /// state — see `sync`.
+    func bindRefractionMap(_ texture: AnyObject?) {
+        if texture === appliedRefractionMap { return }
+        for state in prims.values {
+            applyRefractionMapBind(handle: state.handle, texture: texture)
+        }
+        appliedRefractionMap = texture
+    }
+
+    /// Apply one refraction bind to a single water
+    /// material instance, through the backend that owns
+    /// it.
+    private func applyRefractionMapBind(handle: Int, texture: AnyObject?) {
+        backend.applyRefractionMapBind(handle: handle, texture: texture)
     }
 
     /// Number of marked water prims currently drawn — the trunk's
@@ -979,6 +1118,13 @@ final class MacWaterPrimRenderer {
                 if initialEnvBind.changed {
                     applyEnvironmentMapBind(handle: handle, bind: initialEnvBind)
                 }
+                // Refraction texture: a prim created after
+                // the pass produced its first texture starts
+                // in the bound state; before that the white
+                // placeholder + flag 0 keep the analytic path.
+                // See bindRefractionMap() for the bind policy
+                // (cycle 118, trunk `11b5e5d2`).
+                applyRefractionMapBind(handle: handle, texture: appliedRefractionMap)
             }
             syncUnderwater(id: id, entry: entry, light: light, camera: camera)
             syncWall(id: id, entry: entry, light: light, camera: camera)

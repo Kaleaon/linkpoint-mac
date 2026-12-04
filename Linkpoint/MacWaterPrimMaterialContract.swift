@@ -110,6 +110,89 @@ import simd
 // feeding supplies — O94.4); the contract is the spec the
 // caller and the backend must both satisfy when it lands.
 //
+// Screen-space refraction (cycle 118, trunk `11b5e5d2` —
+// water.mat gains `uRefractionMap` + `uUseRefraction` +
+// `uRefractionOffset` + `uRefractionEta` +
+// `uRefractionDispersion` + `uRefractionDepth`, blob
+// `5570e66d` (27,281 B); the fragment block is pinned
+// below, verbatim from the fetched blob — never briefed
+// from a summary alone; refs in
+// `hidden_files/c118-ref-android/` (commit JSON, all 9
+// fetched blobs SHA-verified: `water.mat` `5570e66d`,
+// `WaterPrimRenderer.kt` `3148b86f`, `EnvironmentRenderer.kt`
+// `b150854e`, `WorldRenderer.kt` `69e63ee2`,
+// `WaterPrimRefraction.kt` `5504fd3a`,
+// `WaterPrimRender.kt` `3e8e7061`,
+// `WaterRefractionMaterialTest.kt` `df332104`,
+// `WaterPrimRefractionTest.kt` `61c94cd6`,
+// `water.filamat` `40ab81a6` — the binary is SHA-verified
+// against the commit, not read as text).
+//
+// Uniforms (water.mat parameter block, verbatim):
+// - `uRefractionMap` (sampler2d) — the RefractionPass
+//   colour texture (the scene behind the water, water
+//   entities excluded), bound as sampler binding 4 in
+//   the recompiled water.filamat (matc 1.81, v81 unlit).
+//   White placeholder + `uUseRefraction` 0 until the
+//   first bind lands, so unbound water renders exactly
+//   as before.
+// - `uUseRefraction` (float, default 0.0) — the gate:
+//   the block runs only when `uUseRefraction > 0.5`,
+//   and it is read in exactly one place (the block's
+//   `if` — the trunk's `WaterRefractionMaterialTest`
+//   counts it).
+// - `uRefractionOffset` (float, default 0.0) — the
+//   resolved offset scale (a above the surface, b below
+//   it, from the per-sync plan).
+// - `uRefractionEta` (float, default 0.0) — the
+//   eye-side-aware IOR eta (1/1.33 above, 1.33 below,
+//   0 for SIMPLE — the plan's eta or 0, never null in
+//   the shader).
+// - `uRefractionDispersion` (float, default 0.0) — the
+//   dispersion P (0–1); the per-channel spread is
+//   (1+P, 1, 1−P) around green.
+// - `uRefractionDepth` (float, default 1.0) — the
+//   resolved depth D (0.1–50 m), the refracted ray's
+//   path length through the water column.
+//
+// The fragment recipe (water.mat fragment, the
+// `uUseRefraction > 0.5` block — AFTER the analytic
+// `refracted` colour is defined, BEFORE the caustics
+// modulation, which still applies to the sampled
+// colour; the fresnel mix with the sky reflection, the
+// glint and the opacity alpha are unchanged):
+// `refractUv = getNormalizedViewportCoord().xy` (the
+// builtin returns a vec3 in this Filament version, so
+// the `.xy` is load-bearing); `offsetDir = normal.xy`
+// (SIMPLE — the post-wake wave normal); IOR mode
+// refracts the view ray — `refr = refract(-viewDir,
+// normal, uRefractionEta)` — and offsets by the
+// refracted ray's xy, falling back to the wave normal
+// on total internal reflection (`refract` returns the
+// zero vector, guarded by `dot(refr, refr) > 0.0001`);
+// the three channels sample at
+// `refractUv + offsetDir * uRefractionOffset *
+// (1+P, 1, 1−P)`; the sample is the scene WITHOUT water
+// fog, so it is fogged toward the analytic tint by the
+// refracted ray's path through the water column —
+// `refractFog = 1 - exp(-uFogDensity * 0.6 *
+// uRefractionDepth)`, the same exponential shape and
+// the same 0.6 fog-path constant as the opacity term,
+// with the resolved depth D in place of the view-path
+// length — `refracted = mix(sampled, refracted,
+// refractFog)`. Murky water (or a deep D) keeps the
+// analytic tint, clear shallow water shows the scene.
+// Known unverified points (no device run yet, recorded
+// in the .mat comment — O118.1–O118.3): the refraction
+// texture is sampled raw, so if the refraction View
+// tone-maps its target the sample is double-tone-mapped
+// through the main view; the transparent blend still
+// composites the live framebuffer behind the surface
+// under the sampled colour, so a faint un-offset ghost
+// remains at low opacity; the stereoscopic preview has
+// no refraction pass and samples the last mono-pass
+// texture there (per-eye pass is a follow-up).
+//
 // macOS parameters: this file is pure model code — no
 // window, no menu bar, no entitlements touch it — so there
 // is nothing to translate across the iOS/macOS parameter
@@ -140,6 +223,73 @@ enum MacWaterPrimMaterialContract {
     static let useNormalMapParameterName = "uUseNormalMap"
     /// `uNormalScaleMap` — float3, scales only the reflection normal.
     static let normalScaleMapParameterName = "uNormalScaleMap"
+    /// `uRefractionMap` — sampler2d, the RefractionPass
+    /// colour texture (cycle 118, trunk `11b5e5d2`).
+    static let refractionMapParameterName = "uRefractionMap"
+    /// `uUseRefraction` — float, the refraction-block gate.
+    static let useRefractionParameterName = "uUseRefraction"
+    /// `uRefractionOffset` — float, the resolved offset scale.
+    static let refractionOffsetParameterName = "uRefractionOffset"
+    /// `uRefractionEta` — float, the eye-side-aware IOR eta.
+    static let refractionEtaParameterName = "uRefractionEta"
+    /// `uRefractionDispersion` — float, the dispersion P.
+    static let refractionDispersionParameterName = "uRefractionDispersion"
+    /// `uRefractionDepth` — float, the resolved depth D.
+    static let refractionDepthParameterName = "uRefractionDepth"
+    /// The refraction block runs only when
+    /// `uUseRefraction > 0.5` (water.mat fragment, the
+    /// block's `if` — the only read of the uniform).
+    static let refractionGateThreshold: Float = 0.5
+    /// The fog-path constant in the refraction fog factor
+    /// (`1 - exp(-uFogDensity * 0.6 * D)`) — the same 0.6
+    /// as the opacity term's fog path.
+    static let refractionFogPathConstant: Float = 0.6
+    /// `uRefractionOffset` default — no offset until the
+    /// per-sync plan resolves one.
+    static let refractionOffsetDefault: Float = 0.0
+    /// `uRefractionEta` default — 0 means SIMPLE (the
+    /// plan's eta is nil, so the shader takes the wave
+    /// normal); the IOR path only runs when eta > 0.001.
+    static let refractionEtaDefault: Float = 0.0
+    /// The IOR path's eta floor: `uRefractionEta > 0.001`
+    /// gates the `refract()` call.
+    static let refractionEtaFloor: Float = 0.001
+    /// `uRefractionDispersion` default — P = 0 samples all
+    /// channels at the same offset (no split).
+    static let refractionDispersionDefault: Float = 0.0
+    /// `uRefractionDepth` default — 1.0 m, the
+    /// shallow-water default (the plan's default too).
+    static let refractionDepthDefault: Float = 1.0
+    /// The total-internal-reflection guard: the refracted
+    /// ray is used only when `dot(refr, refr) > 0.0001`
+    /// — otherwise the wave normal is the offset
+    /// direction.
+    static let refractionRayLengthFloor: Float = 0.0001
+
+    /// The refraction fog factor for one fragment:
+    /// `1 - exp(-fogDensity * 0.6 * depthMeters)` — the
+    /// sample's mix toward the analytic tint by the
+    /// refracted ray's path through the water column.
+    /// 0 at depth 0 (the sample shows through whole),
+    /// → 1 as the water gets murkier or deeper (the
+    /// analytic tint wins). Pure — the backend applies
+    /// this mix (or the shader's verbatim form,
+    /// equivalently) when the material lands.
+    static func refractionFogFactor(fogDensity: Float, depthMeters: Float) -> Float {
+        1 - exp(-fogDensity * refractionFogPathConstant * depthMeters)
+    }
+
+    /// One channel's sample offset: the offset direction
+    /// scaled by the resolved offset and that channel's
+    /// dispersion multiplier (1+P red, 1 green, 1−P
+    /// blue — the plan's `channelScales`). Pure.
+    static func refractionSampleOffset(
+        offsetDirection: SIMD2<Float>,
+        offsetScale: Float,
+        channelScale: Float
+    ) -> SIMD2<Float> {
+        offsetDirection * offsetScale * channelScale
+    }
 
     /// `t = uTime * 0.5` (water.mat fragment: the draw pool's
     /// phase time is elapsed * 0.5) — before the cycle-105 Y

@@ -81,6 +81,29 @@ import simd
 // until the world view brings a material (O87-1), never faked
 // as a live material.
 //
+// The screen-space refraction consumption landed in cycle 118
+// (`11b5e5d2` — this chunk IS the cycle-117 record's named
+// next chunk, O117.1): `bindRefractionMap` below
+// (identity-gated, the trunk's
+// `EnvironmentRenderer.bindRefractionMap` — same
+// `appliedRefractionMap` / `refractionMapEnabled` state shape
+// as the cubemap bind, the flag flipping only on a real
+// bind/unbind, never per sync) puts the RefractionPass colour
+// texture on the region water instance, and
+// `syncRefractionPlan` resolves the plan per sync from the
+// EEP water's a/b scales with the SIMPLE defaults (mode null,
+// depth null → 1.0 m, dispersion null → 0 — the region water
+// has no description; the eye side from the camera below
+// the region level) and forwards the four uniforms to the
+// backend, set unconditionally every sync like the other
+// water uniforms (the trunk's `EnvironmentRenderer` water
+// block). The underwater variant has no surface to refract
+// through and does not consume R/D/P. The known unverified
+// points carry over from the trunk's .mat comment
+// (O118.1–O118.3). No live world view drives a bind or a
+// sync yet (O87-1) — the seam is the spec the world view
+// must satisfy when it lands.
+//
 // No Xcode compile exists on this VM — Apple proof pending.
 
 // MARK: - Backend
@@ -106,6 +129,32 @@ protocol MacRegionWaterEnvironmentBackend: AnyObject {
     /// cubemap) and set `uUseEnvironmentMap` to 1 when
     /// `useEnvironmentMap` is true, 0 when false.
     func applyRegionEnvironmentMap(texture: AnyObject?, useEnvironmentMap: Bool)
+    /// Apply one refraction-texture bind to the region
+    /// water's material instance (cycle 118, trunk
+    /// `11b5e5d2` — the trunk's
+    /// `EnvironmentRenderer.bindRefractionMap`): bind
+    /// `texture` to `uRefractionMap` (nil restores the
+    /// white placeholder texture) and set
+    /// `uUseRefraction` to 1 when `useRefraction` is
+    /// true, 0 when false. Called only when the texture
+    /// identity moved — the renderer's identity gate,
+    /// never per sync. The texture is bound as sampler
+    /// binding 4 in the trunk's recompiled water.filamat
+    /// (matc 1.81, v81 unlit); the macOS backend binds it
+    /// onto the same `uRefractionMap` sampler when the
+    /// material lands (O87-1).
+    func applyRegionRefractionMap(texture: AnyObject?, useRefraction: Bool)
+    /// Apply one resolved R/D/P plan to the region water's
+    /// material instance (cycle 118, trunk `11b5e5d2` —
+    /// the trunk's `EnvironmentRenderer` water block):
+    /// `plan.offsetScale` onto `uRefractionOffset`,
+    /// `plan.eta ?? 0` onto `uRefractionEta`,
+    /// `plan.dispersion` onto `uRefractionDispersion`,
+    /// `plan.depthMeters` onto `uRefractionDepth`.
+    /// Called unconditionally every environment sync —
+    /// the shader only reads them while `uUseRefraction`
+    /// is 1 (see `bindRefractionMap`).
+    func applyRegionRefractionPlan(_ plan: MacWaterRefractionPlan)
 }
 
 // MARK: - Renderer
@@ -134,6 +183,30 @@ final class MacEnvironmentRenderer {
     /// (false → true) or a real unbind (true → false) — never
     /// per sync, never on a no-change verdict.
     private(set) var environmentMapEnabled = false
+
+    /// Refraction texture currently bound to the region
+    /// water's `uRefractionMap`, by texture identity
+    /// (cycle 118, trunk `11b5e5d2`): the RefractionPass
+    /// colour texture (the scene behind the water, water
+    /// entities excluded). Same identity-gated pattern as
+    /// the cubemap bind — the pass rebuilds its target as
+    /// a fresh Texture object on resize, so an identity
+    /// check is the rebind trigger. Nil until the first
+    /// resize, so the region water keeps the analytic
+    /// refracted colour until then. The handle is opaque
+    /// here (the backend casts it to its Filament Metal
+    /// texture type). The region water starts with the
+    /// white placeholder bound and the flag at 0 (the
+    /// trunk's `init` block) — the backend applies that
+    /// at creation.
+    private var appliedRefractionMap: AnyObject? = nil
+
+    /// Whether the region water currently samples the
+    /// refraction texture (`uUseRefraction` 1). Flips
+    /// only on a real bind (false → true) or a real
+    /// unbind (true → false) — never per sync, never on
+    /// a no-change verdict.
+    private(set) var refractionMapEnabled = false
 
     init(backend: MacRegionWaterEnvironmentBackend) {
         self.backend = backend
@@ -166,5 +239,74 @@ final class MacEnvironmentRenderer {
             environmentMapEnabled = false
         }
         appliedEnvironmentMap = texture
+    }
+
+    /// Bind the refraction texture into the region water
+    /// (cycle 118, trunk `11b5e5d2` — the trunk's
+    /// `EnvironmentRenderer.bindRefractionMap`). The caller
+    /// is the world view's environment sync, beside the
+    /// cubemap bind (`MacWaterPrimSessionAdapter.
+    /// syncRefractionMaps`, the trunk's
+    /// `WorldRenderer.syncEnvironment` hunk), so both water
+    /// kinds always see the same texture: `texture` is the
+    /// world view's `MacRefractionPass` colour texture, or
+    /// nil before the first resize. A null bind leaves the
+    /// analytic path in place (the flag stays 0, so the
+    /// texture is never read). Rebinds only when the
+    /// texture identity moves — the pass rebuilds its
+    /// target as a fresh texture object on resize, and the
+    /// same object is passed every sync in between.
+    func bindRefractionMap(_ texture: AnyObject?) {
+        if texture === appliedRefractionMap { return }
+        if let texture {
+            backend.applyRegionRefractionMap(texture: texture, useRefraction: true)
+            if !refractionMapEnabled { refractionMapEnabled = true }
+        } else if refractionMapEnabled {
+            backend.applyRegionRefractionMap(texture: nil, useRefraction: false)
+            refractionMapEnabled = false
+        }
+        appliedRefractionMap = texture
+    }
+
+    /// Resolve the region water's R/D/P plan for one sync
+    /// (cycle 118, trunk `11b5e5d2` — the trunk's
+    /// `EnvironmentRenderer` water block): the region water
+    /// has no description, so the plan is the EEP water's
+    /// a/b scales with the SIMPLE defaults (mode nil,
+    /// depth nil → 1.0 m, dispersion null → 0); the eye
+    /// side (camera below the region level) picks the
+    /// active scale. Pure — the backend applies the plan
+    /// through `applyRegionRefractionPlan` when the world
+    /// view drives `syncRefractionPlan` every environment
+    /// sync.
+    static func refractionPlan(
+        eep: MacEepWater,
+        cameraHeight: Float,
+        waterHeight: Float
+    ) -> MacWaterRefractionPlan {
+        MacWaterRefractionContract.resolve(
+            refractionAbove: Float(eep.scaleAbove),
+            refractionBelow: Float(eep.scaleBelow),
+            mode: nil,
+            depth: nil,
+            dispersion: nil,
+            eyeBelowWater: cameraHeight < waterHeight)
+    }
+
+    /// Resolve the region water's R/D/P plan for this sync
+    /// and forward it to the backend (cycle 118, trunk
+    /// `11b5e5d2`): set unconditionally every environment
+    /// sync like the other water uniforms; the shader only
+    /// reads them while `uUseRefraction` is 1 (see
+    /// `bindRefractionMap`). The underwater variant has no
+    /// surface to refract through and does not consume
+    /// R/D/P.
+    func syncRefractionPlan(
+        eep: MacEepWater,
+        cameraHeight: Float,
+        waterHeight: Float
+    ) {
+        backend.applyRegionRefractionPlan(Self.refractionPlan(
+            eep: eep, cameraHeight: cameraHeight, waterHeight: waterHeight))
     }
 }

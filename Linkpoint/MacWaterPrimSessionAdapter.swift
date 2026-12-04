@@ -65,7 +65,19 @@ import SwiftUI
 // on a later sync (nil — the caller re-invokes on the
 // object-sync cadence). The supply is nil until the session
 // cycle wires it; until then sculpt prims plan on a later
-// sync too, never as parametric water.
+// sync too, never as parametric water. Cycle 118 adds the
+// screen-space refraction bind driver
+// (`syncRefractionMaps(refractionTexture:regionWater:
+// primRenderer:)`): the trunk's `WorldRenderer.
+// syncEnvironment` refraction hunk, translated — both water
+// binds from the world view's `MacRefractionPass` texture
+// on the environment cadence, beside the cubemap binds.
+// Unlike the cubemap there is NO session state for the
+// refraction texture (no `currentRefractionMap`): the pass
+// is one per world-view window (D117-4), so the texture is
+// per-window, not per-session — the caller passes its
+// window's pass texture each sync and the identity gates
+// make the re-drive a no-op when nothing moved.
 
 /// Per-session water-prim plan cache + marker tracker.
 final class MacWaterPrimSessionAdapter: ObservableObject {
@@ -403,6 +415,48 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
             regionWater.bindEnvironmentMap(nil)
             primRenderer.bindEnvironmentMap(nil)
         }
+    }
+
+    /// Drive BOTH water refraction binds from the world
+    /// view's `MacRefractionPass` texture on the
+    /// environment cadence (cycle 118, trunk `11b5e5d2`,
+    /// `WorldRenderer.syncEnvironment` — the two
+    /// `bindRefractionMap(refractionPass.texture)` lines
+    /// beside the cubemap bind, design §6 R/D/P) — this
+    /// CLOSES O117.1's call-site half: the pinned
+    /// call-site contract is now a real method, not a doc
+    /// note. The world view calls it every environment
+    /// sync beside `syncEnvironmentMaps`, with its
+    /// window's pass texture (nil until the first resize,
+    /// so both water kinds keep the analytic refracted
+    /// colour until then); region first, then prim (the
+    /// trunk's order). The texture is bound independent
+    /// of the IBL flag (the pass renders regardless), so
+    /// it rides outside the if/else — unlike the cubemap
+    /// driver above, there is no teardown branch here: a
+    /// nil texture is the pre-first-resize state, not a
+    /// teardown, and the binds restore the white
+    /// placeholder + flag 0 on it. There is NO session
+    /// state for the texture (no `currentRefractionMap`):
+    /// the pass is one per world-view window (D117-4),
+    /// so the texture is per-window, not per-session —
+    /// the caller passes its window's texture each sync
+    /// and the identity gates make the re-drive a no-op
+    /// when nothing moved. The stereoscopic preview has
+    /// no refraction pass — it samples the last mono-pass
+    /// texture there (a per-eye pass is a follow-up,
+    /// O118.3). The region water's per-sync plan rides
+    /// beside this call (`MacEnvironmentRenderer.
+    /// syncRefractionPlan`, every environment sync);
+    /// the prim water's plan rides its own per-sync
+    /// uniforms (`MacWaterPrimUniforms.refractionPlan`).
+    func syncRefractionMaps(
+        refractionTexture: AnyObject?,
+        regionWater: MacEnvironmentRenderer,
+        primRenderer: MacWaterPrimRenderer
+    ) {
+        regionWater.bindRefractionMap(refractionTexture)
+        primRenderer.bindRefractionMap(refractionTexture)
     }
 
     /// Drop the cached plan for `objectId` (description

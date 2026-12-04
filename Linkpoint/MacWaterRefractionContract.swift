@@ -26,31 +26,46 @@ import Foundation
 // and SHA-verified there)).
 //
 // Scope, proven by the trunk's own commit message (grep,
-// not assumption): the trunk has NO screen sample and no
-// render-target pass (no RenderTarget / readPixels
-// anywhere in app/ or core/ — the only SwapChain is the
-// surface one), so true refraction — sampling the scene
-// behind the water, offset by the wave normal — cannot
-// be drawn yet. This resolver is the CONTRACT the
-// render-target pass will implement, not a shader
-// change: water.mat and underwater.mat have no consumer
-// for R/D/P/a/b today, and this chunk does not pretend
-// otherwise. The same holds on macOS: there is NO
-// screen-sample path and NO render-target pass here
-// either (no Filament world view yet, O87-1), and no
-// `.mat` on macOS consumes R/D/P/a/b. The spec itself
-// allows ignoring renderer-specific keys a renderer
-// cannot support; the keys are parsed and resolved here
-// so the pass can grow into them without a second parse.
-// No `.mat` change, no filamat recompile — on either
-// side.
+// not assumption): the screen sample NOW exists —
+// `11b5e5d2`, "feat(water): screen-space refraction —
+// water.mat samples the RefractionPass texture (R/D/P)",
+// parent `9ec76b87`, tree `1d34a3b9`, committed
+// 2026-12-04T00:52:51Z = 18:52:51 CST; 9 files +422/−23 —
+// so this resolver is the contract the shader consumes:
+// water.mat samples the RefractionPass texture with the
+// plan this returns (see `WaterPrimRenderer.bindRefractionMap`
+// / `EnvironmentRenderer.bindRefractionMap`, cycle 118),
+// and the eta is now eye-side aware (1/1.33 above the
+// surface, 1.33 below it). Trunk refs:
+// `WaterPrimRefraction.kt` blob `5504fd3a` (4,810 B),
+// `WaterPrimRefractionTest.kt` blob `61c94cd6`
+// (4,574 B) — both SHAs recomputed and matching the
+// API-reported file list. On macOS the shell-side seam
+// lands with it (cycle 118): the plan is resolved per sync
+// and the four uniforms ride the per-sync uniforms
+// (`MacWaterPrimUniforms.refractionPlan`, region water's
+// `syncRefractionPlan`), and both water kinds bind the
+// pass texture (`bindRefractionMap`, identity-gated) —
+// but mac-seed holds no `.mat` / `.filamat`, and no live
+// world view renders the pass yet (O117.3), so no pixel
+// changes on macOS until the world view lands (O87-1).
+// The spec itself allows ignoring renderer-specific keys
+// a renderer cannot support; the keys are parsed and
+// resolved here so the pass can grow into them without a
+// second parse. No `.mat` change, no filamat recompile —
+// on the macOS side (the trunk recompiled water.filamat
+// with matc 1.81).
 //
 // Trunk choices (the spec gives the keys and ranges but
 // no formulas — the resolver pins them):
 // - **R (refraction mode, `i` / `s`, default SIMPLE)**
 //   — IOR mode bends the ray by Snell's law with
 //   water's index of refraction (IOR = 1.33, eta =
-//   1/1.33 air-to-water); SIMPLE mode offsets the
+//   1/1.33 air-to-water above the surface, 1.33
+//   water-to-air below it — cycle 118, trunk
+//   `11b5e5d2`: the resolver, not the shader, owns the
+//   side, because the shader's refract() takes the
+//   plan's eta straight); SIMPLE mode offsets the
 //   sample by the wave normal scaled by the refraction
 //   scale, with no Snell computation (eta is nil).
 //   Absent R is SIMPLE: the simple offset is what a
@@ -86,17 +101,25 @@ import Foundation
 // window, no menu bar, no entitlements touch it — so
 // there is nothing to translate across the iOS/macOS
 // parameter split; the per-sync application lives in
-// `macWaterPrimRefractionPlan` in
-// `MacWaterPrimRenderer.swift`, whose plan feeds the
-// macOS Filament-on-Metal backend's screen-sample pass
-// when the world view lands (O87-1). The plan is
-// per-PRIM, one per marked prim per sync (the eye side
-// is per camera, not per window — one driving camera
-// per frame, the active/focused world view, when the
-// renderer chunk consumes the plans). No live caller
-// resolves a plan yet (no world view feeding supplies
-// — O94.4); the contract + seam are the spec both must
-// satisfy when they land.
+// `MacWaterPrimUniforms.make` in
+// `MacWaterPrimRenderer.swift` (cycle 118, trunk
+// `11b5e5d2`), which resolves the plan from the prim's
+// already-resolved params every sync and carries it in
+// the uniforms for the backend to apply onto the
+// instance's `uRefractionOffset` / `uRefractionEta` /
+// `uRefractionDispersion` / `uRefractionDepth` — the
+// region water takes the same plan through
+// `MacEnvironmentRenderer.syncRefractionPlan`. The plan
+// is per-PRIM, one per marked prim per sync (the eye
+// side is per camera, not per window — one driving
+// camera per frame, the active/focused world view,
+// when the renderer chunk consumes the plans). No live
+// world view applies the uniforms yet (no world view
+// feeding supplies — O87-1); the contract + seam are
+// the spec both must satisfy when it lands, and the
+// bind (`bindRefractionMap`, cycle 118) is the seam
+// the world view's environment sync drives beside the
+// cubemap bind.
 //
 // No Xcode compile exists on this VM — Apple proof pending.
 
@@ -114,8 +137,11 @@ struct MacWaterRefractionPlan: Equatable {
     var depthMeters: Float
     /// Dispersion (P, 0–1).
     var dispersion: Float
-    /// Air-to-water eta for IOR mode (1/1.33); nil for
-    /// SIMPLE.
+    /// Eye-side-aware eta for IOR mode: 1/1.33 above
+    /// the surface (air-to-water), 1.33 below it
+    /// (water-to-air); nil for SIMPLE. Cycle 118, trunk
+    /// `11b5e5d2` — the resolver, not the shader, owns
+    /// the side.
     var eta: Float?
     /// Per-channel offset multipliers (r, g, b) from P:
     /// (1 + P, 1, 1 − P).
@@ -145,15 +171,26 @@ enum MacWaterRefractionContract {
     static let depthRange: ClosedRange<Float> = 0.1...50
     /// The P dispersion range (spec §3): 0–1.
     static let dispersionRange: ClosedRange<Float> = 0...1
-    /// The screen-sample pass does NOT exist yet — on
-    /// the trunk or on macOS — so no material consumes
-    /// the plan today. The plan is the contract the
-    /// pass will implement.
-    static let screenSamplePassExists = false
-    /// water.mat has no consumer for R/D/P/a/b today.
-    static let surfaceConsumesRefraction = false
-    /// underwater.mat has no consumer for R/D/P/a/b
-    /// today either.
+    /// The screen-sample pass exists on the trunk
+    /// (cycle 118, `11b5e5d2` — water.mat samples the
+    /// RefractionPass texture) and the macOS seam for it
+    /// exists (the pass scaffold, cycle 117, + the
+    /// consumption seam, cycle 118) — but no live world
+    /// view renders the pass yet (O117.3), so no pixel
+    /// changes on macOS until the world view lands
+    /// (O87-1).
+    static let screenSamplePassExists = true
+    /// water.mat consumes the plan on the trunk (cycle
+    /// 118), and the macOS shell-side seam consumes it
+    /// too — the plan is resolved per sync and the four
+    /// uniforms ride the per-sync uniforms, and the pass
+    /// texture is bound (`bindRefractionMap`). The Metal
+    /// material file itself is still pending (O87-1):
+    /// mac-seed holds no `.mat` / `.filamat`.
+    static let surfaceConsumesRefraction = true
+    /// underwater.mat has no surface to refract through
+    /// and does not consume R/D/P — on the trunk or on
+    /// macOS.
     static let underwaterConsumesRefraction = false
 
     /// Per-channel offset multipliers (r, g, b) from P:
@@ -192,7 +229,7 @@ enum MacWaterRefractionContract {
                                  depthRange.lowerBound),
                              depthRange.upperBound),
             dispersion: p,
-            eta: resolvedMode == .ior ? 1 / ior : nil,
+            eta: resolvedMode == .ior ? (eyeBelowWater ? ior : 1 / ior) : nil,
             channelScales: channelScales(dispersion: p))
     }
 
@@ -205,9 +242,11 @@ enum MacWaterRefractionContract {
     /// `MacWaterPrimRender.isEyeInsideVolume` (camera
     /// below the prim's water level means the eye looks
     /// through the surface from below, so `b` is
-    /// active). The screen-sample pass calls this every
-    /// sync beside the underwater params; until it lands
-    /// (O87-1) nothing calls it and nothing on screen
+    /// active). `MacWaterPrimUniforms.make` calls this
+    /// every sync (cycle 118, trunk `11b5e5d2`) and
+    /// carries the plan in the per-sync uniforms for
+    /// the backend to apply; until the world view lands
+    /// (O87-1) nothing applies it and nothing on screen
     /// changes.
     static func refractionPlan(for params: MacResolvedWaterParams, eyeBelowWater: Bool) -> MacWaterRefractionPlan {
         resolve(
