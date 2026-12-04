@@ -296,6 +296,17 @@ struct LinkpointApp: App {
     // settings (`dockedLayoutEnabled`); this store owns the layout
     // state + the floating windows.
     @StateObject private var dockedLayoutStore = MacDockedSessionStore()
+    // The docked local-chat adapter lives at the app level so the
+    // session window's docked root (the bottom chat dock's LOCAL
+    // mode) reads the same object the session cycle attaches the
+    // live ViewerSession's `chat` flow to once a session exists
+    // (mirror cycle 126, O-O2-4). Until then it holds no lines
+    // and the Chat panel shows the no-session state: no live
+    // session, no nearby chat, no send. It holds no per-account
+    // state, so there is no setAccount — the session cycle owns
+    // attach, and Log Out owns detach (see
+    // `MacDockedLocalChatAdapter.attach`).
+    @StateObject private var dockedLocalChatAdapter = MacDockedLocalChatAdapter()
     // The accessibility store lives at the app level so the
     // Settings window's ACCESSIBILITY pane reads the same object
     // the session cycle will read when the base half lands
@@ -581,7 +592,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore, localChatAdapter: dockedLocalChatAdapter)
                 }
             }
             // The appearance store's account follows the login: a
@@ -652,7 +663,14 @@ struct LinkpointApp: App {
                 // the new account, the old account's floating
                 // windows die with its session, and that
                 // account's layout file loads (or the defaults
-                // when it has none).
+                // when it has none). The default pack for a
+                // fresh layout is the new account's appearance
+                // layoutKey (mirror cycle 126, D126-O2-5) —
+                // set before the load, so the store never
+                // defaults a fresh layout to polished when Joe
+                // picked another pack; a persisted layout
+                // file's own packKey still wins.
+                dockedLayoutStore.setDefaultPackKey(appearanceStore.settings.layoutKey)
                 dockedLayoutStore.setAccount(newValue)
                 // The viewer mode follows the same login (U-56,
                 // mirror cycle 61): the store points at the new
@@ -971,11 +989,12 @@ struct LinkpointApp: App {
         // panels are separate windows on macOS, never dialogs inside
         // the session window (D125-O2-10). The store owns which ids
         // are open; this scene renders one window per id, with the
-        // same provider the docked root uses. The window's frame
-        // comes from the model's float rect only as placement
-        // intent — `WindowGroup` has no per-window frame API, so
-        // the default 480x360 applies until the AppKit follow-up
-        // (TODO(first-Xcode-build)).
+        // same provider the docked root uses. Each window's frame
+        // comes from the model's float rect through the AppKit
+        // applier installed in the floating view (mirror cycle 126,
+        // O-O2-2, D126-O2-1..D126-O2-4); `.defaultSize` below is
+        // only the pre-frame size, replaced as soon as the
+        // applier runs.
         WindowGroup(id: "docked-floating", for: String.self) { panelId in
             MacDockedFloatingPanelView(store: dockedLayoutStore, panelId: panelId)
         }
@@ -1213,7 +1232,18 @@ struct LinkpointApp: App {
                 // segmented family filter), per-account persistence.
                 // The pane reads the same appearance store the main
                 // window's colour scheme and the login window read.
-                AppearanceSettingsView(store: appearanceStore)
+                // A layout-pack pick re-geometries the live docked
+                // root (mirror cycle 126, O-O2-3): the onChange
+                // hands the new pack to the docked store, which
+                // re-derives dock widths, chat-bar height and the
+                // floating rects from the new pack and persists
+                // the switch — the trunk has no such call site
+                // (its docked window is built once from
+                // `AppConfig.load().layoutKey`), so this wiring
+                // is macOS-first (D126-O2-5).
+                AppearanceSettingsView(store: appearanceStore, onChange: { settings in
+                    dockedLayoutStore.applyPack(settings.layoutKey)
+                })
                 .onAppear {
                     appearanceStore.setAccount(loginViewModel.session?.fullName)
                 }

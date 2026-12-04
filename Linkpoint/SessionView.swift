@@ -100,6 +100,12 @@ struct SessionView: View {
     // of the scaffold when the flag was on at build time — never
     // mid-session (D-O2-1/D-O2-2).
     @ObservedObject var dockedStore: MacDockedSessionStore
+    // The docked Chat panel's LOCAL mode (O-O2-4, mirror cycle
+    // 126): the local-chat adapter behind the bottom chat dock's
+    // transcript + composer. Attached to the live session by the
+    // session cycle (D126-O2-10); until then the Chat panel shows
+    // the honest no-session state.
+    @ObservedObject var localChatAdapter: MacDockedLocalChatAdapter
     @Environment(\.openWindow) private var openWindow
 
     /// The docked-layout flag as read once, at session-window
@@ -346,6 +352,7 @@ struct SessionView: View {
                     groupChatAdapter.resetOnDisconnected()
                     inventoryAdapter.resetOnDisconnected()
                     assetUploadAdapter.resetOnDisconnected()
+                    localChatAdapter.resetOnDisconnected()
                     dockedStore.disposeFloatingWindows()
                     viewModel.logOut()
                 }
@@ -378,15 +385,19 @@ struct SessionView: View {
     /// The docked root's panel-content provider (O2, D-O2-3): the
     /// panels whose window views can be hosted in a dock as-is.
     /// Map hosts the live minimap strip; Teleport hosts the
-    /// progress panel (the same view the scaffold embeds). Every
-    /// other panel returns nil — the adapter shows the honest
-    /// placeholder in its slot until O4 migrates it (the Groups /
-    /// Camera / Inventory window views are full-window layouts,
-    /// not yet dock-width — O-O2-4). Chat has no local-chat view
-    /// in the shell yet; Friends / Radar / Voice / Offers /
-    /// Settings have none either.
+    /// progress panel (the same view the scaffold embeds); Chat
+    /// hosts the local-chat view (mirror cycle 126, O-O2-4 — the
+    /// transcript + composer in the bottom chat dock, LOCAL mode).
+    /// Every other panel returns nil — the adapter shows the
+    /// honest placeholder in its slot until O4 migrates it (the
+    /// Groups / Camera / Inventory window views are full-window
+    /// layouts, not yet dock-width — O-O2-4's remainder).
+    /// Friends / Radar / Voice / Offers / Settings have no view
+    /// yet either.
     private func dockedPanelContent(_ id: String) -> AnyView? {
         switch id {
+        case "chat":
+            return AnyView(MacDockedLocalChatView(adapter: localChatAdapter))
         case "map":
             return AnyView(MinimapView(adapter: minimapAdapter, account: viewModel.session?.fullName))
         case "teleport":

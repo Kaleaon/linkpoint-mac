@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -37,12 +38,14 @@ import SwiftUI
 // - Floating panels are separate resizable desktop windows
 //   (`WindowGroup(id: "docked-floating", for: String.self)` in
 //   `LinkpointApp`), one window per panel id — never dialogs
-//   inside the session window, never a JDialog analogue.
-//   `WindowGroup` has no per-window frame API, so the model's
-//   float rect is kept as placement intent (persisted, clamped)
-//   and the window opens at the 480x360 default; exact frame
-//   placement from the rect is a first-Xcode-build AppKit
-//   follow-up (TODO(first-Xcode-build), D125-O2-10).
+//   inside the session window, never a JDialog analogue. Each
+//   window's frame comes from the model's float rect through the
+//   AppKit applier (`MacFloatingWindowFrameView`, O-O2-2 landed
+//   mirror cycle 126): model rect, else the model's panel rect,
+//   else the trunk fallback (100, 100, 480, 360) — the
+//   `openFloating` chain in `PcDockedWindow.kt` (D126-O2-1/2).
+//   The applier only moves a window when the model rect moved,
+//   so a user drag/resize is never fought (D126-O2-3).
 // - Side docks are SwiftUI `VStack`s (the Windows adapter's
 //   `BoxLayout` stack, translated) — no draggable dividers: a
 //   divider would fight the model's equal-split math, exactly as
@@ -83,9 +86,17 @@ import SwiftUI
 // overload + the `WindowGroup(id:for:)` value form against the
 // deployment target (two-parameter `onChange` + `dismissWindow`
 // need macOS 14); confirm the `TabView` string-selection binding
-// renders tabs in the 240-point strip; wire the floating window's
-// frame from the model's float rect (AppKit follow-up, D125-O2-10);
-// confirm the module name / export shapes on first build.
+// renders tabs in the 240-point strip; confirm the module name /
+// export shapes on first build.
+//
+// Cycle 126 (O-O2-2/3/4): the floating frame now comes from the
+// model's float rect via `MacFloatingWindowFrameView` (D126-O2-1..
+// D126-O2-4); pack switches re-geometry the docked root live
+// through `MacDockedSessionStore.applyPack`, wired from the
+// Settings Appearance pane's onChange (D126-O2-5); the dock width
+// follows the pack variant (D126-O2-6) and the local-chat view
+// (`DockedLocalChatView.swift`, D126-O2-7..D126-O2-11) sits in the
+// bottom chat dock as the Chat panel's LOCAL mode.
 
 // MARK: - Panel content provider
 
@@ -142,13 +153,20 @@ public enum MacDockedLayoutProperties {
     /// Load the persisted layout state, or the pack default when
     /// no file (or a corrupt one) exists — fail-open, O1 D-O1-9.
     /// The viewport comes from the shell (the schema stores no
-    /// viewport — the O1 model takes it as a parameter).
-    public static func load(viewport: MacViewport, file: URL?) -> MacLayoutState {
+    /// viewport — the O1 model takes it as a parameter). The
+    /// default pack is the store's `defaultPackKey` (D126-O2-5):
+    /// the appearance layoutKey, not a hardcoded polished — the
+    /// trunk constructs its docked window once from
+    /// `AppConfig.load().layoutKey` (Main.kt:2940).
+    public static func load(
+        viewport: MacViewport, file: URL?,
+        defaultPackKey: String = MacAppearanceSettings.defaultLayoutKey
+    ) -> MacLayoutState {
         guard let file = file,
               let text = try? String(contentsOf: file, encoding: .utf8),
               let map = parse(text) else {
             return MacLayoutModel.defaultState(
-                packKey: MacAppearanceSettings.defaultLayoutKey, viewport: viewport)
+                packKey: defaultPackKey, viewport: viewport)
         }
         return MacLayoutModel.fromProperties(map, viewport: viewport)
     }
@@ -250,7 +268,11 @@ public enum MacDockedLayoutProperties {
 /// `storeDismissedIds` marks windows the store dismissed (Zen,
 /// dispose, dock) so their `onDisappear` knows the close was not
 /// the user's — a user close (red button) is the only disappear
-/// that moves the panel to HIDDEN.
+/// that moves the panel to HIDDEN. Each window's frame comes from
+/// the model's float rect through `MacFloatingWindowFrameView`
+/// (cycle 126, D126-O2-1..D126-O2-4); `floatingFrameRevision`
+/// bumps when a transition moves a known floating rect, so a pack
+/// switch re-frames the live windows from their re-clamped rects.
 @MainActor
 public final class MacDockedSessionStore: ObservableObject {
 
@@ -302,6 +324,18 @@ public final class MacDockedSessionStore: ObservableObject {
 
     public private(set) var account: String?
 
+    /// The pack a fresh layout defaults to when no layout file
+    /// exists (D126-O2-5): the appearance layoutKey, set by the
+    /// app on login before `setAccount` loads. A persisted layout
+    /// file's own packKey always wins over this default.
+    public private(set) var defaultPackKey: String = MacAppearanceSettings.defaultLayoutKey
+
+    /// The floating-frame revision (D126-O2-4): bumped whenever a
+    /// transition moves a known floating panel's rect, so the
+    /// floating windows re-resolve their AppKit frames from the
+    /// new model rects (pack switch re-clamps them).
+    @Published public private(set) var floatingFrameRevision: Int = 0
+
     /// The handle map (D-O2-10): every panel that has ever had a
     /// floating window. A closed window stays in this map (hidden,
     /// undisposed) so reopening re-shows the SAME window value.
@@ -324,12 +358,24 @@ public final class MacDockedSessionStore: ObservableObject {
         if let account = account {
             self.state = MacDockedLayoutProperties.load(
                 viewport: viewport,
-                file: MacDockedLayoutProperties.fileURL(for: account))
+                file: MacDockedLayoutProperties.fileURL(for: account),
+                defaultPackKey: defaultPackKey)
         } else {
             self.state = MacLayoutModel.defaultState(
-                packKey: MacAppearanceSettings.defaultLayoutKey, viewport: viewport)
+                packKey: defaultPackKey, viewport: viewport)
         }
         self.selectedLegacyPanelId = legacyStripIds.first
+    }
+
+    /// Point the store at the appearance layout pack (D126-O2-5):
+    /// the default pack for a fresh layout. Called by the app on
+    /// login, before `setAccount` loads — the app already points
+    /// the appearance store at the new account by then, so its
+    /// layoutKey is the new account's. Never re-geometries a live
+    /// layout on its own; a live pack switch goes through
+    /// `applyPack`.
+    public func setDefaultPackKey(_ key: String) {
+        defaultPackKey = key
     }
 
     /// Point the store at another account (called when the login
@@ -344,10 +390,11 @@ public final class MacDockedSessionStore: ObservableObject {
         if let account = account {
             state = MacDockedLayoutProperties.load(
                 viewport: viewport,
-                file: MacDockedLayoutProperties.fileURL(for: account))
+                file: MacDockedLayoutProperties.fileURL(for: account),
+                defaultPackKey: defaultPackKey)
         } else {
             state = MacLayoutModel.defaultState(
-                packKey: MacAppearanceSettings.defaultLayoutKey, viewport: viewport)
+                packKey: defaultPackKey, viewport: viewport)
         }
         chatMode = .local
         selectedLegacyPanelId = legacyStripIds.first
@@ -428,9 +475,24 @@ public final class MacDockedSessionStore: ObservableObject {
 
     private func transition(_ next: MacLayoutState) {
         if next == state { return }
+        noteFloatRectChange(from: state, to: next)
         state = next
         syncFloatingWindows()
         saveLayoutState()
+    }
+
+    /// Bump the floating-frame revision when a state change moved
+    /// any known floating panel's rect (D126-O2-4): the floating
+    /// windows re-resolve their AppKit frames from the new model
+    /// rects. Pack switch re-clamps them; a user drag/resize never
+    /// reaches the model, so it never bumps here.
+    private func noteFloatRectChange(from old: MacLayoutState, to next: MacLayoutState) {
+        for id in knownFloatingIds {
+            if old.panels[id]?.floatRectDp != next.panels[id]?.floatRectDp {
+                floatingFrameRevision += 1
+                return
+            }
+        }
     }
 
     /// Floating-window visibility follows the model: a floating
@@ -513,6 +575,7 @@ public final class MacDockedSessionStore: ObservableObject {
         next.viewport = viewport
         next = MacLayoutModel.applyNarrowRule(next)
         if next != state {
+            noteFloatRectChange(from: state, to: next)
             state = next
         }
     }
@@ -598,6 +661,172 @@ public final class MacDockedSessionStore: ObservableObject {
         guard let account = account else { return }
         _ = MacDockedLayoutProperties.save(
             state, file: MacDockedLayoutProperties.fileURL(for: account))
+    }
+}
+
+// MARK: - The floating window frame (O-O2-2, mirror cycle 126)
+
+/// Which arm of the trunk's `openFloating` rect chain supplied a
+/// floating window's frame (D126-O2-1).
+public enum MacFloatingFrameSource: String, Equatable {
+    /// The panel's stored float rect (`state.panels[id]?.floatRectDp`).
+    case modelRect
+    /// The model's panel rect for the panel (itself the centred
+    /// floating default when no rect is stored).
+    case panelRect
+    /// The trunk fallback — no model rect and no panel rect.
+    case fallback
+}
+
+/// The floating window's frame, from the model's float rect
+/// (O-O2-2). The resolver is pure (no AppKit) so the vectors can
+/// mirror it exactly; `MacFloatingWindowFrameView` is the AppKit
+/// half that applies the resolved frame to the live window.
+public enum MacFloatingWindowFrame {
+
+    /// The trunk fallback rect (`LpRect(100, 100, 480, 360)` in
+    /// `PcDockedWindow.kt` `openFloating`).
+    public static let fallbackRect = MacRect(xDp: 100, yDp: 100, widthDp: 480, heightDp: 360)
+
+    /// The frame rect for a floating panel (D126-O2-1): the model's
+    /// float rect, else the model's panel rect, else the trunk
+    /// fallback — the `openFloating` chain, verbatim. For a floating
+    /// panel the panel rect itself falls back to the centred
+    /// floating default when no rect is stored, so the trunk
+    /// fallback only fires when the panel rect is nil (hidden, Zen,
+    /// or the BASE) — exactly as on Windows.
+    public static func resolveRect(
+        for id: String, in state: MacLayoutState
+    ) -> (rect: MacRect, source: MacFloatingFrameSource) {
+        if let rect = state.panels[id]?.floatRectDp {
+            return (rect, .modelRect)
+        }
+        if let def = MacLayoutModel.def(id),
+           let rect = MacLayoutModel.panelRect(state, def) {
+            return (rect, .panelRect)
+        }
+        return (fallbackRect, .fallback)
+    }
+
+    /// Convert a model rect (session-window content coords, top-left
+    /// origin) to an AppKit screen rect (bottom-left origin) on the
+    /// given screen, clamped into the visible frame (D126-O2-2).
+    /// The trunk's `setBoundsDp` takes Swing screen coords
+    /// (top-left origin, absolute on the display) — the macOS
+    /// translation keeps the absolute placement and flips Y against
+    /// the screen frame, because AppKit counts up from the screen
+    /// bottom; the flip is against the full screen frame (the
+    /// trunk's single-display origin) and the clamp is into the
+    /// visible frame, so a window never lands under the menu bar or
+    /// the Dock. The rect is the window frame (outer bounds, title
+    /// bar included), matching the trunk's outer-bounds
+    /// `JDialog.setBounds`.
+    public static func screenRect(
+        for rect: MacRect, screenFrame: CGRect, visibleFrame: CGRect
+    ) -> CGRect {
+        let width = min(CGFloat(rect.widthDp), visibleFrame.width)
+        let height = min(CGFloat(rect.heightDp), visibleFrame.height)
+        let x = min(max(CGFloat(rect.xDp), visibleFrame.minX),
+                    max(visibleFrame.maxX - width, visibleFrame.minX))
+        let flippedY = screenFrame.maxY - CGFloat(rect.yDp) - height
+        let y = min(max(flippedY, visibleFrame.minY),
+                    max(visibleFrame.maxY - height, visibleFrame.minY))
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+}
+
+/// Applies the resolved floating frame to the window hosting this
+/// view (D126-O2-2/3): the AppKit half of O-O2-2. Installed as a
+/// background view of `MacDockedFloatingPanelView`, so it lives in
+/// the floating window itself and reaches that window through its
+/// own `NSView.window` — no window lookup by title or id, and no
+/// scene-level frame API (SwiftUI `WindowGroup` has none).
+///
+/// The frame is set only when the model rect moved (D126-O2-3):
+/// a user drag/resize changes the window frame, never the model
+/// rect, so the applier never snaps the window back — and the
+/// trunk never syncs dialog bounds back into the model either (no
+/// `ComponentListener` in `PcDockedWindow.kt`), so user geometry
+/// is session-local on both shells.
+public struct MacFloatingWindowFrameView: NSViewRepresentable {
+    @ObservedObject var store: MacDockedSessionStore
+    var panelId: String
+
+    public init(store: MacDockedSessionStore, panelId: String) {
+        self.store = store
+        self.panelId = panelId
+    }
+
+    public func makeNSView(context: Context) -> NSView {
+        let view = MacFloatingFrameNSView()
+        let coordinator = context.coordinator
+        let store = store
+        let panelId = panelId
+        view.onWindow = { [weak coordinator] window in
+            Task { @MainActor in
+                coordinator?.applyFrame(
+                    window: window, store: store, panelId: panelId)
+            }
+        }
+        return view
+    }
+
+    public func updateNSView(_ nsView: NSView, context: Context) {
+        guard let window = nsView.window else { return }
+        let coordinator = context.coordinator
+        let store = store
+        let panelId = panelId
+        Task { @MainActor in
+            coordinator.applyFrame(window: window, store: store, panelId: panelId)
+        }
+    }
+
+    public func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    /// Remembers the last model rect applied to this window, so a
+    /// re-render that did not move the model rect never touches
+    /// the window frame (D126-O2-3).
+    public final class Coordinator {
+        public var lastAppliedRect: MacRect?
+        public var lastAppliedPanelId: String?
+
+        /// Resolve the panel's frame from the model and set it on
+        /// the window — only when the model rect moved since the
+        /// last apply. The screen is the window's own screen (the
+        /// multi-display translation of the trunk's single display);
+        /// `NSScreen.main` is the fallback before the window has
+        /// one. Reads the store on the main actor; callers from
+        /// AppKit callbacks hop through `Task { @MainActor in }`.
+        @MainActor
+        public func applyFrame(
+            window: NSWindow, store: MacDockedSessionStore, panelId: String
+        ) {
+            guard let screen = window.screen ?? NSScreen.main else { return }
+            let resolved = MacFloatingWindowFrame.resolveRect(for: panelId, in: store.state)
+            if lastAppliedRect == resolved.rect && lastAppliedPanelId == panelId { return }
+            let frame = MacFloatingWindowFrame.screenRect(
+                for: resolved.rect, screenFrame: screen.frame,
+                visibleFrame: screen.visibleFrame)
+            window.setFrame(frame, display: true, animate: false)
+            lastAppliedRect = resolved.rect
+            lastAppliedPanelId = panelId
+        }
+    }
+}
+
+/// The applier's host view: reports when it gains a window, so the
+/// frame is applied on first open even if `updateNSView` ran before
+/// the view was installed in the window.
+private final class MacFloatingFrameNSView: NSView {
+    var onWindow: ((NSWindow) -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window = window {
+            onWindow?(window)
+        }
     }
 }
 
@@ -945,6 +1174,7 @@ public struct MacDockedFloatingPanelView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(MacFloatingWindowFrameView(store: store, panelId: panelId))
         .onDisappear {
             store.noteFloatingWindowDisappeared(panelId)
         }

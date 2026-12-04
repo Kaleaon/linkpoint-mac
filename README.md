@@ -1187,6 +1187,20 @@ takes effect at the next login. The 3D view is the honest
 panels with no embeddable view yet show the honest placeholder.
 Still pure Swift behind the backend protocols.
 First Xcode build and any live water leg are still pending.
+Mirror cycle 126 (Dec 4, 2026, `docs/MIRROR-CYCLE-126.md`)
+landed the owed O2 legs on the same trunk (`35962aa1`, same
+O2 blobs): floating windows are framed from the model's float
+rect through an AppKit applier (model rect, else panel rect,
+else the trunk's 100,100,480,360 fallback — a user drag/resize
+is never fought); a layout-pack pick in Settings re-geometries
+the live docked root (dock widths follow the pack variant:
+polished 320, terminal 300, lcars 76→240, metro 320, rule_rail
+280, press 300); and the Chat panel's LOCAL mode is now the
+real local-chat view in the bottom dock — the core's nearby
+transcript (LOCAL / object / system lines) with a whisper/say/
+shout composer that sends through the core's `sendChatLine`
+(`/lua` lines run as macros). The trunk has no pack-switch call
+site, so that wiring is macOS-first.
 
 ## Licence
 
