@@ -124,8 +124,9 @@ against a real signed `.dmg`.
   earlier cycle. Left untouched: fixing it is outside
   this cycle's bounded chunk and changes build
   behaviour; recorded here for a loop session.
-- `vectors.py` R62 plain run: **TBD — fill after the
-  push** (counts in the `--landed` run below).
+- `vectors.py` R62 plain run: **26 passed, 0 failed,
+  0 pending** (standalone `run_r62_macos_signer_gate()`
+  run; the trunk-commit pin was a live `gh.py` read).
 - `vectors.py` R62 `--landed` run: **TBD — fill after
   the push**.
 - No Xcode compile here — Apple proof pending. No
@@ -142,11 +143,11 @@ against a real signed `.dmg`.
 
 ## Push shas (verified by API readback)
 
-- Code: local `TBD` → remote `TBD`, parent exactly
-  `1c6d05ed6672a2d916f5a940f832e7dade56aa66`, tree `TBD`
-  == local (remote head re-verified fresh immediately
-  before pushing; remote tree `a9d7667d…` == local parent
-  tree before the push).
+- Code: local `6f75debdadcd3b96f7838fd32f07a16f8cba432c` →
+  remote `739955e7f20df3af6d99dbeec07fa88999884670`, parent
+  exactly `1c6d05ed6672a2d916f5a940f832e7dade56aa66`, tree
+  `a5615f6153a91c31c04e90e28c4ec122d57298b5` == local (5 files;
+  remote head re-verified after the ref PATCH).
 - Record fill: local `TBD` → remote `TBD` (this file).
 
 ## Open (carried)
