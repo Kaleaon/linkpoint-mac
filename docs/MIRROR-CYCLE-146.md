@@ -86,10 +86,10 @@ spec `docs/MINIMAP-RANGE-RINGS-CAMERA-WEDGE-MACOS.md`).
 
 ## What landed (macOS parameters throughout)
 
-Code push sha: TBD
-Local commit: TBD
+Code push sha: `fe2d5eea3a088fc9789594d1c82194ed5c6007ad`
+Local commit: `06a576a`
 Parent: `d0348836` (re-read fresh before pushing)
-Tree: TBD
+Tree: `6b411fa137fd5f17440ea1eb3c80b0cb457d5e07` (remote tree == local tree — verified after the PATCH)
 
 Files (4):
 
@@ -135,13 +135,18 @@ cycle-141 remote tree, which still ships 96). Record-tree
 
 ## Push verification (fill after push)
 
-- Remote head re-read immediately before pushing: TBD
-- Remote commit TBD created via the Git Database API
-  (blobs, tree TBD == local tree, verified by the script
-  before committing); ref updated to main by PATCH (the
-  branch already existed).
-- Remote head after PATCH re-verified: TBD, parent exactly
-  `d0348836`.
+- Remote head re-read immediately before pushing:
+  `d034883681fc2f42ba1eabe3828f69508851971f`, tree
+  `4436103de672652c023ce58ac2548b7b3088855a` == local parent tree
+  — gate held, no race.
+- Remote commit `fe2d5eea3a088fc9789594d1c82194ed5c6007ad` created via the Git Database API
+  (4 blobs, tree `6b411fa1` == local tree, verified by the
+  script before committing); ref updated to main by PATCH
+  (the branch already existed — the script's ref-create
+  422'd "Reference already exists" as expected).
+- Remote head after PATCH re-verified: `fe2d5eea`, tree
+  `6b411fa1`, parent exactly `d0348836`; compare readback
+  exactly 1 ahead / 0 behind `d0348836`, 4 files.
 - Record commit sha: TBD (filled in the fill commit below).
 - Fill commit sha: TBD.
 - R55L `--landed`: TBD (run after the fill push).
