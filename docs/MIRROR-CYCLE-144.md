@@ -171,12 +171,23 @@ macOS parameters** (one new file, `Linkpoint/MacUiFontScale.swift`):
   `MacAccessibilityTextScale.allCases` ordering (system,
   large, extraLarge — declaration order).
 
-## Push verification (fill after push)
+## Push verification (filled after push)
 
-- Remote head re-read immediately before pushing: TBD.
-  Remote head at cycle start (after the preliminary):
+- Remote head re-read immediately before pushing:
   `3eac41cb1543b8264b76aa12ec2f8f3c1ff1d133`, tree
-  `765a94ce2034edeb42bb7228aba54ab6fa79ae4b`.
-- Code commit sha: TBD (local twin TBD).
-- Record commit sha: TBD (local twin TBD).
-- Fill commit sha: TBD.
+  `765a94ce2034edeb42bb7228aba54ab6fa79ae4b` — identical to
+  the cycle-start pin; local parent tree == remote head
+  tree, so the gate held. Local code commit `a53c46a`
+  recreated remotely as
+  `7b20c3356f97a7eb5e5e28718ef5fcfc1d4a16a7`
+  (tree `e8910f49e491163d0014b2ce660c39479a57f943` ==
+  local tree; parent `3eac41cb`); ref PATCHed, read back:
+  remote main `7b20c335`, tree `e8910f49`.
+- Code commit sha: `7b20c3356f97a7eb5e5e28718ef5fcfc1d4a16a7`
+  (local twin `a53c46aa59b98b5c67d2519d6e136a2796c0448b`,
+  tree `e8910f49e491163d0014b2ce660c39479a57f943`).
+- Record commit sha: `cf38c777e4c7d2159937e92577db5b5d3d87db2d`
+  (local twin `a14bbc0abb84f34ea988387e59405a295cf14567`,
+  tree `148efff637af633b5eb79488341c5099c7441136`,
+  parent `7b20c335`).
+- Fill commit sha: this commit (below).
