@@ -15,6 +15,11 @@ import Foundation
 //     data class Grid(key, label, loginUrl) — AGNI, ADITI, OSGRID, KITELY,
 //       MOCK (10.0.2.2 — Android emulator only, NOT macOS), ALL, byKey.
 //       macOS adds its own local-OpenSim entry (127.0.0.1:9000) below.
+//       Android PR #23 (mirror cycle 180) replaces MOCK with LOCAL
+//       (the on-device simulator, 127.0.0.1:19000) and maps the
+//       legacy "mock" key onto it — the shell mirrors that here
+//       with its own `.localRegion` case; `.localOpenSim` (the dev
+//       OpenSim at :9000) is a DIFFERENT grid and stays.
 //     class LoginFailure(reason, code, mfaRequired, message, gridMessage)
 //       codes: mfa_required, bad_credentials ("key"), already_logged_in
 //       ("presence"), terms, update_required, critical_message,
@@ -107,6 +112,14 @@ enum LinkpointGrid: Hashable, Identifiable {
     case osgrid
     case kitely
     case localOpenSim
+    /// The on-device local region (Android PR #23, mirror cycle
+    /// 180): the single-region simulator the app itself hosts,
+    /// at 127.0.0.1:19000 — NOT the dev OpenSim at :9000
+    /// (`.localOpenSim`), and NOT the Android emulator's mock
+    /// grid. Key `local` is the trunk's `Grid.LOCAL.key`; the
+    /// legacy `mock` key maps onto this case (see
+    /// `SavedAccount.sanitized`).
+    case localRegion
     case custom(name: String, loginUrl: String)
 
     var id: String { key }
@@ -118,6 +131,7 @@ enum LinkpointGrid: Hashable, Identifiable {
         case .osgrid: return "osgrid"
         case .kitely: return "kitely"
         case .localOpenSim: return "local-opensim"
+        case .localRegion: return "local"
         case .custom: return "custom"
         }
     }
@@ -129,6 +143,7 @@ enum LinkpointGrid: Hashable, Identifiable {
         case .osgrid: return "OSgrid (OpenSim)"
         case .kitely: return "Kitely (OpenSim)"
         case .localOpenSim: return "Local OpenSim (127.0.0.1:9000)"
+        case .localRegion: return "On-device Local Region"
         case .custom(let name, _): return name
         }
     }
@@ -142,6 +157,7 @@ enum LinkpointGrid: Hashable, Identifiable {
         case .osgrid: return "http://login.osgrid.org/"
         case .kitely: return "http://login.kitely.com/"
         case .localOpenSim: return "http://127.0.0.1:9000/"
+        case .localRegion: return LocalRegion.loginURL
         case .custom(_, let loginUrl): return loginUrl
         }
     }
@@ -154,7 +170,7 @@ enum LinkpointGrid: Hashable, Identifiable {
     }
 
     static var builtIn: [LinkpointGrid] {
-        [.agni, .aditi, .osgrid, .kitely, .localOpenSim]
+        [.agni, .aditi, .osgrid, .kitely, .localOpenSim, .localRegion]
     }
 }
 

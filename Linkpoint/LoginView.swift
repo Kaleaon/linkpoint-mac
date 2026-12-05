@@ -306,6 +306,12 @@ struct LoginView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                if viewModel.grid == .localRegion {
+                    Text("On-device Local Region (127.0.0.1:19000). Host it from Settings → Local Region; while it runs, log in here with any resident name. In LAN mode the invite code is the password.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("Avatar") {

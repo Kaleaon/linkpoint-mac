@@ -58,10 +58,13 @@ extension SavedAccount {
     /// The macOS grid keys a saved profile may name (O3 spec §6):
     /// the built-ins' keys, including the macOS local key
     /// "local-opensim" (the PC's "local" is the same grid under
-    /// the PC's key — never conflated). Anything else loads as
-    /// Agni (fail-open, PC V-O3-5).
+    /// the PC's key — never conflated) and the on-device local
+    /// region key "local" (Android PR #23, mirror cycle 180 —
+    /// a DIFFERENT grid from local-opensim: the simulator at
+    /// :19000, not the dev OpenSim at :9000). Anything else
+    /// loads as Agni (fail-open, PC V-O3-5).
     static var knownGridKeys: Set<String> {
-        ["agni", "aditi", "osgrid", "kitely", "local-opensim", "custom"]
+        ["agni", "aditi", "osgrid", "kitely", "local-opensim", "local", "custom"]
     }
 
     /// Fail-open load rule (PC `PcLoginProfile.sanitized` V-O3-5):
@@ -76,7 +79,19 @@ extension SavedAccount {
         let first = account.firstName.trimmingCharacters(in: .whitespaces)
         let last = account.lastName.trimmingCharacters(in: .whitespaces)
         guard !first.isEmpty, !last.isEmpty else { return nil }
-        let gridKey = knownGridKeys.contains(account.gridKey) ? account.gridKey : "agni"
+        // Android PR #23 (mirror cycle 180): the legacy "mock"
+        // preset key maps onto the on-device local region — the
+        // trunk's `Grid.byKey` returns LOCAL for LEGACY_MOCK_KEY,
+        // and `Prefs.gridKey` migrates it on read. A macOS profile
+        // stored under "mock" lands on the local region, never on
+        // Agni; "local-opensim" profiles are untouched (a
+        // different grid — see `knownGridKeys`).
+        let gridKey: String
+        if account.gridKey == "mock" {
+            gridKey = "local"
+        } else {
+            gridKey = knownGridKeys.contains(account.gridKey) ? account.gridKey : "agni"
+        }
         let start: String
         if account.start == "last" || account.start == "home" {
             start = account.start

@@ -1456,6 +1456,23 @@ fallback are base-owned or have no macOS shell surface and are
 recorded as verified-already in the spec, not copied. Pinned
 by vectors R60. No Xcode compile yet — Apple proof pending.
 
+Mirror cycle 180 (Dec 5, 2026, `docs/MIRROR-CYCLE-180.md`,
+spec in `docs/PR23-LOCAL-REGION-MACOS.md`): Android PR #23
+on-device local region simulator (merge b9b7629c), translated
+to macOS parameters — the "On-device Local Region" grid preset
+(key `local`, `http://127.0.0.1:19000/login`, legacy `mock` key
+migrates onto it), the Settings "Local Region" tab (run toggle,
+Device only / Share on Wi-Fi/LAN, login URL + invite code with
+Copy buttons, live status line), the 8-digit invite code in the
+Keychain, and the parity pins (ports 19000/19001, "Linkpoint
+Local" at 1000,1000, flat 24 m terrain, 4 starter prims,
+starter inventory). Hosting itself waits on linkpoint-base
+(F180-B1: no `LocalGridServer` in base yet) — the toggle
+persists the intent and the status reads waitingOnBase, nothing
+fakes hosting. The renderer remainder (starter prims + terrain
+into Filament) is the next chunk. No Xcode compile yet — Apple
+proof pending.
+
 Mirror cycle 179 (Dec 5, 2026, `docs/MIRROR-CYCLE-179.md`,
 spec in `docs/INVENTORY-CONSISTENCY-MACOS.md`): Android PR #22
 inventory consistency/mutations (merge e70ddb41, v2.0.0.96),

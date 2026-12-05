@@ -483,6 +483,18 @@ struct LinkpointApp: App {
     // half first.
     @StateObject private var mediaPlaybackStore = MacMediaPlaybackSettingsStore()
     @StateObject private var mediaPlaybackAdapter = MacMediaPlaybackSessionAdapter()
+    // The on-device local region (Android PR #23, mirror cycle
+    // 180): the store lives at the app level so the Settings
+    // window's LOCAL REGION pane reads the same object the
+    // wiring cycle starts the base server from. Per-install,
+    // not per-account (the trunk's Prefs is one
+    // SharedPreferences per install — the media-playback
+    // precedent). The store persists the hosting intent and the
+    // invite code lives in the Keychain; the server start
+    // itself is the base follow-up (F180-B1), so until base
+    // lands it the pane's toggle persists only — the LOD
+    // precedent — and the status reads waitingOnBase.
+    @StateObject private var localRegionStore = LocalRegionStore()
     // Streaming cache (mirror cycle 75): the settings store
     // lives at the app level so the Settings window's CACHE
     // pane reads the same object the session cycle applies —
@@ -1583,6 +1595,21 @@ struct LinkpointApp: App {
                 // SharedPreferences per install).
                 MacUpdateSettingsView(controller: updateController)
                 .tabItem { Text("Updates") }
+                // The LOCAL REGION pane (Android PR #23, mirror
+                // cycle 180): the on-device single-region
+                // simulator's hosting controls — the run toggle,
+                // the Device only / Share on Wi-Fi/LAN picker,
+                // the login URL + invite code with Copy buttons,
+                // and the live status line. Keyboard-first,
+                // per-install persistence (the trunk's Prefs is
+                // one SharedPreferences per install). The pane
+                // reads the app-level local-region store; the
+                // server start itself is the base follow-up
+                // (F180-B1), so until base lands it the toggle
+                // persists only and the status reads
+                // waitingOnBase — the LOD precedent.
+                LocalRegionSettingsView(store: localRegionStore)
+                .tabItem { Text("Local Region") }
                 // The ABOUT pane (mirror cycle 110, TPV): the
                 // running build's real version + build number,
                 // the not-Linden-Lab disclosure (verbatim, the

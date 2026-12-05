@@ -289,4 +289,63 @@ enum MacKeychainStore {
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
+
+    // MARK: - Generic secrets (mirror cycle 180, local region)
+    //
+    // The same Keychain service, for secrets that are not
+    // password hashes — the local region's invite code
+    // (`LocalRegionStore`, account "local-region-invite-code").
+    // The invite code is a shared secret, not a credential for
+    // an account: it is generated once, read back verbatim,
+    // and never written to UserDefaults, a plist, or a log —
+    // the password-hash rules above apply to it unchanged.
+
+    /// Store a generic secret under a fixed account name.
+    /// Overwrites silently.
+    @discardableResult
+    static func storeSecret(_ secret: String, account: String) -> Bool {
+        let data = Data(secret.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
+        var attributes = query
+        attributes[kSecValueData as String] = data
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// Read a stored generic secret, or nil when nothing is
+    /// saved / access denied.
+    static func secret(account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let secret = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+        return secret
+    }
+
+    /// Forget a stored generic secret. True when the item is
+    /// gone afterwards.
+    @discardableResult
+    static func removeSecret(account: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
 }
