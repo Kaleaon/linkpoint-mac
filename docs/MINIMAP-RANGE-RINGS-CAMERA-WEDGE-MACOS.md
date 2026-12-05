@@ -12,15 +12,18 @@ are queued for later cycles and are NOT folded in here (see
 "NOT landed" below).
 
 Sources: the SL voice/chat ranges as Firestorm's minimap rings
-draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
-`SelfTest.runPass2Checks` minimap vectors (V-P2, in
+draw them (whisper 10 m, say 20 m, shout 100 m — cycle 146
+corrected Shout 96 → 100 from the Firestorm source, see O141-4);
+the pc's `SelfTest.runPass2Checks` minimap vectors (V-P2, in
 `SelfTest.kt`).
 
 ## Findings
 
 - F141.1 — The pc slice adds, in `Minimap.kt`:
   `MinimapRangeRing` (label + rangeMetres);
-  `MINIMAP_RANGE_RINGS` (Whisper 10.0, Chat 20.0, Shout 96.0);
+  `MINIMAP_RANGE_RINGS` (Whisper 10.0, Chat 20.0, Shout 96.0
+  as-shipped in cycle 141 — corrected to 100.0 in cycle 146,
+  see O141-4);
   `minimapRingRadiusPx` (`range * (sizePx / spanMetres)`);
   `visibleRangeRings` (radius ≤ sizePx / 2 — a ring larger
   than the span is not drawn, never clipped into a lie);
@@ -35,11 +38,13 @@ draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
   `RINGS` toggle button; drawing (rings white alpha 110,
   labels at (centre + 3, centre − r + 11); wedge yellow alpha
   70, radius centre × 0.55). The Shout value 96.0 is
-  as-shipped: the SL wiki documents shout as 100 m, and 96
-  appears nowhere else in the pc tree (no corroborating
-  constant) — the 96-vs-100 question is open, see O141-4.
-  The macOS leg mirrors 96 as-shipped and does NOT silently
-  change it to 100.
+  as-shipped in cycle 141: the SL wiki documents shout as
+  100 m, and 96 appears nowhere else in the pc tree (no
+  corroborating constant) — the 96-vs-100 question was open,
+  see O141-4. The macOS leg mirrored 96 as-shipped and did
+  NOT silently change it to 100. Cycle 146 RESOLVED it from
+  the Firestorm source (O141-4): Shout is 100 — the shell
+  now ships 100.0.
 - F141.2 — The pc's SelfTest vectors for the slice (V-P2):
   radius scales with span (20 m at span 128, size 300 =
   46.875 px); shout hidden at CLOSE/MEDIUM spans, all three
@@ -75,9 +80,10 @@ draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
 ## Decisions
 
 - D141-1 — The ring table is verbatim from the pc slice:
-  Whisper 10.0, Chat 20.0, Shout 96.0 — labels and metres
-  unchanged. No range is re-decided on macOS. Shout 96.0 is
-  as-shipped — the open 96-vs-100 question is O141-4.
+  Whisper 10.0, Chat 20.0, Shout 96.0 as-shipped in cycle
+  141 — corrected to Shout 100.0 in cycle 146 (O141-4
+  resolved from the Firestorm source). No range is
+  re-decided on macOS beyond that source correction.
 - D141-2 — The ring radius, visibility rule, bearing, bearing
   point, and wedge polygon are the pc's formulas verbatim,
   in points: `radius = range * (mapSize / spanMetres)`;
@@ -122,14 +128,15 @@ draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
 ## Vectors (V-RING-1..8)
 
 - V-RING-1 — Ring radius scales with span: 20 m at span 128,
-  size 300 = 46.875 pt; 96 m at span 64, size 300 = 450 pt
-  (larger than the half-size, so not visible).
+  size 300 = 46.875 pt; 100 m at span 64, size 300 = 468.75 pt
+  (larger than the half-size, so not visible). (Cycle 146:
+  Shout 96 → 100, golden 450 → 468.75.)
 - V-RING-2 — Visible rings by zoom: CLOSE (64 m) shows
   Whisper + Chat; MEDIUM (128 m) shows Whisper + Chat;
   FAR (256 m) shows all three. (Whisper 10 m at CLOSE:
-  10·(300/64) = 46.875 ≤ 150; Shout 96 m at MEDIUM:
-  96·(300/128) = 225 > 150, hidden; at FAR:
-  96·(300/256) = 112.5 ≤ 150, shown.)
+  10·(300/64) = 46.875 ≤ 150; Shout 100 m at MEDIUM:
+  100·(300/128) = 234.375 > 150, hidden; at FAR:
+  100·(300/256) = 117.1875 ≤ 150, shown.)
 - V-RING-3 — Bearing is −yaw: yaw 0 → 0° (north); yaw −90°
   → 90° (east); yaw +180° → 180° (south); yaw −270° →
   270° (west). Normalised to [0, 360) — never negative,
@@ -168,15 +175,31 @@ draw them (whisper 10 m, say 20 m, shout 96 m); the pc's
   pending, as for every Apple leg.
 - O141-3 — No live session yet — no live ring/wedge
   observation in a connected session is claimed.
-- O141-4 — Shout range 96 m vs 100 m (cross-platform
-  question, raised by the Windows leg after cycle 141
-  landed): the pc slice ships Shout as 96 m, but the SL wiki
-  documents shout as 100 m, and 96 appears nowhere else in
-  the pc tree — no corroborating constant. Mirrored
-  as-shipped (96) on all five platforms; Firestorm-source
-  confirmation is owed, and the coordinator will confirm
-  and fix all five together if 100 is right. No platform
-  changes this value alone.
+- O141-4 — Shout range 96 m vs 100 m — RESOLVED in mirror
+  cycle 146 (Dec 4, 2026, `docs/MIRROR-CYCLE-146.md`):
+  the source says 100. Firestorm
+  `indra/newview/lfsimfeaturehandler.cpp` (blob
+  `79c93ef5db1bd2c7a6dd9a1aec96e7b7625fea09`): the
+  constructor defaults `mShoutRange(100)` (:40), the
+  SimulatorFeatures read falls back to 100
+  (`extras.has("shout-range") ? … : 100`, :106), and the
+  no-OpenSim reset is 100 (:265); `indra/newview/llnetmap.cpp`
+  (blob `7aebc317d727bf0fc713501370d3294b2dc2063d`) draws the
+  minimap Shout ring at `shoutRange()` (:894, colour
+  `MapShoutRingColor`), and its commented-out hardcoded
+  predecessor was `drawRing(100.0, …)` (:891). The official
+  viewer carries no hardcoded value at all: it reads
+  `ChatShoutRange` from the simulator's RegionInfo5 message
+  (`indra/newview/llregioninfomodel.cpp`, blob
+  `c15a5559aa48cfe08cb41ebfb0a5088dc40b7200`, :179-197) —
+  server-provided per region, default 100 on the SL grid.
+  No viewer source anywhere says 96; the pc's 96 had no
+  source. The macOS shell now ships Shout 100.0
+  (`Minimap.swift:290`). Note the nuance: Firestorm reads
+  the value live from sim features (a region may override
+  it); this shell has no sim-features seam yet, so the
+  constant is Firestorm's default 100 — a live-value seam
+  is a follow-up, not this cycle's scope.
 
 ## NOT landed (queued for later cycles — NOT folded in)
 

@@ -1307,8 +1307,9 @@ spec in `docs/MINIMAP-RANGE-RINGS-CAMERA-WEDGE-MACOS.md`)
 landed the minimap range rings + camera wedge slice of pc
 `be19cf5b` (slice 4 only — the other bundle slices are queued
 for later cycles): the SL chat ranges as concentric rings
-around your position (Whisper 10 m, Chat 20 m, Shout 96 m —
-Firestorm parity, a ring larger than the span is never drawn),
+around your position (Whisper 10 m, Chat 20 m, Shout 100 m —
+Firestorm parity, corrected from 96 m in mirror cycle 146 from
+the Firestorm source; a ring larger than the span is never drawn),
 with a RINGS toggle beside the zoom picker (default on); and
 the camera FOV wedge from the orbit camera's yaw (bearing =
 −yaw, ±30° half-angle), drawn only when a camera-yaw provider
@@ -1373,6 +1374,16 @@ a closed migrated panel's home is the launcher; `mute_list`
 defaults to FLOATING so it can be raised; the panel provider is
 consulted once per id per provider (nil answers cached as the
 honest placeholder). No Xcode compile yet — Apple proof pending.
+
+Mirror cycle 146 (Dec 4, 2026, `docs/MIRROR-CYCLE-146.md`,
+spec in `docs/MINIMAP-RANGE-RINGS-CAMERA-WEDGE-MACOS.md`):
+Shout range ring corrected 96 m → 100 m — the Firestorm
+source says 100 (`lfsimfeaturehandler.cpp` defaults
+`mShoutRange` to 100; `llnetmap.cpp` draws the minimap Shout
+ring at `shoutRange()`; no viewer source anywhere says 96).
+The constant, the parity spec (goldens recomputed: 100 m at
+span 64, size 300 = 468.75 pt), and this README now ship
+100. No Xcode compile yet — Apple proof pending.
 
 ## Licence
 

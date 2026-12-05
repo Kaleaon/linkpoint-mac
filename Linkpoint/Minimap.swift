@@ -261,10 +261,15 @@ enum MinimapGeometry {
 //
 // Pure-Swift mirror of the pc's Minimap.kt slice (+83 lines in
 // c257520): the SL voice/chat ranges — whisper 10 m, say 20 m,
-// shout 96 m — drawn as concentric rings around the self marker
+// shout 100 m — drawn as concentric rings around the self marker
 // (Firestorm minimap parity), and the camera FOV wedge from the
 // orbit camera's yaw. The ranges are the SL chat ranges the
 // official viewer / Firestorm publish — not invented here.
+// Cycle 146 corrected Shout 96 → 100: Firestorm's
+// LFSimFeatureHandler defaults mShoutRange to 100 (the sim may
+// override it per region via SimulatorFeatures "shout-range"),
+// and llnetmap.cpp draws the Shout ring at shoutRange(). No
+// viewer source anywhere says 96 — the pc's 96 had no source.
 //
 // macOS parameters: rings + wedge draw on the resizable desktop
 // canvas in points (the pc's pixels); the RINGS toggle is a
@@ -277,7 +282,8 @@ enum MinimapGeometry {
 // heading still waits on the 3D view (O141-1).
 
 /// One chat-range ring: the SL voice/chat ranges — whisper 10 m,
-/// say 20 m, shout 96 m (Firestorm minimap parity).
+/// say 20 m, shout 100 m (Firestorm minimap parity; cycle 146:
+/// lfsimfeaturehandler.cpp default 100).
 struct MacMinimapRangeRing: Equatable {
     var label: String
     var rangeMetres: Double
@@ -287,7 +293,7 @@ struct MacMinimapRangeRing: Equatable {
 let MAC_MINIMAP_RANGE_RINGS: [MacMinimapRangeRing] = [
     MacMinimapRangeRing(label: "Whisper", rangeMetres: 10.0),
     MacMinimapRangeRing(label: "Chat", rangeMetres: 20.0),
-    MacMinimapRangeRing(label: "Shout", rangeMetres: 96.0),
+    MacMinimapRangeRing(label: "Shout", rangeMetres: 100.0),
 ]
 
 // MARK: - Markers (spec §5)
