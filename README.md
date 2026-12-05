@@ -1442,6 +1442,20 @@ sweep, snapshot builder and pose stepping wait on the
 renderer cycle. Pinned by vectors R59. No Xcode compile yet —
 Apple proof pending.
 
+Mirror cycle 178 (Dec 5, 2026, `docs/MIRROR-CYCLE-178.md`,
+spec in `docs/FLEXIBLE-PRIM-NORMALS-MACOS.md`): Android PR #21
+geometry/rendering parity (merge 81ff505b, v2.0.0.95),
+translated to macOS parameters — the flexi normal recompute
+as a pure Swift function (`MacFlexiblePrimNormals`, verbatim
+mirror of the trunk's `DynamicPrimEffects.kt` rule: deformed
+triangles, area-weighted, 1e-12 degenerate fallback to the old
+normal), plus the "alternating circle2" doc alignment in
+`MacWaterPrimParams`. The PrimVolume path rules, the GLES
+inverse-transpose shaders, and the AvatarRig unknown-joint
+fallback are base-owned or have no macOS shell surface and are
+recorded as verified-already in the spec, not copied. Pinned
+by vectors R60. No Xcode compile yet — Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

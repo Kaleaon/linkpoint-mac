@@ -120,7 +120,7 @@ struct MacWaterQuat: Equatable {
 /// exactly the untortured box `MacWaterPrimRender.isUntorturedBox`
 /// recognises — the trunk's `defaultBoxIsUntortured` test pins it.
 struct MacWaterPrimParams: Equatable {
-    /// 0x10 line, 0x20 circle, 0x30 circle2 (sphere-like).
+    /// 0x10 line, 0x20 circle, 0x30 alternating circle2.
     var pathCurve: Int = 0x10
     /// Low nibble: 0 circle, 1 square, 2 isosceles triangle,
     /// 3 equilateral, 4 right triangle, 5 half circle.
