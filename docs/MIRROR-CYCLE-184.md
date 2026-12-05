@@ -150,7 +150,8 @@ a design.
   exactly `19252990236e0e4ccc479a41eedb10e138e79c43`, tree
   `7b3610ea08e9f2c87909d866fa28c72154d9876a` == local (10 files;
   remote head re-verified after the ref PATCH).
-- Record fill: local TBD → remote TBD (this file).
+- Record fill: local `652331358383916bcb7da802f1f5602c1da669a0` →
+  remote `ac9db5f574a01dbe77f43b784e9bdd39b1cefa8e` (this file).
 
 ## Open (carried)
 
