@@ -82,9 +82,11 @@ README-only pushes are paths-ignored by publish, so no loop.
 
 ## Push shas (verified by API readback)
 
-- Code: local `PENDING` → remote `PENDING`, parent exactly
-  `PENDING`, tree `PENDING` == local (2 files; remote head
-  re-verified after the ref PATCH).
+- Code: local `e487aecff0f19d042e0d4701a0250fc41ca7a30e` →
+  remote `f93af09ec090a0ea52b73839c980885059fbe34e`, parent
+  exactly `df99b4e52056c14814e93056a6445cc944dab228`, tree
+  `515021ed5228eb8e01ebc6033256e410b8d9cf86` == local
+  (2 files; remote head re-verified after the ref PATCH).
 - Record fill: local `PENDING` → remote `PENDING`
   (this file).
 
