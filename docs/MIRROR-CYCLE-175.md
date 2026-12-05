@@ -78,7 +78,8 @@ needed this cycle).
 - Remote mac head re-read fresh before pushing (heads.py): `f2b3d1da`
   (unchanged since session 658).
 - Code commit: local `524bb69d7a2e1aa96c1a9ae79655b08c2da94e70` → remote `edcd79a33df4942f980d225d9ca61d763263f166` (tree `f170581cf728b9fac429f2837486906f0c4c71ef`).
-- Record commit: local `LOCAL_SHA2` → remote `REMOTE_SHA2` (tree `TREE_SHA2`).
+- Record commit: local `935481404337c9a63bd7280bb10e64628d69ebfd` → remote `e98a1c5eabc73ca67941124e88d3f31a802c6ef2` (tree `69cc6f7a9c8b8ccc3a63a32d523fed9fadb649cf`).
+- Fill commit: local `LOCAL_SHA3` → remote `REMOTE_SHA3` (this commit — fills the record push shas).
 - Remote tree verified == local tree after each push (api_push output).
 
 ## Pending
