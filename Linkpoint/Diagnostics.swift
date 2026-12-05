@@ -796,15 +796,62 @@ final class MacDiagnosticsCenter: ObservableObject {
         return id
     }
 
+    /// Whether this process is the real Linkpoint app running
+    /// under its own bundle identity — the macOS translation
+    /// of Android's `context != null` (mirror cycle 176,
+    /// Android `98b61e9e`, `shouldAutoUpload()`): a test
+    /// harness, a SwiftUI preview, and a bare command-line
+    /// host all lack a real app/runtime context, so none of
+    /// them may auto-upload. Parameters exist so the decision
+    /// table is pinnable by vectors; production calls use the
+    /// defaults (live `Bundle.main` / XCTest probe / preview
+    /// environment). A test host's `Bundle.main` is the host
+    /// app, so the bundle-identifier check alone is NOT
+    /// enough — the XCTest probe is what catches it.
+    static func hasRealAppContext(
+        bundleIdentifier: String? = Bundle.main.bundleIdentifier,
+        isTestHost: Bool = NSClassFromString("XCTestCase") != nil,
+        isPreview: Bool = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != nil
+    ) -> Bool {
+        bundleIdentifier != nil && !isTestHost && !isPreview
+    }
+
+    /// Automatic flushes only (mirror cycle 176): a real app
+    /// context AND the toggle on. The toggle alone is not
+    /// enough — it defaults ON (Joe's order, spec §Shell
+    /// duties 5), so a context-less construction with default
+    /// settings would otherwise auto-upload synthetic reports
+    /// to the production ingest, exactly the Android leak
+    /// (`98b61e9e`). Endpoint validity is enforced downstream
+    /// in `MacDiagnosticsReporter.flush` (invalid URL breaks
+    /// the flush); macOS has no app key — the ingest is a
+    /// bare public URL, so there is no key term to mirror.
+    /// Explicit flushes (`flush`, `sendManual`,
+    /// `uploadReportNow`) bypass this and stay untouched.
+    func shouldAutoUpload() -> Bool {
+        Self.hasRealAppContext() && settings.sendBugReports
+    }
+
     /// Flush the queue when automatic sending is ON. Returns
-    /// how many were sent. When the toggle is OFF the queue
-    /// stays put (capture still works — evidence is never
-    /// dropped by a setting); a MANUAL send bypasses the toggle
-    /// because the user explicitly asked.
+    /// how many were sent. When the toggle is OFF — or there
+    /// is no real app context — the queue stays put (capture
+    /// still works — evidence is never dropped by a setting
+    /// or by a missing context); a MANUAL send bypasses the
+    /// toggle AND the context gate because the user explicitly
+    /// asked. The login flush funnels through here too: in
+    /// the real app the gate passes, so login-flush behaviour
+    /// is unchanged — the gate only bites where no real login
+    /// can happen (a harness or a preview). That matches the
+    /// Android classification, where `onLoginCompleted` stays
+    /// ungated because login itself implies a real context.
     @discardableResult
     func flushIfEnabled() async -> Int {
-        guard settings.sendBugReports else {
-            setStatus("Automatic sending is off — \(reporter.pendingCount) report(s) queued on-device.")
+        guard shouldAutoUpload() else {
+            if !Self.hasRealAppContext() {
+                setStatus("No app context — \(reporter.pendingCount) report(s) queued on-device (automatic upload needs the real app).")
+            } else {
+                setStatus("Automatic sending is off — \(reporter.pendingCount) report(s) queued on-device.")
+            }
             refreshPendingCount()
             return 0
         }

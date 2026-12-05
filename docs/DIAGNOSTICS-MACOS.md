@@ -316,3 +316,75 @@ Previous-run exit inspection is STILL unavailable on macOS
 (D-84-7, carried from cycle 73); the live path remains the
 crash-time signal handler. First Xcode build (O84-1) and the
 live crash leg (O84-2, Joe-gated) are still pending.
+
+## Cycle 176 — context gate: never auto-upload without a real app context (Android `98b61e9e`)
+
+- **Target:** Android remote `98b61e9e` — `fix(diagnostics):
+  never auto-upload bug reports without an Android context`
+  (parent exactly `76a562ab`, 2 files). Verified against the
+  remote files via the Contents API at that ref, not briefed:
+  `shouldAutoUpload()` = `context != null &&
+  autoUploadEnabled && isValidEndpoint && appKey.isNotBlank()`,
+  gating 4 automatic sites (init launch flush, historical-exit
+  tail flush, both `persistAndPublish` capture flushes);
+  explicit flushes (`uploadPendingReportsNow`,
+  `onLoginCompleted`, `onConnectivityRestored`) untouched;
+  regression test `noAndroidContextNeverAutoUploads`
+  (context-less reporter + default prefs + local counting
+  server: 0 requests on capture, 1 sent on explicit flush).
+- **The macOS leak, same class:** `sendBugReports` defaults
+  ON (Joe's order, §Shell duties 5) and the center's
+  `capture()` auto-flushes — so any harness constructing a
+  `MacDiagnosticsCenter` / `MacAutoBugReporter` and capturing
+  would have POSTed synthetic reports to the production ingest
+  (`https://linkpoint-reports.vercel.app/report`, bare URL, no
+  key). No macOS test target exists yet, so no test was
+  leaking today — the gate lands before one can.
+- **The gate (D-176-1):** `MacDiagnosticsCenter.shouldAutoUpload()`
+  = `hasRealAppContext() && settings.sendBugReports`, checked
+  in `flushIfEnabled()` — the single funnel for every automatic
+  flush (launch `.task`, login `onChange`, `capture()`,
+  `MacAutoBugReporter.uploadPendingReports()`). `hasRealAppContext()`
+  = bundle identifier present AND not under XCTest
+  (`NSClassFromString("XCTestCase")`) AND not a SwiftUI preview
+  (`XCODE_RUNNING_FOR_PREVIEWS`) — the bundle check alone is
+  NOT enough, because a test host's `Bundle.main` is the host
+  app. Parameters exist so the decision table is pinnable by
+  vectors; production calls use the live defaults.
+- **Explicit flushes untouched (D-176-2):** `flush()`,
+  `sendManual`, `uploadReportNow` bypass `flushIfEnabled()`
+  entirely — a manual send works from any context, exactly as
+  on Android. The crash path (`captureSync`) never flushed
+  and still doesn't. Capture still persists when the gate
+  blocks — evidence is never dropped by a missing context.
+- **Login-flush note (D-176-3):** Android leaves
+  `onLoginCompleted` ungated because login implies a real
+  context; macOS funnels the login flush through the same
+  gate, which passes in the real app — production behaviour
+  is identical, and the gate only bites where no real login
+  can happen (a harness or a preview).
+- **What macOS does NOT mirror:** the endpoint-validity and
+  app-key terms. Endpoint validity is already enforced
+  downstream in `MacDiagnosticsReporter.flush` (invalid URL
+  breaks the flush); macOS has no app key — the ingest is a
+  bare public URL, so there is no key term. The historical-exit
+  tail flush has no macOS analogue (`previousRunInspectionAvailable`
+  is false — no `getHistoricalProcessExitReasons` on macOS);
+  the launch flush covers the relaunched queue instead.
+- **Regression test (D-176-4):** no XCTest target exists in
+  the macOS project, so the Android regression test has no
+  runnable home yet — its exact shape is specified here for
+  the day a target lands (name
+  `noAppContextNeverAutoUploads`: center built on a temp
+  store dir + default settings + a local counting server as
+  the endpoint override; `capture()` → 0 requests after a
+  settle delay; explicit `flush()` → 1 sent). Until then the
+  behaviour is pinned by vectors (truth table over
+  bundle-id × test-host × preview × toggle, 16 combos) run
+  from /tmp — see `docs/MIRROR-CYCLE-176.md`. Adding a test
+  target by hand-editing the pbxproj without Xcode to verify
+  it is out of scope for this leg; the mac loop owns it.
+- **Status:** gate landed this cycle; Apple proof pending (no
+  Xcode on this VM — no compile, no test run here). No
+  entitlement change; no new type; no `MacVec3`/`MacQuat`
+  touch.
