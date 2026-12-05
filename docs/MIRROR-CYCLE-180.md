@@ -62,8 +62,9 @@
   `b3878712d1d652097a129c006a2e7733fe519816`, tree
   `ff93dbdce2dfb05b71f7c23acedf8b9f466d0225` == local
   (9 files; remote head re-verified after the ref PATCH).
-- Record: local `LOCAL_RECORD_SHA` → remote
-  `REMOTE_RECORD_SHA`, tree `RECORD_TREE_SHA` == local
+- Record: local `9725c4f` → remote
+  `ed0def19f48df5959fab9838d4ff85bac6ce0463`, tree
+  `77f22f2d2ae6111d1b93a0a333649db14ed603ab` == local
   (this file).
 
 ## Trunk source (re-read from the compare, not briefed)
