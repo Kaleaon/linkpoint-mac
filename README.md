@@ -1411,6 +1411,19 @@ and the cycle-151 DIAG-1..3 headings belong to a different,
 spec-only scene-inventory surface. No Xcode compile yet —
 Apple proof pending.
 
+Mirror cycle 157 (Dec 5, 2026, `docs/MIRROR-CYCLE-157.md`,
+spec in `docs/D206-PALETTES-MACOS.md`): Android D206 (W1)
+warn-on-surf2 lift + pri escapes — 25 token values across 8
+palettes (Android `d8dc1da7`), copied verbatim; warn-on-surf2
+now >= 4.55:1 on the 7 lifted palettes and pri-vs-bg >= 4.5:1
+on aero + solarpunk, pinned by vectors R58. `onwarn` is not
+expressible here either (23-token model, same gap as Android).
+Incidental fix in the same file: the 6 cycle-80 palettes had
+been stranded inside the `requiredTokens` literal instead of
+`all` (a Swift type error no Xcode compile ever caught) — moved
+back into `all`, values untouched. No Xcode compile yet —
+Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
