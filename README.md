@@ -1456,6 +1456,22 @@ fallback are base-owned or have no macOS shell surface and are
 recorded as verified-already in the spec, not copied. Pinned
 by vectors R60. No Xcode compile yet — Apple proof pending.
 
+Mirror cycle 179 (Dec 5, 2026, `docs/MIRROR-CYCLE-179.md`,
+spec in `docs/INVENTORY-CONSISTENCY-MACOS.md`): Android PR #22
+inventory consistency/mutations (merge e70ddb41, v2.0.0.96),
+translated to macOS parameters — the strict fetch-filing rule
+as a pure Swift transition (`MacInventoryState.refreshingFolder`:
+validate every record before touching state, purge stale
+descendants with their subtree), the Aurora type-name tables,
+a sticky folder-load failure with a Retry button (⌘R) in the
+inventory error line, and a returned-id != parent check on
+folder creation. The UDP folder-copy 501 is verified-already
+(the base has no copyFolder verb; the shell has no copy-folder
+call site); the trunk's null-sender `"udp-folder-..."` residual
+is recorded, not copied. The live leg waits on base
+follow-ups F179-B1/B2/B3. Pinned by vectors R61. No Xcode
+compile yet — Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

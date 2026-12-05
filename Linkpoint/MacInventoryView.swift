@@ -174,14 +174,32 @@ public struct MacInventoryView: View {
                 .padding(.bottom, 8)
                 .help("Filter the inventory by type, or show only favourites (Firestorm filter tabs + the official viewer's Favourites).")
 
-                // Error line (the trunk's polite live-region error).
-                if let error = adapter.lastError ?? actionError {
-                    Text(error)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 4)
-                        .accessibilityLiveRegion(.polite)
+                // Error line (the trunk's polite live-region error)
+                // with a Retry button while a folder load has
+                // failed (PR #22, e70ddb41: InfoScreens.kt
+                // `inventoryLoadAttempt` re-triggers the fetch
+                // effect; the adapter keeps the failure sticky in
+                // `loadError` because the 1 s poll clears
+                // `lastError`). macOS parameters: a button beside
+                // the error, ⌘R, not a phone-style retry banner.
+                if let error = adapter.loadError ?? adapter.lastError ?? actionError {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(error)
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                            .accessibilityLiveRegion(.polite)
+                        if adapter.loadError != nil {
+                            Spacer()
+                            Button("Retry") {
+                                actionError = nil
+                                adapter.retryFolderLoad()
+                            }
+                            .keyboardShortcut("r", modifiers: [.command])
+                            .help("Retry loading this folder.")
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 4)
                 }
 
                 if visible.folders.isEmpty && visible.items.isEmpty && !adapter.mutationBusy {

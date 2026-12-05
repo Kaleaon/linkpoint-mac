@@ -399,6 +399,217 @@ public struct MacInventoryState: Equatable {
     }
 }
 
+// MARK: - Inventory consistency — Android PR #22 (cycle 179)
+//
+// Mirror of Android PR #22 ("Fix inventory consistency and
+// mutations", b8257bad + merge e70ddb41, v2.0.0.96 LIVE), the
+// fetch-filing half, translated to the shell's own inventory
+// state model. The trunk's rules live in trunk core
+// (ViewerSession.kt fetchInventoryFolder / createInventoryFolder,
+// UdpInventoryDataSource.kt, AisClient.kt); the base has NOT
+// landed them (base-seed read, HEAD c7a163f — see the spec
+// doc): base ViewerSession.fetchInventoryFolder still parses
+// leniently (mapNotNull skips) and never purges stale
+// descendants, base AisClient.createFolder throws on a missing
+// id but never checks it against the parent, and base
+// UdpInventoryDataSource has no copyFolder verb at all. So the
+// shell pins the rules on its own state here — the pure
+// transition a refresh files, the Aurora-style type-name tables
+// the trunk's strict parser uses, and the strict-UUID gate —
+// and the adapter enforces the two rules it can check at its
+// own layer (createFolder's returned id != parent; fetch
+// failures surface instead of vanishing). The live leg (base
+// landing F179-B1/B2, then the adapter's refresh path filing
+// through this function) is a base follow-up, not this cycle's
+// work — U-67 is in flight and base-seed is read-only here.
+// Nothing here re-implements base wire behaviour: shared
+// behaviour travels via linkpoint-base.
+//
+// RESIDUAL (s462 audit finding 1, NOT copied): the trunk's
+// UdpInventoryDataSource.createFolder still returns a fabricated
+// "udp-folder-<name>-<parentId>" string when packetSender ==
+// null. The base has no such path (its createFolder generates a
+// real random Uuid — the UDP contract, client-generated id on
+// the wire) and the shell never fabricates an id anywhere: no
+// caller may treat a locally-made string as server-assigned.
+
+/// The ways a folder-refresh reply can fail the shell's strict
+/// filing (trunk ViewerSession.kt fetchInventoryFolder throws
+/// IOException on each of these; the shell throws the matching
+/// case instead of silently skipping the record).
+public enum MacInventoryRefreshError: Error, Equatable {
+    case invalidFolderId(String)
+    case invalidItemId(String)
+    case childUnderWrongParent(childId: String, parentId: String)
+    case missingRequestedFolder(String)
+}
+
+/// Parses an inventory type value the way the trunk's strict
+/// parser does (ViewerSession.kt `parseInventoryType`,
+/// e70ddb41): a number passes through, a string parses as a
+/// number first and then as an Aurora-style type name, anything
+/// else is -1.
+public func macParseInventoryTypeValue(_ value: Any?, nameToType: (String) -> Int) -> Int {
+    switch value {
+    case let n as Int:
+        return n
+    case let s as String:
+        let trimmed = s.trimmingCharacters(in: .whitespaces)
+        if let n = Int(trimmed) { return n }
+        return nameToType(trimmed.lowercased())
+    default:
+        return -1
+    }
+}
+
+/// The trunk's Aurora-style asset-type name table
+/// (ViewerSession.kt `inventoryAssetType`, e70ddb41).
+public func macInventoryAssetType(named name: String) -> Int {
+    switch name {
+    case "texture": return 0
+    case "sound": return 1
+    case "callcard": return 2
+    case "landmark": return 3
+    case "clothing": return 5
+    case "object": return 6
+    case "notecard": return 7
+    case "category": return 8
+    case "lsltext": return 10
+    case "lslbyte": return 11
+    case "txtr_tga": return 12
+    case "bodypart": return 13
+    case "snapshot": return 15
+    case "jpeg": return 19
+    case "animatn": return 20
+    case "gesture": return 21
+    case "simstate": return 22
+    case "link": return 24
+    case "link_f": return 25
+    case "mesh": return 49
+    case "settings": return 56
+    case "material": return 57
+    default: return -1
+    }
+}
+
+/// The trunk's Aurora-style inventory-type name table
+/// (ViewerSession.kt `inventoryType`, e70ddb41).
+public func macInventoryType(named name: String) -> Int {
+    switch name {
+    case "texture": return 0
+    case "sound": return 1
+    case "callcard": return 2
+    case "landmark": return 3
+    case "object": return 6
+    case "notecard": return 7
+    case "category": return 8
+    case "root": return 9
+    case "script": return 10
+    case "snapshot": return 15
+    case "attach": return 17
+    case "wearable": return 18
+    case "animation": return 19
+    case "gesture": return 20
+    case "mesh": return 22
+    case "settings": return 25
+    case "material": return 26
+    default: return -1
+    }
+}
+
+/// The trunk's fallback from an asset type to its inventory
+/// type when the reply carries no usable `inv_type`
+/// (ViewerSession.kt `defaultInventoryType`, e70ddb41).
+public func macDefaultInventoryType(assetType: Int) -> Int {
+    switch assetType {
+    case 0, 12: return 0
+    case 1, 17: return 1
+    case 2, 3, 6, 7: return assetType
+    case 4, 10, 11: return 10
+    case 5, 13: return 18
+    case 8...16: return 8
+    case 20: return 19
+    case 21: return 20
+    case 40: return 23
+    case 45: return 24
+    case 49: return 22
+    case 56: return 25
+    case 57: return 26
+    case 58: return 27
+    case 59: return 28
+    default: return -1
+    }
+}
+
+extension MacInventoryState {
+    /// Files a folder-refresh reply the way the trunk's strict
+    /// fetch does (ViewerSession.kt `fetchInventoryFolder`,
+    /// e70ddb41), as a pure transition on the shell's own state.
+    /// [folders] are the server's child folders of [folderId]
+    /// and [items] its items; every record is validated BEFORE
+    /// any state changes, so a malformed reply fails the whole
+    /// refresh instead of filing a partial listing (the trunk's
+    /// deliberate tradeoff — a region with a quirky-but-tolerable
+    /// response shape now reads as a hard inventory failure,
+    /// mitigated by the retry UI in the adapter + view).
+    ///
+    /// - A folder id, item id, or [folderId] itself that does
+    ///   not parse as a UUID throws (strict validation, no
+    ///   silent skip; the trunk's `parseUuid` throws
+    ///   IllegalArgumentException with the bad value).
+    /// - A child folder or item whose parent is not [folderId]
+    ///   throws (the trunk's wrong-parent IOException; a nil
+    ///   child-folder parent defaults to [folderId], the trunk's
+    ///   `(cm["parent_id"] as? UUID) ?: fid`).
+    /// - Refreshing a folder the state does not know throws
+    ///   `.missingRequestedFolder` (the trunk's "did not return
+    ///   the requested folder" IOException — the shell only
+    ///   refreshes folders from its skeleton).
+    /// - Stale descendants are purged: local folders directly
+    ///   under [folderId] that the server did not return go with
+    ///   their whole subtree (`subtreeFolderIds`) — cached items
+    ///   and `loaded` entries go too. Previously the folder's
+    ///   contents were replaced wholesale but stale child
+    ///   folders survived.
+    /// - A known system folder keeps its `typeDefault` when the
+    ///   reply omits it or reports -1 (the trunk's skeleton
+    ///   preservation).
+    public func refreshingFolder(_ folderId: String, folders: [MacInventoryFolder], items: [MacInventoryItem]) throws -> MacInventoryState {
+        guard UUID(uuidString: folderId) != nil else { throw MacInventoryRefreshError.invalidFolderId(folderId) }
+        guard self.folders[folderId] != nil else { throw MacInventoryRefreshError.missingRequestedFolder(folderId) }
+        var validatedFolders: [MacInventoryFolder] = []
+        for folder in folders {
+            guard UUID(uuidString: folder.id) != nil else { throw MacInventoryRefreshError.invalidFolderId(folder.id) }
+            let parent = folder.parentId ?? folderId
+            guard parent == folderId else { throw MacInventoryRefreshError.childUnderWrongParent(childId: folder.id, parentId: parent) }
+            validatedFolders.append(MacInventoryFolder(id: folder.id, parentId: parent, name: folder.name, typeDefault: folder.typeDefault, version: folder.version))
+        }
+        for item in items {
+            guard UUID(uuidString: item.id) != nil else { throw MacInventoryRefreshError.invalidItemId(item.id) }
+            guard item.parentId == folderId else { throw MacInventoryRefreshError.childUnderWrongParent(childId: item.id, parentId: item.parentId) }
+        }
+        let returnedIds = Set(validatedFolders.map { $0.id })
+        var removed = Set<String>()
+        for local in self.folders.values where local.parentId == folderId && !returnedIds.contains(local.id) {
+            removed.formUnion(subtreeFolderIds(local.id))
+        }
+        var nextFolders = self.folders
+        for id in removed { nextFolders.removeValue(forKey: id) }
+        for folder in validatedFolders {
+            let prior = nextFolders[folder.id]
+            let effectiveType = folder.typeDefault != -1 ? folder.typeDefault : (prior?.typeDefault ?? -1)
+            nextFolders[folder.id] = MacInventoryFolder(id: folder.id, parentId: folder.parentId, name: folder.name, typeDefault: effectiveType, version: folder.version)
+        }
+        var nextItems = self.items
+        for id in removed { nextItems.removeValue(forKey: id) }
+        nextItems[folderId] = items.sorted { $0.name.lowercased() < $1.name.lowercased() }
+        var nextLoaded = self.loaded
+        for id in removed { nextLoaded.remove(id) }
+        nextLoaded.insert(folderId)
+        return MacInventoryState(rootId: rootId, folders: nextFolders, items: nextItems, loaded: nextLoaded)
+    }
+}
+
 // MARK: - Inventory targets + action logic (trunk InventoryActionLogic.kt)
 
 /*

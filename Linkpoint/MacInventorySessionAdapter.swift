@@ -105,6 +105,26 @@ import SwiftUI
 //     `playGesture`); Activate Gesture is disabled until it
 //     lands.
 
+/// The ways a folder creation can fail the shell's strict
+/// id check (PR #22: the service must return a real new id —
+/// trunk ViewerSession.kt `require(newId != parentId)` and
+/// AisClient.kt's blank/parent check, e70ddb41). The base
+/// AisClient already throws when no id comes back; the shell
+/// checks the id it was handed before accepting it.
+public enum MacInventoryCreateFolderError: Error, LocalizedError {
+    case noFolderIdReturned
+    case returnedParentId
+
+    public var errorDescription: String? {
+        switch self {
+        case .noFolderIdReturned:
+            return "The inventory service returned no folder ID."
+        case .returnedParentId:
+            return "The inventory service returned the parent as the new folder ID."
+        }
+    }
+}
+
 /// The outcome of an inventory verb: sent to the base, refused
 /// with the reason, no session attached, or unavailable because
 /// the base verb does not exist yet (the group-chat
@@ -142,6 +162,14 @@ public final class MacInventorySessionAdapter: ObservableObject {
     @Published public private(set) var mutationBusy: Bool = false
     /// The last mutation error, shown as the window's error line.
     @Published public private(set) var lastError: String?
+    /// The last folder-load failure, sticky until a fetch
+    /// succeeds or the user retries (PR #22 retry UI: the 1 s
+    /// poll clears `lastError` on every snapshot, so a load
+    /// failure needs its own line or the Retry button would
+    /// flash away within a second).
+    @Published public private(set) var loadError: String?
+    /// The folder whose load failed (the retry target).
+    @Published public private(set) var failedFolderId: String?
     /// The notecard the reader shows, if one is open.
     @Published public private(set) var readingNotecard: MacInventoryItem?
     /// The reader's body text, once fetched.
@@ -185,6 +213,8 @@ public final class MacInventorySessionAdapter: ObservableObject {
         notecardLoading = false
         notecardError = nil
         lastError = nil
+        loadError = nil
+        failedFolderId = nil
         statusLine = "No session — inventory is unavailable until login."
     }
 
@@ -214,16 +244,24 @@ public final class MacInventorySessionAdapter: ObservableObject {
     /// One synchronous snapshot of `session.inventory.value`,
     /// mapped onto the shell models. Never throws — a mapping
     /// miss leaves the previous snapshot in place and records
-    /// the reason in the status line.
+    /// the reason in the status line. Records the mapping
+    /// skipped as malformed are counted, not silently dropped
+    /// (PR #22's fail-loudly rule at the shell's mapping layer:
+    /// the poll cannot throw, so the count rides the status
+    /// line instead).
     public func refreshFromCore() {
         guard let session = session else { return }
         guard let baseState = session.inventory.value as? LinkpointBase.InventoryState else {
             statusLine = "Inventory — the core state did not map (first-Xcode-build pin)."
             return
         }
-        state = macInventoryState(from: baseState)
+        let mapped = macInventoryState(from: baseState)
+        state = mapped.state
         if let root = state.rootId {
             statusLine = "Inventory — \(state.folders.count) folders known."
+            if mapped.skippedFolders + mapped.skippedItems > 0 {
+                statusLine += " (\(mapped.skippedFolders + mapped.skippedItems) malformed record(s) skipped.)"
+            }
             if selectedFolderId == nil { selectedFolderId = root }
         } else {
             statusLine = "Inventory — the grid sent no inventory skeleton yet."
@@ -258,18 +296,51 @@ public final class MacInventorySessionAdapter: ObservableObject {
     }
 
     /// Fetch a folder's contents the first time it is opened.
+    /// A failure is sticky (`loadError` / `failedFolderId`) so
+    /// the view can offer a Retry — PR #22's fail-loudly rule:
+    /// an id that does not parse and a fetch that throws are
+    /// load failures, never quiet no-ops.
     public func fetchFolderIfNeeded(_ folderId: String) {
         guard let session = session else { return }
         guard !state.loaded.contains(folderId) else { return }
-        guard let uuid = LinkpointBase.Uuid.parse(text: folderId) else { return }
+        guard let uuid = LinkpointBase.Uuid.parse(text: folderId) else {
+            lastError = "The folder id did not parse as a UUID."
+            loadError = lastError
+            failedFolderId = folderId
+            return
+        }
         Task {
             do {
                 try await session.fetchInventoryFolder(folderId: uuid)
-                await MainActor.run { self.refreshFromCore() }
+                await MainActor.run {
+                    if self.failedFolderId == folderId {
+                        self.loadError = nil
+                        self.failedFolderId = nil
+                    }
+                    self.refreshFromCore()
+                }
             } catch {
-                await MainActor.run { self.lastError = error.localizedDescription }
+                await MainActor.run {
+                    self.lastError = error.localizedDescription
+                    self.loadError = error.localizedDescription
+                    self.failedFolderId = folderId
+                }
             }
         }
+    }
+
+    /// Retry the failed folder load (the inventory error line's
+    /// Retry button — trunk InfoScreens.kt `inventoryLoadAttempt`
+    /// re-triggers the fetch effect). A failed folder is never
+    /// in `loaded`, so the fetch guard passes; clearing the
+    /// sticky error first keeps a second failure from looking
+    /// stale. Falls back to the selected folder when no load has
+    /// failed yet; does nothing with no folder selected.
+    public func retryFolderLoad() {
+        guard let folderId = failedFolderId ?? selectedFolderId else { return }
+        loadError = nil
+        lastError = nil
+        fetchFolderIfNeeded(folderId)
     }
 
     // MARK: Mutations (all go through the base session verbs)
@@ -301,12 +372,20 @@ public final class MacInventorySessionAdapter: ObservableObject {
 
     /// Create a folder under [parentId] (base
     /// `createInventoryFolder`, :4362 — AIS3 first, UDP
-    /// otherwise, server-assigned id over AIS3).
+    /// otherwise, server-assigned id over AIS3). The returned id
+    /// must be a real new id, never the parent (PR #22) — the
+    /// check runs inside the mutation so a bad answer lands on
+    /// the error line, not in local state.
     public func createFolder(parentId: String, name: String) async -> MacInventoryActionResult {
         guard let uuid = LinkpointBase.Uuid.parse(text: parentId) else { return .refused("The parent folder id did not parse.") }
         let clean = name.trimmingCharacters(in: .whitespaces).isEmpty ? macInventoryBlankFolderName : String(name.trimmingCharacters(in: .whitespaces).prefix(macInventoryNameMaxLength))
         return await runMutation("create folder") {
-            _ = try await self.session?.createInventoryFolder(parentId: uuid, name: clean, typeDefault: -1)
+            guard let created = try await self.session?.createInventoryFolder(parentId: uuid, name: clean, typeDefault: -1) else {
+                throw MacInventoryCreateFolderError.noFolderIdReturned
+            }
+            guard created.description.lowercased() != parentId.lowercased() else {
+                throw MacInventoryCreateFolderError.returnedParentId
+            }
         }
     }
 
@@ -459,17 +538,20 @@ public final class MacInventorySessionAdapter: ObservableObject {
 
     // MARK: Base → shell mapping
 
-    /// Maps a base `InventoryState` onto the shell models. The
-    /// Kotlin `Map<Uuid, InventoryFolder>` surfaces as
-    /// NSDictionary and `Map<Uuid, List<InventoryItem>>` as
-    /// NSDictionary of NSArray — the casts below are the
-    /// first-Xcode-build pins (see the banner).
-    private func macInventoryState(from base: LinkpointBase.InventoryState) -> MacInventoryState {
+    /// Maps a base `InventoryState` onto the shell models, plus
+    /// the count of records skipped as malformed. The Kotlin
+    /// `Map<Uuid, InventoryFolder>` surfaces as NSDictionary
+    /// and `Map<Uuid, List<InventoryItem>>` as NSDictionary of
+    /// NSArray — the casts below are the first-Xcode-build pins
+    /// (see the banner). A record whose key or value does not
+    /// cast is malformed and counted, never silently dropped.
+    private func macInventoryState(from base: LinkpointBase.InventoryState) -> (state: MacInventoryState, skippedFolders: Int, skippedItems: Int) {
         var folders: [String: MacInventoryFolder] = [:]
+        var skippedFolders = 0
         if let baseFolders = base.folders as? NSDictionary {
             for (key, value) in baseFolders {
                 guard let uuid = key as? LinkpointBase.Uuid,
-                      let folder = value as? LinkpointBase.InventoryFolder else { continue }
+                      let folder = value as? LinkpointBase.InventoryFolder else { skippedFolders += 1; continue }
                 folders[uuid.description] = MacInventoryFolder(
                     id: uuid.description,
                     parentId: (folder.parentId as? LinkpointBase.Uuid)?.description,
@@ -479,10 +561,11 @@ public final class MacInventorySessionAdapter: ObservableObject {
             }
         }
         var items: [String: [MacInventoryItem]] = [:]
+        var skippedItems = 0
         if let baseItems = base.items as? NSDictionary {
             for (key, value) in baseItems {
                 guard let uuid = key as? LinkpointBase.Uuid,
-                      let list = value as? [LinkpointBase.InventoryItem] else { continue }
+                      let list = value as? [LinkpointBase.InventoryItem] else { skippedItems += 1; continue }
                 items[uuid.description] = list.map { item in
                     MacInventoryItem(
                         id: item.id.description,
@@ -503,10 +586,10 @@ public final class MacInventorySessionAdapter: ObservableObject {
                 }
             }
         }
-        return MacInventoryState(
+        return (MacInventoryState(
             rootId: (base.rootId as? LinkpointBase.Uuid)?.description,
             folders: folders,
             items: items,
-            loaded: loaded)
+            loaded: loaded), skippedFolders, skippedItems)
     }
 }
