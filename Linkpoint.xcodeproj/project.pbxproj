@@ -154,6 +154,13 @@
 		A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */; };
 		A1B2C3D400010001000000EC /* MacUpdateGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EC /* MacUpdateGateView.swift */; };
 		A1B2C3D40001000100000139 /* MacUpdateSigner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000139 /* MacUpdateSigner.swift */; };
+		A1B2C3D4000100010000013A /* MacRadarSlashCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013A /* MacRadarSlashCommands.swift */; };
+		A1B2C3D4000100010000013B /* MacTeleportHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013B /* MacTeleportHistory.swift */; };
+		A1B2C3D4000100010000013C /* MacAutoPilot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013C /* MacAutoPilot.swift */; };
+		A1B2C3D4000100010000013D /* MacRadarWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013D /* MacRadarWire.swift */; };
+		A1B2C3D4000100010000013E /* MacRadarMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013E /* MacRadarMap.swift */; };
+		A1B2C3D4000100010000013F /* MacRadarSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013F /* MacRadarSessionAdapter.swift */; };
+		A1B2C3D40001000100000140 /* MacAuroraNormalTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000140 /* MacAuroraNormalTransform.swift */; };
 		A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000ED /* MacPaymentModel.swift */; };
 		A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EE /* MacPaymentView.swift */; };
 		A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */; };
@@ -390,6 +397,13 @@
 		A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateInstaller.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EC /* MacUpdateGateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateGateView.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000139 /* MacUpdateSigner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateSigner.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000013A /* MacRadarSlashCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarSlashCommands.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000013B /* MacTeleportHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTeleportHistory.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000013C /* MacAutoPilot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAutoPilot.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000013D /* MacRadarWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarWire.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000013E /* MacRadarMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarMap.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000013F /* MacRadarSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000140 /* MacAuroraNormalTransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAuroraNormalTransform.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000ED /* MacPaymentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentModel.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EE /* MacPaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentSessionAdapter.swift; sourceTree = "<group>"; };
@@ -667,6 +681,13 @@
 				A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */,
 				A1B2C3D400030003000000EC /* MacUpdateGateView.swift */,
 				A1B2C3D40003000300000139 /* MacUpdateSigner.swift */,
+				A1B2C3D4000300030000013A /* MacRadarSlashCommands.swift */,
+				A1B2C3D4000300030000013B /* MacTeleportHistory.swift */,
+				A1B2C3D4000300030000013C /* MacAutoPilot.swift */,
+				A1B2C3D4000300030000013D /* MacRadarWire.swift */,
+				A1B2C3D4000300030000013E /* MacRadarMap.swift */,
+				A1B2C3D4000300030000013F /* MacRadarSessionAdapter.swift */,
+				A1B2C3D40003000300000140 /* MacAuroraNormalTransform.swift */,
 				A1B2C3D400030003000000ED /* MacPaymentModel.swift */,
 				A1B2C3D400030003000000EE /* MacPaymentView.swift */,
 				A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */,
@@ -947,6 +968,13 @@
 				A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */,
 				A1B2C3D400010001000000EC /* MacUpdateGateView.swift in Sources */,
 				A1B2C3D40001000100000139 /* MacUpdateSigner.swift in Sources */,
+				A1B2C3D4000100010000013A /* MacRadarSlashCommands.swift in Sources */,
+				A1B2C3D4000100010000013B /* MacTeleportHistory.swift in Sources */,
+				A1B2C3D4000100010000013C /* MacAutoPilot.swift in Sources */,
+				A1B2C3D4000100010000013D /* MacRadarWire.swift in Sources */,
+				A1B2C3D4000100010000013E /* MacRadarMap.swift in Sources */,
+				A1B2C3D4000100010000013F /* MacRadarSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000140 /* MacAuroraNormalTransform.swift in Sources */,
 				A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */,
 				A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */,
 				A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */,
