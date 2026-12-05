@@ -87,7 +87,8 @@ README-only pushes are paths-ignored by publish, so no loop.
   exactly `df99b4e52056c14814e93056a6445cc944dab228`, tree
   `515021ed5228eb8e01ebc6033256e410b8d9cf86` == local
   (2 files; remote head re-verified after the ref PATCH).
-- Record fill: local `PENDING` → remote `PENDING`
+- Record fill: local `a3a7ecdebd3b8d2e593fbde62257d05953a82c87` →
+  remote `ef016949f4450f43a88a484ee3613bbd3cf5b57e`
   (this file).
 
 ## Open (carried)
