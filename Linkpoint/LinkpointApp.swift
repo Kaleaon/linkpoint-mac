@@ -630,6 +630,15 @@ struct LinkpointApp: App {
                     SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore, localChatAdapter: dockedLocalChatAdapter)
                 }
             }
+            // Whole-UI font scaling (mirror cycle 144, pc slice
+            // 6): the stored scale applies when the window first
+            // appears — the login window is built here, and the
+            // walk primes the base-size capture on its controls
+            // (SYSTEM is a no-op walk that still captures the
+            // originals for a later pick).
+            .onAppear {
+                _ = MacUiFontScale.applyToAllWindows(scale: accessibilityStore.settings.textScale)
+            }
             // The appearance store's account follows the login: a
             // new login reloads that account's appearance file (or
             // the defaults), a logout clears back to defaults so
@@ -642,6 +651,12 @@ struct LinkpointApp: App {
                 textModeSettingsStore.setAccount(newValue)
                 appearanceStore.setAccount(newValue)
                 accessibilityStore.setAccount(newValue)
+                // Whole-UI font scaling (mirror cycle 144, pc
+                // slice 6): the new account's stored scale
+                // applies as the session window builds — the
+                // login window becomes the session window in
+                // place, so this walk covers it.
+                _ = MacUiFontScale.applyToAllWindows(scale: accessibilityStore.settings.textScale)
                 remapStore.setAccount(newValue)
                 cameraModel.setAccount(newValue)
                 directorModel.setAccount(newValue)
@@ -1318,7 +1333,15 @@ struct LinkpointApp: App {
                     store: accessibilityStore,
                     appearanceStore: appearanceStore,
                     cameraStore: cameraModel.store,
-                    remapStore: remapStore
+                    remapStore: remapStore,
+                    onChange: { settings in
+                        // Whole-UI font scaling (mirror cycle
+                        // 144, pc slice 6): a scale pick applies
+                        // live to every open window at once —
+                        // the picker and the stepper both write
+                        // through this closure.
+                        _ = MacUiFontScale.applyToAllWindows(scale: settings.textScale)
+                    }
                 )
                 .onAppear {
                     accessibilityStore.setAccount(loginViewModel.session?.fullName)

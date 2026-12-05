@@ -12,9 +12,15 @@ import SwiftUI
 // Row states (spec §9 M2/M3 split, macOS reading in
 // `docs/ACCESSIBILITY-MACOS.md`):
 // - Text size: LIVE (System / Large / Extra Large; the pane's
-//   preview row scales live with the factor — the multiplier
-//   applies to shell text sizes, and the preview is where it is
-//   visible today).
+//   preview row scales live with the factor — and since mirror
+//   cycle 144 the pick ALSO walks every open window at once
+//   (`MacUiFontScale`, the pc slice-6 whole-UI walk in macOS
+//   parameters: original sizes captured on first walk, no
+//   compounding, SYSTEM restores exactly). A stepper walks the
+//   same three scales keyboard-first, beside the segmented
+//   picker. SwiftUI-native Text keeps its call-site
+//   `scaledFontSize(_:)` scaling as the primary path; the walk
+//   is the net for AppKit-backed controls.
 // - Colourblind preset: LIVE as a stored setting + the cue-swap
 //   preview below it (the Okabe-Ito values per cue). No M2 host
 //   on macOS renders a cue yet (D-A11Y-3) — the preview IS the
@@ -73,6 +79,19 @@ struct AccessibilitySettingsView: View {
                 .pickerStyle(.segmented)
                 .accessibilityLabel("Text size")
                 .accessibilityHint("System follows no scaling on macOS. Large is 1.25 times, Extra Large is 1.5 times.")
+                // Keyboard-first companion to the picker (mirror
+                // cycle 144, pc slice 6): the stepper walks the
+                // same three scales, so arrow keys step the size
+                // without reaching for the pointer; Return commits
+                // the pick (the binding writes through at once)
+                // and Escape closes the Settings window (standard
+                // macOS behaviour). Both controls share the one
+                // binding, so they never disagree — and the pick
+                // applies live to every open window through the
+                // pane's onChange (MacUiFontScale).
+                Stepper("Text size step", value: textScaleIndexBinding, in: 0...2, step: 1)
+                    .accessibilityLabel("Text size step")
+                    .accessibilityHint("Steps through System, Large, Extra Large. Arrow keys change the size.")
                 Text("Preview — \(store.settings.textScale.displayName) (\(String(format: "%.2f", store.settings.textScaleFactor))×):")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -210,6 +229,23 @@ struct AccessibilitySettingsView: View {
         case .chatSystem: return "Chat system"
         default: return cue.rawValue
         }
+    }
+
+    /// The stepper's index into the three scales, in
+    /// `MacAccessibilityTextScale.allCases` order (system, large,
+    /// extra large). Writes through the same store + onChange as
+    /// the picker, so the stepper and the picker stay in sync and
+    /// a step applies live to every open window.
+    private var textScaleIndexBinding: Binding<Int> {
+        Binding(
+            get: { MacAccessibilityTextScale.allCases.firstIndex(of: store.settings.textScale) ?? 0 },
+            set: { index in
+                var next = store.settings
+                next.textScale = MacAccessibilityTextScale.allCases[index]
+                store.update(next)
+                onChange?(next)
+            }
+        )
     }
 
     /// A binding onto one field of the stored settings: writes

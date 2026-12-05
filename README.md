@@ -1344,6 +1344,17 @@ execution-risk hold on tree reads cleared in cycle 144,
 which verified the gate (local tree == remote head tree)
 and pushed these docs.
 
+Mirror cycle 144 (Dec 4, 2026, `docs/MIRROR-CYCLE-144.md`,
+spec in `docs/UI-FONT-SCALING-MACOS.md`): whole-UI font
+scaling (linkpoint-pc `be19cf5b` slice 6) LANDED —
+`MacUiFontScale` walks every open window's view hierarchy
+and re-derives fonts from the original size captured on
+first pass (no compounding, SYSTEM restores exactly),
+wired at window appear, at login/session-window build, and
+live from the Accessibility pane (picker + keyboard-first
+stepper, per-account persistence). No Xcode compile yet —
+Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
