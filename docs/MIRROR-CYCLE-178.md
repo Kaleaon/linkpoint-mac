@@ -137,8 +137,8 @@
 - Code commit: local `7e46193a3fab5b42fe6199732ddf85f5e726a245` → remote `c46032fc5e62725eafe4931ac6d69159cec273db`
   (tree `ccecb2ae03dd27ad50b1111456ca883f51dfa5e5` == local tree, parent exactly `ddb58efd9e2f0ccea6b68cc0354a55167bddafbb`,
   patch_ref 200, readback confirms sha/tree/parent/message).
-- Record commit: local TBD → remote TBD
-  (tree TBD == local tree, parent exactly TBD,
+- Record commit: local `b6f0c040f8f67d62c802c98ad3f177160ea9ef3d` → remote `1e8084bba0990f8b061311c9d752ff7a847bf2a5`
+  (tree `94281023ed98e4382a1b8bb7b0937cb609953e1e` == local tree, parent exactly `c46032fc5e62725eafe4931ac6d69159cec273db`,
   patch_ref 200, readback confirms sha/tree/parent/message).
 - Fill commit: local TBD → remote TBD
   (tree TBD == local tree, parent exactly TBD,
