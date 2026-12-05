@@ -113,7 +113,7 @@ Files (4):
 ## Verification
 
 Vectors R55 in the fixed Apple `vectors.py` (no per-cycle
-script file — the fixed-name rule): **TBD tree-mode**
+script file — the fixed-name rule): **8/0/0 tree-mode**
 (targeted: Shout 100.0 pin + no 96.0 in Minimap.swift +
 goldens 468.75 pt + visibility sets + spec citation +
 record-doc pins + README pins + balance scan + scope guard
@@ -147,6 +147,11 @@ cycle-141 remote tree, which still ships 96). Record-tree
 - Remote head after PATCH re-verified: `fe2d5eea`, tree
   `6b411fa1`, parent exactly `d0348836`; compare readback
   exactly 1 ahead / 0 behind `d0348836`, 4 files.
-- Record commit sha: TBD (filled in the fill commit below).
-- Fill commit sha: TBD.
-- R55L `--landed`: TBD (run after the fill push).
+- Record commit sha: `b228d6119506308bf3be9da9bc4d545c4a2c76c8`
+  (local twin `15e8670f930c75c0f47751435a2b13d1f347aebf`,
+  tree `12c82b1b4fd03b1ba5e5689a4608efe990878533`,
+  parent `fe2d5eea`).
+- Fill commit sha: this commit (below).
+- R55L `--landed`: run after the fill commit is created on
+  GitHub (before the ref PATCH); result in the coordinator's
+  MIRROR-STATE.md cycle-146 entry.
