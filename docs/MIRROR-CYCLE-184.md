@@ -126,8 +126,8 @@ a design.
   defect from an earlier cycle. Left untouched: fixing it is
   outside this cycle's bounded chunk and changes build
   behaviour; recorded here for a loop session.
-- `vectors.py` R63 plain run: **TBD — fill after the run**
-  (standalone `run_r63_macos_radar_parity()` run).
+- `vectors.py` R63 plain run: **118 passed, 0 failed,
+  0 pending** (standalone `run_r63_macos_radar_parity()` run).
 - `vectors.py` R63 `--landed` run: **TBD — fill after
   the push**.
 - No Xcode compile here — Apple proof pending. No
@@ -145,10 +145,11 @@ a design.
 
 ## Push shas (verified by API readback)
 
-- Code: local TBD → remote TBD, parent exactly
-  `19252990236e0e4ccc479a41eedb10e138e79c43`, tree TBD ==
-  local (10 files; remote head re-verified after the ref
-  PATCH).
+- Code: local `ee79b52879d7a97b1e8a0a5df70f2b2e6210fa52` →
+  remote `19b1bc08c3b2377844476e5ffd462bbfbee13640`, parent
+  exactly `19252990236e0e4ccc479a41eedb10e138e79c43`, tree
+  `7b3610ea08e9f2c87909d866fa28c72154d9876a` == local (10 files;
+  remote head re-verified after the ref PATCH).
 - Record fill: local TBD → remote TBD (this file).
 
 ## Open (carried)
