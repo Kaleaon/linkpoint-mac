@@ -1180,6 +1180,10 @@ panels as separate desktop windows (one per panel id,
 close-to-HIDDEN with the same window on reopen), Zen, and the
 per-account `layout.properties` persistence with the O2
 float-rect open gate (a closed panel loads no float rect).
+(O4 pass 2, mirror cycle 145, `docs/MIRROR-CYCLE-145.md`: the
+strip now holds only `asset_upload` — the other 14 panels
+migrated to the PANELS launcher, a header-row Menu + a menu-bar
+Panels menu, both built live from the migrated set.)
 The flag (`dockedLayoutEnabled`, default off, Settings
 Appearance pane) is read once at session-window build time and
 takes effect at the next login. The 3D view is the honest
@@ -1354,6 +1358,21 @@ wired at window appear, at login/session-window build, and
 live from the Accessibility pane (picker + keyboard-first
 stepper, per-account persistence). No Xcode compile yet —
 Apple proof pending.
+
+Mirror cycle 145 (Dec 4, 2026, `docs/MIRROR-CYCLE-145.md`,
+spec in `docs/O4-PANELS-LAUNCHER-MACOS.md`): O4 panel
+migrations + PANELS launcher (linkpoint-pc `be19cf5b` slice 7,
+the LAST slice of the bundle) LANDED — the 14 pass-2 panels
+(profile, groups, transactions, search, inventory, mute_list,
+area_search, blacklist, animation_override, poser, photo_tools,
+material_editor, automation, text_mode) leave the MORE · LEGACY
+strip (only `asset_upload` stays); the PANELS launcher is a
+header-row Menu + a menu-bar Panels menu, both built live from
+the migrated set with "Close <title>" / title toggle semantics;
+a closed migrated panel's home is the launcher; `mute_list`
+defaults to FLOATING so it can be raised; the panel provider is
+consulted once per id per provider (nil answers cached as the
+honest placeholder). No Xcode compile yet — Apple proof pending.
 
 ## Licence
 

@@ -1642,6 +1642,36 @@ struct LinkpointApp: App {
                     }
                 }
             }
+            // The Panels menu (O4 pass 2, mirror cycle 145,
+            // D145-4): the pc's "PANELS ▾" launcher, translated
+            // to macOS parameters — a menu-bar menu is the
+            // native home for "open or close any panel", and the
+            // menu bar is the primary keyboard surface (standard
+            // macOS menu keyboard navigation; no per-panel chord
+            // — 24 entries, no chord space). The entries are
+            // built from the LIVE docked state
+            // (`panelLauncherEntries()` + `launcherTitle(for:)`),
+            // the same source as the header-row Panels menu, so
+            // a panel that leaves the legacy strip is always
+            // reachable from either surface. Before login the
+            // menu shows the honest "Log in to open panels" line
+            // instead of entries — the docked store has no
+            // session to raise panels in until then.
+            CommandMenu("Panels") {
+                if loginViewModel.session == nil {
+                    Text("Log in to open panels")
+                        .foregroundStyle(.secondary)
+                } else if dockedLayoutStore.panelLauncherEntries().isEmpty {
+                    Text("No panels available")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(dockedLayoutStore.panelLauncherEntries(), id: \.self) { id in
+                        Button(dockedLayoutStore.launcherTitle(for: id)) {
+                            dockedLayoutStore.togglePanelFromLauncher(id)
+                        }
+                    }
+                }
+            }
             CommandMenu("Voice") {
                 Text(voiceAdapter.statusText)
                 Text(voiceAdapter.statusDetail)

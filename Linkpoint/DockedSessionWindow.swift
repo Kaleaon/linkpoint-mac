@@ -108,6 +108,19 @@ import SwiftUI
 // navChrome table as data). The Settings Appearance pane's onChange
 // now calls `switchPack` (load-or-default) instead of `applyPack`
 // (re-geometry of the current state) — D131-O5-4.
+//
+// Cycle 145 (O4 pass 2): the PANELS launcher + the pass-2
+// migrations (D145-1..D145-6, parity spec
+// `docs/O4-PANELS-LAUNCHER-MACOS.md`): `migratedPanelIds` gains
+// the 14 pass-2 panels, so the legacy strip holds only
+// `asset_upload`; the launcher is a header-row Menu + a menu-bar
+// Panels menu in `LinkpointApp` (both built live from
+// `panelLauncherEntries()`); a closed migrated panel's home is
+// the launcher (`MacDockedPanelHome.launcher`, D145-3);
+// `mute_list` defaults to FLOATING in `LayoutModel.swift` (D145-5,
+// the pc's `PcLayoutModel.kt:184` change); the provider is
+// consulted once per id per provider (D145-6, the pc
+// guarded-builder once-only rule). No new file, no pbxproj change.
 
 // MARK: - Panel content provider
 
@@ -126,6 +139,10 @@ public enum MacDockedChatMode: String, CaseIterable {
 }
 
 /// Where one of the 25 O2 tab slots lives right now (V-O2-4).
+/// `.launcher` (O4 pass 2, mirror cycle 145): a closed migrated
+/// panel whose home is the PANELS launcher — it raises on click
+/// there (the pc's "a closed migrated panel's home is the PANELS
+/// launcher", `PcDockedWindow.kt` slice 7).
 public enum MacDockedPanelHome: String, Equatable {
     case base
     case chatMode
@@ -133,6 +150,7 @@ public enum MacDockedPanelHome: String, Equatable {
     case corner
     case docked
     case strip
+    case launcher
     case nowhere
 }
 
@@ -363,9 +381,21 @@ public final class MacDockedSessionStore: ObservableObject {
     /// mode), friends (LEFT), radar (RIGHT, Nearby is its alias
     /// view), map (RIGHT/corner), world_3d (BASE),
     /// offers/settings/camera/voice (FLOATING).
+    ///
+    /// O4 pass 2 (mirror cycle 145, the pc's
+    /// `migratedPanelIds()` in `PcDockedWindow.kt` slice 7 — one
+    /// source for the legacy strip + the launcher): profile,
+    /// groups, transactions, search, inventory, mute_list,
+    /// area_search, blacklist, animation_override, poser,
+    /// photo_tools, material_editor, automation, text_mode.
+    /// `asset_upload` is NOT migrated — it stays in the strip.
     public static let migratedPanelIds: Set<String> = [
         "world_3d", "chat", "chat.im", "friends", "radar", "map",
         "offers", "settings", "camera", "voice",
+        "profile", "groups", "transactions", "search", "inventory",
+        "mute_list", "area_search", "blacklist", "animation_override",
+        "poser", "photo_tools", "material_editor", "automation",
+        "text_mode",
     ]
 
     /// The 25 O2 tab slots (Windows `Main.kt`'s 25 `addTab` ids,
@@ -417,7 +447,29 @@ public final class MacDockedSessionStore: ObservableObject {
     /// The session host's panel-content provider (set by the docked
     /// root view on appear — the floating WindowGroup reads it from
     /// here). Nil for a panel with no embeddable content yet.
-    public var panelContent: MacDockedPanelContent = { _ in nil }
+    /// Replacing the provider clears the placeholder cache below
+    /// (D145-6): a new provider may serve ids the old one could
+    /// not, so cached nil answers must not survive the swap.
+    public var panelContent: MacDockedPanelContent = { _ in nil } {
+        didSet { placeholderIds.removeAll() }
+    }
+
+    /// Panel ids whose provider already answered nil (O4 pass 2,
+    /// D145-6 — the pc guarded-builder once-only rule, translated):
+    /// the provider is consulted once per id per provider, and a
+    /// nil answer is cached as the honest placeholder, so a later
+    /// render never re-invokes a provider that already answered
+    /// nil. Safe because the host provider is a pure switch on id
+    /// (`SessionView.dockedPanelContent` — chat / map / teleport-
+    /// when-logged-in, nil for everything else): a nil answer can
+    /// only turn into content across a session change, and a
+    /// session change re-assigns the provider (the root view's
+    /// `onAppear`), which clears this cache. The provider returns
+    /// view VALUES, never throws and logs nothing (D-O2-9), so
+    /// there is no throwing builder to re-run and no re-log —
+    /// the cache pins the once-only half, the placeholder pins
+    /// the guarded half.
+    private var placeholderIds: Set<String> = []
     /// The ids the provider serves (the V-O2-4 home check + the
     /// strip's non-registry arm read this, not the registry alone).
     public var panelIds: Set<String> = Set(o2TabIds)
@@ -472,24 +524,34 @@ public final class MacDockedSessionStore: ObservableObject {
     // ---- Panel construction (lazy + guarded, D-O2-9) ----
 
     /// The content for a panel id, or the honest placeholder when
-    /// the provider has none — the window still opens.
+    /// the provider has none — the window still opens. A nil
+    /// answer is cached per provider (D145-6): the provider is
+    /// consulted once per id, never re-invoked for an id it
+    /// already answered nil on.
     public func panelView(_ id: String) -> AnyView {
+        let title = id == "chat.im" ? "Messages" : (MacLayoutModel.def(id)?.title ?? id)
+        if placeholderIds.contains(id) {
+            return AnyView(MacDockedPanelPlaceholderView(title: title))
+        }
         if let content = panelContent(id) {
             return content
         }
-        let title = id == "chat.im" ? "Messages" : (MacLayoutModel.def(id)?.title ?? id)
+        placeholderIds.insert(id)
         return AnyView(MacDockedPanelPlaceholderView(title: title))
     }
 
     // ---- Rendering (D-O2-11: the model is the only source of truth) ----
 
-    /// The MORE · LEGACY strip ids (D-O2-4): every registry panel
-    /// not migrated in O2 that the provider serves, in registry
-    /// order, plus provider ids with no registry entry (bridge
-    /// extras added after O1) in O2 tab order. Panels that were
-    /// never tabs (Notices, Teleport, Objects, Parcel, Cache,
-    /// Diagnostics) are NOT here — the provider does not serve
-    /// them, so the strip never hosts them (G-O2-1).
+    /// The MORE · LEGACY strip ids (D-O2-4, O4 pass 2): every
+    /// registry panel not migrated in O2 or O4 that the provider
+    /// serves, in registry order, plus provider ids with no
+    /// registry entry (bridge extras added after O1) in O2 tab
+    /// order. After pass 2 the strip holds only `asset_upload`
+    /// (the pc's slice-7 pin: migrated panels leave the strip,
+    /// asset_upload stays). Panels that were never tabs (Notices,
+    /// Teleport, Objects, Parcel, Cache, Diagnostics) are NOT
+    /// here — the provider does not serve them, so the strip
+    /// never hosts them (G-O2-1).
     public var legacyStripIds: [String] {
         var ids = MacLayoutModel.registry
             .filter { !Self.migratedPanelIds.contains($0.id) && panelIds.contains($0.id) }
@@ -510,13 +572,22 @@ public final class MacDockedSessionStore: ObservableObject {
 
     /// Where one of the 25 O2 tab slots lives right now (V-O2-4):
     /// exactly one home per slot, or NOWHERE. STRIP is checked
-    /// before the floating-default arm, so unmigrated floating
-    /// panels (profile/transactions) map to the strip, where the
-    /// adapter hosts them today; a closed panel whose def floats
-    /// and which is NOT in the strip is a migrated floating panel
-    /// (offers/settings/camera/voice) — its home is the window it
-    /// opens on raise. The live slot reads HIDDEN for every closed
+    /// before the floating-default arm, so the one unmigrated
+    /// panel the provider serves (asset_upload) maps to the strip,
+    /// where the adapter hosts it today; a closed panel whose def
+    /// floats and which is NOT in the strip is a migrated floating
+    /// panel (offers/settings/camera/voice) — its home is the window
+    /// it opens on raise. The live slot reads HIDDEN for every closed
     /// panel (O1 V-O1-6), so the FLOATING arm above cannot see it.
+    /// O4 pass 2 (D145-3): a closed migrated panel whose default
+    /// slot is NOT floating and which is NOT in the strip has its
+    /// home in the PANELS launcher (it raises on click there) —
+    /// this arm sits after the strip check, so a migrated panel
+    /// still tabbed (none after pass 2) would keep the strip,
+    /// and before the floating-default arm, so a migrated panel
+    /// whose def floats keeps its floating home (offers /
+    /// settings / camera / voice / profile / transactions /
+    /// search / mute_list / the bridge extras).
     public func homeFor(_ id: String) -> MacDockedPanelHome {
         if id == "world_3d" { return .base }
         if id == "chat.im" { return .chatMode }
@@ -524,6 +595,10 @@ public final class MacDockedSessionStore: ObservableObject {
         if id == "map" && state.panels[id]?.open == false { return .corner }
         if state.panels[id]?.open == true { return .docked }
         if legacyStripIndex(id) >= 0 { return .strip }
+        if Self.migratedPanelIds.contains(id)
+            && MacLayoutModel.def(id)?.defaultSlot != .floating {
+            return .launcher
+        }
         if MacLayoutModel.def(id)?.defaultSlot == .floating { return .floating }
         return .nowhere
     }
@@ -785,6 +860,70 @@ public final class MacDockedSessionStore: ObservableObject {
             _ = openFloating(id)
         } else if legacyStripIndex(id) >= 0 {
             selectedLegacyPanelId = id
+        }
+    }
+
+    // ---- The PANELS launcher (O4 pass 2, mirror cycle 145) ----
+
+    /// The panels the PANELS launcher offers (D145-1): every
+    /// migrated panel the provider serves, in registry order,
+    /// bridge extras last — the pc's `panelLauncherEntries()`
+    /// (`PcDockedWindow.kt` slice 7), with `panelIds` in place of
+    /// the pc's `panelBuilders` map (the macOS provider is a
+    /// closure + an id set, not a builder map). Extras are the
+    /// migrated ids with no registry entry (`chat.im` — the IM
+    /// mode of the Chat panel), in O2 tab order, so the order is
+    /// deterministic. Pure bookkeeping over `panelIds` + the
+    /// registry — pinned by the R54 vectors.
+    public func panelLauncherEntries() -> [String] {
+        let registryOrder = MacLayoutModel.registry
+            .map { $0.id }
+            .filter { Self.migratedPanelIds.contains($0) }
+        let extras = Self.o2TabIds.filter {
+            panelIds.contains($0)
+                && Self.migratedPanelIds.contains($0)
+                && MacLayoutModel.def($0) == nil
+        }
+        return (registryOrder + extras).filter { panelIds.contains($0) }
+    }
+
+    /// Whether the launcher shows `id` as open (D145-2): the
+    /// model's open flag, except `chat.im`, which is open when
+    /// the Chat panel is open in IM mode.
+    public func isLauncherOpen(_ id: String) -> Bool {
+        if id == "chat.im" {
+            return state.panels["chat"]?.open == true && chatMode == .im
+        }
+        return state.panels[id]?.open == true
+    }
+
+    /// The launcher's label for `id` (D145-2): "Close <title>"
+    /// when open, the bare title when closed — the pc's menu
+    /// text, verbatim. `chat.im` titles as "Messages".
+    public func launcherTitle(for id: String) -> String {
+        let title = id == "chat.im" ? "Messages" : (MacLayoutModel.def(id)?.title ?? id)
+        return isLauncherOpen(id) ? "Close \(title)" : title
+    }
+
+    /// Toggle a launcher panel (D145-2): open panels close,
+    /// closed panels raise — the pc's
+    /// `togglePanelFromLauncher`, translated. `chat.im` toggles
+    /// the Chat panel's IM mode: closing it closes the Chat
+    /// panel, opening it shows the IM mode (which opens Chat
+    /// first when closed).
+    public func togglePanelFromLauncher(_ id: String) {
+        if id == "chat.im" {
+            if isLauncherOpen(id) {
+                closePanel("chat")
+            } else {
+                showChatMode(.im)
+            }
+            return
+        }
+        if isLauncherOpen(id) {
+            closePanel(id)
+        } else {
+            raisePanel(id)
         }
     }
 
@@ -1134,13 +1273,12 @@ public struct MacDockedSessionRootView: View {
     }
 
     /// The content for a panel id in a dock, or the honest
-    /// placeholder when the provider has none.
+    /// placeholder when the provider has none. Delegates to the
+    /// store (D145-6): the store's `panelView` is the once-only
+    /// seam — the provider is consulted once per id per provider,
+    /// a nil answer cached as the placeholder.
     private func panelView(_ id: String) -> AnyView {
-        if let content = panelContent(id) {
-            return content
-        }
-        let title = id == "chat.im" ? "Messages" : (MacLayoutModel.def(id)?.title ?? id)
-        return AnyView(MacDockedPanelPlaceholderView(title: title))
+        store.panelView(id)
     }
 
     /// Open panels in a side dock, in stack order.
@@ -1293,6 +1431,30 @@ public struct MacDockedSessionRootView: View {
     /// ZEN button.
     private var headerControls: some View {
         HStack(spacing: 8) {
+            // The PANELS launcher (O4 pass 2, mirror cycle 145,
+            // D145-4): the pc's top-left "PANELS ▾" JButton,
+            // translated to macOS parameters — a header-row Menu
+            // (leading end of the header cluster, beside the pack
+            // quick-switcher) plus the menu-bar Panels menu in
+            // `LinkpointApp` (the primary keyboard surface: the
+            // menu bar is keyboard-navigable by the standard
+            // macOS menu keys, and this Menu is arrow-key
+            // navigable once open). The menu is built on open
+            // from the LIVE state (`panelLauncherEntries()` +
+            // `launcherTitle(for:)`), so a panel that leaves the
+            // legacy strip is always reachable; no per-panel
+            // chord (24 entries, no chord space — the pc has
+            // none either). Stays enabled in Zen (D-O5-9's
+            // reason, verbatim): it is a way back to a panel,
+            // like the pack switcher is a way back out of Zen.
+            Menu("Panels") {
+                ForEach(store.panelLauncherEntries(), id: \.self) { id in
+                    Button(store.launcherTitle(for: id)) {
+                        store.togglePanelFromLauncher(id)
+                    }
+                }
+            }
+            .help("Open or close panels — every migrated panel, always reachable.")
             Picker("Layout pack", selection: Binding(
                 get: { store.state.packKey },
                 set: { requested in

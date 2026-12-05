@@ -350,7 +350,13 @@ public enum MacLayoutModel {
         sideDef(id: "friends", code: "2020", title: "FRIENDS", defaultSlot: .left, defaultOpen: true),
         sideDef(id: "groups", code: "2030", title: "GROUPS", defaultSlot: .left, defaultOpen: false),
         sideDef(id: "notices", code: "2040", title: "NOTICES", defaultSlot: .left, defaultOpen: false),
-        sideDef(id: "mute_list", code: "2050", title: "MUTE LIST", defaultSlot: .hidden, defaultOpen: false),
+        // Pass 2 (O4, mirror cycle 145): default FLOATING, not
+        // HIDDEN — HIDDEN as a default slot made openPanel a
+        // no-op (it restores prevSlot ?: defaultSlot), so the
+        // panel could never be raised from the launcher.
+        // FLOATING is in its allowed set (the pc's
+        // PcLayoutModel.kt:184 change, verbatim).
+        sideDef(id: "mute_list", code: "2050", title: "MUTE LIST", defaultSlot: .floating, defaultOpen: false),
         sideDef(id: "inventory", code: "3010", title: "INVENTORY", defaultSlot: .right, defaultOpen: false),
         sideDef(id: "outfits", code: "3020", title: "OUTFITS", defaultSlot: .right, defaultOpen: false),
         sideDef(id: "profile", code: "3030", title: "PROFILE", defaultSlot: .floating, defaultOpen: false),
