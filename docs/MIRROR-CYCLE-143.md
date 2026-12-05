@@ -155,12 +155,17 @@ objects, which the notice forbids processing. So:
   still NOT pushed and NOT re-reported as new — same
   standing flag, Joe's go-ahead owed.
 
-## Push verification (fill after push — NOT DONE THIS CYCLE)
+## Push verification (filled by cycle 144 — hold cleared)
 
-- Remote head re-read immediately before pushing: NOT DONE
-  (blocked — see above). Remote head at cycle start:
+- Remote head re-read immediately before pushing:
   `913c7e93184ae169fcc1004e2f4e7217b4d7f32e`, tree
-  `fafb235b090dfad45fa06e4924d502d6fae0bb85`.
-- Remote commit: NONE created. Record commit sha: TBD
-  (next cycle fills this in when it pushes).
-- Fill commit sha: TBD.
+  `fafb235b090dfad45fa06e4924d502d6fae0bb85` — identical to
+  the cycle-start pin; local parent tree == remote head
+  tree, so the gate held. Local commit `9bdc731` recreated
+  remotely as `b557933f9c8c4c8027a01971c5cefbd743d3faa8`
+  (tree `70022c3a3e491e1c38a6c159e794a67840d79d9f` ==
+  local tree; parent `913c7e93`); ref PATCHed, read back:
+  remote main is `b557933f`, tree `70022c3a`.
+- Record commit sha: `b557933f9c8c4c8027a01971c5cefbd743d3faa8`
+  (local twin `9bdc731247454f39b41c2c782874f5749aa9f64f`).
+- Fill commit sha: this commit (cycle 144, below).
