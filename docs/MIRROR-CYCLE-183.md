@@ -148,7 +148,9 @@ against a real signed `.dmg`.
   exactly `1c6d05ed6672a2d916f5a940f832e7dade56aa66`, tree
   `a5615f6153a91c31c04e90e28c4ec122d57298b5` == local (5 files;
   remote head re-verified after the ref PATCH).
-- Record fill: local `TBD` → remote `TBD` (this file).
+- Record fill: local `f770ab600929d0ae49908a442f3b5ca3e472505c` →
+  remote `44473b28b13d44f7608de12f86f0e743ac521b87`
+  (this file).
 
 ## Open (carried)
 
