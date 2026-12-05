@@ -118,13 +118,16 @@ one against.
 - Disk: 61 GB free at cycle start (above the 55 GB floor);
   no downloads.
 
-## Push
+## Push chain
 
-- Code commit: `91066b299e290b0ed813f1c6f5b4448f3b7339ac`
-  (tree `3e9cf0e2c4424ffaf110c700fb5c142b4bbf480f`,
-  parent `6c56e670c5226eb9ea60c8cda0323caa6f51eaca`)
-- Record commit: TBD (fill after push)
-- Follow-up commit (fill record push shas): TBD
+- Code commit: local `5a6babca7903d67fe33df28aa0a8fd2bc5f0235e` →
+  remote `91066b299e290b0ed813f1c6f5b4448f3b7339ac` (tree
+  `3e9cf0e2c4424ffaf110c700fb5c142b4bbf480f`, parent
+  `6c56e670c5226eb9ea60c8cda0323caa6f51eaca`)
+- Record commit: local `bd2b2db0cb692ec4a12127cdabdbc108f051811b` →
+  remote `a64c334cd6aeaf99bdd882f85307379f6c8974ea` (tree
+  `30f265f6c26aa5e9adc7f25ae0fe16274cab82d3`)
+- Fill commit: local TBD → remote TBD (tree TBD)
 - Parent for the code commit: remote head
   `6c56e670c5226eb9ea60c8cda0323caa6f51eaca` (re-read fresh
   immediately before pushing; local parent tree ==
