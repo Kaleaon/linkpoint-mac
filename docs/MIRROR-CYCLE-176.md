@@ -138,4 +138,8 @@ exists in the project), so the gate lands before one can.
   (tree `36eae3fbf7c6811ac0b729adf0cf972bd92144b1` == local
   tree, parent exactly `78f18a34`, patch_ref 200, readback
   confirms sha/tree/parent/message).
-- Record commit: local TBD → remote TBD (fill below).
+- Record commit: local `cd3b58cdc3d4c8baf929530c623ee67c4ce1e5e8`
+  → remote `7287f35c3b45bed83b9e9eaa9d3edbeec2c73796`
+  (tree `dc54861e129c6d08845460456ffb1accb4e988d1` == local
+  tree, parent exactly `ea442956`, patch_ref 200, readback
+  confirms sha/tree/parent/message).
