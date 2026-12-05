@@ -58,12 +58,25 @@ Session 2 flag blocks base-seed ops). No WORK-QUEUE claim.
   LCARS Console, Metro Tiles, Frutiger Aero, Art Deco, Press,
   Modern Glass, Material3, Cyberpunk). Android landed 6 — polished
   (= Modern Glass), terminal (= Ink Terminal), lcars (= LCARS
-  Console / Sweep Console), metro (= Metro Tiles), rule_rail
+  Console / LCARS), metro (= Metro Tiles), rule_rail
   (= Art Deco), press (= Press). Frutiger Aero, Material3, and
   Cyberpunk have no landed geometry or chrome enum value on any
   platform; their corner radii, chrome, and typography are
   undefined until Android — or the design doc — defines them. The
   pane says so in its footer.
+- **D219 — canonical layout display names (mirror cycle 152,
+  Android 8a5f81cc).** Design D219 settles the canonical JSON
+  short forms (Metro, Pip-Boy, Terminal, LCARS) and renames the
+  D186 leftover "Rule & Rail" to "Art Deco". On macOS that is
+  exactly two renames in `MacLayoutPacks.swift`: `lcars` "Sweep
+  Console" → "LCARS", `rule_rail` "Rule & Rail" → "Art Deco";
+  Terminal and Metro were already canonical. Keys are stable
+  identifiers and unchanged, so stored `appearance.json`
+  choices keep resolving. "Pip-Boy" has no layout-pack surface
+  on Android — it appears only in the D219 test's doc comment
+  as a design-doc short form, with no pack, key, or enum value
+  behind it — so there is nothing to rename for it on macOS;
+  inventing a Pip-Boy pack would violate D-THEME-1.
 - **D-THEME-3 — per-account file, not UserDefaults.** The choice
   lives in `Application Support/Linkpoint/Appearance/<account>/appearance.json`
   (Codable JSON, atomic write), the TextMode/Director precedent:

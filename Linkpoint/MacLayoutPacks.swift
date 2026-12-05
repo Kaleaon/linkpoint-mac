@@ -12,7 +12,7 @@ import SwiftUI
 // Ink Terminal, LCARS Console, Metro Tiles, Frutiger Aero, Art Deco,
 // Press, Modern Glass, Material3, Cyberpunk). Android landed 6 at
 // cycle 35 — polished (= Modern Glass), terminal (= Ink Terminal),
-// lcars (= LCARS Console / Sweep Console), metro (= Metro Tiles),
+// lcars (= LCARS Console / LCARS), metro (= Metro Tiles),
 // rule_rail (= Art Deco), press (= Press) — and Joe's Studio push
 // e71692c4 (kept by the takeover repair 9caf359c) added 2 more —
 // orbital (3D cockpit canopy) and compact (ultra-slim spatial dock) —
@@ -23,6 +23,13 @@ import SwiftUI
 // their geometry is a catch-up item (O-THEME-2) until Android — or
 // the design doc — defines corner radii, chrome, and typography
 // for them.
+//
+// Display names follow design D219 (mirror cycle 152, Android
+// 8a5f81cc): the canonical JSON short forms — LCARS, Art Deco,
+// Terminal, Metro — are the user-facing names. Keys ("lcars",
+// "rule_rail", …) are stable identifiers and never change with a
+// display rename; the Appearance pane reads `pack.name`, so the
+// rename flows to the picker with no view change.
 //
 // macOS translation of the Android fields:
 //   * `cornerSmall/Medium/Large` Dp → CGFloat points (same numbers;
@@ -146,7 +153,7 @@ enum MacLayoutPacks {
     )
 
     static let lcars = MacLayoutPack(
-        key: "lcars", name: "Sweep Console",
+        key: "lcars", name: "LCARS",
         subtitle: "LCARS split-frame elbow rail on pure-black void",
         navChrome: .lcarsSplitFrame,
         cornerSmall: 12, cornerMedium: 20, cornerLarge: 28,
@@ -166,7 +173,7 @@ enum MacLayoutPacks {
     )
 
     static let ruleRail = MacLayoutPack(
-        key: "rule_rail", name: "Rule & Rail",
+        key: "rule_rail", name: "Art Deco",
         subtitle: "Architectural side rail, fine hairline rules, crisp corners",
         navChrome: .leftRail,
         cornerSmall: 4, cornerMedium: 6, cornerLarge: 8,

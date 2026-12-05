@@ -1396,6 +1396,21 @@ heading (`All Objects: N`, `Face N:`) are spec + test vectors
 and no scene-inventory markdown surface yet to land them
 into). No Xcode compile yet — Apple proof pending.
 
+Mirror cycle 152 (Dec 4, 2026, `docs/MIRROR-CYCLE-152.md`):
+Android D219 canonical layout display names — `lcars`
+"Sweep Console" → "LCARS", `rule_rail` "Rule & Rail" →
+"Art Deco" (Android `8a5f81cc`); keys unchanged, so stored
+appearance choices keep resolving. "Pip-Boy" has no
+layout-pack surface on Android (doc-comment mention only),
+so nothing renames for it here. Secondary item checked and
+unchanged: the macOS diagnostics markdown surface has no
+3D scene-attachments section — Android's shipped
+`## 3D Scene & Snapshot Attachments` / `3D Scene Scope:`
+format (`d2b69dcf`) pins nothing the macOS exporter emits,
+and the cycle-151 DIAG-1..3 headings belong to a different,
+spec-only scene-inventory surface. No Xcode compile yet —
+Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
