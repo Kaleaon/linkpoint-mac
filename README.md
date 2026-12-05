@@ -1,8 +1,12 @@
 # linkpoint-mac
 
+[![Latest release](https://img.shields.io/github/v/release/Kaleaon/linkpoint-mac?label=latest%20release)](https://github.com/Kaleaon/linkpoint-mac/releases/latest)
+
 **Linkpoint Viewer for macOS** — the desktop Mac app.
 
+<!-- LATEST-RELEASE:START -->
 **Current release:** none published yet · [Releases](https://github.com/Kaleaon/linkpoint-mac/releases)
+<!-- LATEST-RELEASE:END -->
 
 A SwiftUI shell over [linkpoint-base](https://github.com/Kaleaon/linkpoint-base),
 the shared Kotlin Multiplatform core. The base compiles to native macOS
