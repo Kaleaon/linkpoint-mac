@@ -1328,6 +1328,22 @@ per account). The FPS sampling seam mirrors the pc's
 stays at your preset meanwhile. No Xcode compile yet — Apple
 proof pending.
 
+Mirror cycle 143 (Dec 4, 2026, `docs/MIRROR-CYCLE-143.md`,
+spec in `docs/WINUI-BOOTSTRAP-MACOS.md`): VERIFY-ONLY
+against the WinUI 3 shell bootstrap (linkpoint-pc
+`9c58556e`, RED CI run `47439887394` — nothing of it
+copied). macOS app entry is ahead (multi-window +
+full menu bar in `LinkpointApp.swift`); the strings
+catalogue exists (`Localizable.xcstrings`, 357 keys,
+en/fr/ja) but the login screen never consumes it (22
+login literals absent as keys, 0 `NSLocalizedString` /
+`String(localized:)` uses in `LoginView` /
+`LoginViewModel`) — wiring is base-first catch-up item
+C143-1, not landed. No code changed. The cycle-143
+execution-risk hold on tree reads cleared in cycle 144,
+which verified the gate (local tree == remote head tree)
+and pushed these docs.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
