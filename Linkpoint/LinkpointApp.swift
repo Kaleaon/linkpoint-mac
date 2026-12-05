@@ -372,6 +372,17 @@ struct LinkpointApp: App {
     // session exists — so the pane's onChange persists only
     // until then.
     @StateObject private var glowSettingsStore = MacGlowSettingsStore()
+    // The aurora settings store lives at the app level so the
+    // Settings window's AURORA pane reads the same object the
+    // session cycle applies on connect (design §6, aurora /
+    // god rays — mirror cycle 181, Android c6c98df0). It is a
+    // rendering pref, stored per machine in UserDefaults for
+    // now (the LOD precedent); signed out it holds the trunk
+    // defaults and writes nothing. There is no app-level aurora
+    // adapter yet — the adapter is constructed by the session
+    // cycle when a session exists — so the pane's onChange
+    // persists only until then.
+    @StateObject private var auroraSettingsStore = MacAuroraSettingsStore()
     // The animation-override store + adapter live at the app level
     // so the Settings window's ANIMATION OVERRIDE pane reads the
     // same objects the session cycle applies on connect (design
@@ -1398,6 +1409,35 @@ struct LinkpointApp: App {
                     // until that wiring lands.
                 })
                 .tabItem { Text("Glow") }
+                // The AURORA pane (mirror cycle 181, aurora /
+                // god rays — Android c6c98df0): the god-ray
+                // toggle + intensity, the sky-aurora toggle +
+                // intensity, the session-only force-preview
+                // toggle, the fog-density multiplier, and the
+                // bloom strength (disabled while glow is off),
+                // plus the progressive-avatar-load-in toggle
+                // (stored, not yet enforced — F181-B5).
+                // Keyboard-first, per-machine persistence (the
+                // LOD precedent). The pane reads the app-level
+                // aurora store; its onChange is the session
+                // cycle's push seam (the LOD `lodFactor`
+                // pattern): until a session exists the settings
+                // persist only.
+                AuroraSettingsView(
+                    store: auroraSettingsStore,
+                    glowOn: glowSettingsStore.settings.enabled,
+                    onChange: { _ in
+                        // The session cycle's apply path: the
+                        // cycle pushes the value into the
+                        // session adapter's `settings` when a
+                        // session exists. There is no app-level
+                        // aurora adapter yet, so until a session
+                        // exists the setting persists only — the
+                        // LOD draw-distance precedent. The
+                        // closure body is intentionally empty
+                        // until that wiring lands.
+                    })
+                .tabItem { Text("Aurora") }
                 // The ANIMATION OVERRIDE pane (mirror cycle 52,
                 // U-52 built-in multi-track AO): the enable
                 // toggle, the set picker, next/previous-stand

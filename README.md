@@ -1456,6 +1456,23 @@ fallback are base-owned or have no macOS shell surface and are
 recorded as verified-already in the spec, not copied. Pinned
 by vectors R60. No Xcode compile yet — Apple proof pending.
 
+Mirror cycle 181 (Dec 5, 2026, `docs/MIRROR-CYCLE-181.md`,
+spec in `docs/AURORA-GOD-RAYS-MACOS.md`): Android commit
+c6c98df0 aurora / god rays, translated to macOS parameters —
+the pure-Swift atmosphere solver (`MacAuroraAtmosphere.
+evaluate`, line-for-line from `AuroraAtmosphere.kt`: god-ray
+envelope, twilight/night aurora curve, height fog, bloom and
+exposure), the sky-dome + god-ray pass as a backend protocol
+(`MacAuroraPass`, mirroring `updateAurora`'s visibility gates
+and uniform pushes), the Settings AURORA pane (god rays, sky
+aurora, session-only force-preview, fog density, bloom, and
+the stored-but-not-yet-enforced progressive load-in toggle),
+and the two `.mat` sources quoted verbatim in the spec. The
+live half waits on the world view (no Filament view yet) and
+on base follow-ups F181-B1..B5 (the solver belongs in
+linkpoint-base; the kitchen-sink adaptive pipeline rides the
+next cycle). No Xcode compile yet — Apple proof pending.
+
 Mirror cycle 180 (Dec 5, 2026, `docs/MIRROR-CYCLE-180.md`,
 spec in `docs/PR23-LOCAL-REGION-MACOS.md`): Android PR #23
 on-device local region simulator (merge b9b7629c), translated
