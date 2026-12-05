@@ -129,8 +129,10 @@
   (tree `2c4ed3c150f56d057e00b512b628306dcefd7bf4` == local
   tree, parent exactly `9b3dd2e673b1519ac416f2b139aa91b04fdab696`,
   patch_ref 200, readback confirms sha/tree/parent/message).
-- Record commit: local TBD → remote TBD
-  (tree TBD == local tree, parent exactly TBD,
+- Record commit: local `6b4a918edddfaff58e111e108e9909cac3f3b5f5`
+  → remote `6be9a0959079d672b93047fc9d29960f139bf956`
+  (tree `d20cb0b54d1310851c53f15144f83dac980582e9` == local
+  tree, parent exactly `ad122ca5259f3ca1f2d30564bbbe0274ccdf9e12`,
   patch_ref 200, readback confirms sha/tree/parent/message).
 - Fill commit: local TBD → remote TBD
   (tree TBD == local tree, parent exactly TBD,
