@@ -383,6 +383,19 @@ struct LinkpointApp: App {
     // cycle when a session exists — so the pane's onChange
     // persists only until then.
     @StateObject private var auroraSettingsStore = MacAuroraSettingsStore()
+    // The adaptive-optimization settings store lives at the
+    // app level so the Settings window's ADAPTIVE
+    // OPTIMIZATION pane reads the same object the session
+    // cycle applies on connect (the c6c98df0 pipeline
+    // remainder — mirror cycle 185). It is a rendering
+    // pref, stored per machine in UserDefaults for now
+    // (the LOD precedent); signed out it holds the trunk
+    // defaults and writes nothing. There is no app-level
+    // adaptive-optimization adapter yet — the adapter is
+    // constructed by the session cycle when a session
+    // exists — so the pane's onChange persists only until
+    // then.
+    @StateObject private var adaptiveOptimizationStore = MacAdaptiveOptimizationSettingsStore()
     // The animation-override store + adapter live at the app level
     // so the Settings window's ANIMATION OVERRIDE pane reads the
     // same objects the session cycle applies on connect (design
@@ -1438,6 +1451,32 @@ struct LinkpointApp: App {
                         // until that wiring lands.
                     })
                 .tabItem { Text("Aurora") }
+                // The ADAPTIVE OPTIMIZATION pane (mirror
+                // cycle 185, Android c6c98df0 pipeline
+                // remainder): the governor enable toggle,
+                // the target frame-rate stepper, and the
+                // tier status line. Keyboard-first,
+                // per-machine persistence (the LOD
+                // precedent). The pane reads the app-level
+                // adaptive-optimization store; its onChange
+                // is the session cycle's push seam (the LOD
+                // `lodFactor` pattern): until a session
+                // exists the settings persist only.
+                AdaptiveOptimizationSettingsView(
+                    store: adaptiveOptimizationStore,
+                    onChange: { _ in
+                        // The session cycle's apply path: the
+                        // cycle pushes the value into the
+                        // session adapter when a session exists.
+                        // There is no app-level
+                        // adaptive-optimization adapter yet, so
+                        // until a session exists the setting
+                        // persists only — the LOD draw-distance
+                        // precedent. The closure body is
+                        // intentionally empty until that wiring
+                        // lands.
+                    })
+                .tabItem { Text("Adaptive Optimization") }
                 // The ANIMATION OVERRIDE pane (mirror cycle 52,
                 // U-52 built-in multi-track AO): the enable
                 // toggle, the set picker, next/previous-stand

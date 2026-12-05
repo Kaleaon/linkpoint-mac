@@ -161,6 +161,16 @@
 		A1B2C3D4000100010000013E /* MacRadarMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013E /* MacRadarMap.swift */; };
 		A1B2C3D4000100010000013F /* MacRadarSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000013F /* MacRadarSessionAdapter.swift */; };
 		A1B2C3D40001000100000140 /* MacAuroraNormalTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000140 /* MacAuroraNormalTransform.swift */; };
+		A1B2C3D40001000100000141 /* MacSpatialOctree.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000141 /* MacSpatialOctree.swift */; };
+		A1B2C3D40001000100000142 /* MacSceneIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000142 /* MacSceneIndex.swift */; };
+		A1B2C3D40001000100000143 /* MacSharedSceneCuller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000143 /* MacSharedSceneCuller.swift */; };
+		A1B2C3D40001000100000144 /* MacTextureData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000144 /* MacTextureData.swift */; };
+		A1B2C3D40001000100000145 /* MacPriorityTextureLoadQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000145 /* MacPriorityTextureLoadQueue.swift */; };
+		A1B2C3D40001000100000146 /* MacSharedRenderResourcePool.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000146 /* MacSharedRenderResourcePool.swift */; };
+		A1B2C3D40001000100000147 /* MacSharedTextureStreamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000147 /* MacSharedTextureStreamer.swift */; };
+		A1B2C3D40001000100000148 /* MacAdaptiveFrameGovernor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000148 /* MacAdaptiveFrameGovernor.swift */; };
+		A1B2C3D40001000100000149 /* MacBackgroundFramePrepWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000149 /* MacBackgroundFramePrepWorker.swift */; };
+		A1B2C3D4000100010000014A /* MacAdaptiveOptimizationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000014A /* MacAdaptiveOptimizationSettings.swift */; };
 		A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000ED /* MacPaymentModel.swift */; };
 		A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EE /* MacPaymentView.swift */; };
 		A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */; };
@@ -404,6 +414,16 @@
 		A1B2C3D4000300030000013E /* MacRadarMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarMap.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000013F /* MacRadarSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000140 /* MacAuroraNormalTransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAuroraNormalTransform.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000141 /* MacSpatialOctree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSpatialOctree.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000142 /* MacSceneIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSceneIndex.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000143 /* MacSharedSceneCuller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSharedSceneCuller.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000144 /* MacTextureData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTextureData.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000145 /* MacPriorityTextureLoadQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPriorityTextureLoadQueue.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000146 /* MacSharedRenderResourcePool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSharedRenderResourcePool.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000147 /* MacSharedTextureStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSharedTextureStreamer.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000148 /* MacAdaptiveFrameGovernor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAdaptiveFrameGovernor.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000149 /* MacBackgroundFramePrepWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBackgroundFramePrepWorker.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000014A /* MacAdaptiveOptimizationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAdaptiveOptimizationSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000ED /* MacPaymentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentModel.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EE /* MacPaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentSessionAdapter.swift; sourceTree = "<group>"; };
@@ -688,6 +708,16 @@
 				A1B2C3D4000300030000013E /* MacRadarMap.swift */,
 				A1B2C3D4000300030000013F /* MacRadarSessionAdapter.swift */,
 				A1B2C3D40003000300000140 /* MacAuroraNormalTransform.swift */,
+				A1B2C3D40003000300000141 /* MacSpatialOctree.swift */,
+				A1B2C3D40003000300000142 /* MacSceneIndex.swift */,
+				A1B2C3D40003000300000143 /* MacSharedSceneCuller.swift */,
+				A1B2C3D40003000300000144 /* MacTextureData.swift */,
+				A1B2C3D40003000300000145 /* MacPriorityTextureLoadQueue.swift */,
+				A1B2C3D40003000300000146 /* MacSharedRenderResourcePool.swift */,
+				A1B2C3D40003000300000147 /* MacSharedTextureStreamer.swift */,
+				A1B2C3D40003000300000148 /* MacAdaptiveFrameGovernor.swift */,
+				A1B2C3D40003000300000149 /* MacBackgroundFramePrepWorker.swift */,
+				A1B2C3D4000300030000014A /* MacAdaptiveOptimizationSettings.swift */,
 				A1B2C3D400030003000000ED /* MacPaymentModel.swift */,
 				A1B2C3D400030003000000EE /* MacPaymentView.swift */,
 				A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */,
@@ -975,6 +1005,16 @@
 				A1B2C3D4000100010000013E /* MacRadarMap.swift in Sources */,
 				A1B2C3D4000100010000013F /* MacRadarSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000140 /* MacAuroraNormalTransform.swift in Sources */,
+				A1B2C3D40001000100000141 /* MacSpatialOctree.swift in Sources */,
+				A1B2C3D40001000100000142 /* MacSceneIndex.swift in Sources */,
+				A1B2C3D40001000100000143 /* MacSharedSceneCuller.swift in Sources */,
+				A1B2C3D40001000100000144 /* MacTextureData.swift in Sources */,
+				A1B2C3D40001000100000145 /* MacPriorityTextureLoadQueue.swift in Sources */,
+				A1B2C3D40001000100000146 /* MacSharedRenderResourcePool.swift in Sources */,
+				A1B2C3D40001000100000147 /* MacSharedTextureStreamer.swift in Sources */,
+				A1B2C3D40001000100000148 /* MacAdaptiveFrameGovernor.swift in Sources */,
+				A1B2C3D40001000100000149 /* MacBackgroundFramePrepWorker.swift in Sources */,
+				A1B2C3D4000100010000014A /* MacAdaptiveOptimizationSettings.swift in Sources */,
 				A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */,
 				A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */,
 				A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */,

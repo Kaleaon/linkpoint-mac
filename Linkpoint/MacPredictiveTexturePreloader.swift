@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 // MARK: - Predictive texture preloading (mirror cycle 120)
 //
@@ -140,6 +141,9 @@ public struct MacFrustumCuller {
         func signedDistance(_ p: MacVec3) -> Float {
             nx * p.x + ny * p.y + nz * p.z + d
         }
+        func signedDistance(_ p: simd_float3) -> Float {
+            nx * p.x + ny * p.y + nz * p.z + d
+        }
     }
 
     private var planes: [Plane]
@@ -154,6 +158,46 @@ public struct MacFrustumCuller {
         let r = max(radius, 0)
         for plane in planes {
             if plane.signedDistance(center) < -r { return false }
+        }
+        return true
+    }
+
+    /// True when the sphere `(center, radius)`
+    /// intersects or lies inside the view frustum —
+    /// `simd_float3` form for the pipeline files, which
+    /// never name `MacVec3` (D177-6).
+    public func intersectsSphere(_ center: simd_float3, radius: Float) -> Bool {
+        let r = max(radius, 0)
+        for plane in planes {
+            if plane.signedDistance(center) < -r { return false }
+        }
+        return true
+    }
+
+    /// True when the axis-aligned bounding box
+    /// `[min..max]` intersects or lies inside the view
+    /// frustum (positive p-vertex testing against all 6
+    /// planes). The trunk's `FrustumCuller.intersectsAabb`,
+    /// added by Android `c6c98df0` for the octree's node
+    /// pruning (mirror cycle 185).
+    public func intersectsAabb(min: MacVec3, max: MacVec3) -> Bool {
+        for p in planes {
+            let px: Float = p.nx >= 0 ? max.x : min.x
+            let py: Float = p.ny >= 0 ? max.y : min.y
+            let pz: Float = p.nz >= 0 ? max.z : min.z
+            if p.nx * px + p.ny * py + p.nz * pz + p.d < 0 { return false }
+        }
+        return true
+    }
+
+    /// `simd_float3` form of `intersectsAabb` for the
+    /// pipeline files (D177-6).
+    public func intersectsAabb(min: simd_float3, max: simd_float3) -> Bool {
+        for p in planes {
+            let px: Float = p.nx >= 0 ? max.x : min.x
+            let py: Float = p.ny >= 0 ? max.y : min.y
+            let pz: Float = p.nz >= 0 ? max.z : min.z
+            if p.nx * px + p.ny * py + p.nz * pz + p.d < 0 { return false }
         }
         return true
     }
@@ -395,6 +439,21 @@ public struct MacAvatarAppearanceSnapshot: Equatable {
     }
 }
 
+/// One light a prim carries (the trunk's
+/// `SimObject.light`: `LightParams` reduced to what the
+/// scene index and the light budgeter read — radius and
+/// intensity). Added mirror cycle 185 for the pipeline's
+/// light bucket; nil when the object carries no light.
+public struct MacSceneLight: Equatable {
+    public var radius: Float
+    public var intensity: Float
+
+    public init(radius: Float, intensity: Float) {
+        self.radius = radius
+        self.intensity = intensity
+    }
+}
+
 /// One scene object (the trunk's `SimObject` reduced to
 /// what the preloader/prefetcher read).
 public struct MacSceneObject: Equatable {
@@ -411,6 +470,13 @@ public struct MacSceneObject: Equatable {
     /// skipped by both engines).
     public var attachmentPointIsHud: Bool
     public var position: MacVec3
+    /// Local rotation (trunk `SimObject.rotation`).
+    /// `simd_quatf` — not the shell's `MacQuat`, which is
+    /// defined twice (CameraPresets.swift:101,
+    /// Poser.swift:54 — the pre-existing break, D177-6).
+    /// Identity by default; the scene index composes it
+    /// up the parent chain (added mirror cycle 185).
+    public var rotation: simd_quatf
     public var scale: MacVec3
     public var textureEntry: MacSceneTextureEntry?
     public var materialIds: [UUID]
@@ -419,6 +485,18 @@ public struct MacSceneObject: Equatable {
     /// `SculptKind.MESH`); false for sculpt-map sculpts.
     public var sculptIsMesh: Bool
     public var appearance: MacAvatarAppearanceSnapshot?
+    /// The light this object carries, if any (added
+    /// mirror cycle 185 for the pipeline's light bucket).
+    public var light: MacSceneLight?
+    /// True when the object is a particle emitter (trunk
+    /// `SimObject.particles != null`; added mirror cycle
+    /// 185 for the pipeline's particle bucket).
+    public var hasParticles: Bool
+    /// True when the object is Animesh (trunk
+    /// `SimObject.isAnimesh`; added mirror cycle 185 for
+    /// the pipeline's Animesh bucket — the bucket holds
+    /// mesh-sculpt Animesh only).
+    public var isAnimesh: Bool
 
     public init(
         localId: Int64,
@@ -428,12 +506,16 @@ public struct MacSceneObject: Equatable {
         attachmentPointId: Int? = nil,
         attachmentPointIsHud: Bool = false,
         position: MacVec3,
+        rotation: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1),
         scale: MacVec3 = MacVec3(1, 1, 1),
         textureEntry: MacSceneTextureEntry? = nil,
         materialIds: [UUID] = [],
         sculptAssetId: UUID? = nil,
         sculptIsMesh: Bool = false,
-        appearance: MacAvatarAppearanceSnapshot? = nil
+        appearance: MacAvatarAppearanceSnapshot? = nil,
+        light: MacSceneLight? = nil,
+        hasParticles: Bool = false,
+        isAnimesh: Bool = false
     ) {
         self.localId = localId
         self.fullId = fullId
@@ -442,12 +524,16 @@ public struct MacSceneObject: Equatable {
         self.attachmentPointId = attachmentPointId
         self.attachmentPointIsHud = attachmentPointIsHud
         self.position = position
+        self.rotation = rotation
         self.scale = scale
         self.textureEntry = textureEntry
         self.materialIds = materialIds
         self.sculptAssetId = sculptAssetId
         self.sculptIsMesh = sculptIsMesh
         self.appearance = appearance
+        self.light = light
+        self.hasParticles = hasParticles
+        self.isAnimesh = isAnimesh
     }
 }
 

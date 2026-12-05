@@ -1510,6 +1510,24 @@ is recorded, not copied. The live leg waits on base
 follow-ups F179-B1/B2/B3. Pinned by vectors R61. No Xcode
 compile yet — Apple proof pending.
 
+Mirror cycle 185 (Dec 5, 2026, `docs/MIRROR-CYCLE-185.md`,
+spec in `docs/ADAPTIVE-OPTIMIZATION-MACOS.md`): the
+adaptive-optimization pipeline remainder of Android c6c98df0
+(cycle 181 took the aurora/god-rays half), translated to macOS
+parameters — a spatial octree + scene-index culler (flat and
+indexed 2-pass sweeps), a pooled render-resource pool (LRU
+textures + geometry + packed Filament slabs + staging pools),
+a texture streamer with a per-frame upload budget and priority
+load queue, an adaptive frame governor (EMA + hysteresis, Full /
+Balanced / Conserve budgets, Battery Saver forces Conserve),
+and a background frame-prep worker, plus a menu-bar Settings
+pane (target FPS, tier status line) and a session adapter that
+owns the pipeline. The fetcher binding (GetTexture + J2K
+decode) and the Metal world-view wiring wait on the first
+build; the 7c1b7849 delta was not ported (queued separately).
+Pinned by vectors V185-1..14 in the spec. No Xcode compile
+yet — Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

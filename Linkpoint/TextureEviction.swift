@@ -137,6 +137,17 @@ enum TextureEviction {
         levelByteCounts.reduce(0) { $0 + Int64($1) }
     }
 
+    /// Exact GPU bytes of an uploaded `MacTextureData`
+    /// (trunk `TextureEviction.gpuBytes(data:)` as changed
+    /// by Android `c6c98df0`): the sum of its mip levels
+    /// when provided on CPU, or the computed RGBA8
+    /// hardware mipmap pyramid down to 1x1 when generated
+    /// on GPU. (The level-list overload above is the same
+    /// rule's first half; this overload is the whole rule.)
+    static func gpuBytes(_ data: MacTextureData) -> Int64 {
+        data.gpuBytes
+    }
+
     /// RGBA8 byte counts of the full mip chain for a texture of
     /// the given size, level 0 first, down to 1x1 — the sizes
     /// Android's `TextureOps.mipChain` produces
