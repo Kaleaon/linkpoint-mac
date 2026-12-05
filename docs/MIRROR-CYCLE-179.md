@@ -134,9 +134,9 @@
 - Code commit: local `1963d1d79a4f56a05ab2a6efc5a37227ae3a192f` → remote `ad15b123c482149d2cea7ee66629cc473abdf3d5`
   (tree `3714a272627b246fb22a736e1f0c116e8205cf1e` == local tree, parent exactly `312473134d61b94e3902b8ef8f1af4805f21a8c7`,
   ref PATCH succeeded, readback confirms sha/tree/parent/message).
-- Record commit: local TBD → remote TBD
-  (tree TBD == local tree, parent exactly TBD,
-  patch_ref 200, readback confirms sha/tree/parent/message).
+- Record commit: local `442d0fb7957de581cd626f62a97671cd9482ffb6` → remote `0b54cb7fa27daecf871578c3870dc72dc8364503`
+  (tree `9353baee543283026696e1a9d297d01a923e2406` == local tree, parent exactly `ad15b123c482149d2cea7ee66629cc473abdf3d5`,
+  ref PATCH succeeded, readback confirms sha/tree/parent/message).
 - Fill commit: local TBD → remote TBD
   (tree TBD == local tree, parent exactly TBD,
-  patch_ref 200, readback confirms sha/tree/parent/message).
+  ref PATCH succeeded, readback confirms sha/tree/parent/message).
