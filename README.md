@@ -1424,6 +1424,24 @@ been stranded inside the `requiredTokens` literal instead of
 back into `all`, values untouched. No Xcode compile yet —
 Apple proof pending.
 
+Mirror cycle 177 (Dec 5, 2026, `docs/MIRROR-CYCLE-177.md`,
+spec in `docs/RENDER-BACKEND-MACOS.md`): Android 24c0ee3 3D
+render backend selector, translated to macOS parameters —
+Metal is the only Apple backend (one-case enum, same
+`render_engine_backend` key), the environment probe reads
+the real Metal device, and the fallback is graceful
+degradation of Metal (no shadows, no glow, reduced draw
+distance) instead of a GLES port; Settings GRAPHICS tab
+gains the "3D Render Engine" section, the session screen
+keys its world container by backend and shows the
+degraded-mode banner, and the diagnostics sheet carries the
+live backend status. Shared culler / pose-coordinator /
+diagnostics concepts translated as pure Swift (light
+budgeter caps 24 / 8, pose state-shape half); the full
+sweep, snapshot builder and pose stepping wait on the
+renderer cycle. Pinned by vectors R59. No Xcode compile yet —
+Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

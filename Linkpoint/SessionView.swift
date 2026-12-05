@@ -106,6 +106,15 @@ struct SessionView: View {
     // session cycle (D126-O2-10); until then the Chat panel shows
     // the honest no-session state.
     @ObservedObject var localChatAdapter: MacDockedLocalChatAdapter
+    // The 3D render backend (mirror cycle 177, Android
+    // 24c0ee3 backend selector): the store is the persistence
+    // owner (the Settings GRAPHICS tab writes it) and the
+    // session screen reads its status for the degraded-mode
+    // banner, the world container's backend key, and the
+    // diagnostics lines. No renderer consumes it yet — the
+    // status lines are the honest surface until the renderer
+    // cycle wires the world view in.
+    @ObservedObject var renderBackendStore: MacRenderBackendStore
     @Environment(\.openWindow) private var openWindow
 
     /// The docked-layout flag as read once, at session-window
@@ -241,7 +250,25 @@ struct SessionView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Text("World view (3D, chat, inventory) lands in the next cycle, once ViewerSession.connect is wired against the built framework.")
+                // The 3D render backend (mirror cycle 177,
+                // Android 24c0ee3 backend selector): the world
+                // container, keyed by backend — the macOS form
+                // of Android's `key(renderEngineBackend)` in
+                // `Root.kt`, which tears down the previous
+                // engine and mounts the newly selected backend.
+                // Today the container holds only the honest
+                // placeholder + the degraded-mode banner; the
+                // Filament view mounts under this same key in
+                // the renderer cycle. The status line below it
+                // is the session screen's read-out of the same
+                // numbers.
+                Group {
+                    Text("World view (3D, chat, inventory) lands in the next cycle, once ViewerSession.connect is wired against the built framework.")
+                        .foregroundStyle(.secondary)
+                    MacRenderFallbackBanner(store: renderBackendStore)
+                }
+                .id(renderBackendStore.backend)
+                Text(renderBackendStore.status.statusLine)
                     .foregroundStyle(.secondary)
 
                 // GPU texture memory (design §6, mirror cycle 8):
@@ -467,7 +494,8 @@ struct SessionView: View {
             pendingReports: MacDiagnosticsCenter.shared.pendingCount,
             pendingCrashes: MacDiagnosticsCenter.shared.reporter.pendingCrashCount,
             cacheLimitMb: MacCacheSettingsStore.load(from: .standard).totalLimitMb,
-            logLines: MacLog.buffer.size)
+            logLines: MacLog.buffer.size,
+            renderBackendStatus: renderBackendStore.status)
     }
 
     /// One honest line for the viewer mode: the mode the live

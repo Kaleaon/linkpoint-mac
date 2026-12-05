@@ -59,7 +59,14 @@ enum MacDiagnosticsSummary {
         pendingReports: Int,
         pendingCrashes: Int,
         cacheLimitMb: Int,
-        logLines: Int
+        logLines: Int,
+        // The 3D render backend status (mirror cycle 177,
+        // Android 24c0ee3 backend selector): nil keeps the old
+        // static renderer line for callers that do not hold the
+        // store; the session screen passes the store's live
+        // status so the sheet shows the probed Metal device and
+        // the degraded-mode state.
+        renderBackendStatus: MacRenderBackendStatus? = nil
     ) -> [String] {
         [
             "Linkpoint macOS v\(version) — Diagnostics · 5020",
@@ -69,7 +76,8 @@ enum MacDiagnosticsSummary {
             "Asset cache limit: \(cacheLimitMb) MB",
             "Log: \(logLines) lines in the in-memory ring (no on-disk log file on macOS — the ring holds the last 300 lines)",
             "Simulator statistics (ping / packet loss / frame time): NOT CONNECTED — the shared core has no SimStats surface yet, so nothing here is estimated.",
-            "3D renderer: Filament on Metal (native shell) — the world view is not built yet, so no frame is drawn.",
+            renderBackendStatus?.statusLine
+                ?? "3D renderer: Filament on Metal (native shell) — the world view is not built yet, so no frame is drawn.",
         ]
     }
 }

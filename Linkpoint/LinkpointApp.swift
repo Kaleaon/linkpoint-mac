@@ -128,6 +128,15 @@ struct LinkpointApp: App {
     // once a consumer exists. Until then the pane's controls
     // persist only — the LOD draw-distance precedent.
     @StateObject private var graphicsQualityStore = MacGraphicsQualitySettingsStore()
+    // The render-backend store (mirror cycle 177, Android
+    // 24c0ee3 backend selector): the persistence owner for
+    // the selected 3D backend (Metal — the only Apple
+    // backend) and the live Metal capability + degraded-mode
+    // status. The Settings GRAPHICS tab, the session screen's
+    // banner, and the diagnostics sheet all read this one
+    // object — the graphics-quality-store precedent. Per
+    // machine, not per account: the GPU is a machine fact.
+    @StateObject private var renderBackendStore = MacRenderBackendStore()
     // The teleport adapter lives at the app level so the session
     // window, the teleport window, and the menu bar's Teleport
     // menu read the same object — and so the session cycle can
@@ -627,7 +636,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore, localChatAdapter: dockedLocalChatAdapter)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore, localChatAdapter: dockedLocalChatAdapter, renderBackendStore: renderBackendStore)
                 }
             }
             // Whole-UI font scaling (mirror cycle 144, pc slice
@@ -1179,6 +1188,13 @@ struct LinkpointApp: App {
                 // values yet, so the tab persists only until the
                 // renderer cycle wires it in.
                 Form {
+                    // The 3D RENDER ENGINE section (mirror cycle
+                    // 177, Android 24c0ee3 backend selector): the
+                    // Metal backend row + live capability status
+                    // surface, above the graphics-quality
+                    // sections — the trunk's "3D Render Engine"
+                    // block at the top of its Graphics panel.
+                    MacRenderBackendSettingsSections(store: renderBackendStore)
                     GraphicsQualitySettingsSections(store: graphicsQualityStore, onChange: { _ in
                         // No live consumer yet — the settings
                         // persist only (the LOD precedent). The
