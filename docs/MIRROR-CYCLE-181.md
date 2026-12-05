@@ -163,7 +163,9 @@
   `074715d965f17a56310f33b2342282681f8cae22`, tree
   `85cb52b13702d4376379bb36400ef75fdad5ca50` == local
   (7 files; remote head re-verified after the ref PATCH).
-- Record: local `TBD` → remote `TBD`, tree `TBD` == local
+- Record: local `0856b5a` → remote
+  `c153d470938c3064f42b5ff40e45713799dae1dc`, tree
+  `174981550b2350955b1f40f153dd4000d16c91a8` == local
   (this file).
 
 ## Open (carried)
