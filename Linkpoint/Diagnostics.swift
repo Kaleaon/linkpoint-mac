@@ -567,12 +567,51 @@ final class MacBugReportStore {
         }
     }
 
-    /// The file for one report id. The id is sanitised to
-    /// `[A-Za-z0-9._-]` so a hostile or malformed id can never
-    /// escape the folder (a `../` in an id becomes `_`s).
+    /// Sanitize a raw token into a safe file-name token — the
+    /// trunk core's `BugReportSanitizer.sanitizeFileToken`
+    /// (`BugReportModels.kt`, private). Mirror cycle 151
+    /// (Android `b5d51ec9`, tree `28677c2c`): the chain is the
+    /// trunk's verbatim — backslash and `/` to `_`, `..` to
+    /// `_`, anything outside `[A-Za-z0-9._-]` to `_`, runs of
+    /// `_` collapsed to one (the b5d51ec9 line — a token built
+    /// from a title with spaces and slashes no longer comes
+    /// out as `a___b`), leading/trailing `.`/`_` trimmed,
+    /// capped at 120, nil when blank. After sanitization only
+    /// ASCII remains, so Swift's `prefix(120)` (grapheme
+    /// clusters) and Kotlin's `take(120)` (UTF-16 units)
+    /// agree. Pure, so the vectors pin it with goldens.
+    static func sanitizeFileToken(_ raw: String) -> String? {
+        var out = raw
+        out = out.replacingOccurrences(of: "\\", with: "_")
+        out = out.replacingOccurrences(of: "/", with: "_")
+        out = out.replacingOccurrences(of: "..", with: "_")
+        let fullRange = NSRange(out.startIndex..., in: out)
+        out = Self.disallowedFileTokenRegex.stringByReplacingMatches(
+            in: out, range: fullRange, withTemplate: "_")
+        let collapsedRange = NSRange(out.startIndex..., in: out)
+        out = Self.underscoreRunRegex.stringByReplacingMatches(
+            in: out, range: collapsedRange, withTemplate: "_")
+        let trimmed = out.trimmingCharacters(
+            in: CharacterSet(charactersIn: "._"))
+        let taken = String(trimmed.prefix(120))
+        return taken.isEmpty ? nil : taken
+    }
+
+    private static let disallowedFileTokenRegex =
+        try! NSRegularExpression(pattern: "[^A-Za-z0-9._-]")
+    private static let underscoreRunRegex =
+        try! NSRegularExpression(pattern: "_+")
+
+    /// The file for one report id. The id is sanitised by
+    /// `sanitizeFileToken` (mirror cycle 151) so a hostile or
+    /// malformed id can never escape the folder (a `../` in
+    /// an id becomes `_`). A blank-after-sanitization id
+    /// (never a real id — real ids are
+    /// `<epochMs>-macos-<counter>-<hex>`) falls back to
+    /// `report`, so this never returns a bare `.json`.
     func fileURL(forId id: String) -> URL {
-        let safe = id.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == "." ? $0 : "_" }
-        return directory.appendingPathComponent(String(safe) + ".json")
+        let safe = Self.sanitizeFileToken(id) ?? "report"
+        return directory.appendingPathComponent(safe + ".json")
     }
 
     /// Write one queued report to its file (crash-safe: atomic

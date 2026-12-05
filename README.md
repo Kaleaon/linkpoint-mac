@@ -1385,6 +1385,17 @@ The constant, the parity spec (goldens recomputed: 100 m at
 span 64, size 300 = 468.75 pt), and this README now ship
 100. No Xcode compile yet — Apple proof pending.
 
+Mirror cycle 151 (Dec 4, 2026, `docs/MIRROR-CYCLE-151.md`,
+spec in `docs/CI65-GESTURES-POSE-DIAGNOSTICS-MACOS.md`):
+Android CI #65 fix, mirrored in part — `sanitizeFileToken`
+now collapses runs of `_` to one (Android `b5d51ec9`), routed
+through the bug-report store's file URLs; Gestures wiring,
+procedural-pose factoring, and the diagnostics full-scene
+heading (`All Objects: N`, `Face N:`) are spec + test vectors
+(the macOS shell has no Gestures panel, no live avatar rig,
+and no scene-inventory markdown surface yet to land them
+into). No Xcode compile yet — Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
