@@ -138,12 +138,18 @@ No new Swift file, no pbxproj change (next claim stays
 ## Push verification (filled after push)
 
 - Remote head re-read immediately before pushing:
-  `TBD` — identical to the cycle-start pin; local parent
-  tree == remote head tree, so the gate held. Local code
-  commit `TBD` recreated remotely as `TBD` (tree `TBD`
-  == local tree; parent `6a7b5373`); ref PATCHed, read back:
-  remote main `TBD`.
-- Code commit sha: `TBD` (local twin `TBD`, tree `TBD`).
+  `6a7b5373a2cf6331168208a8742ac4b493fd4705`, tree
+  `842c7225b55e400827a3367c37de6aa3d00e0c37` — identical to
+  the cycle-start pin; local parent tree == remote head
+  tree, so the gate held. Local code commit `14523a6`
+  recreated remotely as
+  `a2307ae798c514fe3a6a297a510a8deed5c2a891`
+  (tree `caef565d21fcc6af971533bded4aa9248763d7b7` ==
+  local tree; parent `6a7b5373`); ref PATCHed, read back:
+  remote main `a2307ae7`.
+- Code commit sha: `a2307ae798c514fe3a6a297a510a8deed5c2a891`
+  (local twin `14523a65edeceb249b01f8ff52b58ebf972b6416`,
+  tree `caef565d21fcc6af971533bded4aa9248763d7b7`).
 - Record commit sha: `TBD` (local twin `TBD`, tree `TBD`,
-  parent `TBD`).
+  parent `a2307ae7`).
 - Fill commit sha: this commit (below).
