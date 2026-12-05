@@ -19,6 +19,9 @@ recomputation (see `docs/MIRROR-CYCLE-76.md` § R2).
 | `UpdateController.kt` (`08085c57…`) | `Linkpoint/MacUpdateController.swift` | `@MainActor ObservableObject`; `NeedsInstallPermission` → `downloadedAwaitingInstall` (D76.4) |
 | `UpdateInstaller.kt` (`065dcfb5…`) | `Linkpoint/MacUpdateInstaller.swift` | `NSWorkspace.open` of the `.dmg` / `.pkg`; no permission detour |
 | `UpdateGate.kt` (`9c8aa898…`) | `Linkpoint/MacUpdateGateView.swift` | Stacked `.alert` modifiers on the main window + the Settings UPDATES pane |
+| `UpdateSigner.kt` (`1b6633f2…`, cycle 183, remote `76a562ab`) | `Linkpoint/MacUpdateSigner.swift` | Digest-set comparison verbatim (D183.1); certificate read via the Security framework (D183.2); fail-closed, never throws (D183.3) |
+| `UpdateController.kt` signer hunk (`36247712…`, cycle 183) | `MacUpdateController.swift` `downloadAndInstall` | Gate runs right after download, before `downloadedAwaitingInstall`; mismatch deletes the file + plain-language Failed (D183.3) |
+| `UpdateSignerTest.kt` (`301c3c13…`, cycle 183) | `vectors.py` R62 | 7 vectors ported verbatim (V183-1..7); no XCTest target exists in the macOS project — the vectors.py Python mirror is the test |
 | `UpdateInfoTest.kt` (`8c882d90…`) | `cycle74-macos-vectors.py` R1a | Test vectors ported (parse / run-compare / availability matrix) |
 | `Prefs.kt` update hunks (`748f2763…`) | `MacUpdatePrefs` (in `MacUpdateController.swift`) | `updateSkippedTag` / `updateLastCheckMs` → UserDefaults keys `linkpoint.update.skippedTag` / `linkpoint.update.lastCheckMs` (LOD precedent) |
 | `ViewerHost.kt` update hunk (`bb0a0014…`) | `LinkpointApp.swift` | `host.updates` → app-level `@StateObject updateController` |
@@ -100,6 +103,37 @@ recomputation (see `docs/MIRROR-CYCLE-76.md` § R2).
   plain-language failure. States: Idle / Checking /
   UpToDate / Available / Downloading /
   DownloadedAwaitingInstall / Failed.
+- **D183.1 Digest-set comparison verbatim.** The trunk's
+  `signaturesMatch` (sets of lower-case hex SHA-256 digests
+  of the raw signature bytes, both sides non-empty) is the
+  macOS `MacUpdateSigner.signaturesMatch` unchanged —
+  CryptoKit SHA-256 replaces `java.security.MessageDigest`
+  (the D75.1 precedent). Order-insensitive; subset /
+  superset never matches; duplicates collapse. The 7
+  `UpdateSignerTest` vectors are ported verbatim (V183-1..7,
+  `vectors.py` R62).
+- **D183.2 Certificate read is the Security framework.**
+  `SecStaticCodeCreateWithPath` +
+  `SecCodeCopySigningInformation` (`kSecCSSigningInformation`)
+  + `kSecCodeInfoCertificates`, DER bytes from
+  `SecCertificateCopyData`. Installed side reads
+  `Bundle.main.bundleURL`; downloaded side reads the
+  downloaded `.dmg` / `.pkg` path. No Android API-split
+  equivalent — one read covers every supported macOS
+  version. The Developer ID match IS the digest-set match:
+  the same Developer ID certificate (and chain) yields the
+  same digest set; no separate Team ID string comparison
+  is invented.
+- **D183.3 Fail-closed, wired into the controller.** The
+  gate runs in `downloadAndInstall` right after the
+  download succeeds and before `downloadedAwaitingInstall`
+  — the trunk's exact placement. A mismatch (or any read
+  failure) deletes the file and surfaces the trunk's
+  plain-language failure verbatim: "The downloaded update
+  isn't signed with Linkpoint's key, so it wasn't
+  installed." Gatekeeper / notarization (O76.2) is the
+  system backstop at the user's own open of the file, NOT
+  replaced by this gate.
 - **D76.9 Gate is a multi-window alert; the pane carries
   live progress.** The popup is a stack of `.alert`
   modifiers on the main window (the trunk's
@@ -178,6 +212,14 @@ is Joe-gated (no live update leg this cycle).
   first macOS release is notarized (and what the
   Gatekeeper prompt says) is decided when the first
   macOS release exists. No live update leg this cycle.
+  Cycle 183 adds the in-app signer-match gate
+  (`MacUpdateSigner`, D183.1–D183.3) as defence in depth
+  BEFORE the hand-off — it does not replace Gatekeeper.
+  FIRST UPDATE LEG item: the downloaded-side
+  `SecStaticCode` read against a real signed `.dmg` is
+  verified when the first macOS release exists; until
+  then the gate is fail-closed, so an unreadable
+  download refuses rather than installs.
 - **O76.3 User-chosen download location.** Needs
   user-selected read-write; currently only read-only is
   entitled. Not built — downloads stay in the container.

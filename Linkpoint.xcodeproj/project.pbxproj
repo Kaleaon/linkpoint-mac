@@ -153,6 +153,7 @@
 		A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EA /* MacUpdateController.swift */; };
 		A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */; };
 		A1B2C3D400010001000000EC /* MacUpdateGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EC /* MacUpdateGateView.swift */; };
+		A1B2C3D40001000100000139 /* MacUpdateSigner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000139 /* MacUpdateSigner.swift */; };
 		A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000ED /* MacPaymentModel.swift */; };
 		A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EE /* MacPaymentView.swift */; };
 		A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */; };
@@ -388,6 +389,7 @@
 		A1B2C3D400030003000000EA /* MacUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateController.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateInstaller.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EC /* MacUpdateGateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateGateView.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000139 /* MacUpdateSigner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateSigner.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000ED /* MacPaymentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentModel.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EE /* MacPaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentSessionAdapter.swift; sourceTree = "<group>"; };
@@ -664,6 +666,7 @@
 				A1B2C3D400030003000000EA /* MacUpdateController.swift */,
 				A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */,
 				A1B2C3D400030003000000EC /* MacUpdateGateView.swift */,
+				A1B2C3D40003000300000139 /* MacUpdateSigner.swift */,
 				A1B2C3D400030003000000ED /* MacPaymentModel.swift */,
 				A1B2C3D400030003000000EE /* MacPaymentView.swift */,
 				A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */,
@@ -943,6 +946,7 @@
 				A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */,
 				A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */,
 				A1B2C3D400010001000000EC /* MacUpdateGateView.swift in Sources */,
+				A1B2C3D40001000100000139 /* MacUpdateSigner.swift in Sources */,
 				A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */,
 				A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */,
 				A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */,

@@ -229,6 +229,18 @@ final class MacUpdateController: ObservableObject {
                         }
                     }
                 }
+                // Signer gate (mirror cycle 183 — the trunk's
+                // UpdateSigner gate at 76a562ab): the downloaded
+                // .dmg / .pkg must carry the installed app's
+                // signing key before the installer ever sees it.
+                // A mismatch deletes the file.
+                if !MacUpdateSigner.downloadMatchesInstalledSigner(downloadedFile: file) {
+                    try? FileManager.default.removeItem(at: file)
+                    state = .failed(
+                        message: "The downloaded update isn't signed with Linkpoint's key, so it wasn't installed.",
+                        release: release)
+                    return
+                }
                 state = .downloadedAwaitingInstall(release: release, file: file)
             } catch {
                 state = .failed(
