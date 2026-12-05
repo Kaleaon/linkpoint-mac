@@ -88,9 +88,13 @@
 - Scope guard: no E-1, no Shout, nothing else in this cycle's
   files.
 
-## Push chain (fill after push)
+## Push chain
 
-- Code commit: local TBD → remote TBD (tree TBD, parent
+- Code commit: local `daece2dc52aa546b4a8baf34cfcf4a1a9b7c694c` →
+  remote `65900b59d6b37420b853017ae428cddc80e462e4` (tree
+  `ebcfe08e3636f5c3bc3e0d7358671fcb62d9e160`, parent
   `141f9ab689823eb58b76a7615b191674fed52a6e`)
-- Record commit: local TBD → remote TBD (tree TBD)
+- Record commit: local `4bb2c4fa0a3f82e3562199682a59ddf6687edf7c` →
+  remote `b84ebc200b8e3648b63a03e18372be7e165dba4f` (tree
+  `0f38ab1796d22383c15eac4236bab892f585391d`)
 - Fill commit: local TBD → remote TBD (tree TBD)
