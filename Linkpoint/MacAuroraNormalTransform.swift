@@ -12,8 +12,8 @@ import Foundation
 // and the renderer remainder is the next chunk (O184-6).
 //
 // The rule (Android `transformNormal`, the c1c850b5 aurora
-// fix, plus the 7c1b7849 test pin — QUEUED for cycle 185, NOT
-// ported here):
+// fix, plus the 7c1b7849 test pin — mirrored in full in
+// cycle 186, Android d6a4cc1c):
 // - A normal must be transformed by the INVERSE-TRANSPOSE of
 //   the model matrix, never by `mat3(model)` directly — a
 //   non-uniform scale skews normals under a direct multiply.
@@ -26,11 +26,13 @@ import Foundation
 //   `transformedLength > 1e-5` — a transformed length at or
 //   below 1e-5 yields the zero vector instead of a NaN.
 // - The 7c1b7849 delta (`.let` UDP fix + the `nrmLen` →
-//   `transformedLength` rename) is QUEUED for cycle 185 once
-//   CI is green — it is NOT ported here, and c1c850b5's
-//   LocalGrid test resend workaround is NOT copied as a design
-//   (the `.let` semantics are the rule; see
-//   `docs/RADAR-PARITY-MACOS.md`).
+//   `transformedLength` rename) landed in cycle 186
+//   (Android d6a4cc1c, CI #92): the rename half is mirrored
+//   here — the `transformNormal` local is now
+//   `transformedLength`, matching the 4 renamed GLSL sites —
+//   and the `.let` UDP semantics stay a rule, not a copy
+//   (see `docs/RADAR-PARITY-MACOS.md`). c1c850b5's
+//   LocalGrid test resend workaround is NOT copied as a design.
 //
 // In Metal terms the shader side is:
 // `float3 n = normalize(metal::inverse(metal::transpose(
@@ -170,17 +172,19 @@ enum MacNormalTransform {
     static func transformNormal(model: MacFloat3x3, normal: MacFloat3) -> MacFloat3 {
         guard let inverseTranspose = model.inverseTranspose else { return .zero }
         let transformed = inverseTranspose.applied(to: normal)
-        let length = transformed.length
-        if length <= minimumTransformedLength { return .zero }
+        let transformedLength = transformed.length
+        if transformedLength <= minimumTransformedLength { return .zero }
         return MacFloat3(
-            x: transformed.x / length,
-            y: transformed.y / length,
-            z: transformed.z / length)
+            x: transformed.x / transformedLength,
+            y: transformed.y / transformedLength,
+            z: transformed.z / transformedLength)
     }
 
     /// The transformed length itself, for the caller's own
     /// guard — the value 7c1b7849's test pins (`nrmLen` in
-    /// c1c850b5, renamed `transformedLength` in 7c1b7849).
+    /// c1c850b5, renamed `transformedLength` in 7c1b7849,
+    /// re-affirmed by d6a4cc1c in cycle 186, which renames
+    /// the GLSL helper local to the same name).
     /// `nil` when the model matrix is singular.
     static func transformedLength(model: MacFloat3x3, normal: MacFloat3) -> Float? {
         guard let inverseTranspose = model.inverseTranspose else { return nil }

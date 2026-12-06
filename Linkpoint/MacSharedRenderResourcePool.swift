@@ -97,8 +97,9 @@ struct MacMeshFace: Equatable {
 /// 7c1b7849 test pin): inverse-transpose of the model
 /// matrix, normalized, with a `transformedLength >
 /// 1e-5` guard — at or below 1e-5 yields the zero
-/// vector instead of a NaN. The 7c1b7849 delta itself
-/// is QUEUED separately and is NOT ported here; this
+/// vector instead of a NaN. The 7c1b7849 delta's rename
+/// half landed in cycle 186 (Android d6a4cc1c, in
+/// `MacAuroraNormalTransform.transformNormal`); this
 /// is the pipeline's obligation to the existing rule,
 /// not a second copy of it. (No `transformedLength`
 /// symbol exists in trunk `c6c98df0` itself — verified
