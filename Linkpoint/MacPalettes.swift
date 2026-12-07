@@ -9,13 +9,17 @@ import Foundation
 // from that file; the vectors harness asserts byte-equality against the
 // Android source, so a drift here is a test failure, not a judgement call.
 //
-// The catalogue is 30 palettes, not the 37 the cycle-35 brief named:
-// no 7 further palettes exist in the landed Android code, and the
-// design doc says "24+ Ktheme palettes" (§7) without enumerating a
-// 31st–37th in the app. Do NOT invent palettes — the extra 7, if they
-// exist anywhere, live in Ktheme JSONs outside this app's catalogue,
-// and landing them is a follow-up once Android (or the design doc)
-// names them (O-THEME-3).
+// The catalogue is 41 palettes (cycle 234, mirror cycle 234, Dec 6,
+// 2026): design D220 (W11) ported from Android `9e8e10e9` — cobalt,
+// gold, lcars_tng, metro_cyan, metro_zune, stargate_atlantis,
+// stargate_sg1, material_design, material_design_dark, liquid_glass,
+// liquid_glass_dark — token values verbatim from design palettes.js
+// mkPal via the landed Android defs. The 10 remaining mkPal keys
+// (pipboy, pipboy_amber, vaporwave, retro_os, cassette, bauhaus,
+// midcentury, vaulttec, lcars_blue, metro_magenta) are the next
+// palette queue (likely D221/D222); do NOT invent them — landing
+// them is a follow-up once Android (or the design doc) names them
+// (O-THEME-3).
 //
 // Cycle 80 (mirror cycle 80, Dec 2, 2026): the 6 palettes Joe's
 // Studio push e71692c4 added to Android (kept by the takeover
@@ -79,7 +83,7 @@ enum MacPalettes {
     static let all: [MacPaletteDef] = [
         p("ink", "Ink Terminal", false, "ink-terminal-modern, phosphor green on near-black", ("bg", 0xFF0A1112), ("surf", 0xFF101A1C), ("surf2", 0xFF1B2A2D), ("ink", 0xFFD7F5E6), ("ink2", 0xFFA7C8BC), ("pri", 0xFF6CFF9A), ("onpri", 0xFF0A1112), ("priC", 0xFF1F6640), ("onpriC", 0xFFD7F5E6), ("sec", 0xFF3E4E5E), ("onsec", 0xFFD7F5E6), ("sec2", 0xFF8AD0B0), ("bdg", 0xFF8AD0B0), ("onbdg", 0xFF0A1112), ("info", 0xFF8AD0B0), ("outv", 0xFF365047), ("ok", 0xFF6CFF9A), ("err", 0xFFCF6679), ("warn", 0xFFFFC98A), ("sky1", 0xFF1C4A5C), ("sky2", 0xFF12333A), ("gnd", 0xFF10241D), ("gnd2", 0xFF0A1112)),
         p("lcars", "LCARS Amber", false, "lcars, amber + violet + mauve on aubergine", ("bg", 0xFF120C1C), ("surf", 0xFF1C132A), ("surf2", 0xFF3D1F5C), ("ink", 0xFFF3E9FF), ("ink2", 0xFFD0B3E6), ("pri", 0xFFF2A65A), ("onpri", 0xFF120C1C), ("priC", 0xFFCC7A2B), ("onpriC", 0xFF120C1C), ("sec", 0xFFA485F7), ("onsec", 0xFF120C1C), ("sec2", 0xFFC5678D), ("bdg", 0xFFA485F7), ("onbdg", 0xFF120C1C), ("info", 0xFFC5678D), ("outv", 0xFF4D2F5C), ("ok", 0xFFF2A65A), ("err", 0xFFCF6679), ("warn", 0xFFFFC46B), ("sky1", 0xFF3D1F5C), ("sky2", 0xFF241338), ("gnd", 0xFF1C132A), ("gnd2", 0xFF120C1C)),
-        p("metro", "Metro Cyan", false, "windows-phone-metro, flat cyan on deep blue", ("bg", 0xFF001A33), ("surf", 0xFF002448), ("surf2", 0xFF3D4854), ("ink", 0xFFF0F8FF), ("ink2", 0xFFB8CAD6), ("pri", 0xFF00AEEF), ("onpri", 0xFF001A33), ("priC", 0xFF0070CA), ("onpriC", 0xFFF0F8FF), ("sec", 0xFF2D89EF), ("onsec", 0xFF001A33), ("sec2", 0xFF00AEEF), ("bdg", 0xFF2D89EF), ("onbdg", 0xFF001A33), ("info", 0xFF00AEEF), ("outv", 0xFF4D5A66), ("ok", 0xFF00AEEF), ("err", 0xFFCF6679), ("warn", 0xFFFFC300), ("sky1", 0xFF0A3A63), ("sky2", 0xFF04263F), ("gnd", 0xFF062033), ("gnd2", 0xFF001A33)),
+        p("metro", "Windows Phone Metro", false, "windows-phone-metro, flat cyan on deep blue", ("bg", 0xFF001A33), ("surf", 0xFF002448), ("surf2", 0xFF3D4854), ("ink", 0xFFF0F8FF), ("ink2", 0xFFB8CAD6), ("pri", 0xFF00AEEF), ("onpri", 0xFF001A33), ("priC", 0xFF0070CA), ("onpriC", 0xFFF0F8FF), ("sec", 0xFF2D89EF), ("onsec", 0xFF001A33), ("sec2", 0xFF00AEEF), ("bdg", 0xFF2D89EF), ("onbdg", 0xFF001A33), ("info", 0xFF00AEEF), ("outv", 0xFF4D5A66), ("ok", 0xFF00AEEF), ("err", 0xFFCF6679), ("warn", 0xFFFFC300), ("sky1", 0xFF0A3A63), ("sky2", 0xFF04263F), ("gnd", 0xFF062033), ("gnd2", 0xFF001A33)),
         p("aero", "Frutiger Aero", true, "frutiger-aero, sky and nature, light-first", ("bg", 0xFFEAF7FF), ("surf", 0xFFF7FCFF), ("surf2", 0xFFDDF1FF), ("ink", 0xFF173A52), ("ink2", 0xFF34566E), ("pri", 0xFF12729F), ("onpri", 0xFFFFFFFF), ("priC", 0xFFA9E6FF), ("onpriC", 0xFF173A52), ("sec", 0xFF79D87E), ("onsec", 0xFF173A52), ("sec2", 0xFF0A6FA0), ("bdg", 0xFF0A6FA0), ("onbdg", 0xFFEAF7FF), ("info", 0xFF0A6FA0), ("outv", 0xFFA9C7DA), ("ok", 0xFF0A6FA0), ("err", 0xFFBA1A1A), ("warn", 0xFF8A5A00), ("sky1", 0xFFBEEBFF), ("sky2", 0xFFDAF0FF), ("gnd", 0xFF79D87E), ("gnd2", 0xFF3F8F57)),
         p("navy", "Navy Gold", false, "navy-gold, metallic gold on navy", ("bg", 0xFF0A1630), ("surf", 0xFF1A2645), ("surf2", 0xFF2A3655), ("ink", 0xFFE8E3D8), ("ink2", 0xFFC9C4B9), ("pri", 0xFFD4AF37), ("onpri", 0xFF0A1630), ("priC", 0xFF715F33), ("onpriC", 0xFFE8E3D8), ("sec", 0xFF4A90E2), ("onsec", 0xFF0A1630), ("sec2", 0xFF9C8970), ("bdg", 0xFF4A90E2), ("onbdg", 0xFF0A1630), ("info", 0xFF4A90E2), ("outv", 0xFF44483E), ("ok", 0xFFD4AF37), ("err", 0xFFCF6679), ("warn", 0xFFE0B84C), ("sky1", 0xFF16305C), ("sky2", 0xFF0E1F3F), ("gnd", 0xFF141F38), ("gnd2", 0xFF0A1630)),
         p("paper", "Paper & Ink", true, "paper-ink, hueless, maximum legibility", ("bg", 0xFFF0F0EB), ("surf", 0xFFFAF9F6), ("surf2", 0xFFEBEAE4), ("ink", 0xFF2C2C2C), ("ink2", 0xFF454545), ("pri", 0xFF2C2C2C), ("onpri", 0xFFF0F0EB), ("priC", 0xFFEBEAE4), ("onpriC", 0xFF2C2C2C), ("sec", 0xFF595959), ("onsec", 0xFFF0F0EB), ("sec2", 0xFF6B6B6B), ("bdg", 0xFF2C2C2C), ("onbdg", 0xFFF0F0EB), ("info", 0xFF454545), ("outv", 0xFFC9C9C9), ("ok", 0xFF2C6B3F), ("err", 0xFFBA1A1A), ("warn", 0xFF8A5A00), ("sky1", 0xFFD9D9D2), ("sky2", 0xFFECEAE3), ("gnd", 0xFFCFCEC6), ("gnd2", 0xFFBFBEB6)),
@@ -107,6 +111,17 @@ enum MacPalettes {
         p("celestial", "Celestial Sapphire", false, "celestial-sapphire, ice-blue and pale amethyst on midnight sapphire", ("bg", 0xFF08111E), ("surf", 0xFF101C30), ("surf2", 0xFF1C2D49), ("ink", 0xFFEAF3FF), ("ink2", 0xFFB6CAE6), ("pri", 0xFF6EC1FF), ("onpri", 0xFF08111E), ("priC", 0xFF1E4F7D), ("onpriC", 0xFFEAF3FF), ("sec", 0xFFB8A4FF), ("onsec", 0xFF08111E), ("sec2", 0xFF7BE8D8), ("bdg", 0xFF6EC1FF), ("onbdg", 0xFF08111E), ("info", 0xFF7BE8D8), ("outv", 0xFF324869), ("ok", 0xFF7BE8D8), ("err", 0xFFFF7A90), ("warn", 0xFFFFC978), ("sky1", 0xFF1B3A63), ("sky2", 0xFF0D1D36), ("gnd", 0xFF101F36), ("gnd2", 0xFF08111E)),
         p("frost", "Nordic Frost", true, "nordic-frost, crisp glacial daylight surfaces with fjord cobalt and spruce", ("bg", 0xFFEEF4FA), ("surf", 0xFFFAFCFF), ("surf2", 0xFFDDE8F3), ("ink", 0xFF172A3A), ("ink2", 0xFF3F586E), ("pri", 0xFF1D63B8), ("onpri", 0xFFFAFCFF), ("priC", 0xFFCFE2F7), ("onpriC", 0xFF172A3A), ("sec", 0xFF267A62), ("onsec", 0xFFFAFCFF), ("sec2", 0xFF4C7C9E), ("bdg", 0xFF1D63B8), ("onbdg", 0xFFFAFCFF), ("info", 0xFF25688C), ("outv", 0xFFB0C4D8), ("ok", 0xFF207552), ("err", 0xFFBA1A1A), ("warn", 0xFF945700), ("sky1", 0xFFB7D6F0), ("sky2", 0xFFE3EFF9), ("gnd", 0xFFD5E3EE), ("gnd2", 0xFFC1D2E0)),
         p("parchment", "Parchment Warm", true, "parchment-warm, archival linen paper with sepia ink and terracotta accents", ("bg", 0xFFF8F3E8), ("surf", 0xFFFFFBF2), ("surf2", 0xFFEBE1CE), ("ink", 0xFF2A1F18), ("ink2", 0xFF5A483B), ("pri", 0xFF9A4A28), ("onpri", 0xFFFFFBF2), ("priC", 0xFFF0D4C2), ("onpriC", 0xFF2A1F18), ("sec", 0xFF3F6E4A), ("onsec", 0xFFFFFBF2), ("sec2", 0xFF8C6A32), ("bdg", 0xFF9A4A28), ("onbdg", 0xFFFFFBF2), ("info", 0xFF47697E), ("outv", 0xFFCDBFA7), ("ok", 0xFF346B43), ("err", 0xFFBA1A1A), ("warn", 0xFF8C5A00), ("sky1", 0xFFDCD0BA), ("sky2", 0xFFF3ECE0), ("gnd", 0xFFE8DEC9), ("gnd2", 0xFFD5C8AF)),
+        p("cobalt", "Linkpoint Cobalt", false, "linkpoint-cobalt, deep cobalt blue metallic on near-black", ("bg", 0xFF030712), ("surf", 0xFF111827), ("surf2", 0xFF1F2937), ("ink", 0xFFF9FAFB), ("ink2", 0xFF9CA3AF), ("pri", 0xFF38BDF8), ("onpri", 0xFF030712), ("priC", 0xFF0369A1), ("onpriC", 0xFFE0F2FE), ("sec", 0xFF818CF8), ("onsec", 0xFF030712), ("sec2", 0xFFF43F5E), ("bdg", 0xFF818CF8), ("onbdg", 0xFF030712), ("info", 0xFFF43F5E), ("outv", 0xFF374961), ("ok", 0xFF38BDF8), ("err", 0xFFF16060), ("warn", 0xFFF59E0B), ("sky1", 0xFF123A6B), ("sky2", 0xFF0A2038), ("gnd", 0xFF0E1626), ("gnd2", 0xFF030712)),
+        p("gold", "Linkpoint Gold", false, "linkpoint-gold, metallic gold on deep navy obsidian", ("bg", 0xFF0A0D14), ("surf", 0xFF141722), ("surf2", 0xFF1F293D), ("ink", 0xFFF3F4F6), ("ink2", 0xFF9CA3AF), ("pri", 0xFFD4AF37), ("onpri", 0xFF0A0D14), ("priC", 0xFF856D34), ("onpriC", 0xFFFFF8DC), ("sec", 0xFF818CF8), ("onsec", 0xFF0A0D14), ("sec2", 0xFF38BDF8), ("bdg", 0xFF818CF8), ("onbdg", 0xFF0A0D14), ("info", 0xFF38BDF8), ("outv", 0xFF354769), ("ok", 0xFFD4AF37), ("err", 0xFFF16060), ("warn", 0xFFF59E0B), ("sky1", 0xFF16305C), ("sky2", 0xFF0E1F3F), ("gnd", 0xFF121A2E), ("gnd2", 0xFF0A0D14)),
+        p("lcars_tng", "LCARS — TNG", false, "lcars-tng, canonical TNG Okuda palette on pure black", ("bg", 0xFF000000), ("surf", 0xFF000000), ("surf2", 0xFF1F1F3D), ("ink", 0xFFFFCC99), ("ink2", 0xFFFFCC99), ("pri", 0xFFFF9900), ("onpri", 0xFF000000), ("priC", 0xFFFFCC99), ("onpriC", 0xFF000000), ("sec", 0xFFCC99CC), ("onsec", 0xFF000000), ("sec2", 0xFFCC6699), ("bdg", 0xFFCC99CC), ("onbdg", 0xFF000000), ("info", 0xFFCC6699), ("outv", 0xFFCC99CC), ("ok", 0xFFFF9900), ("err", 0xFFFF4040), ("warn", 0xFFFFC46B), ("sky1", 0xFF333366), ("sky2", 0xFF1F1F3D), ("gnd", 0xFF1A1A33), ("gnd2", 0xFF000000)),
+        p("metro_cyan", "Metro Cyan", false, "metro-cyan, vivid cyan tiles on black", ("bg", 0xFF000000), ("surf", 0xFF0F0F0F), ("surf2", 0xFF272E35), ("ink", 0xFFF0F8FF), ("ink2", 0xFFB8CAD6), ("pri", 0xFF00AEEF), ("onpri", 0xFF001A33), ("priC", 0xFF0078D7), ("onpriC", 0xFF000508), ("sec", 0xFF2D89EF), ("onsec", 0xFF001A33), ("sec2", 0xFF00CC6A), ("bdg", 0xFF2D89EF), ("onbdg", 0xFF001A33), ("info", 0xFF00CC6A), ("outv", 0xFF4B4B4B), ("ok", 0xFF00AEEF), ("err", 0xFFF46672), ("warn", 0xFFF0A30A), ("sky1", 0xFF0F3A5C), ("sky2", 0xFF081F33), ("gnd", 0xFF0D1A26), ("gnd2", 0xFF000000)),
+        p("metro_zune", "Metro Zune Orange", false, "metro-zune, published WP7 Metro orange on black with neutral greys", ("bg", 0xFF000000), ("surf", 0xFF000000), ("surf2", 0xFF242424), ("ink", 0xFFFFFFFF), ("ink2", 0xFFCCCCCC), ("pri", 0xFFF09609), ("onpri", 0xFF000000), ("priC", 0xFF9F6306), ("onpriC", 0xFFFFFFFF), ("sec", 0xFFCCCCCC), ("onsec", 0xFF000000), ("sec2", 0xFF999999), ("bdg", 0xFFF09609), ("onbdg", 0xFF000000), ("info", 0xFFCCCCCC), ("outv", 0xFF333333), ("ok", 0xFFF09609), ("err", 0xFFF25360), ("warn", 0xFFF0A30A), ("sky1", 0xFF3A1A10), ("sky2", 0xFF24120B), ("gnd", 0xFF201510), ("gnd2", 0xFF181818)),
+        p("stargate_atlantis", "Stargate Atlantis", false, "stargate-atlantis, Atlantean blue glass and bronze", ("bg", 0xFF0B1B2E), ("surf", 0xFF133355), ("surf2", 0xFF1A4068), ("ink", 0xFFE8EFF7), ("ink2", 0xFF8FB0CC), ("pri", 0xFFC7A56A), ("onpri", 0xFF0B1B2E), ("priC", 0xFF8A6E3D), ("onpriC", 0xFFFFF9ED), ("sec", 0xFF6FCFE8), ("onsec", 0xFF001E2B), ("sec2", 0xFFE8D7A3), ("bdg", 0xFF6FCFE8), ("onbdg", 0xFF001E2B), ("info", 0xFFE8D7A3), ("outv", 0xFF255E92), ("ok", 0xFFC4A062), ("err", 0xFFD99A98), ("warn", 0xFFF59E0B), ("sky1", 0xFF1A4068), ("sky2", 0xFF0E2A44), ("gnd", 0xFF10283F), ("gnd2", 0xFF0B1B2E)),
+        p("stargate_sg1", "Stargate SG-1", false, "stargate-sg1, iris-bronze and event-horizon teal", ("bg", 0xFF04141C), ("surf", 0xFF0E2C3E), ("surf2", 0xFF143A52), ("ink", 0xFFE8F4FF), ("ink2", 0xFF94B5C9), ("pri", 0xFFFFC15A), ("onpri", 0xFF1A0E04), ("priC", 0xFFB07820), ("onpriC", 0xFF251800), ("sec", 0xFF4FE0FF), ("onsec", 0xFF001E2B), ("sec2", 0xFFBE68FF), ("bdg", 0xFF4FE0FF), ("onbdg", 0xFF001E2B), ("info", 0xFFBE68FF), ("outv", 0xFF235B79), ("ok", 0xFFFFC15A), ("err", 0xFFFF7575), ("warn", 0xFFF59E0B), ("sky1", 0xFF143A52), ("sky2", 0xFF0A2536), ("gnd", 0xFF0E2C3E), ("gnd2", 0xFF04141C)),
+        p("material_design", "Material Design 3", true, "material-design, M3 baseline light scheme, seed #6750A4", ("bg", 0xFFFEF7FF), ("surf", 0xFFFEF7FF), ("surf2", 0xFFE7E0EC), ("ink", 0xFF1D1B20), ("ink2", 0xFF49454F), ("pri", 0xFF6750A4), ("onpri", 0xFFFFFFFF), ("priC", 0xFFEADDFF), ("onpriC", 0xFF21005D), ("sec", 0xFF625B71), ("onsec", 0xFFFFFFFF), ("sec2", 0xFF7D5260), ("bdg", 0xFF625B71), ("onbdg", 0xFFFFFFFF), ("info", 0xFF7D5260), ("outv", 0xFFCAC4D0), ("ok", 0xFF6750A4), ("err", 0xFFB3261E), ("warn", 0xFF92400E), ("sky1", 0xFFEADDFF), ("sky2", 0xFFD0BCFF), ("gnd", 0xFFE6E0E9), ("gnd2", 0xFFDED8E1)),
+        p("material_design_dark", "Material Design 3 Dark", false, "material-design-dark, M3 baseline dark scheme, seed #6750A4", ("bg", 0xFF141218), ("surf", 0xFF141218), ("surf2", 0xFF49454F), ("ink", 0xFFE6E0E9), ("ink2", 0xFFCAC4D0), ("pri", 0xFFD0BCFF), ("onpri", 0xFF381E72), ("priC", 0xFF4F378B), ("onpriC", 0xFFEADDFF), ("sec", 0xFFCCC2DC), ("onsec", 0xFF332D41), ("sec2", 0xFFEFB8C8), ("bdg", 0xFFCCC2DC), ("onbdg", 0xFF332D41), ("info", 0xFFEFB8C8), ("outv", 0xFF676270), ("ok", 0xFFD0BCFF), ("err", 0xFFF2B8B5), ("warn", 0xFFF6A41A), ("sky1", 0xFF4F378B), ("sky2", 0xFF381E72), ("gnd", 0xFF211F26), ("gnd2", 0xFF141218)),
+        p("liquid_glass", "Liquid Glass", true, "liquid-glass, Apple Liquid Glass light, HIG system colours", ("bg", 0xFFFFFFFF), ("surf", 0xFFFFFFFF), ("surf2", 0xFFF2F2F7), ("ink", 0xFF000000), ("ink2", 0xFF3C3C43), ("pri", 0xFF0E64F3), ("onpri", 0xFFFFFFFF), ("priC", 0xFFE4EEFE), ("onpriC", 0xFF092149), ("sec", 0xFF564ADE), ("onsec", 0xFFFFFFFF), ("sec2", 0xFF008198), ("bdg", 0xFF564ADE), ("onbdg", 0xFFFFFFFF), ("info", 0xFF008198), ("outv", 0xFFC7C7CC), ("ok", 0xFF1E6EF4), ("err", 0xFFD9142A), ("warn", 0xFF92400E), ("sky1", 0xFFE4EEFE), ("sky2", 0xFFC7DBFC), ("gnd", 0xFFF2F2F7), ("gnd2", 0xFFE5E5EA)),
+        p("liquid_glass_dark", "Liquid Glass Dark", false, "liquid-glass-dark, Apple Liquid Glass dark, HIG system colours", ("bg", 0xFF000000), ("surf", 0xFF000000), ("surf2", 0xFF1C1C1E), ("ink", 0xFFFFFFFF), ("ink2", 0xFFEBEBF5), ("pri", 0xFF0091FF), ("onpri", 0xFF000000), ("priC", 0xFF002C4C), ("onpriC", 0xFF5CB8FF), ("sec", 0xFF6D7CFF), ("onsec", 0xFF000000), ("sec2", 0xFF00D2E0), ("bdg", 0xFF6D7CFF), ("onbdg", 0xFF000000), ("info", 0xFF00D2E0), ("outv", 0xFF2C2C2E), ("ok", 0xFF0091FF), ("err", 0xFFFF4245), ("warn", 0xFFF59E0B), ("sky1", 0xFF002C4C), ("sky2", 0xFF000000), ("gnd", 0xFF2C2C2E), ("gnd2", 0xFF000000)),
     ]
 
     static func byKey(_ key: String?) -> MacPaletteDef {
@@ -125,15 +140,21 @@ enum MacPalettes {
     ]
 }
 
-/// A palette's family, by the same rules as Android's
-/// `PaletteDef.family()` in `LayoutPacks.kt`: light palettes are
-/// Daylight; the two named key sets partition the dark ones.
+/// A palette's family, by the design repo's explicit FAMILIES table
+/// (palettes.js) as landed on Android 9e8e10e9 (D220 + s500
+/// correction): light palettes are Daylight; the two named key sets
+/// partition the dark ones; anything unlisted defaults to Metal &
+/// Jewel. The three pre-D220 corrections: forest + royalb are
+/// Console & Amber and slateg is Metal & Jewel (the old sets had
+/// them the other way round). Groups now 11/9/12/9.
 func macPaletteFamily(of palette: MacPaletteDef) -> MacPaletteFamily {
     if palette.light { return .daylight }
     switch palette.key {
-    case "ink", "metro", "noir", "aurora", "slatec", "cyberv", "phosphor":
+    case "ink", "metro", "noir", "aurora", "slatec", "cyberv", "phosphor",
+         "metro_cyan", "metro_zune", "material_design_dark", "liquid_glass_dark":
         return .terminalNeon
-    case "lcars", "amber", "crimson", "slateg", "obsidian_copper":
+    case "lcars", "amber", "crimson", "obsidian_copper",
+         "lcars_tng", "stargate_atlantis", "stargate_sg1", "forest", "royalb":
         return .consoleAmber
     default:
         return .metalJewel

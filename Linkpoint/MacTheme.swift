@@ -12,7 +12,7 @@ import SwiftUI
 // `Color` accessor per slot for SwiftUI. The Python vectors harness
 // transliterates `MacThemeBuilder.build` exactly and asserts the same
 // WCAG matrix Android's `ThemeAndLayoutTest` asserts (4.5:1 text /
-// 3.0:1 chrome, 30 palettes × 8 layouts = 240 combinations).
+// 3.0:1 chrome, 41 palettes × 8 layouts = 328 combinations).
 //
 // Cycle 81 note (mirror cycle 81, Dec 2, 2026): Android 1440e2c4
 // LANDED here (PR #7 follow-up) — the ok/warn/info/badge status
@@ -28,7 +28,7 @@ import SwiftUI
 //
 // The fallback `?? .black` on a missing token is unreachable in
 // practice: the catalogue is compiled in and the vectors assert all
-// 30 palettes carry all 23 required tokens. It exists only so a
+// 41 palettes carry all 23 required tokens. It exists only so a
 // corrupt hand-edited file can never crash the app at launch.
 
 /// The fully resolved colours for one palette × layout pair.
