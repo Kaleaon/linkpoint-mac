@@ -2,7 +2,7 @@
 
 Design D220 (W11, on design main 06aa2863) — 11 palette presets ported
 from Android `9e8e10e9` ("feat(theme): mint the 11 D220 palette presets
-(41 Ktheme palettes)", release v2.0.0.105 "Linkpoint 2.0.1").
+(41 Ktheme palettes)", release v2.0.0.105 "Linkpoint 2.0.3").
 
 ## What landed
 
