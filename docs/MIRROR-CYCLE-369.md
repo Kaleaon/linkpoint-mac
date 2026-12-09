@@ -148,11 +148,16 @@ API-recreated twin of the same content).
 
 - Remote head re-read fresh immediately before the
   push: `2df267d6fd043fe99bcd87eb4798bd3925ddeb7f`
-  (see below); local parent tree verified ==
-  remote tree before pushing; ref PATCHed for the
-  existing branch (422 on create is normal).
-- Remote sha: (filled after push)
-- Remote tree verification: (filled after push)
+  (tree `c1962237420140181bfd6a244f64fcb4b1367843`);
+  local parent tree verified == remote tree before
+  pushing; ref PATCHed for the existing branch (422 on
+  create is normal, expected).
+- Remote sha: `e65ce05916251e826c9d233eb1c1f1379c78a2b2`
+- Remote tree verification: remote tree
+  `a9af27eb3ee375b8c61e2472870c6efd2158baad` == local
+  tree; parent `2df267d6…` == prior remote head;
+  remote commit file list read back: the 9 files
+  above, no extras. LANDED.
 
 ## Next target
 
