@@ -271,6 +271,16 @@ struct MacAppearanceSettings: Codable, Equatable {
     /// next login, never mid-session (D-O2-1/D-O2-2).
     var dockedLayoutEnabled: Bool = true
 
+    /// CRT scanline & phosphor vignette overlay when the
+    /// Pip-Boy layout pack is active (mirror cycle 350, R2:
+    /// Android `Prefs.crt_effects_enabled`, default true —
+    /// `AppearancePicker.kt` reads it through the host and
+    /// the live preview card + layout section switch ride
+    /// on it). Persisted per account like the pack keys;
+    /// the Appearance pane's CRT toggle writes it, the live
+    /// preview card reads it.
+    var crtEffectsEnabled: Bool = true
+
     static let defaultPaletteKey = "ink"
     static let defaultLayoutKey = "polished"
 
@@ -370,6 +380,17 @@ final class MacAppearanceStore: ObservableObject {
     func setDockedLayoutEnabled(_ enabled: Bool) {
         var next = settings
         next.dockedLayoutEnabled = enabled
+        update(next)
+    }
+
+    /// Flip the CRT-effects flag (mirror cycle 350, R2):
+    /// persisted per account like the pack keys; the live
+    /// preview card + the Pip-Boy scanline overlay read it
+    /// immediately, no relogin needed (it is a pure overlay
+    /// preference, not a session verb).
+    func setCrtEffectsEnabled(_ enabled: Bool) {
+        var next = settings
+        next.crtEffectsEnabled = enabled
         update(next)
     }
 

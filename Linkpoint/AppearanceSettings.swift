@@ -17,8 +17,13 @@ import SwiftUI
 //     families, no scrolling, no touch targets.
 //   * Android's layout tiles are a 2-column tap grid. macOS uses a
 //     radio-group Picker — arrow keys move, Space/Return selects,
-//     Tab moves on in order. The wireframe preview is the same six
-//     schematics Android draws, re-drawn with SwiftUI Canvas.
+//     Tab moves on in order. The wireframe preview is the same
+//     twelve schematics Android draws, re-drawn with SwiftUI
+//     Canvas (`MacLayoutWireframeView` in
+//     `MacAppearancePicker.swift`, mirror cycle 350 R2 — the
+//     four new-pack branches carry the Android-verified
+//     geometry; the live preview card + featured-combos strip
+//     above the pack list are the same cycle's R2).
 //   * Android's palette rows are a lazy list with RadioButtons.
 //     macOS uses the same radio-group Picker, one row per palette:
 //     five token swatches + name + note + light/dark mark.
@@ -63,7 +68,25 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Layout pack", selection: layoutBinding) {
+                // Live preview + featured combos (mirror cycle
+                // 350, R2: Android `AppearancePicker.kt`
+                // `LiveDesignPreviewCard` +
+                // `FeaturedDesignCombosStrip` — the card sits
+                // above the pack list, the strip above it).
+                MacLiveDesignPreviewCard(
+                    layout: store.layout,
+                    palette: store.palette,
+                    resolved: store.resolved,
+                    crtEffectsEnabled: store.settings.crtEffectsEnabled
+                )
+                MacFeaturedDesignCombosStrip(
+                    currentLayoutKey: store.settings.layoutKey,
+                    currentPaletteKey: store.settings.paletteKey,
+                    layout: store.layout,
+                    resolved: store.resolved,
+                    onSelectCombo: selectCombo
+                )
+                Picker("Layout Pack (\(MacLayoutPacks.all.count))", selection: layoutBinding) {
                     ForEach(MacLayoutPacks.all, id: \.key) { pack in
                         MacLayoutPackRow(pack: pack, resolved: store.resolved)
                             .tag(pack.key)
@@ -71,9 +94,26 @@ struct AppearanceSettingsView: View {
                 }
                 .pickerStyle(.radioGroup)
             } footer: {
-                Text("Structural geometry and navigation chrome — pairs independently with any colour pack. \(store.layout.name) · \(store.palette.name)")
+                Text("Structural geometry, framing, typography and navigation chrome — pairs independently with any of the \(MacPalettes.all.count) colour presets. \(store.layout.name) · \(store.palette.name)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            // CRT scanlines (mirror cycle 350, R2: Android
+            // `AppearanceLayoutPackSection` shows the switch
+            // only while Pip-Boy is active — the toggle is
+            // hidden for every other pack, same rule here as
+            // a conditional section, native keyboard
+            // accessible; no haptics on macOS).
+            if store.layout.navChrome == .pipBoy {
+                Section {
+                    Toggle("CRT scanlines & phosphor vignette", isOn: crtBinding)
+                        .help("Subtle retro CRT texture over Pip-Boy chrome")
+                } footer: {
+                    Text("Subtle retro CRT texture over Pip-Boy chrome")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section {
@@ -164,7 +204,7 @@ struct AppearanceSettingsView: View {
                 }
                 .help("Restore the Ink Terminal colour pack and the Polished / Glass layout pack — the Android defaults.")
             } footer: {
-                Text("Appearance is stored per account, in this account's Appearance folder under Application Support/Linkpoint — signing out returns to the defaults, and another account's appearance never leaks in. The design doc names 9 layout packs; 3 (Frutiger Aero, Material3, Cyberpunk) have no landed geometry on any platform yet, so this pane offers the 8 Android landed (O-THEME-2).")
+                Text("Appearance is stored per account, in this account's Appearance folder under Application Support/Linkpoint — signing out returns to the defaults, and another account's appearance never leaks in. The design doc names 9 layout packs; 3 (Frutiger Aero, Material3, Cyberpunk) have no landed geometry on any platform yet, so this pane offers the 12 Android landed (O-THEME-2).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -205,6 +245,29 @@ struct AppearanceSettingsView: View {
             get: { store.settings.paletteKey },
             set: { newValue in
                 store.setPaletteKey(newValue)
+                onChange?(store.settings)
+            }
+        )
+    }
+
+    /// Apply a featured combo: both its keys at once
+    /// (mirror cycle 350, R2: Android's strip calls
+    /// `onSelectLayout(combo.layoutKey)` then
+    /// `onSelectPalette(combo.paletteKey)`).
+    private func selectCombo(_ combo: MacFeaturedDesignCombo) {
+        store.setLayoutKey(combo.layoutKey)
+        store.setPaletteKey(combo.paletteKey)
+        onChange?(store.settings)
+    }
+
+    /// The CRT-effects flag (mirror cycle 350, R2):
+    /// persisted per account by the store; the live preview
+    /// card reads it immediately.
+    private var crtBinding: Binding<Bool> {
+        Binding(
+            get: { store.settings.crtEffectsEnabled },
+            set: { newValue in
+                store.setCrtEffectsEnabled(newValue)
                 onChange?(store.settings)
             }
         )
@@ -416,113 +479,5 @@ private struct MacPaletteRow: View {
             }
         }
         .padding(.vertical, 2)
-    }
-}
-
-// MARK: - Wireframe preview
-
-/// Miniature schematic showing where navigation & chrome live for
-/// each layout pack — the same twelve schematics Android's
-/// `LayoutWireframePreview` draws, re-drawn with SwiftUI Canvas.
-private struct MacLayoutWireframeView: View {
-    let chrome: MacNavChrome
-    let resolved: MacResolvedTheme
-
-    var body: some View {
-        Canvas { context, size in
-            let w = size.width
-            let h = size.height
-            let accent = resolved.primary
-            let muted = resolved.outlineVariant
-            let surface = resolved.surface2
-            let frameBg: MacRGB = (chrome == .lcarsSplitFrame) ? .black : resolved.background
-
-            func fill(_ rect: CGRect, _ color: MacRGB, _ radius: CGFloat = 0) {
-                let path = Path(roundedRect: rect, cornerRadius: radius)
-                context.fill(path, with: .color(Color(macRGB: color)))
-            }
-            func line(_ from: CGPoint, _ to: CGPoint, _ color: MacRGB, _ width: CGFloat) {
-                var path = Path()
-                path.move(to: from)
-                path.addLine(to: to)
-                context.stroke(path, with: .color(Color(macRGB: color)), lineWidth: width)
-            }
-
-            let corner: CGFloat
-            switch chrome {
-            case .bottomDock: corner = 6
-            case .orbitalHud: corner = 9
-            case .lcarsSplitFrame: corner = 8
-            case .compactDock: corner = 3
-            case .pipBoy: corner = 1
-            case .stargateCommand: corner = 3
-            case .liquidGlass: corner = 11
-            case .m3Expressive: corner = 8
-            case .topPivot, .bottomEditorial: corner = 0
-            default: corner = 2
-            }
-            fill(CGRect(x: 0, y: 0, width: w, height: h), frameBg, corner)
-
-            switch chrome {
-            case .bottomDock:
-                fill(CGRect(x: 3, y: 3, width: w - 6, height: h - 13), surface, 4)
-                fill(CGRect(x: 6, y: h - 8, width: w - 12, height: 5), accent, 4)
-            case .orbitalHud:
-                fill(CGRect(x: 8, y: 2, width: w - 16, height: 3), muted, 3)
-                fill(CGRect(x: 3, y: 7, width: w - 6, height: h - 15), surface, 6)
-                fill(CGRect(x: 9, y: h - 6, width: w - 18, height: 4), accent, 4)
-            case .compactDock:
-                fill(CGRect(x: 2, y: 2, width: w - 4, height: 3), muted)
-                fill(CGRect(x: 2, y: 6, width: w - 4, height: h - 12), surface)
-                fill(CGRect(x: 4, y: h - 5, width: w - 8, height: 3), accent, 2)
-            case .bottomTerminal:
-                fill(CGRect(x: 2, y: 2, width: w - 4, height: 5), muted)
-                fill(CGRect(x: 2, y: 9, width: w - 4, height: h - 18), surface)
-                fill(CGRect(x: 2, y: h - 7, width: w - 4, height: 5), accent)
-            case .lcarsSplitFrame:
-                fill(CGRect(x: 2, y: 2, width: w - 4, height: 6), accent, 4)
-                fill(CGRect(x: 2, y: 2, width: 11, height: h * 0.48), accent, 4)
-                fill(CGRect(x: 2, y: h * 0.56, width: 11, height: h * 0.40), resolved.tertiary, 4)
-                fill(CGRect(x: 16, y: 11, width: w - 18, height: h - 13), surface)
-            case .topPivot:
-                fill(CGRect(x: 2, y: 3, width: w * 0.45, height: 4), accent)
-                fill(CGRect(x: w * 0.52, y: 3, width: w * 0.35, height: 4), muted)
-                fill(CGRect(x: 2, y: 9, width: w * 0.35, height: 2), accent)
-                fill(CGRect(x: 2, y: 13, width: w - 4, height: h - 15), surface)
-            case .leftRail:
-                fill(CGRect(x: 2, y: 2, width: 10, height: h - 4), accent)
-                line(CGPoint(x: 14, y: 2), CGPoint(x: 14, y: h - 2), muted, 1.5)
-                fill(CGRect(x: 16, y: 2, width: w - 18, height: h - 4), surface)
-            case .bottomEditorial:
-                line(CGPoint(x: 3, y: 7), CGPoint(x: w - 3, y: 7), accent, 1.5)
-                fill(CGRect(x: 3, y: 10, width: w - 6, height: h - 18), surface)
-                line(CGPoint(x: 3, y: h - 6), CGPoint(x: w - 3, y: h - 6), accent, 2)
-            case .pipBoy:
-                // Notched top tabs + monospace telemetry bar.
-                fill(CGRect(x: 2, y: 2, width: w * 0.22, height: 5), accent)
-                fill(CGRect(x: w * 0.27, y: 2, width: w * 0.22, height: 5), muted)
-                fill(CGRect(x: w * 0.54, y: 2, width: w * 0.22, height: 5), muted)
-                fill(CGRect(x: 2, y: 9, width: w - 4, height: h - 18), surface)
-                fill(CGRect(x: 2, y: h - 7, width: w - 4, height: 4), accent)
-            case .stargateCommand:
-                // 7-chevron telemetry strip + angular tactical frame.
-                for i in 0..<7 {
-                    let x = 2 + CGFloat(i) * (w - 4) / 7
-                    fill(CGRect(x: x, y: 2, width: (w - 4) / 7 - 1, height: 4), i == 3 ? accent : muted)
-                }
-                fill(CGRect(x: 2, y: 8, width: w - 4, height: h - 16), surface)
-                line(CGPoint(x: 2, y: h - 6), CGPoint(x: w - 2, y: h - 6), accent, 2)
-            case .liquidGlass:
-                // Frosted floating capsule dock with specular rim.
-                fill(CGRect(x: 6, y: 3, width: w - 12, height: h - 13), surface, 9)
-                fill(CGRect(x: 10, y: h - 8, width: w - 20, height: 5), accent, 3)
-            case .m3Expressive:
-                // Bold pill indicators over an expressive surface.
-                fill(CGRect(x: 2, y: 3, width: w * 0.45, height: 5), accent, 3)
-                fill(CGRect(x: w * 0.52, y: 3, width: w * 0.2, height: 5), muted, 3)
-                fill(CGRect(x: w * 0.77, y: 3, width: w * 0.2, height: 5), muted, 3)
-                fill(CGRect(x: 2, y: 10, width: w - 4, height: h - 18), surface, 6)
-            }
-        }
     }
 }
