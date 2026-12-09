@@ -7,10 +7,12 @@ scope (D-C351-11), the More hub (D-C352-11), and the
 design-pack shells + dispatch host (D-C353-11). All three
 mount gaps CLOSE this cycle.
 
-Remote macOS sha: `(to fill — record-fill commit)` (local twin
-`(to fill)`; remote head verified fresh after the PATCH —
-tree `(to fill)` == local target tree, parent
-`(to fill)`).
+Remote macOS sha: `491db64d30096d446b3ad68337f51499d3caaaa7`
+(local twin `ca3d6e6325daa7f9b31c70b67b2a6c264604ecfd`;
+remote head verified fresh after the PATCH — tree
+`9752c7306c7288138c79f06268416de14ca2dc44` == local
+target tree, parent
+`4b291aaa0ff3c23c47c84b1061d11350c56d6155`).
 
 ## Android source (verified this cycle, not trusted from the brief)
 
@@ -190,16 +192,18 @@ sessions' Accept-In landing).
 - No Xcode compile — Apple proof pending. No Swift test
   file (no test target exists — established precedent).
 - Disk 55 GB free at start — AT the floor (source-only,
-  no downloads). Disk at end: 55 GB — unchanged.
+  no downloads). Disk at end: 56 GB — above the floor.
 - Lock: Apple session 926 START ~07:50 CST, IN PROGRESS
   (cycle-356 iOS leg independent verification, read-only)
   — macOS lands normally; this leg works in mac-seed,
   a separate repo/tree; STATE.md not edited.
 - Push: remote head re-read fresh immediately before
-  pushing (`(to fill)`); its tree `(to fill)` ==
-  local HEAD tree — sync gate holds. Pushed via
+  pushing (`4b291aaa0ff3c23c47c84b1061d11350c56d6155`);
+  its tree `e07845d843040225603c12ae22cfdbfcad6ba565` ==
+  local parent tree — sync gate holds. Pushed via
   `push/api_push_linkpoint_mac.py` +
   `patch_ref_linkpoint_mac.py` (literal shas, no
-  substitution, no chaining). Remote commit `(to fill)`
+  substitution, no chaining). Remote commit
+  `491db64d30096d446b3ad68337f51499d3caaaa7`
   (tree verified == local target tree). Record-fill
   commit below is the second push of this leg.
