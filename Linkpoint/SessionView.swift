@@ -138,6 +138,12 @@ struct SessionView: View {
     /// open (`diagnosticsLines` below) — live values only.
     @State private var showDiagnosticsSheet = false
 
+    /// The unified Account Hub popover (mirror cycle 345,
+    /// Android a60b1d1c Root.kt): the scaffold's account
+    /// button opens it; the standalone Log Out button is
+    /// gone — Log Out lives in the hub's footer.
+    @State private var showAccountHub = false
+
     var body: some View {
         Group {
             if dockedLayoutAtBuild == true && viewModel.session != nil {
@@ -427,30 +433,44 @@ struct SessionView: View {
                 }
                 .help("Open the diagnostics dialog — version, grid, region, queued bug reports, cache limit, log ring, and the honest SimStats line.")
                 Spacer()
-                Button("Log Out") {
-                    voiceAdapter.resetOnDisconnected()
-                    textModeModel.resetOnDisconnected()
-                    textureCache.reset()
-                    cameraModel.resetOnDisconnected()
-                    lodAdapter.reset()
-                    streamingAdapter.reset()
-                    teleportAdapter.resetOnDisconnected()
-                    moderationAdapter.resetOnDisconnected()
-                    dialogAdapter.resetOnDisconnected()
-                    minimapAdapter.resetOnDisconnected()
-                    viewerModeAdapter.resetOnDisconnected()
-                    renderModeAdapter.resetOnDisconnected()
-                    objectMediaAdapter.resetOnDisconnected()
-                    mediaPlaybackAdapter.resetOnDisconnected()
-                    paymentAdapter.resetOnDisconnected()
-                    groupChatAdapter.resetOnDisconnected()
-                    inventoryAdapter.resetOnDisconnected()
-                    assetUploadAdapter.resetOnDisconnected()
-                    localChatAdapter.resetOnDisconnected()
-                    dockedStore.disposeFloatingWindows()
-                    viewModel.logOut()
+                // Account Hub (mirror cycle 345): the trunk's
+                // unified account menu (Root.kt HeaderActionIcons)
+                // — avatar + presence dot, opening the hub
+                // popover. Replaces the standalone Log Out
+                // button (Android removed it in a60b1d1c); Log
+                // Out now lives in the hub's footer and runs
+                // the same cascade below via performLogOut().
+                // Gated on a live session — the trunk's
+                // `host != null` gate (Root.kt :650): with no
+                // session there is no account to show a menu
+                // for, and logOut() would be a no-op anyway.
+                if viewModel.session != nil {
+                    Button {
+                        showAccountHub = true
+                    } label: {
+                        ZStack(alignment: .bottomTrailing) {
+                            Image(systemName: "person.crop.circle")
+                                .font(.system(size: 20))
+                            Circle()
+                                .fill(hubDotColor)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().stroke(Color(nsColor: .controlBackgroundColor), lineWidth: 1.5))
+                        }
+                    }
+                    .accessibilityIdentifier("mac_account_hub_button")
+                    .help("Account menu (\(presenceAdapter.config.status.label)) — presence, switch alt, log out.")
+                    .popover(isPresented: $showAccountHub, arrowEdge: .bottom) {
+                        MacAccountHubView(
+                            residentName: viewModel.session?.fullName ?? "Resident",
+                            gridLabel: viewModel.grid.label,
+                            balanceText: paymentAdapter.balance.map { "L$ \($0)" } ?? "L$ —",
+                            savedAccountCount: viewModel.savedAccounts.count,
+                            presenceAdapter: presenceAdapter,
+                            onClose: { showAccountHub = false },
+                            onLogOut: { performLogOut() }
+                        )
+                    }
                 }
-                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
@@ -477,6 +497,48 @@ struct SessionView: View {
                 adapter: viewerModeAdapter,
                 loginFirstLogin: viewModel.session?.firstLogin)
         }
+    }
+
+    /// The presence dot colour for the hub button — verbatim
+    /// from `MacPresenceStatusChip.dotColor` (cycle 343):
+    /// online green, away orange, busy red.
+    private var hubDotColor: Color {
+        switch presenceAdapter.config.status {
+        case .online: return .green
+        case .away: return .orange
+        case .busy: return .red
+        }
+    }
+
+    /// The session Log Out cascade — the old standalone
+    /// button's action, moved here verbatim (mirror cycle
+    /// 345, Android a60b1d1c): every adapter resets, the
+    /// floating windows dispose, then the login view model
+    /// logs out (local teardown only — the cycle-1 rule, no
+    /// grid-side logout claimed). Called only from the
+    /// Account Hub's footer now.
+    private func performLogOut() {
+        voiceAdapter.resetOnDisconnected()
+        textModeModel.resetOnDisconnected()
+        textureCache.reset()
+        cameraModel.resetOnDisconnected()
+        lodAdapter.reset()
+        streamingAdapter.reset()
+        teleportAdapter.resetOnDisconnected()
+        moderationAdapter.resetOnDisconnected()
+        dialogAdapter.resetOnDisconnected()
+        minimapAdapter.resetOnDisconnected()
+        viewerModeAdapter.resetOnDisconnected()
+        renderModeAdapter.resetOnDisconnected()
+        objectMediaAdapter.resetOnDisconnected()
+        mediaPlaybackAdapter.resetOnDisconnected()
+        paymentAdapter.resetOnDisconnected()
+        groupChatAdapter.resetOnDisconnected()
+        inventoryAdapter.resetOnDisconnected()
+        assetUploadAdapter.resetOnDisconnected()
+        localChatAdapter.resetOnDisconnected()
+        dockedStore.disposeFloatingWindows()
+        viewModel.logOut()
     }
 
     /// The docked root's panel-content provider (O2, D-O2-3): the
