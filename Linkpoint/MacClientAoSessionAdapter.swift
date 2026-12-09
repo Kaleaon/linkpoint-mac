@@ -99,6 +99,18 @@ import LinkpointBase
 // standalone and the pane edits the profile — neither
 // is claimed as live.
 //
+// FEED (cycle 354, `MacLocomotionSnapshot.swift`):
+// the world view's tick SHOULD call
+// `evaluateFromCommand` instead of building the
+// snapshot by hand — it publishes the snapshot from
+// the resolved `MacMovementCommand` with the trunk's
+// exact `setMovement` rules, and `updateSeated` keeps
+// the stored snapshot's seated flag current from scene
+// parenting (the trunk's `followOwnAvatar` latch).
+// D-C354-2 states exactly which snapshot fields are
+// feedable today and which stay specified-but-unfed;
+// see `docs/MIRROR-CYCLE-354.md`.
+//
 // This adapter is NOT the U-52 animation-override
 // adapter (`MacAnimationOverrideSessionAdapter`, the
 // core's `AoEngine`): different model, different
@@ -130,6 +142,15 @@ final class MacClientAoSessionAdapter: ObservableObject {
     /// real locomotion.
     private(set) var lastLocomotion: MacClientAoLocomotionState = MacClientAoLocomotionState()
 
+    /// The seated tracker (cycle 354 feed): the
+    /// `followOwnAvatar` pending-sit latch. The world
+    /// view drives it from scene parenting via
+    /// `updateSeated`; the sit-request path drives it
+    /// via `noteSitRequested` / `noteStandRequested`.
+    /// No scene exists yet, so it sits neutral until
+    /// the world view lands — never fed from a guess.
+    private var seatedTracker = MacSeatedStateTracker()
+
     private var session: LinkpointBase.ViewerSession?
     private let controller = MacClientAoController()
 
@@ -145,6 +166,7 @@ final class MacClientAoSessionAdapter: ObservableObject {
         self.session = session
         isConnected = true
         _ = controller.reset()
+        seatedTracker.reset()
         runtime = MacClientAoRuntimeState()
         lastError = nil
     }
@@ -160,6 +182,7 @@ final class MacClientAoSessionAdapter: ObservableObject {
         session = nil
         isConnected = false
         _ = controller.reset()
+        seatedTracker.reset()
         runtime = MacClientAoRuntimeState()
         lastLocomotion = MacClientAoLocomotionState()
         lastError = nil
@@ -195,6 +218,79 @@ final class MacClientAoSessionAdapter: ObservableObject {
         guard isConnected, let session else { return updates }
         apply(updates, via: session)
         return updates
+    }
+
+    // MARK: - Locomotion feed (cycle 354)
+
+    /// Evaluate from a resolved movement command — the
+    /// world view's tick calls THIS, not `evaluate`
+    /// with a hand-built snapshot. The snapshot is
+    /// published by `MacLocomotionFeed` with the
+    /// trunk's exact `setMovement` rules (`isRunning =
+    /// (fast || alwaysRun) && moving`); `alwaysRun`
+    /// comes from the QuickPrefs adapter (staged — base
+    /// has no `alwaysRun`, B344-1); `sitOnGround` is
+    /// the shell's ground-sit request state (see
+    /// D-C354-2: specified-but-unfed until the base
+    /// publishes it); `isSeated` comes from the seated
+    /// tracker, kept current by `updateSeated`.
+    @discardableResult
+    func evaluateFromCommand(
+        profile: MacClientAoProfile,
+        command: MacMovementCommand,
+        alwaysRun: Bool,
+        sitOnGround: Bool,
+        nowMs: Int64,
+        forceNextStand: Bool = false
+    ) -> [(UUID, Bool)] {
+        let snapshot = MacLocomotionFeed.publish(
+            command: command,
+            alwaysRun: alwaysRun,
+            sitOnGround: sitOnGround,
+            isSeated: seatedTracker.isSeated)
+        return evaluate(
+            profile: profile, locomotion: snapshot, nowMs: nowMs,
+            forceNextStand: forceNextStand)
+    }
+
+    /// One scene update for the seated tracker — the
+    /// trunk's `followOwnAvatar` call site
+    /// (`ViewerSession.kt:5972–5990`). `parented` is
+    /// true when the own avatar's scene object has a
+    /// non-zero parent id. When the published seated
+    /// value changes, the stored snapshot updates with
+    /// it (the trunk's `_locomotion.update {
+    /// it.copy(isSeated = ...) }`); the next
+    /// `evaluateFromCommand` tick picks it up — this
+    /// does NOT re-evaluate on its own, because the
+    /// trunk's re-evaluation rides the locomotion flow
+    /// and there is no flow here yet. No scene exists
+    /// today, so nothing calls this yet — it is the
+    /// seam the world view wires, not a live path.
+    func updateSeated(parented: Bool, nowMs: Int64) {
+        let seated = seatedTracker.observe(parented: parented, nowMs: nowMs)
+        if lastLocomotion.isSeated != seated {
+            lastLocomotion.isSeated = seated
+        }
+    }
+
+    /// Note a sit request issued (the trunk's `sitOn`
+    /// / RLVa `ForceSit` sites): arms the pending-sit
+    /// expectation in the tracker. Called by the
+    /// sit-request path when it lands, not by this
+    /// adapter itself.
+    func noteSitRequested(nowMs: Int64) {
+        seatedTracker.noteSitRequested(nowMs: nowMs)
+        lastLocomotion.isSeated = true
+    }
+
+    /// Note a stand request issued (the trunk's
+    /// `standUp` / RLVa `ForceUnsit` sites): arms the
+    /// pending-stand expectation and the 600 ms
+    /// stand-up latch in the tracker.
+    func noteStandRequested(nowMs: Int64) {
+        seatedTracker.noteStandRequested(nowMs: nowMs)
+        lastLocomotion.isSeated = false
     }
 
     /// Re-evaluate after a profile change (master toggle,
