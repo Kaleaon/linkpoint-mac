@@ -212,6 +212,9 @@
 		A1B2C3D40001000100000165 /* MacNotecardEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000165 /* MacNotecardEncoder.swift */; };
 		A1B2C3D40001000100000166 /* MacLocomotionSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000166 /* MacLocomotionSnapshot.swift */; };
 		A1B2C3D40001000100000167 /* MacRootDispatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000167 /* MacRootDispatcher.swift */; };
+		A1B2C3D40001000100000168 /* MacFilamentRenderPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000168 /* MacFilamentRenderPolicy.swift */; };
+		A1B2C3D40001000100000169 /* MacRenderPipelineTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000169 /* MacRenderPipelineTelemetry.swift */; };
+		A1B2C3D4000100010000016A /* MacFilamentRenderPolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000016A /* MacFilamentRenderPolicyTestVectors.swift */; };
 		A1B2C3D400010001000000F9 /* MacInventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F9 /* MacInventoryView.swift */; };
 		A1B2C3D400010001000000FA /* MacGitHubBugReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */; };
 		A1B2C3D400010001000000FB /* MacCrashReportPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */; };
@@ -494,6 +497,9 @@
 		A1B2C3D40003000300000165 /* MacNotecardEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacNotecardEncoder.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000166 /* MacLocomotionSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLocomotionSnapshot.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000167 /* MacRootDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootDispatcher.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000168 /* MacFilamentRenderPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFilamentRenderPolicy.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000169 /* MacRenderPipelineTelemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRenderPipelineTelemetry.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000016A /* MacFilamentRenderPolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFilamentRenderPolicyTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000F9 /* MacInventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGitHubBugReportBuilder.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCrashReportPopup.swift; sourceTree = "<group>"; };
@@ -847,6 +853,9 @@
 				A1B2C3D40003000300000165 /* MacNotecardEncoder.swift */,
 				A1B2C3D40003000300000166 /* MacLocomotionSnapshot.swift */,
 				A1B2C3D40003000300000167 /* MacRootDispatcher.swift */,
+				A1B2C3D40003000300000168 /* MacFilamentRenderPolicy.swift */,
+				A1B2C3D40003000300000169 /* MacRenderPipelineTelemetry.swift */,
+				A1B2C3D4000300030000016A /* MacFilamentRenderPolicyTestVectors.swift */,
 			);
 			path = Linkpoint;
 			sourceTree = "<group>";
@@ -1201,6 +1210,9 @@
 				A1B2C3D40001000100000165 /* MacNotecardEncoder.swift in Sources */,
 				A1B2C3D40001000100000166 /* MacLocomotionSnapshot.swift in Sources */,
 				A1B2C3D40001000100000167 /* MacRootDispatcher.swift in Sources */,
+				A1B2C3D40001000100000168 /* MacFilamentRenderPolicy.swift in Sources */,
+				A1B2C3D40001000100000169 /* MacRenderPipelineTelemetry.swift in Sources */,
+				A1B2C3D4000100010000016A /* MacFilamentRenderPolicyTestVectors.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

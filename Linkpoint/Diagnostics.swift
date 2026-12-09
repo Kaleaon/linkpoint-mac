@@ -66,9 +66,17 @@ enum MacDiagnosticsSummary {
         // store; the session screen passes the store's live
         // status so the sheet shows the probed Metal device and
         // the degraded-mode state.
-        renderBackendStatus: MacRenderBackendStatus? = nil
+        renderBackendStatus: MacRenderBackendStatus? = nil,
+        // Render-pipeline telemetry (mirror cycle 369,
+        // Android 853f4c00): nil keeps the old sheet for
+        // callers that do not hold a frame's telemetry; the
+        // world view passes its resolved telemetry so the
+        // sheet shows the live post-process / bloom / fog /
+        // dynamic-resolution state. No caller passes one yet
+        // — the world view is not built (O369-1).
+        pipelineTelemetry: MacRenderPipelineTelemetry? = nil
     ) -> [String] {
-        [
+        var result = [
             "Linkpoint macOS v\(version) — Diagnostics · 5020",
             "Grid: \(gridKey)",
             "Region: \(regionName.isEmpty ? "not connected" : regionName)",
@@ -79,6 +87,11 @@ enum MacDiagnosticsSummary {
             renderBackendStatus?.statusLine
                 ?? "3D renderer: Filament on Metal (native shell) — the world view is not built yet, so no frame is drawn.",
         ]
+        if let telemetry = pipelineTelemetry {
+            result.append("")
+            result.append(contentsOf: MacRenderPipelineTelemetryFormatter.markdownLines(telemetry))
+        }
+        return result
     }
 }
 

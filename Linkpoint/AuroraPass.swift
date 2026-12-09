@@ -143,6 +143,19 @@ final class MacAuroraPass {
     /// add/remove, never per frame.
     private(set) var isGodRaysActive = false
 
+    /// Last god-ray strength actually applied to the
+    /// material (the trunk's `lastAppliedGodRaysStrength`,
+    /// cycle 369, Android `853f4c00`). Zero whenever the
+    /// quad is out of the scene.
+    private var lastAppliedGodRaysStrength: Float = 0
+
+    /// Strength the god-ray pass is currently drawing with,
+    /// 0 when the quad is out of the scene (the trunk's
+    /// `EnvironmentRenderer.activeGodRaysStrength`).
+    var activeGodRaysStrength: Float {
+        isGodRaysActive ? lastAppliedGodRaysStrength : 0
+    }
+
     /// Whether the sky layer is visible (the trunk's
     /// `skyLayerVisible`, set by `setLayerVisibility`). The
     /// pass applies nothing while the sky layer is hidden.
@@ -184,20 +197,34 @@ final class MacAuroraPass {
     /// calls this once per frame, after `evaluate`, with the
     /// same `timeSeconds` and the aspect clamped to >= 0.2
     /// (the trunk's `safeAspect`).
+    ///
+    /// Cycle 369 (Android `853f4c00`): the effective
+    /// strengths are the policy-resolved values
+    /// (`MacFilamentRenderPolicy.resolveSkyAuroraStrength` /
+    /// `.resolveGodRaysStrength` — the `showGodRays` /
+    /// `showSkyAurora` / isolation gates live in the policy,
+    /// not here, exactly as the trunk resolves them in
+    /// `WorldRenderer` before calling `updateAurora`). They
+    /// default to the frame's raw strengths, so existing
+    /// callers are unchanged; the world view passes the
+    /// resolved values when it lands (O369-1).
     func updateAurora(
         _ frame: MacAuroraAtmosphereFrame,
         timeSeconds: Float,
         aspect: Float,
-        showSky: Bool
+        showSky: Bool,
+        effectiveAuroraStrength: Float? = nil,
+        effectiveGodRaysStrength: Float? = nil
     ) {
+        let auroraStrength = effectiveAuroraStrength ?? frame.auroraStrength
         if showSky && skyLayerVisible && auroraSkyAvailable
-            && frame.auroraStrength > Self.visibilityThreshold {
+            && auroraStrength > Self.visibilityThreshold {
             if !isAuroraSkyActive {
                 backend.setAuroraSkyVisible(true)
                 isAuroraSkyActive = true
             }
             backend.setAuroraSkyUniforms(
-                strength: frame.auroraStrength,
+                strength: auroraStrength,
                 phase: frame.auroraPhase,
                 time: timeSeconds,
                 primary: frame.auroraPrimaryColor,
@@ -207,8 +234,9 @@ final class MacAuroraPass {
             isAuroraSkyActive = false
         }
 
+        let raysStrength = effectiveGodRaysStrength ?? frame.godRaysStrength
         if showSky && skyLayerVisible && godRaysAvailable
-            && frame.godRaysStrength > Self.visibilityThreshold {
+            && raysStrength > Self.visibilityThreshold {
             if !isGodRaysActive {
                 backend.setGodRaysVisible(true)
                 isGodRaysActive = true
@@ -216,12 +244,16 @@ final class MacAuroraPass {
             backend.setGodRaysUniforms(
                 sunScreenPos: (frame.sunScreenU, frame.sunScreenV),
                 color: frame.godRaysColor,
-                strength: frame.godRaysStrength,
+                strength: raysStrength,
                 time: timeSeconds,
                 aspect: max(aspect, 0.2))
-        } else if isGodRaysActive {
-            backend.setGodRaysVisible(false)
-            isGodRaysActive = false
+            lastAppliedGodRaysStrength = raysStrength
+        } else {
+            if isGodRaysActive {
+                backend.setGodRaysVisible(false)
+                isGodRaysActive = false
+            }
+            lastAppliedGodRaysStrength = 0
         }
     }
 
@@ -239,6 +271,7 @@ final class MacAuroraPass {
             backend.setGodRaysVisible(false)
             isGodRaysActive = false
         }
+        lastAppliedGodRaysStrength = 0
     }
 
     /// Tear the pass down (the trunk's `destroy()` aurora half):

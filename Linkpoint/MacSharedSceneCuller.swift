@@ -62,6 +62,33 @@ struct MacRenderDebugFilter: Equatable {
     var showTerrain: Bool = true
     var showWater: Bool = true
     var showSky: Bool = true
+    /// Cloud + star environment layers (trunk
+    /// `RenderDebugFilter.showCloudsAndStars`, cycle 369,
+    /// Android `853f4c00`): when false the cloud and star
+    /// entities leave the scene with the sky layer, while
+    /// the aurora dome and god rays follow `showSky` alone.
+    /// No macOS consumer reads this yet — no cloud/star
+    /// entity management exists on macOS (O369-3); the
+    /// field is the filter-side half, and the world view
+    /// wires it when the layers land.
+    var showCloudsAndStars: Bool = true
+    /// Sky-aurora curtain toggle (trunk
+    /// `RenderDebugFilter.showSkyAurora`, cycle 369).
+    var showSkyAurora: Bool = true
+    /// Sun/moon god-ray toggle (trunk
+    /// `RenderDebugFilter.showGodRays`, cycle 369).
+    var showGodRays: Bool = true
+    /// Filament bloom toggle (trunk
+    /// `RenderDebugFilter.showFilamentBloom`, cycle 369).
+    var showFilamentBloom: Bool = true
+    /// Filament built-in Y-up View.FogOptions (off by
+    /// default for Z-up world space; trunk
+    /// `RenderDebugFilter.showFilamentViewFog`, cycle 369).
+    var showFilamentViewFog: Bool = false
+    /// Dynamic resolution toggle (trunk
+    /// `RenderDebugFilter.enableDynamicResolution`,
+    /// cycle 369).
+    var enableDynamicResolution: Bool = true
     var hiddenLocalIds: Set<Int64> = []
     var isolatedLocalId: Int64? = nil
 
@@ -77,6 +104,12 @@ struct MacRenderDebugFilter: Equatable {
             !showTerrain ||
             !showWater ||
             !showSky ||
+            !showCloudsAndStars ||
+            !showSkyAurora ||
+            !showGodRays ||
+            !showFilamentBloom ||
+            showFilamentViewFog ||
+            !enableDynamicResolution ||
             !hiddenLocalIds.isEmpty ||
             isolatedLocalId != nil
     }
