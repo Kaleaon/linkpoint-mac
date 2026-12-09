@@ -217,8 +217,14 @@ is claimed as running.
 
 ## Landing
 
-- Local commit: (filled at landing)
-- Remote commit: (filled at landing)
+- Local commit: `6811528484c6c7eab3799c5097b0765f07aee328`
+  (tree `ec5c2661138d171e3280b1ce42f29a385d25f202`)
+- Remote commit: `31a91949c1a916fa196d7faf9d325b3e406f94bf`
+  (tree `ec5c2661138d171e3280b1ce42f29a385d25f202` ==
+  local tree; parent exactly `b6b3b394`; branch main
+  now at `31a91949` — verified by fresh readback).
 - Remote head before push: `b6b3b394` (tree
   `c9fd311517bd03b7ab18579937a7713391843290` == local
-  parent tree — push gate satisfied at cycle start).
+  parent tree — push gate satisfied, re-read fresh
+  immediately before pushing).
+- Record commit: (filled at landing)
