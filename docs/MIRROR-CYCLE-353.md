@@ -9,9 +9,10 @@ done cycle 349; R2 done cycle 350; R3 done cycle 351; R4
 done cycle 352). The §1c remainder is now fully mirrored
 on macOS at shell level.
 
-Remote macOS sha: `TBD` (local twin `TBD`; remote head
-verified fresh after the PATCH — tree `TBD` == local
-target tree, parent `c6ebfa47`).
+Remote macOS sha: `54df3d37b3acd4ef570fbe1fe52a2e0f796bb867` (local twin
+`b26c8e4624f01829a41e4a915a649bb9f4023f8e`; remote head verified fresh after
+the PATCH — tree `d179ccb205b1785c317858d6638dca113740c3df` == local target
+tree, parent `c6ebfa479f89f972058ccac6066c53bac5193e48`).
 
 ## Android source (verified this cycle, not trusted from the brief)
 
@@ -239,10 +240,13 @@ parameter from the local macOS store, never from base
 - Lock: no Apple loop session in flight at leg start
   (sessions 917/918 complete); this leg works in
   mac-seed, a separate repo/tree; STATE.md not edited.
-- Push: TBD (filled in by the record-fill commit below).
-
-## Push record (filled after pushing)
-
-- Main chunk commit: TBD (local TBD, tree TBD).
-- Record-fill commit: TBD (local TBD).
-- Remote head verified fresh after the PATCH: TBD.
+- Push: remote head re-read fresh immediately before
+  pushing (`c6ebfa479f89f972058ccac6066c53bac5193e48`);
+  its tree `4ed2c4175f79cef7b9f793e33d39069cb5c7446e` ==
+  local HEAD tree — sync gate holds. Pushed via
+  `push/api_push_linkpoint_mac.py` +
+  `patch_ref_linkpoint_mac.py` (literal shas, no
+  substitution, no chaining). Remote commit
+  `54df3d37b3acd4ef570fbe1fe52a2e0f796bb867` (tree verified == local target
+  tree). Record-fill commit below is the second push of
+  this leg.
