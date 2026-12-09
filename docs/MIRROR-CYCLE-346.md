@@ -134,4 +134,7 @@ camera locally only.
   tree exactly `5ecfddf8…` == local tree; read back via API:
   4 files, +1263/−0). Remote main verified at
   `f444d8052…` after the ref update.
-- Record commit: TBD (fill after record commit)
+- Record commit: `348f14fa59a4f440018d7bebffc921368bfe442b`
+  (parent exactly `f444d8052…`, tree exactly
+  `30fabc28…` == local tree; remote main verified at
+  this sha by fresh readback after the ref update).
