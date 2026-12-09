@@ -14,9 +14,10 @@ cycle; R5 DesignPackShells + Root dispatch + CRT riders).
 Depends on R1 (`MacSettingsThemeStyle`, cycle 349) and R2
 (`MacAppearancePicker` + CRT store default, cycle 350).
 
-Remote macOS sha: TBD (local twin TBD; remote head verified
-fresh after the PATCH — tree TBD == local target tree,
-parent TBD).
+Remote macOS sha: `d3788f4e36d10916b77955f68ca906cbeb2521f1` (local twin
+`d976a902d176204e9a8a32fa3be53e51fc2bdd90`; remote head verified fresh after
+the PATCH — tree `4d98935d266b00d4757fd524d86752fa869363ab` == local target tree,
+parent `5f6649e232ea6f90300b6bc84b737642fdc3f56a`).
 
 ## Android source (verified this cycle, not trusted from the brief)
 
@@ -179,8 +180,17 @@ store, never from base (D-C352-4).
 - No Xcode compile — Apple proof pending. No Swift test
   file (no test target exists — established precedent).
 - Disk 55 GB free at start — AT the floor (source-only,
-  no downloads). Disk at end: TBD.
-- Lock: no Apple loop session in flight at leg start (session
+  no downloads). Disk at end: 55 GB — unchanged.
+- Lock: no Apple loop session in flight at leg start (sessions
   917/918 complete); this leg works in mac-seed, a separate
   repo/tree; STATE.md not edited.
-- Push: TBD.
+- Push: remote head re-read fresh immediately before
+  pushing (`5f6649e232ea6f90300b6bc84b737642fdc3f56a`);
+  its tree `04d9148fc8d45f771516642c1aeeff16d8bea6fd` ==
+  local HEAD tree — sync gate holds. Pushed via
+  `push/api_push_linkpoint_mac.py` +
+  `patch_ref_linkpoint_mac.py` (literal shas, no
+  substitution, no chaining). Remote commit
+  `d3788f4e36d10916b77955f68ca906cbeb2521f1` (tree verified == local target
+  tree). Record-fill commit below is the second push of
+  this leg.
