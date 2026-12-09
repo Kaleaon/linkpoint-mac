@@ -165,5 +165,5 @@ UI was 340/343, presence was 343 — none redone here.
 
 ## Commit
 
-- Leg commit: <LEG_SHA> (local) → <LEG_REMOTE_SHA> (remote main)
+- Leg commit: fb95131 (local) → 0d353e917fdbccb768afe2be962c7b97aed0734b (remote main)
 - Record commit (this file's sha filled in): <RECORD_SHA> (local) → <RECORD_REMOTE_SHA> (remote main)
