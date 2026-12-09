@@ -138,6 +138,23 @@ struct LoginView: View {
 
     // MARK: Sidebar — saved accounts (source-list style)
 
+    /// The sidebar row's last-login caption (mirror cycle 341):
+    /// "Last login <date>" from the trunk's `lastLoginMs` stamp,
+    /// or nil when the account has never logged in (stamp 0).
+    /// Display only — the user's locale, medium date + short time.
+    private func lastLoginCaption(for account: SavedAccount) -> String? {
+        guard account.lastLoginMs > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: TimeInterval(account.lastLoginMs) / 1000)
+        return "Last login \(Self.lastLoginDateFormatter.string(from: date))"
+    }
+
+    private static let lastLoginDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
     private var savedAccountsSidebar: some View {
         List(selection: $viewModel.selectedSavedAccount) {
             Section("Saved accounts") {
@@ -150,14 +167,27 @@ struct LoginView: View {
                         // names its grid — the PC profile label
                         // "name (gridKey)" as a two-line macOS
                         // source-list row (name + grid label).
+                        // Mirror cycle 341: the last-login date
+                        // rides below it (the trunk's recency
+                        // sort, made legible — 0 means never
+                        // logged in, and shows nothing).
                         VStack(alignment: .leading, spacing: 2) {
                             Label(account.fullName, systemImage: "person.crop.circle")
                             Text(viewModel.gridLabel(for: account))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            if let caption = lastLoginCaption(for: account) {
+                                Text(caption)
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
                         }
                         .tag(account)
                         .contextMenu {
+                            Button("Switch to this account") {
+                                viewModel.switchToSavedAccount(account)
+                            }
+                            .disabled(viewModel.isLoggingIn)
                             Button("Remove account", role: .destructive) {
                                 viewModel.removeSavedAccount(account)
                             }

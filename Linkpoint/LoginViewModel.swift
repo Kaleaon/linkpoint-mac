@@ -10,6 +10,13 @@ import SwiftUI
 
 /// One saved account profile: name + grid only — the secret lives in
 /// the Keychain (MacKeychainStore), never in this record.
+///
+/// Mirror cycle 341 (Android `SavedAccountProfiles`): `lastLoginMs`
+/// is the trunk's recency stamp — milliseconds since epoch of the
+/// last successful login as this account, 0 when never logged in
+/// (legacy profiles decode with the synthesized Codable default).
+/// The list is sorted by it, newest first, and capped at 16
+/// (`SavedAccountProfile.maxStoredProfiles`).
 struct SavedAccount: Codable, Hashable, Identifiable {
     var id: String { fullName + "|" + gridKey + "|" + (gridLoginUrl ?? "") }
     var firstName: String
@@ -19,8 +26,21 @@ struct SavedAccount: Codable, Hashable, Identifiable {
     /// same grid (all custom grids share the key "custom").
     var gridLoginUrl: String? = nil
     var start: String
+    var lastLoginMs: Int64 = 0
 
     var fullName: String { "\(firstName) \(lastName)" }
+
+    /// Case-insensitive identity (the trunk's `SavedAccountProfile.
+    /// normalizedIdentity`, en_US lowercase) — plus the login URL:
+    /// the trunk's two-field key would collide two custom grids
+    /// (all share key "custom"), so the macOS identity carries the
+    /// URL (D-C341-3). Used by the upsert/remove funnels so
+    /// "Test Resident" and "test resident" on one grid never
+    /// duplicate.
+    func normalizedIdentity() -> String {
+        let locale = SavedAccountCodec.usLocale
+        return "\(fullName.lowercased(with: locale))|\(gridKey.lowercased(with: locale))|\(gridLoginUrl?.lowercased(with: locale) ?? "")"
+    }
 }
 
 // MARK: - Saved login profiles (O3 spec §3/§6, PC `PcLoginProfile`, mirror cycle 137)
@@ -32,26 +52,32 @@ struct SavedAccount: Codable, Hashable, Identifiable {
 // NEVER a password — the secret lives in the Keychain (see
 // `MacKeychainStore`), never in this record.
 
-/// Upsert a saved profile by (full name, grid key) — PC
-/// `upsertLoginProfile`, translated: an existing entry with the
-/// same name + grid is replaced, a new one appends. The one
-/// deliberate difference: the replacement goes to the FRONT, not
-/// in place — the sidebar is recency-ordered (newest first), so
-/// "replace" is remove-then-insert-at-0, the `saveCurrentAccount`
-/// precedent. A blank name never saves.
+/// Upsert a saved profile by identity — the trunk's
+/// `Prefs.upsertSavedAccount`, translated: an existing entry with
+/// the same identity is replaced, a new one appends. Differences,
+/// all deliberate (D-C341-3/4/5): the match is the case-insensitive
+/// `normalizedIdentity()` (name + grid + login URL, so two custom
+/// grids never collide and "Test Resident" never duplicates
+/// "test resident"); the list is then sorted by `lastLoginMs`,
+/// newest first (the trunk's `sortedByDescending`), and capped at
+/// `SavedAccountProfile.maxStoredProfiles` (16). A blank name never
+/// saves. A profile-only save (lastLoginMs 0) sorts to the end until
+/// a real login stamps it — the trunk stamps only on login.
 func upsertSavedAccount(_ account: SavedAccount, into accounts: [SavedAccount]) -> [SavedAccount] {
     guard !account.fullName.trimmingCharacters(in: .whitespaces).isEmpty else { return accounts }
-    var next = accounts.filter { !($0.fullName == account.fullName && $0.gridKey == account.gridKey) }
+    var next = accounts.filter { $0.normalizedIdentity() != account.normalizedIdentity() }
     next.insert(account, at: 0)
-    return next
+    // Swift's `sort` is stable: equal timestamps keep file order,
+    // the trunk's `sortedByDescending` behaviour (vector V6).
+    next.sort { $0.lastLoginMs > $1.lastLoginMs }
+    return Array(next.prefix(SavedAccountProfile.maxStoredProfiles))
 }
 
-/// Remove the saved profile with this exact name + grid key — PC
-/// `removeLoginProfile`, translated (the PC matches on name +
-/// gridKey; the macOS record's start and custom URL ride along
-/// with the match, never as match keys).
+/// Remove the saved profile with this identity — the trunk's
+/// `Prefs.removeSavedAccount`, translated (the match is the
+/// case-insensitive identity now, not the exact name + grid key).
 func removeSavedAccount(_ account: SavedAccount, from accounts: [SavedAccount]) -> [SavedAccount] {
-    accounts.filter { !($0.fullName == account.fullName && $0.gridKey == account.gridKey) }
+    accounts.filter { $0.normalizedIdentity() != account.normalizedIdentity() }
 }
 
 extension SavedAccount {
@@ -104,7 +130,7 @@ extension SavedAccount {
         return SavedAccount(
             firstName: first, lastName: last,
             gridKey: gridKey, gridLoginUrl: account.gridLoginUrl,
-            start: start)
+            start: start, lastLoginMs: account.lastLoginMs)
     }
 }
 
@@ -163,11 +189,19 @@ final class LoginViewModel: ObservableObject {
 
     private let service: CoreLoginService
     private let savedAccountsKey = "app.linkpoint.mac.savedAccounts"
+    /// The codec store (mirror cycle 341, D-C341-1): the trunk's
+    /// pipe-delimited wire string. The JSON key above is the legacy
+    /// store — read once for migration, kept as a backup, never
+    /// written again.
+    private let savedAccountsCodecKey = "app.linkpoint.mac.savedAccountProfiles"
 
     init(service: CoreLoginService) {
         self.service = service
-        loadSavedAccounts()
+        // Custom grids FIRST: the codec load resolves custom-grid
+        // profiles by grid label (= the custom grid's name), so
+        // the grid list must exist before profiles load (D-C341-2).
         loadCustomGrids()
+        loadSavedAccounts()
         if let first = savedAccounts.first {
             selectSavedAccount(first)
         }
@@ -252,16 +286,26 @@ final class LoginViewModel: ObservableObject {
     /// the remember-name half of `setCredentialFields`. A no-op
     /// when a profile with that name+grid already exists.
     private func saveAccountProfileOnly(firstName: String, lastName: String, start: String) {
-        let account = SavedAccount(
+        var account = SavedAccount(
             firstName: firstName,
             lastName: lastName,
             gridKey: grid.key,
             gridLoginUrl: grid.loginUrl,
             start: start)
-        guard !savedAccounts.contains(where: { $0.fullName == account.fullName && $0.gridKey == account.gridKey }) else {
+        // A profile-only save is NOT a login (D-C341-4): it keeps
+        // the existing recency stamp when the profile already
+        // exists, and stays 0 (never logged in) when new — the
+        // trunk stamps `lastLoginMs` only on a successful login.
+        if let existing = savedAccounts.first(where: { $0.normalizedIdentity() == account.normalizedIdentity() }) {
+            account.lastLoginMs = existing.lastLoginMs
+        }
+        guard !savedAccounts.contains(where: { $0.normalizedIdentity() == account.normalizedIdentity() }) else {
             return
         }
-        savedAccounts.insert(account, at: 0)
+        // Through the upsert funnel (sort + cap), not a raw
+        // insert: a 0-stamp profile sorts to the end, never
+        // to the front (D-C341-4/5).
+        savedAccounts = upsertSavedAccount(account, into: savedAccounts)
         persistSavedAccounts()
         // Deliberately NOT setting `selectedSavedAccount`: the
         // view's onChange would call `selectSavedAccount`, which
@@ -461,10 +505,16 @@ final class LoginViewModel: ObservableObject {
         let first = firstName.trimmingCharacters(in: .whitespaces)
         let last = lastName.trimmingCharacters(in: .whitespaces)
         guard !first.isEmpty, !last.isEmpty else { return false }
-        let account = SavedAccount(
+        var account = SavedAccount(
             firstName: first, lastName: last,
             gridKey: grid.key, gridLoginUrl: grid.loginUrl,
             start: startLocation)
+        // A profile-only save is NOT a login (D-C341-4): keep
+        // the existing recency stamp when re-saving a profile
+        // that already has one.
+        if let existing = savedAccounts.first(where: { $0.normalizedIdentity() == account.normalizedIdentity() }) {
+            account.lastLoginMs = existing.lastLoginMs
+        }
         savedAccounts = upsertSavedAccount(account, into: savedAccounts)
         persistSavedAccounts()
         return true
@@ -476,6 +526,28 @@ final class LoginViewModel: ObservableObject {
     /// resolves (a custom grid deleted since the save).
     func gridLabel(for account: SavedAccount) -> String {
         grid(forKey: account.gridKey, loginUrl: account.gridLoginUrl)?.label ?? account.gridKey
+    }
+
+    /// Switch to a saved account (Android
+    /// `ViewerHost.switchToSavedAccount`, translated): if a session
+    /// is live, log out first; select the account (form prefill +
+    /// Keychain hash); if the hash exists AND this grid's ToS is
+    /// accepted, log in at once — otherwise the pre-filled form
+    /// waits for Log In (Return). The trunk auto-logs-in only when
+    /// a saved password exists and ToS is accepted; the macOS hash
+    /// + per-grid ToS are the same two gates. Never stores or
+    /// reads a raw password: the hash comes from the Keychain.
+    /// The trunk waits up to 4 s for DISCONNECTED after logout;
+    /// macOS `disconnect()` tears down local state synchronously,
+    /// so no wait is needed here.
+    func switchToSavedAccount(_ account: SavedAccount) {
+        if session != nil {
+            logOut()
+        }
+        selectSavedAccount(account)
+        if !password.isEmpty && tosAccepted {
+            logIn()
+        }
     }
 
     func removeSavedAccount(_ account: SavedAccount) {
@@ -491,7 +563,7 @@ final class LoginViewModel: ObservableObject {
     }
 
     private func saveCurrentAccount() {
-        let account = SavedAccount(
+        var account = SavedAccount(
             firstName: firstName.trimmingCharacters(in: .whitespaces),
             lastName: lastName.trimmingCharacters(in: .whitespaces),
             gridKey: grid.key,
@@ -505,8 +577,11 @@ final class LoginViewModel: ObservableObject {
         // is never persisted anywhere.
         let hash = service.hashPassword(password, for: grid)
         MacKeychainStore.storePasswordHash(hash, account: account.fullName)
-        savedAccounts.removeAll { $0.fullName == account.fullName }
-        savedAccounts.insert(account, at: 0)
+        // The trunk's save-on-login (`ViewerHost.kt:657-665`):
+        // stamp the recency clock (D-C341-4) and upsert through
+        // the funnel (identity dedupe, recency sort, cap 16).
+        account.lastLoginMs = Int64(Date().timeIntervalSince1970 * 1000)
+        savedAccounts = upsertSavedAccount(account, into: savedAccounts)
         persistSavedAccounts()
         selectedSavedAccount = account
     }
@@ -519,7 +594,46 @@ final class LoginViewModel: ObservableObject {
         return grids.first { $0.key == key }
     }
 
+    /// Resolve a wire profile back to a macOS profile
+    /// (D-C341-2): built-ins resolve by grid key; a custom-grid
+    /// profile resolves by grid LABEL (= the custom grid's name —
+    /// the wire carries no login URL). An unresolvable grid fails
+    /// open to Agni AT LOAD, so selection never has to guess.
+    private func savedAccount(fromWire wire: SavedAccountProfile) -> SavedAccount? {
+        guard let base = wire.toSavedAccount() else { return nil }
+        let grid: LinkpointGrid
+        if let builtin = LinkpointGrid.builtIn.first(where: { $0.key == wire.gridKey }) {
+            grid = builtin
+        } else if wire.gridKey == "custom",
+                  let custom = customGrids.first(where: { $0.label == wire.gridLabel }) {
+            grid = custom
+        } else {
+            grid = .agni
+        }
+        return SavedAccount(
+            firstName: base.firstName, lastName: base.lastName,
+            gridKey: grid.key, gridLoginUrl: grid.loginUrl,
+            start: base.start, lastLoginMs: base.lastLoginMs)
+    }
+
     private func loadSavedAccounts() {
+        // 1. The codec store is authoritative once it exists —
+        //    even when it decodes to empty (the user removed
+        //    every account); the legacy JSON below is never
+        //    re-read after migration, so a removal can never
+        //    resurrect a deleted profile.
+        if let wire = UserDefaults.standard.string(forKey: savedAccountsCodecKey) {
+            savedAccounts = SavedAccountCodec.decode(wire)
+                .compactMap { savedAccount(fromWire: $0) }
+                .compactMap { SavedAccount.sanitized($0) }
+            return
+        }
+        // 2. Legacy JSON store: migrate once into the codec
+        //    format (D-C341-1). The JSON key stays on disk as a
+        //    backup — never deleted, never read again while the
+        //    codec key exists. A corrupt JSON file loads empty
+        //    and does NOT write a codec store, so a later fix
+        //    can still retry the migration.
         guard let data = UserDefaults.standard.data(forKey: savedAccountsKey),
               let decoded = try? JSONDecoder().decode([SavedAccount].self, from: data) else {
             savedAccounts = []
@@ -529,12 +643,12 @@ final class LoginViewModel: ObservableObject {
         // profile with an unknown grid, a bad start, or a blank
         // name loads sanitized — or not at all — never a throw.
         savedAccounts = decoded.compactMap { SavedAccount.sanitized($0) }
+        persistSavedAccounts()
     }
 
     private func persistSavedAccounts() {
-        if let data = try? JSONEncoder().encode(savedAccounts) {
-            UserDefaults.standard.set(data, forKey: savedAccountsKey)
-        }
+        let wire = savedAccounts.map { SavedAccountProfile(macAccount: $0, gridLabel: gridLabel(for: $0)) }
+        UserDefaults.standard.set(SavedAccountCodec.encode(wire), forKey: savedAccountsCodecKey)
     }
 
     // MARK: - Custom grids (B.3: a popover on macOS)
