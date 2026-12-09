@@ -177,6 +177,9 @@
 		A1B2C3D4000100010000014E /* MacClientAoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000014E /* MacClientAoStore.swift */; };
 		A1B2C3D4000100010000014F /* MacClientAoSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000014F /* MacClientAoSessionAdapter.swift */; };
 		A1B2C3D40001000100000150 /* MacClientAoSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000150 /* MacClientAoSettings.swift */; };
+		A1B2C3D40001000100000151 /* MacChatLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000151 /* MacChatLogStore.swift */; };
+		A1B2C3D40001000100000152 /* MacChatLogSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000152 /* MacChatLogSessionAdapter.swift */; };
+		A1B2C3D40001000100000153 /* MacChatLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000153 /* MacChatLogView.swift */; };
 		A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000ED /* MacPaymentModel.swift */; };
 		A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EE /* MacPaymentView.swift */; };
 		A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */; };
@@ -436,6 +439,9 @@
 		A1B2C3D4000300030000014E /* MacClientAoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacClientAoStore.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000014F /* MacClientAoSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacClientAoSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000150 /* MacClientAoSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacClientAoSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000151 /* MacChatLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacChatLogStore.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000152 /* MacChatLogSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacChatLogSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000153 /* MacChatLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacChatLogView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000ED /* MacPaymentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentModel.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EE /* MacPaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentSessionAdapter.swift; sourceTree = "<group>"; };
@@ -736,6 +742,9 @@
 				A1B2C3D4000300030000014E /* MacClientAoStore.swift */,
 				A1B2C3D4000300030000014F /* MacClientAoSessionAdapter.swift */,
 				A1B2C3D40003000300000150 /* MacClientAoSettings.swift */,
+				A1B2C3D40003000300000151 /* MacChatLogStore.swift */,
+				A1B2C3D40003000300000152 /* MacChatLogSessionAdapter.swift */,
+				A1B2C3D40003000300000153 /* MacChatLogView.swift */,
 				A1B2C3D400030003000000ED /* MacPaymentModel.swift */,
 				A1B2C3D400030003000000EE /* MacPaymentView.swift */,
 				A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */,
@@ -1039,6 +1048,9 @@
 				A1B2C3D4000100010000014E /* MacClientAoStore.swift in Sources */,
 				A1B2C3D4000100010000014F /* MacClientAoSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000150 /* MacClientAoSettings.swift in Sources */,
+				A1B2C3D40001000100000151 /* MacChatLogStore.swift in Sources */,
+				A1B2C3D40001000100000152 /* MacChatLogSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000153 /* MacChatLogView.swift in Sources */,
 				A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */,
 				A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */,
 				A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */,

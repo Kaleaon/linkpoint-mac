@@ -425,6 +425,23 @@ struct LinkpointApp: App {
     // attach / on change.
     @StateObject private var clientAoStore = MacClientAoStore()
     @StateObject private var clientAoAdapter = MacClientAoSessionAdapter()
+    // The chat-log adapter lives at the app level so the
+    // Chat Log window reads the same object the session
+    // cycle attaches the live ViewerSession's chat flow
+    // to once a session exists (mirror cycle 340, the
+    // ChatLogStore half of Android a60b1d1c). Until then
+    // it holds no records and the window shows the
+    // no-session state: no live session, no transcript.
+    // It owns its per-account store internally (the
+    // ChatHistory adapter's archive precedent), so
+    // there is no separate store object — its account
+    // follows the login (see the onChange below);
+    // signed out it holds no records and writes
+    // nothing. The adapter is attached by the session
+    // cycle when a session exists (see
+    // `MacChatLogSessionAdapter.attach`); until then
+    // the window shows the file's contents only.
+    @StateObject private var chatLogAdapter = MacChatLogSessionAdapter()
     // The photo studio (U-53, mirror cycle 53): the poser store +
     // adapter and the photo-tools store, at the app level for the
     // same reason as the AO ones — so the Settings window's POSER
@@ -792,6 +809,13 @@ struct LinkpointApp: App {
                 // picks the values up on attach, and the
                 // adapter re-evaluates on profile change.
                 clientAoStore.setAccount(newValue)
+                // The chat-log transcript follows the same
+                // login (mirror cycle 340): the adapter
+                // re-reads the new account's transcript file
+                // at once, and the live feed appends to it
+                // once the session cycle attaches. Signed out
+                // it holds no records and writes nothing.
+                chatLogAdapter.setAccount(newValue)
                 // The gamepad mapping follows the same login
                 // (mirror cycle 123): the store points at the
                 // new account. There is no adapter to push into
@@ -1098,6 +1122,23 @@ struct LinkpointApp: App {
             ChatHistoryView(adapter: chatHistoryAdapter, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 680, height: 720)
+        // The chat-log window (mirror cycle 340, the
+        // ChatLogStore half of Android a60b1d1c): the
+        // per-account transcript — local chat, IMs, and
+        // group messages as they arrived live, plus
+        // everything the transcript file already held —
+        // with a channel picker, search, plain-text
+        // export through a Save panel, and Reveal in
+        // Finder — opened from the Chat menu or the
+        // session screen. The account comes from the
+        // login — nil until logged in, and the window
+        // says so rather than showing a log against
+        // nothing. The file is the durable half and is
+        // read back after login.
+        WindowGroup(id: "chat-log") {
+            MacChatLogView(adapter: chatLogAdapter, account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 720, height: 560)
         // The Groups window (PR #5, mirror cycle 82): group
         // chat sessions as a desktop source-list / detail
         // window, group notices as list / detail / compose, and
@@ -2061,6 +2102,21 @@ struct LinkpointApp: App {
                     .disabled(loginViewModel.session == nil)
                     .help("Open the chat-history window (U-54) — the stitched conversation for one resident: service rows interleaved with this login's live 1:1 messages, with search and Load older. On a grid without the history caps it says nothing was fetched.")
                 }
+                // The Chat Log entry (mirror cycle 340, the
+                // ChatLogStore half of Android a60b1d1c): the
+                // per-account transcript — local chat, IMs, and
+                // group messages with a channel picker, search,
+                // and plain-text export. Same Communicate family
+                // as Chat History; no Simplified-mode hiding
+                // entry exists for it yet (a
+                // MacViewerModeWindowEntry case is follow-up),
+                // so it stays visible in both modes.
+                Button("Chat Log…") {
+                    openWindow(id: "chat-log")
+                }
+                .keyboardShortcut("l", modifiers: [.control, .command])
+                .disabled(loginViewModel.session == nil)
+                .help("Open the chat-log window (mirror cycle 340) — this account's transcript of local chat, IMs, and group messages, with a channel picker, search, plain-text export, and Reveal in Finder.")
                 // The Groups entry (PR #5, mirror cycle 82):
                 // group chat sessions, group notices, and
                 // pending offer cards in one resizable desktop
