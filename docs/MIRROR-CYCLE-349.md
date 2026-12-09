@@ -10,7 +10,10 @@ F911.4: `DesignPackShells.kt`, `MoreScreens.kt`,
 LayoutPack/NavChrome (mirrored cycle 337) — no DesignPackShells
 dependency, no renderer, pure style tables.
 
-Remote macOS sha: <TO FILL — second commit, per the cycle-348 pattern>
+Remote macOS sha: `681dc098b2b0b8215f002be83e5c489594271937` (local
+twin `a9dbd88eb5faa1891a7709edfe66fb74051f3b90`; remote head
+verified fresh after the PATCH — tree `c3cfbcc57a70a8d9098ffceae3a3243a5d7a47c7`
+== local target tree, parent `fe977d46a842ad9bc3ca847d86299a68be475b0c`).
 
 ## Android source (verified this cycle, not trusted from the brief)
 
@@ -115,7 +118,7 @@ this leg; vectors Part D re-asserts both values still hold.
 - No Xcode compile — Apple proof pending. No Swift test
   file (no test target exists — established precedent).
 - Disk 55 GB free at start — AT the floor (source-only, no
-  downloads). Disk at end: <TO FILL>.
+  downloads). Disk at end: 55 GB — unchanged.
 - Lock: Apple loop session 911 COMPLETE ~03:55 CST; no
   session-912 start marker (the one "Session 912" hit is the
   next-chunk note inside 911's entry) — lock CLEAR.
@@ -124,4 +127,8 @@ this leg; vectors Part D re-asserts both values still hold.
   `037600ed8da80bdbd379b3cc6ffe21c01e5cfa1a` == local HEAD
   tree — sync gate holds. Pushed via
   `push/api_push_linkpoint_mac.py` + `patch_ref_linkpoint_mac.py`
-  (literal shas, no substitution, no chaining).
+  (literal shas, no substitution, no chaining). Remote commit
+  `681dc098b2b0b8215f002be83e5c489594271937` (tree verified ==
+  local target tree; the ref POST 422'd "Reference already
+  exists" as expected for main, then the PATCH moved main).
+  Record-fill commit below is the second push of this leg.
