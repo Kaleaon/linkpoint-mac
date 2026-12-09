@@ -422,7 +422,7 @@ private struct MacPaletteRow: View {
 // MARK: - Wireframe preview
 
 /// Miniature schematic showing where navigation & chrome live for
-/// each layout pack — the same eight schematics Android's
+/// each layout pack — the same twelve schematics Android's
 /// `LayoutWireframePreview` draws, re-drawn with SwiftUI Canvas.
 private struct MacLayoutWireframeView: View {
     let chrome: MacNavChrome
@@ -454,6 +454,10 @@ private struct MacLayoutWireframeView: View {
             case .orbitalHud: corner = 9
             case .lcarsSplitFrame: corner = 8
             case .compactDock: corner = 3
+            case .pipBoy: corner = 1
+            case .stargateCommand: corner = 3
+            case .liquidGlass: corner = 11
+            case .m3Expressive: corner = 8
             case .topPivot, .bottomEditorial: corner = 0
             default: corner = 2
             }
@@ -493,6 +497,31 @@ private struct MacLayoutWireframeView: View {
                 line(CGPoint(x: 3, y: 7), CGPoint(x: w - 3, y: 7), accent, 1.5)
                 fill(CGRect(x: 3, y: 10, width: w - 6, height: h - 18), surface)
                 line(CGPoint(x: 3, y: h - 6), CGPoint(x: w - 3, y: h - 6), accent, 2)
+            case .pipBoy:
+                // Notched top tabs + monospace telemetry bar.
+                fill(CGRect(x: 2, y: 2, width: w * 0.22, height: 5), accent)
+                fill(CGRect(x: w * 0.27, y: 2, width: w * 0.22, height: 5), muted)
+                fill(CGRect(x: w * 0.54, y: 2, width: w * 0.22, height: 5), muted)
+                fill(CGRect(x: 2, y: 9, width: w - 4, height: h - 18), surface)
+                fill(CGRect(x: 2, y: h - 7, width: w - 4, height: 4), accent)
+            case .stargateCommand:
+                // 7-chevron telemetry strip + angular tactical frame.
+                for i in 0..<7 {
+                    let x = 2 + CGFloat(i) * (w - 4) / 7
+                    fill(CGRect(x: x, y: 2, width: (w - 4) / 7 - 1, height: 4), i == 3 ? accent : muted)
+                }
+                fill(CGRect(x: 2, y: 8, width: w - 4, height: h - 16), surface)
+                line(CGPoint(x: 2, y: h - 6), CGPoint(x: w - 2, y: h - 6), accent, 2)
+            case .liquidGlass:
+                // Frosted floating capsule dock with specular rim.
+                fill(CGRect(x: 6, y: 3, width: w - 12, height: h - 13), surface, 9)
+                fill(CGRect(x: 10, y: h - 8, width: w - 20, height: 5), accent, 3)
+            case .m3Expressive:
+                // Bold pill indicators over an expressive surface.
+                fill(CGRect(x: 2, y: 3, width: w * 0.45, height: 5), accent, 3)
+                fill(CGRect(x: w * 0.52, y: 3, width: w * 0.2, height: 5), muted, 3)
+                fill(CGRect(x: w * 0.77, y: 3, width: w * 0.2, height: 5), muted, 3)
+                fill(CGRect(x: 2, y: 10, width: w - 4, height: h - 18), surface, 6)
             }
         }
     }

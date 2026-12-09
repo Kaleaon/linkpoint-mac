@@ -1347,7 +1347,7 @@ struct LinkpointApp: App {
                 DiagnosticsSettingsView(center: diagnosticsCenter, store: diagnosticsCenter.settings, reporter: autoBugReporter)
                 .tabItem { Text("Bug Reports") }
                 // The APPEARANCE pane (mirror cycle 35, layout packs
-                // + theme support): the 8 layout packs × 41 colour
+                // + theme support): the 12 layout packs × 51 colour
                 // packs picker, keyboard-first (radio groups +
                 // segmented family filter), per-account persistence.
                 // The pane reads the same appearance store the main

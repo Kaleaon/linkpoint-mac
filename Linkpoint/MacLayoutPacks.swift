@@ -8,7 +8,7 @@ import SwiftUI
 // parameters. The contract is NEW-VERSION-DESIGN.md §7: geometry ⊥
 // colour — any layout pack pairs with any colour pack.
 //
-// The catalogue is 8 packs, not the 9 the design doc names (§7 lists
+// The catalogue is 12 packs, not the 9 the design doc names (§7 lists
 // Ink Terminal, LCARS Console, Metro Tiles, Frutiger Aero, Art Deco,
 // Press, Modern Glass, Material3, Cyberpunk). Android landed 6 at
 // cycle 35 — polished (= Modern Glass), terminal (= Ink Terminal),
@@ -17,12 +17,17 @@ import SwiftUI
 // e71692c4 (kept by the takeover repair 9caf359c) added 2 more —
 // orbital (3D cockpit canopy) and compact (ultra-slim spatial dock) —
 // neither of which the design doc names; they are Android's own
-// additions, mirrored here verbatim in cycle 80. The other three
-// (Frutiger Aero, Material3, Cyberpunk) have no landed geometry or
-// chrome enum value on any platform to mirror. Do NOT invent them:
-// their geometry is a catch-up item (O-THEME-2) until Android — or
-// the design doc — defines corner radii, chrome, and typography
-// for them.
+// additions, mirrored here verbatim in cycle 80. Cycle 337 (mirror
+// cycle 337, Dec 8, 2026) adds 4 more from Android `a60b1d1c` —
+// pipboy (Pip-Boy CRT wrist console), stargate (Stargate Command
+// chevron console), liquid_glass (Liquid Glass capsule dock),
+// m3_expressive (Material 3 Expressive) — each with its own new
+// NavChrome case, geometry verbatim from the landed Android defs.
+// The other three (Frutiger Aero, Material3, Cyberpunk) have no
+// landed geometry or chrome enum value on any platform to mirror.
+// Do NOT invent them: their geometry is a catch-up item (O-THEME-2)
+// until Android — or the design doc — defines corner radii, chrome,
+// and typography for them.
 //
 // Display names follow design D219 (mirror cycle 152, Android
 // 8a5f81cc): the canonical JSON short forms — LCARS, Art Deco,
@@ -65,6 +70,14 @@ enum MacNavChrome: String, CaseIterable {
     case orbitalHud = "ORBITAL_HUD"
     /// Ultra-slim spatial dock/rail with compact spacing to maximize 3D viewport space.
     case compactDock = "COMPACT_DOCK"
+    /// Retro-futuristic Pip-Boy CRT wrist console with notched top tabs, monospace telemetry, and optional scanlines.
+    case pipBoy = "PIP_BOY"
+    /// Stargate Command chevron console with 7-chevron telemetry strip and angular tactical framing.
+    case stargateCommand = "STARGATE_COMMAND"
+    /// Translucent floating Liquid Glass capsule dock with specular hairline rims and airy pill radii.
+    case liquidGlass = "LIQUID_GLASS"
+    /// Bold Material Design 3 Expressive geometry with high-contrast pill indicators and expressive typography.
+    case m3Expressive = "M3_EXPRESSIVE"
 }
 
 /// The font design a pack's display/body text uses.
@@ -104,11 +117,13 @@ struct MacLayoutPack: Equatable {
 
     /// Headline weight, by the same rule as Android's
     /// `typographyFor`: Metro's oversized flat header is light;
-    /// LCARS + Terminal + Orbital HUD are bold; Press + everything else semibold.
+    /// LCARS + Terminal + Orbital HUD + Pip-Boy + Stargate Command
+    /// + M3 Expressive are bold; Press + Liquid Glass + everything
+    /// else semibold.
     var headlineWeight: Font.Weight {
         switch navChrome {
         case .topPivot: return .light
-        case .lcarsSplitFrame, .bottomTerminal, .orbitalHud: return .bold
+        case .lcarsSplitFrame, .bottomTerminal, .orbitalHud, .pipBoy, .stargateCommand, .m3Expressive: return .bold
         default: return .semibold
         }
     }
@@ -212,7 +227,47 @@ enum MacLayoutPacks {
         spacingUnit: 8, headerLetterSpacing: 0.2
     )
 
-    static let all: [MacLayoutPack] = [polished, terminal, lcars, metro, ruleRail, press, orbital, compact]
+    static let pipBoy = MacLayoutPack(
+        key: "pipboy", name: "Pip-Boy",
+        subtitle: "CRT wrist console, notched tabs, scanlines & telemetry bar",
+        navChrome: .pipBoy,
+        cornerSmall: 2, cornerMedium: 3, cornerLarge: 4,
+        borderWidth: 1.5, useVoidBackground: false, uppercaseHeaders: true,
+        displayFont: .mono, bodyFont: .mono,
+        spacingUnit: 8, headerLetterSpacing: 1.3
+    )
+
+    static let stargate = MacLayoutPack(
+        key: "stargate", name: "Stargate Command",
+        subtitle: "7-chevron telemetry strip, angular frames & tactical dock",
+        navChrome: .stargateCommand,
+        cornerSmall: 4, cornerMedium: 6, cornerLarge: 10,
+        borderWidth: 1.25, useVoidBackground: false, uppercaseHeaders: true,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 10, headerLetterSpacing: 1.4
+    )
+
+    static let liquidGlass = MacLayoutPack(
+        key: "liquid_glass", name: "Liquid Glass",
+        subtitle: "Frosted floating capsule dock, specular rims & airy depth",
+        navChrome: .liquidGlass,
+        cornerSmall: 16, cornerMedium: 22, cornerLarge: 28,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 12, headerLetterSpacing: 0.15
+    )
+
+    static let m3Expressive = MacLayoutPack(
+        key: "m3_expressive", name: "Material 3 Expressive",
+        subtitle: "Bold pill indicators, expressive type & tactile M3 depth",
+        navChrome: .m3Expressive,
+        cornerSmall: 12, cornerMedium: 20, cornerLarge: 28,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 12, headerLetterSpacing: 0.1
+    )
+
+    static let all: [MacLayoutPack] = [polished, terminal, lcars, metro, ruleRail, press, orbital, compact, pipBoy, stargate, liquidGlass, m3Expressive]
     static let `default`: MacLayoutPack = polished
 
     static func byKey(_ key: String?) -> MacLayoutPack {
