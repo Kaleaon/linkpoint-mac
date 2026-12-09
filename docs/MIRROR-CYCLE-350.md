@@ -12,10 +12,11 @@ of the §1c remainder (R1 done; R2 this cycle; R3
 PeopleScreens; R4 MoreScreens; R5 DesignPackShells + Root
 dispatch + CRT riders).
 
-Remote macOS sha: `<FILL AFTER PUSH>` (local twin
-`<FILL AFTER PUSH>`; remote head verified fresh after the
-PATCH — tree `<FILL>` == local target tree, parent
-`9d1bd1d0efc6198c7be02148e11130462d5dec5d`).
+Remote macOS sha: `0adfa0420a4602a43a5db0d423992bf577539519` (local
+twin `126738e60f5de73abbf9ec220cf7e11b4616e5ab`; remote head
+verified fresh after the PATCH — tree
+`e03a8ff40990af7d7c3cae846f1601b0b25d1a12` == local target tree,
+parent `9d1bd1d0efc6198c7be02148e11130462d5dec5d`).
 
 ## Android source (verified this cycle, not trusted from the brief)
 
@@ -162,5 +163,7 @@ still hold.
   `push/api_push_linkpoint_mac.py` +
   `patch_ref_linkpoint_mac.py` (literal shas, no
   substitution, no chaining). Remote commit
-  `<FILL AFTER PUSH>` (tree verified == local target tree).
+  `0adfa0420a4602a43a5db0d423992bf577539519` (tree verified ==
+  local target tree; the ref POST 422'd "Reference already
+  exists" as expected for main, then the PATCH moved main).
   Record-fill commit below is the second push of this leg.
