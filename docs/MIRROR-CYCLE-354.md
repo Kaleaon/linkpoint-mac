@@ -6,9 +6,10 @@ preferences", v2.0.0.106) — the `NotecardEncoder`
 contract + the `AoLocomotionState` feed model, closing
 the cycle-339 locomotion-feed gap at contract level.
 
-Remote macOS sha: `TBD` (local twin `TBD`; remote head
-verified fresh after the PATCH — tree `TBD` == local
-target tree, parent `TBD`).
+Remote macOS sha: `a2ddef8f7664713e7cd48b48c0237c804a71f629` (local twin
+`20d7dc22a9db0d9071cb19759a5daf7e2c787772`; remote head verified fresh after
+the PATCH — tree `8608ab7485728c39c00bebd50a52503b591afbc6` == local target
+tree, parent `a0164aa1ea81c519df9710dae2369c944c9c8404`).
 
 ## Android source (verified this cycle, not trusted from the brief)
 
@@ -249,10 +250,13 @@ follow-up, not shell code.
 - Lock: Apple session 921 COMPLETE ~06:20 CST — lock
   CLEAR. Work ONLY in mac-seed. STATE.md not edited.
 - Push: remote head re-read fresh immediately before
-  pushing (`TBD`); its tree `TBD` == local HEAD tree —
-  sync gate holds. Pushed via
+  pushing (`a0164aa1ea81c519df9710dae2369c944c9c8404`);
+  its tree `ec7d494a6693f54784ebb58ccf83f1da218671e4` ==
+  local HEAD tree — sync gate holds. Pushed via
   `push/api_push_linkpoint_mac.py` +
   `patch_ref_linkpoint_mac.py` (literal shas, no
-  substitution, no chaining). Remote commit `TBD`
-  (tree verified == local target tree). Record-fill
-  commit below is the second push of this leg.
+  substitution, no chaining). Remote commit
+  `a2ddef8f7664713e7cd48b48c0237c804a71f629` (tree
+  verified == local target tree, parent verified ==
+  the pre-push head). Record-fill commit below is the
+  second push of this leg.
