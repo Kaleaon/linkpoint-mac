@@ -329,10 +329,16 @@ untouched, as directed. The D307 gap is NOT claimed.
 
 ## Landing
 
-- Local commit: `TODO`
+- Local leg commit: `eb65af76439fead9875e0b7ae1dc6611d437d5a9`
+  (tree `6d568258f0d6b4a61648a31e96ae4d34c7830353`,
+  parent `7b9c074b58f22484c362467c6fd24385d3144966`).
 - Remote head before push (fresh API read this
   cycle): `e990bd4e39bb92d2e3fa828baf33a4419ebaf0ed`
   (tree `72747343cbae6975a7f949e5398cb825d2ef08ed`),
-  == local HEAD tree at cycle start.
-- Remote head after push: `TODO`
+  == local parent tree at push time (gate passed).
+- Remote leg commit: `e81af907acfe740f72b197a3101736aecc55dbd0`
+  (parent exactly `e990bd4e…`, tree exactly
+  `6d568258…` == local tree; read back via API:
+  7 files, +1442/−1). Remote main verified at
+  `e81af907…` after the ref PATCH (200).
 - Record commit: `TODO`
