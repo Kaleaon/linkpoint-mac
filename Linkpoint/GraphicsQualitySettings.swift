@@ -98,6 +98,18 @@ enum MacWorldRenderOptimization {
     static let maxLodFactor: Float = 4.0
     static let defaultLodFactor: Float = 1.25
 
+    /// Max avatar render complexity (ARC) before the
+    /// JellyDoll fallback — mirror cycle 344 (the
+    /// QuickPrefsDrawer slider): the trunk's
+    /// `AvatarComplexity` limits are 15,000..350,000
+    /// but `Prefs.kt:224-227` coerces the stored
+    /// value to 20,000..350,000, default 120,000 —
+    /// this port follows the `Prefs` coerce, as the
+    /// drawer does.
+    static let minMaxAvatarComplexity = 20_000
+    static let maxMaxAvatarComplexity = 350_000
+    static let defaultMaxAvatarComplexity = 120_000
+
     static let defaultDynamicResMinScale: Float = 0.70
     static let batterySaverTargetFps = 30
     static let batterySaverFrameIntervalNs: Int64 = 1_000_000_000 / 30
@@ -122,6 +134,10 @@ enum MacWorldRenderOptimization {
 
     static func clampLodFactor(_ factor: Float) -> Float {
         min(max(factor, minLodFactor), maxLodFactor)
+    }
+
+    static func clampMaxAvatarComplexity(_ arc: Int) -> Int {
+        min(max(arc, minMaxAvatarComplexity), maxMaxAvatarComplexity)
     }
 
     /// Decide whether an object should cast shadows into the
@@ -1244,6 +1260,23 @@ struct MacGraphicsQualitySettings: Equatable {
     /// so no FPS sample arrives and the level stays put (O142-1).
     var adaptiveQualityEnabled: Bool = true
 
+    /// Glow / Bloom post-processing — mirror cycle 344 (the
+    /// QuickPrefsDrawer toggle): the trunk's `RenderGlow`
+    /// default, on (`Glow.kt: GLOW_DEFAULT = true`). A
+    /// stored field now (was snapshot-only via the codec
+    /// defaults) so the Quick Prefs drawer and the
+    /// Graphics pane share one value — the preset
+    /// matching in `snapshot()` used to compare the
+    /// codec default, never the user's setting.
+    var glowOn: Bool = true
+    /// Max avatar render complexity (ARC) before the
+    /// JellyDoll fallback — mirror cycle 344 (the
+    /// QuickPrefsDrawer slider): default 120,000,
+    /// clamp 20,000..350,000, 5,000 step
+    /// (`Prefs.kt:224-227`). A stored field now, for
+    /// the same reason as `glowOn` above.
+    var maxAvatarComplexity: Int = MacWorldRenderOptimization.defaultMaxAvatarComplexity
+
     var vsyncMode: MacVSyncMode { MacVSyncMode.byKey(vsyncModeKey) }
 
     /// The snapshot for preset matching: the graphics-owned
@@ -1256,6 +1289,8 @@ struct MacGraphicsQualitySettings: Equatable {
         snap.maxDrawnObjects = maxDrawnObjects
         snap.lodFactor = lodFactor
         snap.dynamicResolutionEnabled = dynamicResolutionEnabled
+        snap.glowOn = glowOn
+        snap.maxAvatarComplexity = maxAvatarComplexity
         return snap
     }
 
@@ -1269,6 +1304,8 @@ struct MacGraphicsQualitySettings: Equatable {
         next.maxDrawnObjects = snap.maxDrawnObjects
         next.lodFactor = snap.lodFactor
         next.dynamicResolutionEnabled = snap.dynamicResolutionEnabled
+        next.glowOn = snap.glowOn
+        next.maxAvatarComplexity = snap.maxAvatarComplexity
         return next
     }
 
@@ -1281,6 +1318,8 @@ struct MacGraphicsQualitySettings: Equatable {
         next.maxDrawnObjects = snap.maxDrawnObjects
         next.lodFactor = snap.lodFactor
         next.dynamicResolutionEnabled = snap.dynamicResolutionEnabled
+        next.glowOn = snap.glowOn
+        next.maxAvatarComplexity = snap.maxAvatarComplexity
         return next
     }
 
@@ -1453,6 +1492,18 @@ final class MacGraphicsQualitySettingsStore: ObservableObject {
         if defaults.object(forKey: "\(prefix).adaptive_quality_enabled") != nil {
             settings.adaptiveQualityEnabled = defaults.bool(forKey: "\(prefix).adaptive_quality_enabled")
         }
+        // Mirror cycle 344 (QuickPrefsDrawer): glow +
+        // max avatar complexity are stored fields now —
+        // the trunk's keys verbatim under this prefix,
+        // like the rest. Absent keys keep the trunk
+        // defaults (glow on, ARC 120,000).
+        if defaults.object(forKey: "\(prefix).glow_on") != nil {
+            settings.glowOn = defaults.bool(forKey: "\(prefix).glow_on")
+        }
+        if defaults.object(forKey: "\(prefix).max_avatar_complexity") != nil {
+            settings.maxAvatarComplexity = MacWorldRenderOptimization.clampMaxAvatarComplexity(
+                defaults.integer(forKey: "\(prefix).max_avatar_complexity"))
+        }
         return settings
     }
 
@@ -1472,6 +1523,8 @@ final class MacGraphicsQualitySettingsStore: ObservableObject {
         defaults.set(settings.predictiveTexturePreloading, forKey: "\(prefix).predictive_texture_preloading")
         defaults.set(settings.hapticFeedbackEnabled, forKey: "\(prefix).haptic_feedback_enabled")
         defaults.set(settings.adaptiveQualityEnabled, forKey: "\(prefix).adaptive_quality_enabled")
+        defaults.set(settings.glowOn, forKey: "\(prefix).glow_on")
+        defaults.set(settings.maxAvatarComplexity, forKey: "\(prefix).max_avatar_complexity")
     }
 
     private func savePresets() {

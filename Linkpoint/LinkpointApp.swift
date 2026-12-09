@@ -458,6 +458,19 @@ struct LinkpointApp: App {
     // attached by the session cycle when a session
     // exists (see `MacPresenceSessionAdapter.attach`).
     @StateObject private var presenceAdapter = MacPresenceSessionAdapter()
+    // The Quick Prefs drawer (mirror cycle 344, the
+    // QuickPrefsDrawer third of Android a60b1d1c): the
+    // session adapter for Always Run / hover / sky /
+    // camera, at the app level so the Quick Prefs
+    // window reads the same object the session cycle
+    // attaches on connect. The movement + graphics
+    // rows are driven through their own stores
+    // (movementControlStore, graphicsQualityStore),
+    // so this adapter owns only the four session-live
+    // rows; it is attached by the session cycle when
+    // a session exists (see
+    // `MacQuickPrefsSessionAdapter.attach`).
+    @StateObject private var quickPrefsAdapter = MacQuickPrefsSessionAdapter()
     // The photo studio (U-53, mirror cycle 53): the poser store +
     // adapter and the photo-tools store, at the app level for the
     // same reason as the AO ones — so the Settings window's POSER
@@ -818,6 +831,16 @@ struct LinkpointApp: App {
                 // into yet — the world view picks the values up
                 // on attach.
                 movementControlStore.setAccount(newValue)
+                // The Quick Prefs live rows follow the same
+                // login (mirror cycle 344): the adapter
+                // re-seeds the hover from the new account
+                // and resets the per-login state (Always Run,
+                // sky, camera, rig) to the viewer defaults.
+                // There is no adapter to push into yet — the
+                // world view picks the values up on attach,
+                // and the base verbs the staged sends need
+                // (B344-1..B344-3) do not exist yet.
+                quickPrefsAdapter.setAccount(newValue)
                 // The D261 client-side AO profile follows the
                 // same login (mirror cycle 339): the store
                 // points at the new account. There is no
@@ -1182,6 +1205,34 @@ struct LinkpointApp: App {
             MacAltAccountSwitcherView(adapter: presenceAdapter, loginViewModel: loginViewModel)
         }
         .defaultSize(width: 600, height: 560)
+        // The Quick Prefs window (mirror cycle 344, the
+        // QuickPrefsDrawer third of Android a60b1d1c):
+        // the drawer's five sections (Presence ·
+        // Movement & Controls · Camera Presets · Sky &
+        // Lighting · Graphics & Performance) as a
+        // desktop panel window. The drawer is an
+        // in-world tool on Android; there is no world
+        // view on macOS yet, so this window IS the
+        // mount now — the view is standalone so the
+        // future world view can embed it (M3). NOT
+        // disabled without a session (the Upload Asset
+        // precedent): the persisted prefs work signed
+        // out and the live rows show their no-session
+        // state. 560×680 fits all five sections with
+        // the status line without crowding.
+        WindowGroup(id: "quick-prefs") {
+            MacQuickPrefsView(
+                movementStore: movementControlStore,
+                graphicsStore: graphicsQualityStore,
+                presenceAdapter: presenceAdapter,
+                quickPrefsAdapter: quickPrefsAdapter
+            )
+            .onAppear {
+                graphicsQualityStore.setAccount(loginViewModel.session?.fullName)
+                quickPrefsAdapter.setAccount(loginViewModel.session?.fullName)
+            }
+        }
+        .defaultSize(width: 560, height: 680)
         // The Groups window (PR #5, mirror cycle 82): group
         // chat sessions as a desktop source-list / detail
         // window, group notices as list / detail / compose, and
@@ -2181,6 +2232,23 @@ struct LinkpointApp: App {
                 }
                 .disabled(loginViewModel.session == nil)
                 .help("Open the alt-switcher window (mirror cycle 343) — the quick presence picker plus the saved accounts with Switch / Remove.")
+                // The Quick Prefs entry (mirror cycle 344,
+                // the QuickPrefsDrawer third of Android
+                // a60b1d1c): the five-section drawer as a
+                // desktop panel window. NOT disabled without
+                // a session (the Upload Asset precedent):
+                // the persisted prefs work signed out and
+                // the live rows show their no-session state.
+                // No keyboard shortcut: the free chords near
+                // these letters are taken (⌃⌘L is the chat
+                // log, ⌃⌘A is Area Search, ⌃⌘Q is the
+                // system Lock Screen chord) — the cycle-343
+                // precedent, two more chords would crowd
+                // the menu.
+                Button("Quick Prefs…") {
+                    openWindow(id: "quick-prefs")
+                }
+                .help("Open the Quick Prefs window (mirror cycle 344) — Presence, Movement & Controls, Camera Presets, Sky & Lighting, Graphics & Performance in one drawer, without leaving the session.")
                 // The Groups entry (PR #5, mirror cycle 82):
                 // group chat sessions, group notices, and
                 // pending offer cards in one resizable desktop

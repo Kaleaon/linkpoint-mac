@@ -197,6 +197,9 @@
 		A1B2C3D40001000100000156 /* MacPresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000156 /* MacPresence.swift */; };
 		A1B2C3D40001000100000157 /* MacPresenceSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000157 /* MacPresenceSessionAdapter.swift */; };
 		A1B2C3D40001000100000158 /* MacPresenceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000158 /* MacPresenceViews.swift */; };
+		A1B2C3D40001000100000159 /* MacQuickPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000159 /* MacQuickPrefs.swift */; };
+		A1B2C3D4000100010000015A /* MacQuickPrefsSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000015A /* MacQuickPrefsSessionAdapter.swift */; };
+		A1B2C3D4000100010000015B /* MacQuickPrefsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000015B /* MacQuickPrefsView.swift */; };
 		A1B2C3D400010001000000F9 /* MacInventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F9 /* MacInventoryView.swift */; };
 		A1B2C3D400010001000000FA /* MacGitHubBugReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */; };
 		A1B2C3D400010001000000FB /* MacCrashReportPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */; };
@@ -464,6 +467,9 @@
 		A1B2C3D40003000300000156 /* MacPresence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPresence.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000157 /* MacPresenceSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPresenceSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000158 /* MacPresenceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPresenceViews.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000159 /* MacQuickPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacQuickPrefs.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000015A /* MacQuickPrefsSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacQuickPrefsSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000015B /* MacQuickPrefsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacQuickPrefsView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000F9 /* MacInventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGitHubBugReportBuilder.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCrashReportPopup.swift; sourceTree = "<group>"; };
@@ -772,6 +778,9 @@
 				A1B2C3D40003000300000156 /* MacPresence.swift */,
 				A1B2C3D40003000300000157 /* MacPresenceSessionAdapter.swift */,
 				A1B2C3D40003000300000158 /* MacPresenceViews.swift */,
+				A1B2C3D40003000300000159 /* MacQuickPrefs.swift */,
+				A1B2C3D4000300030000015A /* MacQuickPrefsSessionAdapter.swift */,
+				A1B2C3D4000300030000015B /* MacQuickPrefsView.swift */,
 				A1B2C3D400030003000000F9 /* MacInventoryView.swift */,
 				A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */,
 				A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */,
@@ -1083,6 +1092,9 @@
 				A1B2C3D40001000100000156 /* MacPresence.swift in Sources */,
 				A1B2C3D40001000100000157 /* MacPresenceSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000158 /* MacPresenceViews.swift in Sources */,
+				A1B2C3D40001000100000159 /* MacQuickPrefs.swift in Sources */,
+				A1B2C3D4000100010000015A /* MacQuickPrefsSessionAdapter.swift in Sources */,
+				A1B2C3D4000100010000015B /* MacQuickPrefsView.swift in Sources */,
 				A1B2C3D400010001000000F9 /* MacInventoryView.swift in Sources */,
 				A1B2C3D400010001000000FA /* MacGitHubBugReportBuilder.swift in Sources */,
 				A1B2C3D400010001000000FB /* MacCrashReportPopup.swift in Sources */,

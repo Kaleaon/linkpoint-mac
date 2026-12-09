@@ -392,6 +392,16 @@ struct SessionView: View {
                 // follow-up (the docked header lives in
                 // DockedSessionWindow).
                 MacPresenceStatusChip(adapter: presenceAdapter)
+                // Quick Prefs (mirror cycle 344): the
+                // cockpit-bar "Quick" chip, translated — one
+                // tap opens the Quick Prefs window. No
+                // shortcut (the Window-menu precedent);
+                // the window itself is the mount until the
+                // world view embeds the view (M3).
+                Button("Quick Prefs") {
+                    openWindow(id: "quick-prefs")
+                }
+                .help("Open the Quick Prefs window (mirror cycle 344) — Presence, Movement & Controls, Camera Presets, Sky & Lighting, Graphics & Performance in one drawer.")
                 Button("Groups") {
                     openWindow(id: "groups")
                 }
