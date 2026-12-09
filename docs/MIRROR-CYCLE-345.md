@@ -139,6 +139,12 @@ QuickPrefsDrawer c344).
 
 ## Commit
 
-- Local leg commit: (pending)
-- Remote leg commit: (pending)
+- Local leg commit: `d0a27b8b7fac2a4ba78e8da00b68e94245016c32`
+  (tree `6730ae79e22ed19ab9a14aef897ff6e384d2d4d1`,
+  parent `3170c5de8fd2abe23df316d87bccef78146f8550`).
+- Remote leg commit: `a1bf9b649f83d87fb7ae44c59f53fbd104efa33a`
+  (parent exactly `472a3f49a0ca0e2b532794f293f5d0373c1055e3`,
+  tree exactly `6730ae79…` == local tree; read back via API:
+  5 files, +642/−23). Remote main verified at
+  `a1bf9b64…` after the ref update.
 - Record commit: (pending)
