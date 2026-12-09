@@ -56,6 +56,7 @@
 // `timestampMs` as `Int64` (the group adapter's `Int64(entry.id)`
 // precedent).
 
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -319,6 +320,18 @@ public struct MacDockedLocalChatView: View {
     /// session cycle supplies it once a session exists; nil
     /// until then, and the transcript renders unstyled.
     var mentionFullName: String? = nil
+    /// Called when a message is sent (mirror cycle 347,
+    /// W9) — the trunk's `WorldChatBar.onMessageSent`
+    /// (WorldScreen.kt:2078–2086): on send the chat bar
+    /// clears its own focus and calls this; the future
+    /// world view wires it to
+    /// `MacWorldViewportFocusRequester.requestViewportFocus(
+    /// worldView:clearTextFocus: false, gates:)` (cycle
+    /// 346, W3), so focus returns to the viewport. Nil
+    /// until the world view lands — the focus clear still
+    /// happens (the trunk's chat bar clears focus on send
+    /// regardless of who listens).
+    var onMessageSent: (() -> Void)? = nil
     @State private var draft = ""
     /// The composer chat type (the core's `ChatEntry.chatType`):
     /// 0 whisper, 1 say, 2 shout. Default Say.
@@ -330,9 +343,10 @@ public struct MacDockedLocalChatView: View {
     @State private var mentionSelection = 0
     @State private var completionSuppressed = false
 
-    public init(adapter: MacDockedLocalChatAdapter, mentionFullName: String? = nil) {
+    public init(adapter: MacDockedLocalChatAdapter, mentionFullName: String? = nil, onMessageSent: (() -> Void)? = nil) {
         self.adapter = adapter
         self.mentionFullName = mentionFullName
+        self.onMessageSent = onMessageSent
     }
 
     /// The @mention candidates for the token the caret is
@@ -530,6 +544,17 @@ public struct MacDockedLocalChatView: View {
             switch result {
             case .sent, .consumedAsCommand:
                 draft = ""
+                // W9 (mirror cycle 347): a send the adapter
+                // made hands focus back to the viewport — clear
+                // the composer's focus, then call onMessageSent
+                // (the world view re-focuses the viewport with
+                // `clearTextFocus: false`). A refusal keeps the
+                // text AND the focus (`MacWorldChatBarSend`
+                // decides), so nothing typed is lost.
+                if MacWorldChatBarSend.handsOffFocus(for: result) {
+                    NSApp.keyWindow?.makeFirstResponder(nil)
+                    onMessageSent?()
+                }
             case .refused:
                 break
             }
