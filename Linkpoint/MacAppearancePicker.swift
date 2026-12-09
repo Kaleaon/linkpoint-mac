@@ -122,15 +122,22 @@ struct MacFeaturedDesignCombo: Equatable {
 
 enum MacFeaturedDesignCombos {
     /// Android `LayoutPacks.FEATURED_COMBOS`
-    /// (`LayoutPacks.kt:96–104`): the six curated signature
-    /// combinations from linkpoint-design, in order. Every
-    /// palette key exists in `MacPalettes` (verified this
-    /// cycle); every layout key exists in `MacLayoutPacks`.
+    /// (`LayoutPacks.kt:386–397` at `853f4c00`): the twelve
+    /// curated signature combinations from linkpoint-design
+    /// and the classic app skins, in order. Every palette
+    /// key exists in `MacPalettes` (verified this cycle);
+    /// every layout key exists in `MacLayoutPacks`.
     static let all: [MacFeaturedDesignCombo] = [
+        MacFeaturedDesignCombo(id: "liquid_glass_light", label: "Liquid Glass", layoutKey: "liquid_glass", paletteKey: "liquid_glass"),
         MacFeaturedDesignCombo(id: "pipboy_3000", label: "Pip-Boy 3000", layoutKey: "pipboy", paletteKey: "pipboy_green"),
         MacFeaturedDesignCombo(id: "mojave_amber", label: "Mojave Amber", layoutKey: "pipboy", paletteKey: "pipboy_amber"),
+        MacFeaturedDesignCombo(id: "metro_zune_hd", label: "Zune Metro", layoutKey: "metro", paletteKey: "metro_zune"),
+        MacFeaturedDesignCombo(id: "winamp_classic_combo", label: "Winamp 2.x", layoutKey: "winamp", paletteKey: "winamp_classic"),
+        MacFeaturedDesignCombo(id: "win95_desktop", label: "Windows 95", layoutKey: "win95", paletteKey: "win95_classic"),
+        MacFeaturedDesignCombo(id: "frutiger_aero_glass", label: "Frutiger Aero", layoutKey: "frutiger_aero", paletteKey: "aero_aurora"),
+        MacFeaturedDesignCombo(id: "psp_xmb_wave", label: "PSP XMB", layoutKey: "psp_xmb", paletteKey: "xmb_wave"),
+        MacFeaturedDesignCombo(id: "mac_aqua_gel", label: "Mac OS Aqua", layoutKey: "mac_aqua", paletteKey: "aqua_pinstripe"),
         MacFeaturedDesignCombo(id: "stargate_atlantis", label: "Stargate Atlantis", layoutKey: "stargate", paletteKey: "stargate_atlantis"),
-        MacFeaturedDesignCombo(id: "liquid_glass_light", label: "Liquid Glass", layoutKey: "liquid_glass", paletteKey: "liquid_glass"),
         MacFeaturedDesignCombo(id: "m3_expressive_dark", label: "M3 Expressive", layoutKey: "m3_expressive", paletteKey: "material_design_dark"),
         MacFeaturedDesignCombo(id: "lcars_tng", label: "LCARS TNG", layoutKey: "lcars", paletteKey: "lcars_tng"),
     ]

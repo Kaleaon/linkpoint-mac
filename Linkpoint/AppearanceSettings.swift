@@ -116,6 +116,27 @@ struct AppearanceSettingsView: View {
                 }
             }
 
+            // Glass effects (mirror cycle 370: Android
+            // `Prefs.glass_effects_enabled` / `Theme.kt`
+            // `LocalGlassEffectsEnabled` — the toggle is shown
+            // only while the active pack's chrome supports glass
+            // effects (`NavChrome.supportsGlassEffects`), same
+            // conditional-section pattern as the CRT toggle
+            // above; native keyboard accessible, no haptics on
+            // macOS). The glass-capable views that read the flag
+            // land with the design-gated shells piece, not this
+            // cycle — the toggle is the preference surface now.
+            if store.layout.navChrome.supportsGlassEffects {
+                Section {
+                    Toggle("Liquid Glass refractive & frosted blur effects", isOn: glassBinding)
+                        .help("Refractive glass shaders, frosted blur, and animated silk-wave atmosphere for glass-capable chrome")
+                } footer: {
+                    Text("Refractive glass shaders, frosted blur, and animated silk-wave atmosphere for glass-capable chrome")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section {
                 Toggle("Docked layout (world-first)", isOn: dockedBinding)
                     .help("Show the session window as docked panels around the 3D view instead of the diagnostics scaffold — takes effect at your next login.")
@@ -204,7 +225,7 @@ struct AppearanceSettingsView: View {
                 }
                 .help("Restore the Ink Terminal colour pack and the Polished / Glass layout pack — the Android defaults.")
             } footer: {
-                Text("Appearance is stored per account, in this account's Appearance folder under Application Support/Linkpoint — signing out returns to the defaults, and another account's appearance never leaks in. The design doc names 9 layout packs; 3 (Frutiger Aero, Material3, Cyberpunk) have no landed geometry on any platform yet, so this pane offers the 12 Android landed (O-THEME-2).")
+                Text("Appearance is stored per account, in this account's Appearance folder under Application Support/Linkpoint — signing out returns to the defaults, and another account's appearance never leaks in. The design doc names 9 layout packs; 2 (Material3, Cyberpunk) have no landed geometry on any platform yet, so this pane offers the 17 Android landed (O-THEME-2).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -258,6 +279,19 @@ struct AppearanceSettingsView: View {
         store.setLayoutKey(combo.layoutKey)
         store.setPaletteKey(combo.paletteKey)
         onChange?(store.settings)
+    }
+
+    /// The glass-effects flag (mirror cycle 370):
+    /// persisted per account by the store; the glass-capable
+    /// views read it when they land.
+    private var glassBinding: Binding<Bool> {
+        Binding(
+            get: { store.settings.glassEffectsEnabled },
+            set: { newValue in
+                store.setGlassEffectsEnabled(newValue)
+                onChange?(store.settings)
+            }
+        )
     }
 
     /// The CRT-effects flag (mirror cycle 350, R2):

@@ -12,7 +12,7 @@ import SwiftUI
 // `Color` accessor per slot for SwiftUI. The Python vectors harness
 // transliterates `MacThemeBuilder.build` exactly and asserts the same
 // WCAG matrix Android's `ThemeAndLayoutTest` asserts (4.5:1 text /
-// 3.0:1 chrome, 51 palettes × 12 layouts = 612 combinations).
+// 3.0:1 chrome, 56 palettes × 17 layouts = 952 combinations).
 //
 // Cycle 81 note (mirror cycle 81, Dec 2, 2026): Android 1440e2c4
 // LANDED here (PR #7 follow-up) — the ok/warn/info/badge status
@@ -28,7 +28,7 @@ import SwiftUI
 //
 // The fallback `?? .black` on a missing token is unreachable in
 // practice: the catalogue is compiled in and the vectors assert all
-// 51 palettes carry all 23 required tokens. It exists only so a
+// 56 palettes carry all 23 required tokens. It exists only so a
 // corrupt hand-edited file can never crash the app at launch.
 
 /// The fully resolved colours for one palette × layout pair.
@@ -281,6 +281,20 @@ struct MacAppearanceSettings: Codable, Equatable {
     /// preview card reads it.
     var crtEffectsEnabled: Bool = true
 
+    /// Liquid Glass refractive shaders, frosted blur, and animated
+    /// silk-wave effects (mirror cycle 370: Android
+    /// `Prefs.glass_effects_enabled`, default true — `Theme.kt`
+    /// carries it as `LocalGlassEffectsEnabled` +
+    /// `LinkpointTheme(glassEffectsEnabled:)`; macOS has no
+    /// CompositionLocal, so this per-account store field is the
+    /// carrier. Persisted per account like the pack keys; the
+    /// Appearance pane's glass toggle writes it. No call sites
+    /// read it yet — the glass-capable views (Liquid Glass /
+    /// Frutiger Aero / Mac OS Aqua chrome) land with the
+    /// design-gated ClassicAppShells piece, not this cycle
+    /// (O370-2).
+    var glassEffectsEnabled: Bool = true
+
     static let defaultPaletteKey = "ink"
     static let defaultLayoutKey = "polished"
 
@@ -391,6 +405,18 @@ final class MacAppearanceStore: ObservableObject {
     func setCrtEffectsEnabled(_ enabled: Bool) {
         var next = settings
         next.crtEffectsEnabled = enabled
+        update(next)
+    }
+
+    /// Flip the glass-effects flag (mirror cycle 370):
+    /// persisted per account like the pack keys; the Appearance
+    /// pane shows the toggle only while the active pack's chrome
+    /// supports glass effects. Takes effect when the glass-capable
+    /// views read it — no relogin needed, it is a pure overlay
+    /// preference, not a session verb.
+    func setGlassEffectsEnabled(_ enabled: Bool) {
+        var next = settings
+        next.glassEffectsEnabled = enabled
         update(next)
     }
 

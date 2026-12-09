@@ -16,17 +16,16 @@ import Foundation
 // liquid_glass_dark — token values verbatim from design palettes.js
 // mkPal via the landed Android defs.
 //
-// The catalogue is 51 palettes (cycle 337, mirror cycle 337, Dec 8,
-// 2026): the 10 new packs Android `a60b1d1c` added — pipboy_green,
-// pipboy_amber, pipboy_blue, pipboy_white, synthwave, cyber_ice,
-// lcars_picard, stargate_destiny, pipboy_manual, liquid_sky —
-// token values verbatim from the landed Android defs. The 10
-// remaining mkPal keys (pipboy, vaporwave, retro_os, cassette,
-// bauhaus, midcentury, vaulttec, lcars_blue, metro_magenta) are the
-// next palette queue (likely D221/D222); do NOT invent them — landing
-// them is a follow-up once Android (or the design doc) names them
-// (O-THEME-3). D243 values are still absent from the new
-// Palettes.kt (D243 NOT landed).
+// The catalogue is 56 palettes (cycle 370, mirror cycle 370, Dec 9,
+// 2026): the 5 classic app-skin palettes Android `853f4c00` added —
+// winamp_classic, aero_aurora, xmb_wave, win95_classic,
+// aqua_pinstripe — token values verbatim from the landed Android
+// defs. The 10 remaining mkPal keys (pipboy, vaporwave, retro_os,
+// cassette, bauhaus, midcentury, vaulttec, lcars_blue,
+// metro_magenta) are the next palette queue (likely D221/D222);
+// do NOT invent them — landing them is a follow-up once Android
+// (or the design doc) names them (O-THEME-3). D243 values are
+// still absent from the new Palettes.kt (D243 NOT landed).
 //
 // Cycle 80 (mirror cycle 80, Dec 2, 2026): the 6 palettes Joe's
 // Studio push e71692c4 added to Android (kept by the takeover
@@ -139,6 +138,11 @@ enum MacPalettes {
         p("stargate_destiny", "Stargate Destiny", false, "stargate-destiny, weathered Ancient hull bronze and starlight cyan", ("bg", 0xFF0A0E14), ("surf", 0xFF131A24), ("surf2", 0xFF222E3D), ("ink", 0xFFEDF3FA), ("ink2", 0xFFB3C2D4), ("pri", 0xFFE0B46C), ("onpri", 0xFF0A0E14), ("priC", 0xFF6B4F24), ("onpriC", 0xFFFFF5E6), ("sec", 0xFF74D4F0), ("onsec", 0xFF0A0E14), ("sec2", 0xFFD99A6C), ("bdg", 0xFF74D4F0), ("onbdg", 0xFF0A0E14), ("info", 0xFF74D4F0), ("outv", 0xFF42556B), ("ok", 0xFF7BD9A8), ("err", 0xFFFF7575), ("warn", 0xFFF2BE63), ("sky1", 0xFF1F2D40), ("sky2", 0xFF101824), ("gnd", 0xFF141D29), ("gnd2", 0xFF0A0E14)),
         p("pipboy_manual", "Pip-Boy Field Manual", true, "pipboy-manual, vintage technical blueprint cream with forest phosphor ink", ("bg", 0xFFF5F2E6), ("surf", 0xFFFCFBF5), ("surf2", 0xFFE6E2CE), ("ink", 0xFF1B2B20), ("ink2", 0xFF44594B), ("pri", 0xFF166B3B), ("onpri", 0xFFFFFFFF), ("priC", 0xFFC5E8D2), ("onpriC", 0xFF102B1B), ("sec", 0xFF1F688A), ("onsec", 0xFFFFFFFF), ("sec2", 0xFF8A5A12), ("bdg", 0xFF1F688A), ("onbdg", 0xFFFFFFFF), ("info", 0xFF1F688A), ("outv", 0xFFB8B39C), ("ok", 0xFF166B3B), ("err", 0xFFB81D24), ("warn", 0xFF8A5600), ("sky1", 0xFFD9D5C0), ("sky2", 0xFFEDEAD9), ("gnd", 0xFFE2DEC9), ("gnd2", 0xFFD1CCB4)),
         p("liquid_sky", "Liquid Sky Daylight", true, "liquid-sky, luminous translucent daylight azure on crisp alabaster", ("bg", 0xFFF2F7FC), ("surf", 0xFFFFFFFF), ("surf2", 0xFFE2ECF7), ("ink", 0xFF10243B), ("ink2", 0xFF3E5570), ("pri", 0xFF0E66D4), ("onpri", 0xFFFFFFFF), ("priC", 0xFFD4E7FF), ("onpriC", 0xFF0B2547), ("sec", 0xFF147A74), ("onsec", 0xFFFFFFFF), ("sec2", 0xFF8F4A9E), ("bdg", 0xFF0E66D4), ("onbdg", 0xFFFFFFFF), ("info", 0xFF147A74), ("outv", 0xFFB4C6D9), ("ok", 0xFF147A58), ("err", 0xFFC41E3A), ("warn", 0xFF8C5300), ("sky1", 0xFFC7DEF5), ("sky2", 0xFFE8F2FC), ("gnd", 0xFFDEEBF7), ("gnd2", 0xFFC7DBED)),
+        p("winamp_classic", "Winamp Classic LED", false, "winamp-classic, brushed gunmetal bevels with iconic neon green LED readout and EQ peaks", ("bg", 0xFF0B0E12), ("surf", 0xFF1A1F29), ("surf2", 0xFF28303E), ("ink", 0xFFE8FFF0), ("ink2", 0xFFA9C7B6), ("pri", 0xFF42FF68), ("onpri", 0xFF07140A), ("priC", 0xFF1A572A), ("onpriC", 0xFFE8FFF0), ("sec", 0xFF6EC6FF), ("onsec", 0xFF07121C), ("sec2", 0xFFFFC857), ("bdg", 0xFF6EC6FF), ("onbdg", 0xFF07121C), ("info", 0xFF6EC6FF), ("outv", 0xFF53637D), ("ok", 0xFF42FF68), ("err", 0xFFFF6B72), ("warn", 0xFFFFC857), ("sky1", 0xFF1E2B3D), ("sky2", 0xFF111822), ("gnd", 0xFF151C26), ("gnd2", 0xFF0B0E12)),
+        p("aero_aurora", "Aero Aurora Glass", false, "aero-aurora, luminous Vista/7 aurora cyan and spring-leaf highlights over midnight glass", ("bg", 0xFF071522), ("surf", 0xFF0F2438), ("surf2", 0xFF193752), ("ink", 0xFFEAF8FF), ("ink2", 0xFFA7CFE6), ("pri", 0xFF56DCFF), ("onpri", 0xFF041420), ("priC", 0xFF135578), ("onpriC", 0xFFEAF8FF), ("sec", 0xFF6CEB9B), ("onsec", 0xFF051A0F), ("sec2", 0xFFFFD166), ("bdg", 0xFF56DCFF), ("onbdg", 0xFF041420), ("info", 0xFF56DCFF), ("outv", 0xFF3F6E91), ("ok", 0xFF6CEB9B), ("err", 0xFFFF7582), ("warn", 0xFFFFD166), ("sky1", 0xFF134E6F), ("sky2", 0xFF09253B), ("gnd", 0xFF0C2A40), ("gnd2", 0xFF071522)),
+        p("xmb_wave", "XMB Midnight Wave", false, "xmb-wave, serene PlayStation obsidian-indigo silk waves with ice-cyan and violet luminance", ("bg", 0xFF0B1121), ("surf", 0xFF131D36), ("surf2", 0xFF1F2E52), ("ink", 0xFFF0F5FF), ("ink2", 0xFFB3C3E6), ("pri", 0xFF7FD4FF), ("onpri", 0xFF081426), ("priC", 0xFF1D4D7A), ("onpriC", 0xFFF0F5FF), ("sec", 0xFFC0B0FF), ("onsec", 0xFF110D26), ("sec2", 0xFF6CE6B8), ("bdg", 0xFF7FD4FF), ("onbdg", 0xFF081426), ("info", 0xFF7FD4FF), ("outv", 0xFF49608F), ("ok", 0xFF6CE6B8), ("err", 0xFFFF7A8C), ("warn", 0xFFFFD275), ("sky1", 0xFF1F386E), ("sky2", 0xFF101C3B), ("gnd", 0xFF142140), ("gnd2", 0xFF0B1121)),
+        p("win95_classic", "Windows 95 Classic", true, "win95-classic, authentic 3D beveled desktop silver, royal navy titlebar, and classic teal", ("bg", 0xFFDCE0E4), ("surf", 0xFFEAECEF), ("surf2", 0xFFC9CFD6), ("ink", 0xFF0B0E12), ("ink2", 0xFF333942), ("pri", 0xFF0B2C8A), ("onpri", 0xFFFFFFFF), ("priC", 0xFFC8D6F5), ("onpriC", 0xFF071A52), ("sec", 0xFF005C61), ("onsec", 0xFFFFFFFF), ("sec2", 0xFF7A4400), ("bdg", 0xFF0B2C8A), ("onbdg", 0xFFFFFFFF), ("info", 0xFF005C61), ("outv", 0xFF68707A), ("ok", 0xFF0F6636), ("err", 0xFFAD1622), ("warn", 0xFF7A4400), ("sky1", 0xFF287D7D), ("sky2", 0xFF195E5E), ("gnd", 0xFFD2D7DC), ("gnd2", 0xFFB8BFC7)),
+        p("aqua_pinstripe", "Mac OS Aqua Pinstripe", true, "aqua-pinstripe, OS X brushed porcelain pinstripe chrome with sapphire liquid-gel buttons", ("bg", 0xFFEDF1F7), ("surf", 0xFFF8FAFD), ("surf2", 0xFFDEE5F0), ("ink", 0xFF141B26), ("ink2", 0xFF3E4B5E), ("pri", 0xFF095CC2), ("onpri", 0xFFFFFFFF), ("priC", 0xFFD1E5FF), ("onpriC", 0xFF092347), ("sec", 0xFF3E5673), ("onsec", 0xFFFFFFFF), ("sec2", 0xFF13706B), ("bdg", 0xFF095CC2), ("onbdg", 0xFFFFFFFF), ("info", 0xFF13706B), ("outv", 0xFF7D8C9F), ("ok", 0xFF126E44), ("err", 0xFFB81D2B), ("warn", 0xFF8C4E00), ("sky1", 0xFFC4DCF7), ("sky2", 0xFFE3EEF9), ("gnd", 0xFFE2E8F0), ("gnd2", 0xFFCED7E3)),
     ]
 
     static func byKey(_ key: String?) -> MacPaletteDef {
@@ -158,23 +162,28 @@ enum MacPalettes {
 }
 
 /// A palette's family, by the design repo's explicit FAMILIES table
-/// (palettes.js) as landed on Android a60b1d1c (D220 + full 51-palette
-/// parity): light palettes are Daylight; the two named key sets
+/// (palettes.js) as landed on Android 853f4c00 (D220 + 5 classic app
+/// palettes): light palettes are Daylight; the two named key sets
 /// partition the dark ones; anything unlisted defaults to Metal &
 /// Jewel. The three pre-D220 corrections: forest + royalb are
 /// Console & Amber and slateg is Metal & Jewel (the old sets had
-/// them the other way round). Groups now 16/12/12/11
-/// (terminalNeon / consoleAmber / metalJewel / daylight).
+/// them the other way round). Groups now 17/13/13/13
+/// (terminalNeon / consoleAmber / metalJewel / daylight) — the
+/// cycle-370 additions: winamp_classic joins Terminal & Neon,
+/// aero_aurora joins Console & Amber, xmb_wave falls through to
+/// Metal & Jewel, and the two light packs (win95_classic,
+/// aqua_pinstripe) fall through to Daylight.
 func macPaletteFamily(of palette: MacPaletteDef) -> MacPaletteFamily {
     if palette.light { return .daylight }
     switch palette.key {
     case "ink", "metro", "noir", "aurora", "slatec", "cyberv", "phosphor",
          "metro_cyan", "metro_zune", "material_design_dark", "liquid_glass_dark",
-         "pipboy_green", "pipboy_blue", "pipboy_white", "synthwave", "cyber_ice":
+         "pipboy_green", "pipboy_blue", "pipboy_white", "synthwave", "cyber_ice",
+         "winamp_classic":
         return .terminalNeon
     case "lcars", "amber", "crimson", "obsidian_copper",
          "lcars_tng", "stargate_atlantis", "stargate_sg1", "forest", "royalb",
-         "pipboy_amber", "lcars_picard", "stargate_destiny":
+         "pipboy_amber", "lcars_picard", "stargate_destiny", "aero_aurora":
         return .consoleAmber
     default:
         return .metalJewel

@@ -8,7 +8,7 @@ import SwiftUI
 // parameters. The contract is NEW-VERSION-DESIGN.md §7: geometry ⊥
 // colour — any layout pack pairs with any colour pack.
 //
-// The catalogue is 12 packs, not the 9 the design doc names (§7 lists
+// The catalogue is 17 packs, not the 9 the design doc names (§7 lists
 // Ink Terminal, LCARS Console, Metro Tiles, Frutiger Aero, Art Deco,
 // Press, Modern Glass, Material3, Cyberpunk). Android landed 6 at
 // cycle 35 — polished (= Modern Glass), terminal (= Ink Terminal),
@@ -23,11 +23,15 @@ import SwiftUI
 // chevron console), liquid_glass (Liquid Glass capsule dock),
 // m3_expressive (Material 3 Expressive) — each with its own new
 // NavChrome case, geometry verbatim from the landed Android defs.
-// The other three (Frutiger Aero, Material3, Cyberpunk) have no
-// landed geometry or chrome enum value on any platform to mirror.
-// Do NOT invent them: their geometry is a catch-up item (O-THEME-2)
-// until Android — or the design doc — defines corner radii, chrome,
-// and typography for them.
+// Cycle 370 (mirror cycle 370, Dec 9, 2026) adds 5 more from Android
+// `853f4c00` — winamp (Winamp Classic), win95 (Windows 95),
+// frutiger_aero (Frutiger Aero — the design doc's named pack, now
+// with landed geometry), psp_xmb (PSP XMB), mac_aqua (Mac OS Aqua).
+// The other two (Material3, Cyberpunk) have no landed geometry or
+// chrome enum value on any platform to mirror. Do NOT invent them:
+// their geometry is a catch-up item (O-THEME-2) until Android — or
+// the design doc — defines corner radii, chrome, and typography
+// for them.
 //
 // Display names follow design D219 (mirror cycle 152, Android
 // 8a5f81cc): the canonical JSON short forms — LCARS, Art Deco,
@@ -74,10 +78,34 @@ enum MacNavChrome: String, CaseIterable {
     case pipBoy = "PIP_BOY"
     /// Stargate Command chevron console with 7-chevron telemetry strip and angular tactical framing.
     case stargateCommand = "STARGATE_COMMAND"
-    /// Translucent floating Liquid Glass capsule dock with specular hairline rims and airy pill radii.
+    /// Translucent floating Liquid Glass capsule dock with AGSL refractive shaders and frosted panels.
     case liquidGlass = "LIQUID_GLASS"
     /// Bold Material Design 3 Expressive geometry with high-contrast pill indicators and expressive typography.
     case m3Expressive = "M3_EXPRESSIVE"
+    /// Classic Winamp beveled gunmetal player with sunken LED readout, live spectrum EQ, and transport dock.
+    case winampClassic = "WINAMP_CLASSIC"
+    /// Authentic Windows 95/98 chiseled 3D beveled desktop chrome with titlebars and bottom Start taskbar.
+    case win95Classic = "WIN95_CLASSIC"
+    /// Late-2000s Frutiger Aero glossy wet-glass panels, 48% specular horizon reflection, and glowing orb taskbar.
+    case frutigerAero = "FRUTIGER_AERO"
+    /// PlayStation PSP XMB minimalist cross-media bar floating over animated undulating silk wave ribbons.
+    case pspXmb = "PSP_XMB"
+    /// Classic Mac OS X Aqua brushed pinstripe chrome, left traffic-light gel controls, and floating glass dock.
+    case macAqua = "MAC_AQUA"
+
+    /// True when this layout pack utilizes frosted backdrop blur,
+    /// refractive AGSL shaders, or animated glass atmosphere
+    /// (Android `NavChrome.supportsGlassEffects`, 853f4c00).
+    /// The glass-effects toggle in the Settings window is shown
+    /// only for these packs; every other pack ignores the flag.
+    var supportsGlassEffects: Bool {
+        switch self {
+        case .liquidGlass, .frutigerAero, .macAqua, .orbitalHud, .bottomDock, .pspXmb:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 /// The font design a pack's display/body text uses.
@@ -116,14 +144,15 @@ struct MacLayoutPack: Equatable {
     let headerLetterSpacing: CGFloat
 
     /// Headline weight, by the same rule as Android's
-    /// `typographyFor`: Metro's oversized flat header is light;
-    /// LCARS + Terminal + Orbital HUD + Pip-Boy + Stargate Command
-    /// + M3 Expressive are bold; Press + Liquid Glass + everything
-    /// else semibold.
+    /// `typographyFor`: Metro + PSP XMB's oversized flat headers
+    /// are light; LCARS + Terminal + Orbital HUD + Pip-Boy +
+    /// Stargate Command + M3 Expressive + Winamp Classic +
+    /// Windows 95 are bold; Press + Liquid Glass + Frutiger Aero
+    /// + Mac OS Aqua + everything else semibold.
     var headlineWeight: Font.Weight {
         switch navChrome {
-        case .topPivot: return .light
-        case .lcarsSplitFrame, .bottomTerminal, .orbitalHud, .pipBoy, .stargateCommand, .m3Expressive: return .bold
+        case .topPivot, .pspXmb: return .light
+        case .lcarsSplitFrame, .bottomTerminal, .orbitalHud, .pipBoy, .stargateCommand, .m3Expressive, .winampClassic, .win95Classic: return .bold
         default: return .semibold
         }
     }
@@ -249,7 +278,7 @@ enum MacLayoutPacks {
 
     static let liquidGlass = MacLayoutPack(
         key: "liquid_glass", name: "Liquid Glass",
-        subtitle: "Frosted floating capsule dock, specular rims & airy depth",
+        subtitle: "Frosted refractive AGSL glass capsules, specular rims & HUD lenses",
         navChrome: .liquidGlass,
         cornerSmall: 16, cornerMedium: 22, cornerLarge: 28,
         borderWidth: 1, useVoidBackground: false, uppercaseHeaders: false,
@@ -267,7 +296,57 @@ enum MacLayoutPacks {
         spacingUnit: 12, headerLetterSpacing: 0.1
     )
 
-    static let all: [MacLayoutPack] = [polished, terminal, lcars, metro, ruleRail, press, orbital, compact, pipBoy, stargate, liquidGlass, m3Expressive]
+    static let winamp = MacLayoutPack(
+        key: "winamp", name: "Winamp Classic",
+        subtitle: "3D beveled gunmetal chassis, LED spectrum EQ & transport dock",
+        navChrome: .winampClassic,
+        cornerSmall: 0, cornerMedium: 1, cornerLarge: 2,
+        borderWidth: 1.5, useVoidBackground: false, uppercaseHeaders: true,
+        displayFont: .mono, bodyFont: .mono,
+        spacingUnit: 8, headerLetterSpacing: 1.1
+    )
+
+    static let win95 = MacLayoutPack(
+        key: "win95", name: "Windows 95",
+        subtitle: "Chiseled 3D beveled frames, classic titlebars & Start taskbar",
+        navChrome: .win95Classic,
+        cornerSmall: 0, cornerMedium: 0, cornerLarge: 0,
+        borderWidth: 1.5, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 8, headerLetterSpacing: 0.0
+    )
+
+    static let frutigerAero = MacLayoutPack(
+        key: "frutiger_aero", name: "Frutiger Aero",
+        subtitle: "Glossy wet-glass sheen, aurora glow & Vista/7 luminous dock",
+        navChrome: .frutigerAero,
+        cornerSmall: 10, cornerMedium: 14, cornerLarge: 18,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 10, headerLetterSpacing: 0.2
+    )
+
+    static let pspXmb = MacLayoutPack(
+        key: "psp_xmb", name: "PSP XMB",
+        subtitle: "Cross-Media icon bar floating over animated silk wave ribbons",
+        navChrome: .pspXmb,
+        cornerSmall: 8, cornerMedium: 12, cornerLarge: 16,
+        borderWidth: 0.75, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 10, headerLetterSpacing: 0.45
+    )
+
+    static let macAqua = MacLayoutPack(
+        key: "mac_aqua", name: "Mac OS Aqua",
+        subtitle: "Brushed pinstripe chrome, traffic-light gels & floating glass dock",
+        navChrome: .macAqua,
+        cornerSmall: 8, cornerMedium: 12, cornerLarge: 16,
+        borderWidth: 1, useVoidBackground: false, uppercaseHeaders: false,
+        displayFont: .sans, bodyFont: .sans,
+        spacingUnit: 10, headerLetterSpacing: 0.15
+    )
+
+    static let all: [MacLayoutPack] = [polished, terminal, lcars, metro, ruleRail, press, orbital, compact, pipBoy, stargate, liquidGlass, m3Expressive, winamp, win95, frutigerAero, pspXmb, macAqua]
     static let `default`: MacLayoutPack = polished
 
     static func byKey(_ key: String?) -> MacLayoutPack {
