@@ -408,6 +408,23 @@ struct LinkpointApp: App {
     // precedent — and `applySettings` pushes them on attach.
     @StateObject private var aoStore = AnimationOverrideSettingsStore()
     @StateObject private var aoAdapter = MacAnimationOverrideSessionAdapter()
+    // The D261 client-side AO store + adapter live at the
+    // app level so the Settings window's ANIMATION
+    // OVERRIDER pane reads the same objects the session
+    // cycle applies on connect (mirror cycle 339 — the
+    // trunk's client-side AO from Android a60b1d1c).
+    // NOT the U-52 Animation Override above: different
+    // model, different folder (`ClientAo/`), different
+    // send path. The store's account follows the login
+    // (see the onChange below); signed out it holds the
+    // viewer defaults and writes nothing. The adapter is
+    // attached by the session cycle when a session
+    // exists (see `MacClientAoSessionAdapter.attach`);
+    // until then the pane's values persist only — the
+    // LOD precedent — and `reevaluate` pushes them on
+    // attach / on change.
+    @StateObject private var clientAoStore = MacClientAoStore()
+    @StateObject private var clientAoAdapter = MacClientAoSessionAdapter()
     // The photo studio (U-53, mirror cycle 53): the poser store +
     // adapter and the photo-tools store, at the app level for the
     // same reason as the AO ones — so the Settings window's POSER
@@ -768,6 +785,13 @@ struct LinkpointApp: App {
                 // into yet — the world view picks the values up
                 // on attach.
                 movementControlStore.setAccount(newValue)
+                // The D261 client-side AO profile follows the
+                // same login (mirror cycle 339): the store
+                // points at the new account. There is no
+                // adapter to push into yet — the world view
+                // picks the values up on attach, and the
+                // adapter re-evaluates on profile change.
+                clientAoStore.setAccount(newValue)
                 // The gamepad mapping follows the same login
                 // (mirror cycle 123): the store points at the
                 // new account. There is no adapter to push into
@@ -1627,6 +1651,31 @@ struct LinkpointApp: App {
                     movementControlStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Movement") }
+                // The ANIMATION OVERRIDER pane (mirror cycle
+                // 339, the D261 client-side AO from Android
+                // a60b1d1c): the master toggle, the set picker
+                // + create / delete, the stand-cycle stepper +
+                // shuffle + override-sits, the 13-slot picker
+                // with the assigned animations and inline
+                // "Playing now" feedback, and the live runtime
+                // read-out. Keyboard-first, per-account
+                // persistence (AoCodec line records under
+                // Application Support/Linkpoint/ClientAo/).
+                // NOT the U-52 Animation Override pane — a
+                // separate overrider with its own model. The
+                // pane reads the app-level client-AO store +
+                // adapter; its mutations re-evaluate the live
+                // session through the adapter (the LOD
+                // `lodFactor` pattern): until a session exists
+                // the values persist only, and the adapter
+                // pushes them on attach.
+                MacClientAoSettingsView(
+                    store: clientAoStore,
+                    adapter: clientAoAdapter)
+                .onAppear {
+                    clientAoStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Animation Overrider") }
                 // The CONTROLLER MAPPING pane (mirror cycle 123,
                 // the Android gamepad controller mapping
                 // visualizer): the preset picker, the left-stick
