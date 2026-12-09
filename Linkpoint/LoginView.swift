@@ -53,6 +53,175 @@ enum MacLoginFormGeometry {
     }
 }
 
+// MARK: - Login pack header + form container (mirror cycle 358)
+//
+// Android `LoginScreen.kt` at `a60b1d1c` (+87 header / +60
+// container / +3 CRT mount), translated to macOS parameters:
+//   * The header `when (layout.navChrome)` (`:275`) renders
+//     ABOVE the logo lockup on Android; here it is the first
+//     Section of the form, above the LOGIN · 4010 title — the
+//     title itself is untouched, and the 8 legacy chromes get
+//     NO new section at all (their header is unchanged).
+//   * Header strings are verbatim from Android —
+//     "[ LINKPOINT OS // SIGN IN ]", "CRT:ON"/"CRT:OFF",
+//     "SGC DIALING CONSOLE // GRID LINK",
+//     "Liquid Glass · Grid Access", "EXPRESSIVE VIEWER".
+//     The Pip-Boy / Stargate lines ride the pack's
+//     `headerLetterSpacing`, the same treatment as the
+//     LOGIN · 4010 title above.
+//   * The container `when` (`:819`) wraps Android's
+//     `formContent` in a per-pack Surface; here it wraps the
+//     whole form column (inside the 480 pt cap, so the cap
+//     still holds) with the pack's corner radius / border /
+//     padding. Token mapping is the established one
+//     (`MacDesignPackShells.swift:45-46`, `MacMoreHub.swift:72-77`):
+//     `surfaceContainerLow` → `surfaceLow`,
+//     `onSurface` → `ink`, `onSurfaceVariant` → `ink2`.
+//     The 12 pt inner spacing is the grouped Form's own
+//     section spacing — the Form has no spacing parameter,
+//     and Android's 12 dp Column spacing is the same
+//     section-to-section rhythm.
+//   * The CRT mount (`:1086`) is Pip-Boy ONLY, per the
+//     cycle-353 CRT reconciliation (one rule, default TRUE
+//     at every layer, Pip-Boy only): the overlay mounts
+//     only when the Pip-Boy pack is active AND
+//     `crtEffectsEnabled` is on. The overlay itself is the
+//     canonical `MacCrtScanlineOverlay` (D-C353-2) — this
+//     leg adds the LOGIN mount, not a second overlay.
+
+/// The per-pack login header for the 4 new packs (Android
+/// `LoginScreen.kt:275-361` at `a60b1d1c`). Legacy chromes
+/// have no pack header — `hasHeader(for:)` is false for
+/// them and the form renders exactly as before.
+struct MacLoginPackHeader: View {
+    let resolved: MacResolvedTheme
+    let layout: MacLayoutPack
+    let crtEnabled: Bool
+
+    static func hasHeader(for chrome: MacNavChrome) -> Bool {
+        switch chrome {
+        case .pipBoy, .stargateCommand, .liquidGlass, .m3Expressive: return true
+        default: return false
+        }
+    }
+
+    var body: some View {
+        switch layout.navChrome {
+        case .pipBoy:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("[ LINKPOINT OS // SIGN IN ]")
+                        .font(.caption)
+                        .tracking(layout.headerLetterSpacing)
+                        .foregroundStyle(Color(macRGB: resolved.primary))
+                    Spacer()
+                    Text(crtEnabled ? "CRT:ON" : "CRT:OFF")
+                        .font(.caption)
+                        .tracking(layout.headerLetterSpacing)
+                        .foregroundStyle(Color(macRGB: resolved.secondary))
+                }
+                Rectangle()
+                    .fill(Color(macRGB: resolved.primary).opacity(0.72))
+                    .frame(height: 1.5)
+            }
+        case .stargateCommand:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    ForEach(0..<7, id: \.self) { idx in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(
+                                idx == 0 || idx == 3 || idx == 6
+                                    ? Color(macRGB: resolved.primary)
+                                    : Color(macRGB: resolved.secondary).opacity(0.55)
+                            )
+                            .frame(maxWidth: .infinity)
+                            .frame(height: idx == 3 ? 6 : 4)
+                    }
+                }
+                Text("SGC DIALING CONSOLE // GRID LINK")
+                    .font(.caption)
+                    .tracking(layout.headerLetterSpacing)
+                    .foregroundStyle(Color(macRGB: resolved.primary))
+            }
+        case .liquidGlass:
+            Text("Liquid Glass · Grid Access")
+                .font(.caption)
+                .foregroundStyle(Color(macRGB: resolved.onPrimaryContainer))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Color(macRGB: resolved.primaryContainer).opacity(0.52))
+                .clipShape(RoundedRectangle(cornerRadius: 999))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 999)
+                        .stroke(Color(macRGB: resolved.ink).opacity(0.18), lineWidth: 1)
+                )
+        case .m3Expressive:
+            Text("EXPRESSIVE VIEWER")
+                .font(.caption)
+                .foregroundStyle(Color(macRGB: resolved.onPrimaryContainer))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Color(macRGB: resolved.primaryContainer))
+                .clipShape(RoundedRectangle(cornerRadius: 999))
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// The per-pack form container for the 4 new packs (Android
+/// `LoginScreen.kt:819-899` at `a60b1d1c`). Legacy chromes
+/// pass the content through untouched — no border, no
+/// padding, no background change.
+struct MacLoginFormContainer<Content: View>: View {
+    let resolved: MacResolvedTheme
+    let layout: MacLayoutPack
+    let content: () -> Content
+
+    var body: some View {
+        switch layout.navChrome {
+        case .pipBoy:
+            content()
+                .padding(20)
+                .background(Color(macRGB: resolved.background))
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3)
+                        .stroke(Color(macRGB: resolved.primary).opacity(0.78), lineWidth: 1.5)
+                )
+        case .stargateCommand:
+            content()
+                .padding(20)
+                .background(Color(macRGB: resolved.surfaceLow))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Color(macRGB: resolved.primary).opacity(0.60), lineWidth: 1.5)
+                )
+        case .liquidGlass:
+            content()
+                .padding(22)
+                .background(Color(macRGB: resolved.surface).opacity(0.86))
+                .clipShape(RoundedRectangle(cornerRadius: 28))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28)
+                        .stroke(Color(macRGB: resolved.ink).opacity(0.22), lineWidth: 1)
+                )
+        case .m3Expressive:
+            content()
+                .padding(22)
+                .background(Color(macRGB: resolved.surfaceLow))
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24)
+                        .stroke(Color(macRGB: resolved.outlineVariant).opacity(0.75), lineWidth: 1)
+                )
+        default:
+            content()
+        }
+    }
+}
+
 struct LoginView: View {
     @ObservedObject var viewModel: LoginViewModel
     @Environment(\.openWindow) private var openWindow
@@ -90,9 +259,10 @@ struct LoginView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            savedAccountsSidebar
-        } detail: {
+        ZStack {
+            NavigationSplitView {
+                savedAccountsSidebar
+            } detail: {
             // O3 spec §7 (mirror cycle 137): the form lives in a
             // centring wrapper that caps its column at 480 pt
             // instead of letting the fields stretch across a
@@ -103,8 +273,13 @@ struct LoginView: View {
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    loginForm
-                        .frame(width: MacLoginFormGeometry.columnWidth(for: geo.size.width))
+                    // Mirror cycle 358: the per-pack form
+                    // container wraps the form column INSIDE
+                    // the 480 pt cap, so the cap still holds.
+                    MacLoginFormContainer(resolved: appearance.resolved, layout: appearance.layout) {
+                        loginForm
+                    }
+                    .frame(width: MacLoginFormGeometry.columnWidth(for: geo.size.width))
                     Spacer(minLength: 0)
                 }
             }
@@ -133,6 +308,17 @@ struct LoginView: View {
         .onAppear {
             // Keyboard-first: the first field takes focus on open.
             focusedField = .grid
+        }
+            // Mirror cycle 358: the CRT overlay mount
+            // (Android `LoginScreen.kt:1086` at `a60b1d1c`) —
+            // Pip-Boy ONLY, per the cycle-353 CRT
+            // reconciliation (one rule, default TRUE at every
+            // layer, Pip-Boy only). The overlay is
+            // non-interactive (`allowsHitTesting(false)`) and
+            // draws last, over the whole login window.
+            if appearance.layout.navChrome == .pipBoy && appearance.settings.crtEffectsEnabled {
+                MacCrtScanlineOverlay(resolved: appearance.resolved)
+            }
         }
     }
 
@@ -290,6 +476,22 @@ struct LoginView: View {
 
     private var loginForm: some View {
         Form {
+            // Mirror cycle 358: the per-pack login header
+            // (Android `LoginScreen.kt:275-361` at `a60b1d1c`)
+            // — the first Section, above the LOGIN · 4010
+            // title. Only the 4 new packs carry one; the 8
+            // legacy chromes render no new section and their
+            // header is unchanged.
+            if MacLoginPackHeader.hasHeader(for: appearance.layout.navChrome) {
+                Section {
+                    MacLoginPackHeader(
+                        resolved: appearance.resolved,
+                        layout: appearance.layout,
+                        crtEnabled: appearance.settings.crtEffectsEnabled
+                    )
+                }
+            }
+
             // O3 spec §3 (mirror cycle 137): the screen names
             // itself — LOGIN · 4010 — in the active pack's header
             // treatment (letter spacing + primary colour), the
