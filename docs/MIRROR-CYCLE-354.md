@@ -33,12 +33,12 @@ tree, parent `a0164aa1ea81c519df9710dae2369c944c9c8404`).
   precedence: seated → ground-sit → flying (up / move
   / hover) → jump / crouch → run / walk → turn → stand.
 - `ViewerSession.setMovement`, `ViewerSession.kt:5914–
-  5955`: `runActive = (fast || _alwaysRun) && (forward
+  5952`: `runActive = (fast || _alwaysRun) && (forward
   || strafe) != 0`; publishes `_locomotion` with
   `isFlying = fly`, `isRunning = runActive`, `isSeated
   = _isSeated`, `isGroundSitting = (f and
   SIT_ON_GROUND) != 0`. StateFlow `:245–247` (public).
-- `followOwnAvatar`, `:5972–5990`: seated from scene
+- `followOwnAvatar`, `:5965–5990`: seated from scene
   parenting (`parentId != 0`) with a pending-sit latch
   (`SIT_TRANSITION_GRACE_MS = 3_000`, `STAND_UP_LATCH_MS
   = 600`); set sites `sitOn` `:3025–3041` / RLVa

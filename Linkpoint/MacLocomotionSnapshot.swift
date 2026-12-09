@@ -18,11 +18,11 @@ import Foundation
 //   open, because on the trunk the feed is the session's
 //   job, not the AO's.
 // - The publish site, `ViewerSession.setMovement`,
-//   `core/ViewerSession.kt:5914–5955` (blob `f43ea556…`,
+//   `core/ViewerSession.kt:5914–5952` (blob `f43ea556…`,
 //   6,022 lines), read fresh this cycle at the pinned
 //   rev. The locomotion `StateFlow` is `:245–247`
-//   (public); the publish is `:5940–5955`; the seated
-//   source is `followOwnAvatar` `:5972–5990`.
+//   (public); the publish is `:5940–5949`; the seated
+//   source is `followOwnAvatar` `:5965–5990`.
 // - The consumer, `ClientAoController.evaluate(profile,
 //   locomotion)`, `PresenceAndAo.kt:229`, and the
 //   `ViewerHost` combine that re-evaluates on every
@@ -55,7 +55,7 @@ import Foundation
 // evaluate call; the world view (when it lands) owns
 // the tick that drives both.
 
-// MARK: - The feed (ViewerSession.setMovement publish, :5940–5955)
+// MARK: - The feed (ViewerSession.setMovement publish, :5940–5949)
 
 /// Builds `MacClientAoLocomotionState` snapshots from
 /// the resolved movement command — the trunk's
@@ -111,11 +111,11 @@ enum MacLocomotionFeed {
     }
 }
 
-// MARK: - The seated tracker (ViewerSession.followOwnAvatar, :5972–5990)
+// MARK: - The seated tracker (ViewerSession.followOwnAvatar, :5965–5990)
 
 /// Tracks seated-ness from scene parenting with the
 /// trunk's pending-sit latch — `followOwnAvatar`
-/// (`ViewerSession.kt:5972–5990`), verbatim:
+/// (`ViewerSession.kt:5965–5990`), verbatim:
 ///
 /// ```
 /// val parented = me.parentId != 0L

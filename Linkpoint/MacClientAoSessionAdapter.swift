@@ -255,7 +255,7 @@ final class MacClientAoSessionAdapter: ObservableObject {
 
     /// One scene update for the seated tracker — the
     /// trunk's `followOwnAvatar` call site
-    /// (`ViewerSession.kt:5972–5990`). `parented` is
+    /// (`ViewerSession.kt:5965–5990`). `parented` is
     /// true when the own avatar's scene object has a
     /// non-zero parent id. When the published seated
     /// value changes, the stored snapshot updates with
