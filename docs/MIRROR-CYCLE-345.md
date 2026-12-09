@@ -147,4 +147,7 @@ QuickPrefsDrawer c344).
   tree exactly `6730ae79…` == local tree; read back via API:
   5 files, +642/−23). Remote main verified at
   `a1bf9b64…` after the ref update.
-- Record commit: (pending)
+- Record commit: `a45260651b877bf7151f6069b219637564e649a7`
+  (parent exactly `a1bf9b64…`, tree exactly
+  `7fca4863…` == local tree; remote main verified at
+  this sha by fresh readback after the ref update).
