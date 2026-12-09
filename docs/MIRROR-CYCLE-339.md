@@ -333,12 +333,12 @@ claimed.
 
 ## Landing
 
-- Local commit: `TODO`
-  (tree `TODO`)
-- Remote commit: `TODO`
-  (tree `TODO` == local tree; parent exactly
-  `29206c3c`; branch main now at `TODO` — verified
-  by fresh readback).
+- Local commit: `d20f27afe41a253c9e97b5da93d306e11d44808a`
+  (tree `e7aab56f79dbd88b910a51c6331d9b8596be30ab`)
+- Remote commit: `1c5cac4bef1c8b8a9aa92541bd830787fda6cf42`
+  (tree `e7aab56f79dbd88b910a51c6331d9b8596be30ab` ==
+  local tree; parent exactly `29206c3c`; branch main
+  now at `1c5cac4b` — verified by fresh readback).
 - Remote head before push: `29206c3c` (tree
   `b5ac84ffdaabfd7b6b322e02949b03535086d3a7` == local
   parent tree — push gate satisfied, re-read fresh
