@@ -227,4 +227,8 @@ is claimed as running.
   `c9fd311517bd03b7ab18579937a7713391843290` == local
   parent tree — push gate satisfied, re-read fresh
   immediately before pushing).
-- Record commit: (filled at landing)
+- Record commit: remote
+  `1b11208250be5d1305ee901bdd84a30cfd2fff14` (tree
+  `0fa7790fd0c85e5d2a477fc371752ec5132aa622` ==
+  local tree; parent exactly `31a91949`; branch main
+  now at `1b112082` — verified by fresh readback).
