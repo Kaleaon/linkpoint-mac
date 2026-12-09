@@ -192,8 +192,12 @@ and is NOT this cycle (see docs/SAVED-ACCOUNTS-MACOS.md).
 
 ## Landing
 
-- Local commit: TBD (filled by the follow-up commit)
-- Remote commit: TBD (filled by the follow-up commit)
+- Local commit: `1d98c68f31ea67e3e209b0d901726fe471afdb83`
+  (tree `c9d6fa878ce3d121d94536db3913a7d0e8f97f1a`)
+- Remote commit: `c17397e7d7226714cee6f73512d1bf1272422252`
+  (tree `c9d6fa878ce3d121d94536db3913a7d0e8f97f1a` ==
+  local tree; parent exactly `ae3db393677bd281197e6e86093188657f90fb7c`; branch main
+  now at `c17397e7` — verified by fresh readback).
 - Remote head before push: `ae3db393677bd281197e6e86093188657f90fb7c` (tree
   `73820e9f5bb4a8eb501684d4f53d37f5f57f3b81` ==
   local parent tree — push gate satisfied, re-read
