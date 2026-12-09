@@ -341,4 +341,7 @@ untouched, as directed. The D307 gap is NOT claimed.
   `6d568258…` == local tree; read back via API:
   7 files, +1442/−1). Remote main verified at
   `e81af907…` after the ref PATCH (200).
-- Record commit: `TODO`
+- Record commit: `5d90e87c229199f051e6c4d04244bd9c9a1c5fe6`
+  (parent exactly `e81af907…`, tree exactly
+  `6f218759…` == local tree; remote main verified at
+  this sha by fresh readback after the ref PATCH).
