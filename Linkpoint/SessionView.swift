@@ -153,8 +153,9 @@ struct SessionView: View {
                 // Picker), then the appearance key persist +
                 // theme re-resolve, so the two switcher surfaces
                 // stay in sync. Kept on one line so the AN V-O2-2
-                // pin (flag-on root is the docked root) keeps
-                // matching the call site.
+                // pin (flag-on root is the dispatcher, whose
+                // WORLD arm is the docked root — cycle 357)
+                // keeps matching the call site.
                 // O2 (mirror cycle 137) + O7-a slice 1 (mirror
                 // cycle 138, D-O7-8): the geometry view rides as
                 // the root's background — a saved frame
@@ -165,11 +166,62 @@ struct SessionView: View {
                 // menu-bar "Hide / Show HUD" item posts
                 // `.macHudToggleRequested`; the docked store
                 // answers it (D-O7-3).
-                MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent, onPackSwitch: { appearance.setLayoutKey($0) }, diagnosticsLines: { diagnosticsLines })
-                    .background(MacSessionWindowGeometryView(windowId: "session"))
-                    .onReceive(NotificationCenter.default.publisher(for: .macHudToggleRequested)) { _ in
-                        dockedStore.toggleZen()
+                // Mirror cycle 357 (D-MOUNT-1..4): the session
+                // window's root content is the dispatcher, not
+                // the docked root directly — the docked root is
+                // the WORLD arm's screen (D-C357-5), the radar
+                // scope and the More hub mount through the
+                // dispatcher's RADAR / MORE arms, and the
+                // design-pack shells frame the dispatcher's
+                // content slot. First paint is unchanged:
+                // selectedTab starts at .world and the default
+                // pack (polished) is a legacy chrome, so the
+                // shell passes content through bare. The Account
+                // Hub popover anchors to the dispatcher view
+                // here (anchor polish is a follow-up — ideally
+                // it anchors to the shell's account button);
+                // the diagnostics sheet is the dispatcher's
+                // own (its DIAGNOSTICS destination needs it
+                // from the MORE tab).
+                MacRootDispatcher(
+                    layout: appearance.layout,
+                    theme: appearance.resolved,
+                    crtEnabled: appearance.settings.crtEffectsEnabled,
+                    title: minimapAdapter.regionName ?? "Linkpoint",
+                    subtitle: viewModel.session?.fullName ?? "Resident",
+                    balance: paymentAdapter.balance.map { "L$ \($0)" } ?? "L$ —",
+                    presenceStatus: presenceAdapter.config.status,
+                    accountLabel: viewModel.session?.fullName ?? "Resident",
+                    selfId: viewModel.session.flatMap { UUID(uuidString: $0.agentId) },
+                    minimapAdapter: minimapAdapter,
+                    dockedStore: dockedStore,
+                    diagnosticsLines: { diagnosticsLines },
+                    onOpenBalance: { paymentAdapter.openBalanceSheet() },
+                    onOpenAccountHub: { showAccountHub = true },
+                    chatScreen: { AnyView(MacDockedLocalChatView(adapter: localChatAdapter)) },
+                    peopleScreen: { AnyView(MacGroupChatView(adapter: groupChatAdapter)) },
+                    mapScreen: { AnyView(MinimapView(adapter: minimapAdapter, account: viewModel.session?.fullName)) },
+                    worldScreen: {
+                        AnyView(
+                            MacDockedSessionRootView(store: dockedStore, panelContent: dockedPanelContent, onPackSwitch: { appearance.setLayoutKey($0) }, diagnosticsLines: { diagnosticsLines })
+                                .background(MacSessionWindowGeometryView(windowId: "session"))
+                                .onReceive(NotificationCenter.default.publisher(for: .macHudToggleRequested)) { _ in
+                                    dockedStore.toggleZen()
+                                }
+                        )
                     }
+                )
+                .popover(isPresented: $showAccountHub, arrowEdge: .bottom) {
+                    MacAccountHubView(
+                        residentName: viewModel.session?.fullName ?? "Resident",
+                        gridLabel: viewModel.grid.label,
+                        balanceText: paymentAdapter.balance.map { "L$ \($0)" } ?? "L$ —",
+                        savedAccountCount: viewModel.savedAccounts.count,
+                        presenceAdapter: presenceAdapter,
+                        onClose: { showAccountHub = false },
+                        onLogOut: { performLogOut() }
+                    )
+                }
             } else {
                 scaffoldView
             }

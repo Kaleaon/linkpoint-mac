@@ -1,0 +1,1182 @@
+package app.linkpoint.viewer.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AttachMoney
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.linkpoint.core.model.AutoPilotState
+import app.linkpoint.core.model.Friend
+import app.linkpoint.core.model.FriendRights
+import app.linkpoint.core.model.NearbyAvatar
+import app.linkpoint.core.scene.Vec3
+import app.linkpoint.core.tools.Contact
+import app.linkpoint.core.tools.MapTiles
+import app.linkpoint.viewer.ViewerHost
+import app.linkpoint.viewer.theme.LocalCrtEffectsEnabled
+import app.linkpoint.viewer.theme.LocalLinkpoint
+import app.linkpoint.viewer.theme.LocalLinkpointLayout
+import app.linkpoint.viewer.theme.NavChrome
+import coil3.compose.AsyncImage
+import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+internal object RadarAccessibility {
+    const val EMPTY_SUMMARY = "Region radar: 0 other avatars nearby"
+    const val SAY_RANGE_METERS = 20f
+    const val SHOUT_RANGE_METERS = 96f
+    const val REGION_SIZE_METERS = 256f
+
+    private val COMPASS_DIRECTIONS = arrayOf(
+        "North",
+        "North-East",
+        "East",
+        "South-East",
+        "South",
+        "South-West",
+        "West",
+        "North-West",
+    )
+
+    /**
+     * Maps Second Life horizontal offset ([dx] East, [dy] North) to an 8-point compass bearing.
+     * 0° = North (+Y), 90° = East (+X), 180° = South (-Y), 270° = West (-X).
+     */
+    fun compassBearing(dx: Double, dy: Double): String {
+        val deg = Math.toDegrees(atan2(dx, dy))
+        val normalized = ((deg % 360.0) + 360.0) % 360.0
+        val sector = floor((normalized + 22.5) / 45.0).toInt() % 8
+        return COMPASS_DIRECTIONS[sector]
+    }
+
+    /** Convert local region coordinates ([regionX], [regionY] in 0..256) to radar canvas pixel offset. */
+    fun regionCoordsToCanvasOffset(
+        regionX: Float,
+        regionY: Float,
+        canvasWidth: Float,
+        canvasHeight: Float,
+    ): Offset {
+        val u = (regionX / REGION_SIZE_METERS).coerceIn(0f, 1f)
+        val v = 1f - (regionY / REGION_SIZE_METERS).coerceIn(0f, 1f)
+        return Offset(u * canvasWidth, v * canvasHeight)
+    }
+
+    /** Convert a tap on the radar canvas ([tapX], [tapY]) to clamped region coordinates (0..256). */
+    fun canvasOffsetToRegionCoords(
+        tapX: Float,
+        tapY: Float,
+        canvasWidth: Float,
+        canvasHeight: Float,
+    ): Pair<Float, Float> {
+        val w = canvasWidth.coerceAtLeast(1f)
+        val h = canvasHeight.coerceAtLeast(1f)
+        val rx = (tapX / w * REGION_SIZE_METERS).coerceIn(0f, REGION_SIZE_METERS)
+        val ry = ((1f - tapY / h) * REGION_SIZE_METERS).coerceIn(0f, REGION_SIZE_METERS)
+        return rx to ry
+    }
+
+    /** Find the nearest avatar dot within [hitRadiusPx] of a canvas tap, or null if none was hit. */
+    fun hitTestAvatarOnCanvas(
+        tapX: Float,
+        tapY: Float,
+        canvasWidth: Float,
+        canvasHeight: Float,
+        nearby: List<NearbyAvatar>,
+        hitRadiusPx: Float,
+    ): NearbyAvatar? {
+        var best: NearbyAvatar? = null
+        var bestDist = hitRadiusPx
+        for (a in nearby) {
+            val pos = regionCoordsToCanvasOffset(a.x.toFloat(), a.y.toFloat(), canvasWidth, canvasHeight)
+            val dist = hypot((pos.x - tapX).toDouble(), (pos.y - tapY).toDouble()).toFloat()
+            if (dist <= bestDist) {
+                bestDist = dist
+                best = a
+            }
+        }
+        return best
+    }
+
+    fun summarizeRadar(nearby: List<NearbyAvatar>, selfPosition: FloatArray?): String {
+        if (nearby.isEmpty()) return EMPTY_SUMMARY
+
+        val countLabel = if (nearby.size == 1) {
+            "1 avatar nearby"
+        } else {
+            "${nearby.size} avatars nearby"
+        }
+
+        val self = selfPosition?.takeIf {
+            it.size >= 2 && it[0].isFinite() && it[1].isFinite()
+        }
+
+        fun effectiveDistance(avatar: NearbyAvatar): Double? {
+            avatar.distance?.takeIf { it.isFinite() && it >= 0.0 }?.let { return it }
+            if (self == null) return null
+            val dx = (avatar.x - self[0]).toDouble()
+            val dy = (avatar.y - self[1]).toDouble()
+            return if (self.size >= 3 && self[2].isFinite()) {
+                val dz = (avatar.z - self[2]).toDouble()
+                hypot(hypot(dx, dy), dz)
+            } else {
+                hypot(dx, dy)
+            }
+        }
+
+        val nearest = nearby.minByOrNull { effectiveDistance(it) ?: Double.MAX_VALUE }
+            ?: return "Region radar: $countLabel"
+
+        val nearestDistance = effectiveDistance(nearest)
+        if (self == null) {
+            if (nearestDistance == null) return "Region radar: $countLabel"
+            val meters = nearestDistance.roundToInt()
+            val unit = if (meters == 1) "meter" else "meters"
+            return "Region radar: $countLabel, nearest $meters $unit"
+        }
+
+        val dx = (nearest.x - self[0]).toDouble()
+        val dy = (nearest.y - self[1]).toDouble()
+        val meters = (nearestDistance ?: hypot(dx, dy)).roundToInt()
+        val unit = if (meters == 1) "meter" else "meters"
+        return if (dx == 0.0 && dy == 0.0) {
+            "Region radar: $countLabel, nearest $meters $unit at current position"
+        } else {
+            val bearing = compassBearing(dx, dy)
+            "Region radar: $countLabel, nearest $meters $unit $bearing"
+        }
+    }
+
+    fun buildRadarCanvasSemantics(summary: String): SemanticsPropertyReceiver.() -> Unit = {
+        role = Role.Image
+        contentDescription = summary
+    }
+}
+
+@Composable
+fun AutoPilotStatusBanner(
+    autoPilot: AutoPilotState,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (autoPilot is AutoPilotState.Idle) return
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("autopilot_status_banner"),
+        color = cs.secondaryContainer,
+        contentColor = cs.onSecondaryContainer,
+        tonalElevation = 2.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, modifier = Modifier.size(18.dp))
+                val label = when (autoPilot) {
+                    is AutoPilotState.Following ->
+                        "Following ${autoPilot.targetName} · ${"%.1f".format(autoPilot.distanceMeters)} m"
+                    is AutoPilotState.WalkingTo ->
+                        "Walking to ${autoPilot.label} · ${"%.1f".format(autoPilot.distanceMeters)} m"
+                    AutoPilotState.Idle -> ""
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            FilledTonalButton(
+                onClick = onStop,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("autopilot_stop_button"),
+            ) {
+                Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Stop")
+            }
+        }
+    }
+}
+
+@Composable
+fun FriendsScreen(host: ViewerHost) {
+    val friends by host.session.friends.collectAsState()
+    val contacts by host.contacts.collectAsState()
+    val mutedIds by host.session.mutedIds.collectAsState()
+    var profileOf by remember { mutableStateOf<Pair<UUID, String>?>(null) }
+    var confirmRemoveFriend by remember { mutableStateOf<Friend?>(null) }
+    profileOf?.let { (id, name) -> ProfileDialog(host, id, name) { profileOf = null } }
+    confirmRemoveFriend?.let { friend ->
+        AlertDialog(
+            onDismissRequest = { confirmRemoveFriend = null },
+            title = { Text("Remove Friend") },
+            text = {
+                Text("Remove ${friend.name ?: "this resident"} from your Friends list?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        host.session.removeFriend(friend.id)
+                        confirmRemoveFriend = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("friend_remove_confirm_button"),
+                ) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmRemoveFriend = null },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = host.session.selfName?.takeIf { it.isNotBlank() } ?: "Friends",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(
+                onClick = host::openOwnProfile,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("people_my_profile_button"),
+            ) {
+                Icon(Icons.Filled.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("My Profile")
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (friends.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Empty("The grid sent no friends list.")
+            }
+        } else {
+            val sorted = friends.sortedWith(compareByDescending<Friend> { it.online == true }.thenBy { it.name ?: "~" })
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                items(sorted, key = { it.id }) { f ->
+                    val saved = contacts.any { it.id == f.id.toString() }
+                    val blocked = f.id in mutedIds
+                    val statusLabel = when (f.online) {
+                        true -> "Online"
+                        false -> "Offline"
+                        null -> "Status unknown"
+                    } + if (blocked) " · Blocked" else ""
+                    Column(Modifier.fillMaxWidth()) {
+                        ListItem(
+                            headlineContent = { Text(f.name ?: "—") },
+                            supportingContent = { Text(statusLabel) },
+                            leadingContent = {
+                                Box(
+                                    Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (f.online == true) LocalLinkpoint.current.ok
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                        ),
+                                )
+                            },
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        enabled = f.id != host.session.selfId,
+                                        onClick = { host.session.offerTeleport(f.id) },
+                                        modifier = Modifier.testTag("friend_offer_tp_${f.id}"),
+                                    ) { Icon(Icons.Filled.Place, "Offer Teleport") }
+                                    IconButton(
+                                        enabled = f.id != host.session.selfId,
+                                        onClick = { host.session.requestTeleport(f.id) },
+                                        modifier = Modifier.testTag("friend_request_tp_${f.id}"),
+                                    ) { Icon(Icons.AutoMirrored.Filled.Send, "Request Teleport") }
+                                    IconButton(
+                                        enabled = f.id != host.session.selfId,
+                                        onClick = { host.openPaymentModal(PaymentTarget.Resident(f.id, f.name ?: "—")) },
+                                    ) { Icon(Icons.Filled.AttachMoney, "Pay L$") }
+                                    IconButton(
+                                        enabled = f.name != null,
+                                        onClick = { profileOf = f.id to (f.name ?: "") },
+                                    ) { Icon(Icons.Filled.Info, "Profile") }
+                                    IconButton(
+                                        enabled = !saved && f.name != null,
+                                        onClick = {
+                                            val now = System.currentTimeMillis()
+                                            host.saveContact(Contact(f.id.toString(), f.name ?: return@IconButton, savedAt = now, updatedAt = now))
+                                        },
+                                    ) { Icon(Icons.Filled.PersonAdd, if (saved) "Saved to contacts" else "Save to contacts") }
+                                    IconButton(
+                                        onClick = { confirmRemoveFriend = f },
+                                        modifier = Modifier.testTag("friend_remove_${f.id}"),
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.PersonRemove,
+                                            contentDescription = "Remove Friend",
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            val label = f.name.orEmpty()
+                                            if (blocked) host.session.unmuteEntity(f.id, label)
+                                            else host.session.muteEntity(f.id, label, isObject = false)
+                                        },
+                                        modifier = Modifier.testTag("friend_block_${f.id}"),
+                                    ) {
+                                        Text(if (blocked) "Unblock" else "Block")
+                                    }
+                                }
+                            },
+                            modifier = Modifier.clickable(
+                                enabled = f.name != null,
+                                role = Role.Button,
+                            ) { host.imTarget.value = f.id to (f.name ?: "") },
+                        )
+                        // Lumiya-style Friend Rights toggles (Online visibility, Map location, Modify objects).
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 48.dp, end = 12.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Permissions:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val onlineGranted = (f.rightsGiven and FriendRights.ONLINE) != 0
+                            val mapGranted = (f.rightsGiven and FriendRights.MAP) != 0
+                            val modifyGranted = (f.rightsGiven and FriendRights.MODIFY) != 0
+                            FilterChip(
+                                selected = onlineGranted,
+                                onClick = {
+                                    host.session.grantFriendRights(f.id, f.rightsGiven xor FriendRights.ONLINE)
+                                },
+                                label = { Text("See Online") },
+                                modifier = Modifier.testTag("friend_right_online_${f.id}"),
+                            )
+                            FilterChip(
+                                selected = mapGranted,
+                                onClick = {
+                                    host.session.grantFriendRights(f.id, f.rightsGiven xor FriendRights.MAP)
+                                },
+                                label = { Text("Map Location") },
+                                modifier = Modifier.testTag("friend_right_map_${f.id}"),
+                            )
+                            FilterChip(
+                                selected = modifyGranted,
+                                onClick = {
+                                    host.session.grantFriendRights(f.id, f.rightsGiven xor FriendRights.MODIFY)
+                                },
+                                label = { Text("Modify Objects") },
+                                modifier = Modifier.testTag("friend_right_modify_${f.id}"),
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RadarScreen(host: ViewerHost) {
+    val nearby by host.session.nearby.collectAsState()
+    val region by host.session.region.collectAsState()
+    val friends by host.session.friends.collectAsState()
+    val mutedIds by host.session.mutedIds.collectAsState()
+    val autoPilot by host.session.autoPilot.collectAsState()
+    val cs = MaterialTheme.colorScheme
+    val layout = LocalLinkpointLayout.current
+    val navChrome = layout.navChrome
+    val crtEnabled = LocalCrtEffectsEnabled.current
+    val primary = cs.primary
+    val secondary = cs.secondary
+    val tertiary = cs.tertiary
+    val primaryContainer = cs.primaryContainer
+    val onSurface = cs.onSurface
+    val outline = cs.outlineVariant
+    val okColor = LocalLinkpoint.current.ok
+    val selfFill = cs.onBackground
+    val selfHalo = cs.background
+    val me = region?.position
+
+    var selectedAvatarId by remember { mutableStateOf<UUID?>(null) }
+    var showMapBackdrop by rememberSaveable { mutableStateOf(true) }
+    var tapToTeleportMode by rememberSaveable { mutableStateOf(true) }
+    var profileOf by remember { mutableStateOf<Pair<UUID, String>?>(null) }
+    var confirmRemoveFriendId by remember { mutableStateOf<Pair<UUID, String>?>(null) }
+
+    profileOf?.let { (id, name) -> ProfileDialog(host, id, name) { profileOf = null } }
+    confirmRemoveFriendId?.let { (fid, fname) ->
+        AlertDialog(
+            onDismissRequest = { confirmRemoveFriendId = null },
+            title = { Text("Remove Friend") },
+            text = { Text("Remove $fname from your Friends list?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        host.session.removeFriend(fid)
+                        confirmRemoveFriendId = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = cs.error),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmRemoveFriendId = null },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) { Text("Cancel") }
+            },
+        )
+    }
+
+    val selectedAvatar = remember(nearby, selectedAvatarId) {
+        nearby.firstOrNull { it.id == selectedAvatarId } ?: nearby.firstOrNull()
+    }
+    val radarSummary = RadarAccessibility.summarizeRadar(nearby, me)
+
+    val radarPlot: @Composable (Modifier) -> Unit = { mod ->
+        Column(mod.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = showMapBackdrop,
+                    onClick = { showMapBackdrop = !showMapBackdrop },
+                    label = { Text("Map Backdrop") },
+                    modifier = Modifier.testTag("radar_toggle_map_backdrop"),
+                )
+                FilterChip(
+                    selected = tapToTeleportMode,
+                    onClick = { tapToTeleportMode = !tapToTeleportMode },
+                    label = { Text(if (tapToTeleportMode) "Tap Radar: Teleport" else "Tap Radar: Walk To") },
+                    modifier = Modifier.testTag("radar_toggle_tap_mode"),
+                )
+            }
+            val radarShape = when (navChrome) {
+                NavChrome.LIQUID_GLASS, NavChrome.M3_EXPRESSIVE -> MaterialTheme.shapes.medium
+                else -> MaterialTheme.shapes.small
+            }
+            val radarSurfaceColor = when (navChrome) {
+                NavChrome.PIP_BOY, NavChrome.BOTTOM_TERMINAL -> cs.background
+                NavChrome.LIQUID_GLASS -> cs.surfaceContainerLow.copy(alpha = 0.78f)
+                NavChrome.M3_EXPRESSIVE -> cs.surfaceContainer
+                else -> cs.surfaceContainerLow
+            }
+            val radarBorder = when (navChrome) {
+                NavChrome.PIP_BOY -> BorderStroke(1.5.dp, primary.copy(alpha = 0.78f))
+                NavChrome.STARGATE_COMMAND -> BorderStroke(1.5.dp, primary.copy(alpha = 0.58f))
+                NavChrome.LIQUID_GLASS -> BorderStroke(1.dp, onSurface.copy(alpha = 0.22f))
+                NavChrome.M3_EXPRESSIVE -> BorderStroke(1.25.dp, primary.copy(alpha = 0.45f))
+                else -> BorderStroke(1.dp, outline)
+            }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("radar_scope_frame"),
+                shape = radarShape,
+                color = radarSurfaceColor,
+                border = radarBorder,
+            ) {
+                Box(Modifier.fillMaxSize().padding(6.dp)) {
+                    val r = region
+                    if (showMapBackdrop && r != null && r.handle != 0L) {
+                        AsyncImage(
+                            model = MapTiles.tileUrl(r.gridX, r.gridY),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = if (navChrome == NavChrome.PIP_BOY) 0.54f else 0.42f)),
+                        )
+                    }
+                    Canvas(
+                        Modifier
+                            .fillMaxSize()
+                            .testTag("radar_canvas")
+                            .pointerInput(nearby, tapToTeleportMode, me) {
+                                detectTapGestures { offset ->
+                                    val w = size.width.toFloat()
+                                    val h = size.height.toFloat()
+                                    val hit = RadarAccessibility.hitTestAvatarOnCanvas(
+                                        tapX = offset.x,
+                                        tapY = offset.y,
+                                        canvasWidth = w,
+                                        canvasHeight = h,
+                                        nearby = nearby,
+                                        hitRadiusPx = 24.dp.toPx(),
+                                    )
+                                    if (hit != null) {
+                                        selectedAvatarId = hit.id
+                                    } else {
+                                        val (rx, ry) = RadarAccessibility.canvasOffsetToRegionCoords(
+                                            tapX = offset.x,
+                                            tapY = offset.y,
+                                            canvasWidth = w,
+                                            canvasHeight = h,
+                                        )
+                                        val safeZ = me?.getOrNull(2) ?: 30f
+                                        if (tapToTeleportMode) {
+                                            host.session.teleportLocal(rx, ry, safeZ)
+                                        } else {
+                                            host.session.startAutoPilotTo(rx, ry, safeZ)
+                                        }
+                                    }
+                                }
+                            }
+                            .semantics(properties = RadarAccessibility.buildRadarCanvasSemantics(radarSummary)),
+                    ) {
+                        val scopeCenter = Offset(size.width / 2f, size.height / 2f)
+                        val scopeRadius = min(size.width, size.height) * 0.46f
+                        val frameColor = when (navChrome) {
+                            NavChrome.PIP_BOY -> primary.copy(alpha = 0.72f)
+                            NavChrome.STARGATE_COMMAND -> primary.copy(alpha = 0.52f)
+                            NavChrome.LIQUID_GLASS -> onSurface.copy(alpha = 0.24f)
+                            NavChrome.M3_EXPRESSIVE -> primary.copy(alpha = 0.42f)
+                            else -> outline
+                        }
+                        drawRect(frameColor, style = Stroke(if (navChrome == NavChrome.M3_EXPRESSIVE) 2.5f else 2f))
+
+                        // Subtle 128m quadrant crosshairs
+                        val crosshairColor = when (navChrome) {
+                            NavChrome.PIP_BOY -> primary.copy(alpha = if (crtEnabled) 0.42f else 0.30f)
+                            NavChrome.STARGATE_COMMAND -> primary.copy(alpha = 0.34f)
+                            NavChrome.LIQUID_GLASS -> onSurface.copy(alpha = 0.20f)
+                            else -> outline.copy(alpha = 0.35f)
+                        }
+                        drawLine(
+                            color = crosshairColor,
+                            start = Offset(size.width / 2f, 0f),
+                            end = Offset(size.width / 2f, size.height),
+                            strokeWidth = 1f,
+                        )
+                        drawLine(
+                            color = crosshairColor,
+                            start = Offset(0f, size.height / 2f),
+                            end = Offset(size.width, size.height / 2f),
+                            strokeWidth = 1f,
+                        )
+
+                        // Design-pack scope reticles & tactical framing
+                        when (navChrome) {
+                            NavChrome.PIP_BOY -> {
+                                // CRT phosphor perimeter ring & tick marks along cardinal axes
+                                drawCircle(
+                                    color = primary.copy(alpha = if (crtEnabled) 0.32f else 0.22f),
+                                    radius = scopeRadius,
+                                    center = scopeCenter,
+                                    style = Stroke(width = 1.4f),
+                                )
+                                for (i in 0 until 16) {
+                                    val angleRad = (i * 22.5) * PI / 180.0
+                                    val tickLen = if (i % 4 == 0) 9f else 4.5f
+                                    val innerR = scopeRadius - tickLen
+                                    val cosA = cos(angleRad).toFloat()
+                                    val sinA = sin(angleRad).toFloat()
+                                    drawLine(
+                                        color = primary.copy(alpha = if (i % 4 == 0) 0.72f else 0.38f),
+                                        start = Offset(scopeCenter.x + cosA * innerR, scopeCenter.y + sinA * innerR),
+                                        end = Offset(scopeCenter.x + cosA * scopeRadius, scopeCenter.y + sinA * scopeRadius),
+                                        strokeWidth = if (i % 4 == 0) 2f else 1.2f,
+                                    )
+                                }
+                                for (step in 1..7) {
+                                    if (step == 4) continue
+                                    val tx = size.width * (step / 8f)
+                                    val ty = size.height * (step / 8f)
+                                    drawLine(
+                                        color = primary.copy(alpha = 0.45f),
+                                        start = Offset(tx, scopeCenter.y - 4f),
+                                        end = Offset(tx, scopeCenter.y + 4f),
+                                        strokeWidth = 1.2f,
+                                    )
+                                    drawLine(
+                                        color = primary.copy(alpha = 0.45f),
+                                        start = Offset(scopeCenter.x - 4f, ty),
+                                        end = Offset(scopeCenter.x + 4f, ty),
+                                        strokeWidth = 1.2f,
+                                    )
+                                }
+                            }
+                            NavChrome.STARGATE_COMMAND -> {
+                                // 7-chevron Stargate dial perimeter ring + angular corner brackets
+                                drawCircle(
+                                    color = primary.copy(alpha = 0.36f),
+                                    radius = scopeRadius,
+                                    center = scopeCenter,
+                                    style = Stroke(width = 1.75f),
+                                )
+                                for (i in 0 until 7) {
+                                    val angleRad = (-90.0 + i * (360.0 / 7.0)) * PI / 180.0
+                                    val cosA = cos(angleRad).toFloat()
+                                    val sinA = sin(angleRad).toFloat()
+                                    val outer = scopeRadius + 4f
+                                    val inner = scopeRadius - 8f
+                                    drawLine(
+                                        color = if (i == 0) primary else secondary.copy(alpha = 0.85f),
+                                        start = Offset(scopeCenter.x + cosA * inner, scopeCenter.y + sinA * inner),
+                                        end = Offset(scopeCenter.x + cosA * outer, scopeCenter.y + sinA * outer),
+                                        strokeWidth = if (i == 0) 3.2f else 2.2f,
+                                    )
+                                }
+                                val b = 14f
+                                val corners = listOf(
+                                    Offset(0f, 0f) to Pair(Offset(b, 0f), Offset(0f, b)),
+                                    Offset(size.width, 0f) to Pair(Offset(size.width - b, 0f), Offset(size.width, b)),
+                                    Offset(0f, size.height) to Pair(Offset(b, size.height), Offset(0f, size.height - b)),
+                                    Offset(size.width, size.height) to Pair(Offset(size.width - b, size.height), Offset(size.width, size.height - b)),
+                                )
+                                corners.forEach { (corner, legs) ->
+                                    drawLine(primary.copy(alpha = 0.85f), corner, legs.first, strokeWidth = 2.5f)
+                                    drawLine(primary.copy(alpha = 0.85f), corner, legs.second, strokeWidth = 2.5f)
+                                }
+                            }
+                            NavChrome.LIQUID_GLASS -> {
+                                // Luminous translucent outer halo ring
+                                drawCircle(
+                                    color = primary.copy(alpha = 0.14f),
+                                    radius = scopeRadius,
+                                    center = scopeCenter,
+                                    style = Stroke(width = 5f),
+                                )
+                                drawCircle(
+                                    color = onSurface.copy(alpha = 0.24f),
+                                    radius = scopeRadius,
+                                    center = scopeCenter,
+                                    style = Stroke(width = 1.2f),
+                                )
+                            }
+                            NavChrome.M3_EXPRESSIVE -> {
+                                // Crisp elevated tonal ring
+                                drawCircle(
+                                    color = primaryContainer.copy(alpha = 0.14f),
+                                    radius = scopeRadius,
+                                    center = scopeCenter,
+                                )
+                                drawCircle(
+                                    color = primary.copy(alpha = 0.34f),
+                                    radius = scopeRadius,
+                                    center = scopeCenter,
+                                    style = Stroke(width = 2f),
+                                )
+                            }
+                            else -> Unit
+                        }
+
+                        me?.let { selfPos ->
+                            val center = RadarAccessibility.regionCoordsToCanvasOffset(
+                                selfPos[0],
+                                selfPos[1],
+                                size.width,
+                                size.height,
+                            )
+                            val sayRadius = (RadarAccessibility.SAY_RANGE_METERS / RadarAccessibility.REGION_SIZE_METERS) * size.width
+                            val shoutRadius = (RadarAccessibility.SHOUT_RANGE_METERS / RadarAccessibility.REGION_SIZE_METERS) * size.width
+
+                            // 96m Shout ring & 20m Say ring (Lumiya radar parity)
+                            drawCircle(
+                                color = tertiary.copy(alpha = if (navChrome == NavChrome.PIP_BOY) 0.52f else 0.42f),
+                                radius = shoutRadius,
+                                center = center,
+                                style = Stroke(
+                                    width = if (navChrome == NavChrome.M3_EXPRESSIVE) 2f else 1.5f,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
+                                ),
+                            )
+                            if (navChrome == NavChrome.LIQUID_GLASS) {
+                                drawCircle(
+                                    color = primary.copy(alpha = 0.16f),
+                                    radius = sayRadius,
+                                    center = center,
+                                    style = Stroke(width = 6f),
+                                )
+                            } else if (navChrome == NavChrome.M3_EXPRESSIVE) {
+                                drawCircle(
+                                    color = primaryContainer.copy(alpha = 0.18f),
+                                    radius = sayRadius,
+                                    center = center,
+                                )
+                            }
+                            drawCircle(
+                                color = primary.copy(alpha = if (navChrome == NavChrome.PIP_BOY) 0.85f else 0.65f),
+                                radius = sayRadius,
+                                center = center,
+                                style = Stroke(width = if (navChrome == NavChrome.M3_EXPRESSIVE) 2.4f else 1.75f),
+                            )
+
+                            // Directional heading cone (50° FOV wedge oriented by bodyYawRadians)
+                            val coneRadius = (sayRadius * 1.45f).coerceAtLeast(24f)
+                            val yawDeg = -Math.toDegrees(host.session.bodyYawRadians.toDouble()).toFloat()
+                            val coneAlpha = when (navChrome) {
+                                NavChrome.PIP_BOY -> if (crtEnabled) 0.34f else 0.26f
+                                NavChrome.STARGATE_COMMAND -> 0.30f
+                                NavChrome.LIQUID_GLASS -> 0.22f
+                                NavChrome.M3_EXPRESSIVE -> 0.32f
+                                else -> 0.26f
+                            }
+                            drawArc(
+                                color = primary.copy(alpha = coneAlpha),
+                                startAngle = yawDeg - 25f,
+                                sweepAngle = 50f,
+                                useCenter = true,
+                                topLeft = Offset(center.x - coneRadius, center.y - coneRadius),
+                                size = Size(coneRadius * 2f, coneRadius * 2f),
+                            )
+                            if (navChrome == NavChrome.PIP_BOY || navChrome == NavChrome.STARGATE_COMMAND) {
+                                // Crisp phosphor/tactical sweep arc rim + leading vector ray
+                                drawArc(
+                                    color = primary.copy(alpha = 0.82f),
+                                    startAngle = yawDeg - 25f,
+                                    sweepAngle = 50f,
+                                    useCenter = false,
+                                    topLeft = Offset(center.x - coneRadius, center.y - coneRadius),
+                                    size = Size(coneRadius * 2f, coneRadius * 2f),
+                                    style = Stroke(width = 1.75f),
+                                )
+                                val yawRad = yawDeg * PI / 180.0
+                                drawLine(
+                                    color = primary.copy(alpha = 0.90f),
+                                    start = center,
+                                    end = Offset(
+                                        center.x + cos(yawRad).toFloat() * coneRadius,
+                                        center.y + sin(yawRad).toFloat() * coneRadius,
+                                    ),
+                                    strokeWidth = 1.75f,
+                                )
+                            }
+                        }
+
+                        val friendIds = friends.mapTo(HashSet()) { it.id }
+                        for (a in nearby) {
+                            val p = RadarAccessibility.regionCoordsToCanvasOffset(
+                                a.x.toFloat(),
+                                a.y.toFloat(),
+                                size.width,
+                                size.height,
+                            )
+                            val isSelected = selectedAvatar?.id == a.id
+                            if (isSelected) {
+                                drawCircle(
+                                    color = secondary,
+                                    radius = 13f,
+                                    center = p,
+                                    style = Stroke(width = 3f),
+                                )
+                            }
+                            val dotColor = when {
+                                a.id in mutedIds -> outline
+                                a.id in friendIds -> okColor
+                                else -> primary
+                            }
+                            drawCircle(selfHalo, 9f, p)
+                            drawCircle(dotColor, 7f, p)
+                        }
+
+                        me?.let { selfPos ->
+                            val center = RadarAccessibility.regionCoordsToCanvasOffset(
+                                selfPos[0],
+                                selfPos[1],
+                                size.width,
+                                size.height,
+                            )
+                            drawCircle(selfHalo, 11f, center)
+                            drawCircle(selfFill, 7.5f, center)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val nearbyList: @Composable (Modifier) -> Unit = { mod ->
+        Column(mod) {
+            AutoPilotStatusBanner(
+                autoPilot = autoPilot,
+                onStop = { host.session.stopAutoPilot("Auto-Pilot stopped") },
+            )
+            // Lumiya-style Contextual Resident Action Bar for the selected nearby avatar
+            selectedAvatar?.let { target ->
+                val isFriend = friends.any { it.id == target.id }
+                val isBlocked = target.id in mutedIds
+                val isFollowingThis = (autoPilot as? AutoPilotState.Following)?.targetId == target.id
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("radar_selected_action_bar"),
+                    colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerHigh),
+                    border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.5f)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = target.name ?: "—",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val distLabel = target.distance?.let { "%.0f m".format(it) } ?: "— m"
+                                val relBadge = when {
+                                    isBlocked -> " · Blocked"
+                                    isFriend -> " · Friend"
+                                    else -> ""
+                                }
+                                Text(
+                                    text = "(${target.x}, ${target.y}, ${target.z}) · $distLabel$relBadge",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        // Primary Action Bar: Teleport, Offer, Request, Follow
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Button(
+                                onClick = { host.session.teleportToAvatar(target.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("radar_action_teleport"),
+                            ) {
+                                Text("Teleport", maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = { host.session.offerTeleport(target.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("radar_action_offer"),
+                            ) {
+                                Text("Offer", maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = { host.session.requestTeleport(target.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("radar_action_request"),
+                            ) {
+                                Text("Request", maxLines = 1)
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    if (isFollowingThis) {
+                                        host.session.stopAutoPilot("Stopped following")
+                                    } else {
+                                        host.session.startFollowAvatar(target.id, target.name)
+                                    }
+                                },
+                                colors = if (isFollowingThis) {
+                                    ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = cs.errorContainer,
+                                        contentColor = cs.onErrorContainer,
+                                    )
+                                } else {
+                                    ButtonDefaults.filledTonalButtonColors()
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("radar_action_follow"),
+                            ) {
+                                Text(if (isFollowingThis) "Stop" else "Follow", maxLines = 1)
+                            }
+                        }
+
+                        // Secondary Tactical & Social Row: Look-At, Walk To, IM, Friend, Pay L$, Profile, Block
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AssistChip(
+                                onClick = {
+                                    val scenePos = host.session.scene.findByFullId(target.id)?.position
+                                    val lookPos = scenePos ?: Vec3(
+                                        target.x.toFloat(),
+                                        target.y.toFloat(),
+                                        target.z.toFloat(),
+                                    )
+                                    host.focusCameraTarget.value = lookPos
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.CenterFocusStrong, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text("Look At") },
+                                modifier = Modifier.testTag("radar_action_lookat"),
+                            )
+                            AssistChip(
+                                onClick = {
+                                    host.session.startAutoPilotTo(
+                                        target.x.toFloat(),
+                                        target.y.toFloat(),
+                                        target.z.toFloat(),
+                                        label = target.name ?: "Resident",
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text("Walk To") },
+                                modifier = Modifier.testTag("radar_action_walk"),
+                            )
+                            AssistChip(
+                                onClick = { host.imTarget.value = target.id to (target.name ?: "—") },
+                                leadingIcon = {
+                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text("IM") },
+                                modifier = Modifier.testTag("radar_action_im"),
+                            )
+                            AssistChip(
+                                onClick = {
+                                    if (isFriend) {
+                                        confirmRemoveFriendId = target.id to (target.name ?: "Resident")
+                                    } else {
+                                        host.session.sendFriendRequest(target.id)
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        if (isFriend) Icons.Filled.PersonRemove else Icons.Filled.PersonAdd,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                label = { Text(if (isFriend) "Unfriend" else "Add Friend") },
+                                modifier = Modifier.testTag("radar_action_friend"),
+                            )
+                            AssistChip(
+                                onClick = {
+                                    val residentTarget = PaymentTarget.Resident(target.id, target.name ?: "—")
+                                    host.openPaymentModal(residentTarget)
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.AttachMoney, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text("Pay L$") },
+                                modifier = Modifier.testTag("radar_action_pay"),
+                            )
+                            AssistChip(
+                                onClick = { profileOf = target.id to (target.name ?: "—") },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text("Profile") },
+                                modifier = Modifier.testTag("radar_action_profile"),
+                            )
+                            AssistChip(
+                                onClick = {
+                                    val label = target.name.orEmpty()
+                                    if (isBlocked) host.session.unmuteEntity(target.id, label)
+                                    else host.session.muteEntity(target.id, label, isObject = false)
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                label = { Text(if (isBlocked) "Unblock" else "Block") },
+                                modifier = Modifier.testTag("radar_action_block"),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                "${nearby.size} nearby (this region) · 20m say / 96m shout rings",
+                Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            LazyColumn(Modifier.weight(1f)) {
+                items(nearby, key = { it.id }) { a ->
+                    val blocked = a.id in mutedIds
+                    val isFriend = friends.any { it.id == a.id }
+                    val isSelected = selectedAvatar?.id == a.id
+                    val detail = "x ${a.x}  y ${a.y}  z ≈ ${a.z}  ·  " +
+                        (a.distance?.let { "%.0f m".format(it) } ?: "— m") +
+                        (if (isFriend) "  ·  Friend" else "") +
+                        (if (blocked) "  ·  Blocked" else "")
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                text = a.name ?: "—",
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        },
+                        supportingContent = { Text(detail) },
+                        colors = ListItemDefaults.colors(
+                            containerColor = if (isSelected) cs.secondaryContainer.copy(alpha = 0.45f) else Color.Transparent,
+                        ),
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    enabled = a.id != host.session.selfId,
+                                    onClick = {
+                                        selectedAvatarId = a.id
+                                        host.session.teleportToAvatar(a.id)
+                                    },
+                                    modifier = Modifier.testTag("radar_row_tp_${a.id}"),
+                                ) {
+                                    Icon(Icons.Filled.MyLocation, contentDescription = "Teleport to resident")
+                                }
+                                IconButton(
+                                    enabled = a.id != host.session.selfId,
+                                    onClick = { host.openPaymentModal(PaymentTarget.Resident(a.id, a.name ?: "—")) },
+                                ) { Icon(Icons.Filled.AttachMoney, "Pay L$") }
+                                IconButton(
+                                    onClick = { profileOf = a.id to (a.name ?: "—") },
+                                ) { Icon(Icons.Filled.Info, "Profile") }
+                                IconButton(
+                                    onClick = {
+                                        val label = a.name.orEmpty()
+                                        if (blocked) host.session.unmuteEntity(a.id, label)
+                                        else host.session.muteEntity(a.id, label, isObject = false)
+                                    },
+                                    modifier = Modifier.testTag("radar_block_${a.id}"),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Block,
+                                        contentDescription = if (blocked) "Unblock" else "Block",
+                                        tint = if (blocked) cs.error else cs.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .testTag("radar_row_${a.id}")
+                            .clickable(role = Role.Button) {
+                                selectedAvatarId = a.id
+                            },
+                    )
+                    HorizontalDivider(color = cs.outlineVariant)
+                }
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val availW = maxWidth
+        val availH = maxHeight
+        if (availW >= 600.dp) {
+            Row(Modifier.fillMaxSize()) {
+                val plotSize = minOf(availH, availW * 0.45f)
+                radarPlot(Modifier.size(plotSize).align(Alignment.CenterVertically))
+                VerticalDivider(color = cs.outlineVariant)
+                nearbyList(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            val plotSize = minOf(availW, availH * 0.42f)
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                radarPlot(Modifier.size(plotSize))
+                nearbyList(Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+    }
+}

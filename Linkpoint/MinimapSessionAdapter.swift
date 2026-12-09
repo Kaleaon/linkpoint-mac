@@ -253,6 +253,12 @@ final class MacMinimapSessionAdapter: ObservableObject {
             selfPosition: lastFeed?.selfPosition)
     }
 
+    /// The nearby avatars from the last feed, or empty before
+    /// one arrives — the radar screen's dot layer + tap
+    /// hit-test read it (mirror cycle 357, D-C357-7); same
+    /// `lastFeed` pattern as `regionName` / `radarSummary`.
+    var nearbyAvatars: [MacMinimapNearbyAvatar] { lastFeed?.nearby ?? [] }
+
     /// ROTATE is M3-gated (no verified heading source) —
     /// always false in M2.
     var rotateEnabled: Bool { false }

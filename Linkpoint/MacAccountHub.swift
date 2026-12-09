@@ -27,10 +27,14 @@ import SwiftUI
 // omissions, not silent drops):
 // - My Profile row: no profile window exists on macOS yet.
 // - Teleport History section: the history lives in
-//   `MacRadarSessionAdapter`, which is not instantiated at
-//   app level and is not a SessionView param; and
-//   `navigateBack`/`navigateForward` return a target entry
-//   with no teleport-execution verb behind it yet. The
+//   `MacRadarSessionAdapter`, whose first instance the
+//   root dispatcher owns since mirror cycle 357 — it is
+//   still not instantiated at app level and is not a
+//   SessionView param, so the hub cannot read it yet;
+//   hoisting the adapter to the App level is the
+//   follow-up that wires this section. `navigateBack` /
+//   `navigateForward` return a target entry with no
+//   teleport-execution verb behind it yet. The
 //   History menu (⌘[ / ⌘]) stays the Back/Forward surface.
 // - The hub never claims a live value it has not read:
 //   balance is "L$ —" until the first MoneyBalanceReply

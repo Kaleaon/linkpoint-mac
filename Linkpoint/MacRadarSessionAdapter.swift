@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // MARK: - Radar session adapter (mirror cycle 184, Android c1c850b5)
@@ -144,13 +145,16 @@ struct MacTeleportRequestOffer: Equatable {
 /// the dispatch the composers, menu, and minimap window call.
 /// The session cycle observes `history` / `autoPilot` /
 /// `teleportRequests` and performs each `MacRadarOutbound`.
-final class MacRadarSessionAdapter {
+/// Observable (mirror cycle 357, D-C357-8): the root
+/// dispatcher owns the first adapter instance and its
+/// radar screen reads history / Auto-Pilot live.
+final class MacRadarSessionAdapter: ObservableObject {
     /// Session teleport history (Back / Forward stacks).
-    private(set) var history = MacTeleportHistoryState()
+    @Published private(set) var history = MacTeleportHistoryState()
     /// Session Auto-Pilot state.
-    private(set) var autoPilot = MacAutoPilotState.idle
+    @Published private(set) var autoPilot = MacAutoPilotState.idle
     /// Pending incoming teleport requests (dialog 26).
-    private(set) var teleportRequests: [MacTeleportRequestOffer] = []
+    @Published private(set) var teleportRequests: [MacTeleportRequestOffer] = []
     /// Stop distance for walk-to (m), clamped 0.8...10.
     private(set) var walkStopDistance: Float = 2.0
     /// Stop distance for follow (m), clamped 1...10.

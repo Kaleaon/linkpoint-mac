@@ -185,7 +185,16 @@ pinned as surface text).
 - **V-O2-2** flag-on root: `SessionView` switches on the
   build-time flag; the docked root is a ZStack holding the BASE
   + side docks + bottom chat + minimap corner, no tab strip
-  anywhere in the session window.
+  anywhere in the session window. SUPERSEDED in part by
+  mirror cycle 357 (D-MOUNT-1 / D-C357-4): the session
+  window's root is now the dispatcher, whose WORLD arm is
+  the docked root — the docked root itself still has no tab
+  strip, but the session window now has the dispatcher's
+  tab strip on legacy chromes and the shell's own tab UI
+  on the four new packs. The flag-on root is the
+  dispatcher; the docked-root call site is kept on one
+  line in `SessionView` (the WORLD arm) so the AN pin
+  keeps matching it.
 - **V-O2-3** default-open set through the adapter: chat BOTTOM,
   friends LEFT, radar RIGHT, map in the minimap corner;
   unobstructed fraction still 0.558 (G-O1-2 carried — the spec

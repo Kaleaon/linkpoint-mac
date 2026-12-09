@@ -1,0 +1,2401 @@
+package app.linkpoint.viewer.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import app.linkpoint.core.login.Grid
+import app.linkpoint.core.model.ConnectionState
+import app.linkpoint.core.model.MuteType
+import app.linkpoint.core.model.ViewerNotice
+import app.linkpoint.core.tools.PresenceStatus
+import app.linkpoint.viewer.ViewerHost
+import app.linkpoint.viewer.theme.LayoutPacks
+import app.linkpoint.viewer.theme.LinkpointTheme
+import app.linkpoint.viewer.theme.LocalLinkpointLayout
+import app.linkpoint.viewer.theme.NavChrome
+import app.linkpoint.viewer.theme.Palettes
+import app.linkpoint.viewer.update.UpdateGate
+import app.linkpoint.viewer.ui.components.LocalHapticsEnabled
+import app.linkpoint.viewer.ui.components.ThemedHudChip
+import app.linkpoint.viewer.ui.components.ThemedSectionTitle
+import app.linkpoint.viewer.ui.components.ThemedToolPanel
+import app.linkpoint.viewer.ui.components.worldTextInputFocus
+import app.linkpoint.viewer.ui.crystal.TeleportModalSheet
+import app.linkpoint.viewer.ui.logo.LinkpointLogo
+import app.linkpoint.viewer.ui.logo.LinkpointLogoVariant
+
+enum class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    CHAT("Chat", Icons.AutoMirrored.Filled.Chat),
+    PEOPLE("People", Icons.Filled.People),
+    RADAR("Radar", Icons.Filled.Radar),
+    MAP("Map", Icons.Filled.Map),
+    WORLD("World", Icons.Filled.ViewInAr),
+    MORE("More", Icons.Filled.MoreHoriz),
+}
+
+@Composable
+fun LinkpointApp(host: ViewerHost) {
+    val paletteKey by host.palette.collectAsState()
+    val layoutKey by host.layout.collectAsState()
+    val hapticsEnabled by host.hapticFeedbackEnabled.collectAsState()
+    val crtEffectsEnabled by host.crtEffectsEnabled.collectAsState()
+    CompositionLocalProvider(LocalHapticsEnabled provides hapticsEnabled) {
+        LinkpointTheme(
+            palette = Palettes.byKey(paletteKey),
+            layout = LayoutPacks.byKey(layoutKey),
+            crtEffectsEnabled = crtEffectsEnabled,
+        ) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                val state by host.session.state.collectAsState()
+                when (state) {
+                    ConnectionState.DISCONNECTED -> LoginScreen(host)
+                    ConnectionState.CONNECTING, ConnectionState.LOGGING_OUT -> ConnectingScreen(host, state)
+                    else -> Main(host, state)
+                }
+                if (state != ConnectionState.DISCONNECTED) {
+                    CrashDetectedDialog(host)
+                }
+                UpdateGate(host)
+            }
+        }
+    }
+}
+
+/**
+ * Full-screen loading state shown while the session is connecting or
+ * logging out: the canonical Linkpoint logo (animated, live-themed) with
+ * the connection status — the in-app counterpart of the platform splash.
+ */
+@Composable
+private fun ConnectingScreen(host: ViewerHost, state: ConnectionState) {
+    val region by host.session.region.collectAsState()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        LinkpointLogo(Modifier.widthIn(max = 260.dp).fillMaxWidth(0.62f), variant = LinkpointLogoVariant.Full)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            if (state == ConnectionState.LOGGING_OUT) "Logging out…" else "Connecting…",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        val detail = region?.name ?: host.session.selfName
+        if (!detail.isNullOrBlank()) {
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Main(host: ViewerHost, state: ConnectionState) {
+    val session = host.session
+    val layout = LocalLinkpointLayout.current
+    var tab by rememberSaveable { mutableStateOf(Tab.CHAT) }
+    var zenMode by rememberSaveable { mutableStateOf(false) }
+    var showAppearanceSheet by rememberSaveable { mutableStateOf(false) }
+    var showBalanceDialog by rememberSaveable { mutableStateOf(false) }
+
+    val region by session.region.collectAsState()
+    val balance by session.balance.collectAsState()
+    val paymentTarget by host.paymentTarget.collectAsState()
+    val profileTarget by host.profileTarget.collectAsState()
+    val snack = remember { SnackbarHostState() }
+    val imTarget by host.imTarget.collectAsState()
+    LaunchedEffect(imTarget) {
+        if (imTarget != null) {
+            tab = Tab.CHAT
+            zenMode = false
+        }
+    }
+    val groupTarget by host.groupTarget.collectAsState()
+    LaunchedEffect(groupTarget) {
+        if (groupTarget != null) {
+            tab = Tab.CHAT
+            zenMode = false
+        }
+    }
+    val debugTab by host.debugTab.collectAsState()
+    LaunchedEffect(debugTab) {
+        debugTab?.let { name ->
+            Tab.entries.firstOrNull { it.name == name }?.let {
+                tab = it
+                if (it != Tab.WORLD) zenMode = false
+            }
+        }
+    }
+    LaunchedEffect(tab) {
+        if (tab != Tab.WORLD && zenMode) zenMode = false
+    }
+
+    LaunchedEffect(session) {
+        session.notices.collect { n ->
+            when (n) {
+                is ViewerNotice.Teleport -> Unit // Presented in branded TeleportModalSheet
+                is ViewerNotice.Disconnected -> snack.showSnackbar("Disconnected: ${n.reason}")
+                is ViewerNotice.Error -> {
+                    if (session.teleportSession.value == null) {
+                        snack.showSnackbar(n.text)
+                    }
+                }
+            }
+        }
+    }
+
+    val regionTitle = region?.name ?: if (state == ConnectionState.CONNECTED) "—" else "Connecting…"
+    val formattedTitle = if (layout.uppercaseHeaders) regionTitle.uppercase() else regionTitle
+    val residentSubtitle = session.selfName.orEmpty()
+    val balanceText = balance?.let { "L$ $it" } ?: "L$ —"
+
+    var splitPaneTab by rememberSaveable { mutableStateOf(SplitCockpitPane.CHAT) }
+    var splitCockpitEnabled by rememberSaveable { mutableStateOf(true) }
+    val keepWorldInBackground by host.keepWorldSceneInBackground.collectAsState()
+    var worldVisited by rememberSaveable { mutableStateOf(tab == Tab.WORLD) }
+    LaunchedEffect(tab) {
+        if (tab == Tab.WORLD) worldVisited = true
+    }
+
+    // movableContentOf moves the live WorldScreen (and its active 3D WorldRenderEngine) seamlessly
+    // across tab swaps (IM/Chat/Map/More), split-cockpit toggles, layout packs, and rotations!
+    // Keying by renderEngineBackend ensures changing Filament <-> OpenGL ES cleanly tears down
+    // the previous engine and SurfaceView and mounts the newly selected backend.
+    val worldViewport = remember(host) {
+        movableContentOf { isWorldVisible: Boolean, isZen: Boolean, toggleZen: () -> Unit, focusChat: () -> Unit ->
+            val renderEngineBackend by host.renderEngineBackend.collectAsState()
+            key(renderEngineBackend) {
+                WorldScreen(
+                    host = host,
+                    isActive = isWorldVisible,
+                    zenMode = isZen,
+                    onToggleZen = toggleZen,
+                    onFocusChat = focusChat,
+                    onOpenGraphicsSettings = {
+                        host.openSettingsRequested.value = true
+                        tab = Tab.MORE
+                    },
+                )
+            }
+        }
+    }
+
+    // movableContentOf preserves each screen's internal state — and keeps WorldScreen's
+    // Filament WorldRenderer alive — across ANY layout pack swap or orientation change!
+    val activeContent = remember(host) {
+        movableContentOf { currentTab: Tab, isZen: Boolean, toggleZen: () -> Unit ->
+            val autoPilot by session.autoPilot.collectAsState()
+            Column(Modifier.fillMaxSize()) {
+                if (!isZen) {
+                    OffersBanner(host)
+                    if (currentTab != Tab.RADAR) {
+                        AutoPilotStatusBanner(
+                            autoPilot = autoPilot,
+                            onStop = { session.stopAutoPilot("Auto-Pilot stopped") },
+                        )
+                    }
+                    ScriptPermissionBanner(host)
+                    ScriptDialogCard(host)
+                }
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val availWidth = maxWidth
+                    val useSplitCockpit = currentTab == Tab.WORLD && !isZen && availWidth >= 840.dp && splitCockpitEnabled
+                    val keepWorldReady = keepWorldInBackground && worldVisited
+                    if (useSplitCockpit) {
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(0.64f).fillMaxHeight()) {
+                                worldViewport(true, false, toggleZen) { splitPaneTab = SplitCockpitPane.CHAT }
+                            }
+                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            AdaptiveSplitCockpitPane(
+                                host = host,
+                                selected = splitPaneTab,
+                                onSelect = { splitPaneTab = it },
+                                onCollapse = { splitCockpitEnabled = false },
+                                modifier = Modifier.weight(0.36f).fillMaxHeight(),
+                            )
+                        }
+                    } else {
+                        Box(Modifier.fillMaxSize()) {
+                            if (currentTab != Tab.WORLD && keepWorldReady) {
+                                worldViewport(false, false, toggleZen) { tab = Tab.CHAT }
+                            }
+                            when (currentTab) {
+                                Tab.CHAT -> ChatScreen(host)
+                                Tab.PEOPLE -> FriendsScreen(host)
+                                Tab.RADAR -> RadarScreen(host)
+                                Tab.MAP -> MapScreen(host)
+                                Tab.WORLD -> {
+                                    worldViewport(true, isZen, toggleZen) { tab = Tab.CHAT }
+                                    if (!isZen && availWidth >= 840.dp && !splitCockpitEnabled) {
+                                        FilledTonalIconButton(
+                                            onClick = { splitCockpitEnabled = true },
+                                            modifier = Modifier
+                                                .align(Alignment.CenterEnd)
+                                                .padding(8.dp)
+                                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                .testTag("split_cockpit_expand"),
+                                        ) {
+                                            Icon(Icons.Filled.ViewSidebar, contentDescription = "Open split-screen cockpit")
+                                        }
+                                    }
+                                }
+                                Tab.MORE -> MoreScreen(host)
+                            }
+                        }
+                    }
+                }
+                ErrorRecoveryModal(host, onNavigateFallback = { tab = it })
+                TeleportModalSheet(session)
+            }
+        }
+    }
+
+    if (zenMode && tab == Tab.WORLD) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snack) },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { pad ->
+            Box(Modifier.keyboardSafeScaffoldBody(pad)) {
+                activeContent(tab, true) { zenMode = false }
+            }
+        }
+    } else {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val isWide = maxWidth >= 680.dp
+            val onOpenBalancePill: () -> Unit = {
+                session.refreshBalance()
+                showBalanceDialog = true
+            }
+            when (layout.navChrome) {
+                NavChrome.LCARS_SPLIT_FRAME -> LcarsSplitFrameShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.TOP_PIVOT -> MetroPivotShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.LEFT_RAIL -> RuleAndRailShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.BOTTOM_TERMINAL -> TerminalWireframeShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.BOTTOM_EDITORIAL -> PressEditorialShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.BOTTOM_DOCK -> PolishedGlassShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.ORBITAL_HUD -> OrbitalHudShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.COMPACT_DOCK -> CompactDockShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.PIP_BOY -> PipBoyConsoleShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.STARGATE_COMMAND -> StargateCommandShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.LIQUID_GLASS -> LiquidGlassShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+
+                NavChrome.M3_EXPRESSIVE -> M3ExpressiveShell(
+                    title = formattedTitle,
+                    subtitle = residentSubtitle,
+                    balance = balanceText,
+                    selectedTab = tab,
+                    isWide = isWide,
+                    snack = snack,
+                    host = host,
+                    onSelectTab = { tab = it },
+                    onOpenBalance = onOpenBalancePill,
+                    onOpenMyProfile = host::openOwnProfile,
+                    onOpenAppearance = { showAppearanceSheet = true },
+                    onLogout = host::logout,
+                ) {
+                    activeContent(tab, false) { zenMode = !zenMode }
+                }
+            }
+        }
+    }
+
+    if (showAppearanceSheet) {
+        AppearanceBottomSheet(host = host, onDismiss = { showAppearanceSheet = false })
+    }
+    if (showBalanceDialog) {
+        BalanceAndPaymentsDialog(host = host, onDismiss = { showBalanceDialog = false })
+    }
+    paymentTarget?.let { target ->
+        LindenPaymentModal(
+            host = host,
+            target = target,
+            onDismiss = host::dismissPaymentModal,
+        )
+    }
+    profileTarget?.let { (id, name) ->
+        ProfileDialog(
+            host = host,
+            id = id,
+            name = name,
+            onDismiss = host::dismissProfile,
+        )
+    }
+    ExternalTeleportConfirmDialog(host)
+}
+
+@Composable
+private fun ExternalTeleportConfirmDialog(host: ViewerHost) {
+    val pending by host.pendingTeleportPrompt.collectAsState()
+    val dest = pending ?: return
+    val cs = MaterialTheme.colorScheme
+
+    Dialog(onDismissRequest = host::dismissPendingTeleport) {
+        ThemedToolPanel(
+            title = "Teleport to SLurl?",
+            subtitle = dest.gridHost?.let { "External link · $it" } ?: "External link",
+            accentColor = cs.primary,
+            onClose = host::dismissPendingTeleport,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp)
+                .testTag("external_teleport_confirm_dialog"),
+        ) {
+            Text(
+                text = dest.toDisplayLabel(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.primary,
+            )
+            if (!dest.gridHost.isNullOrBlank()) {
+                Text(
+                    text = "Grid host: ${dest.gridHost}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = "An external link requested an in-world teleport to this region and coordinates. Confirm to teleport now.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                OutlinedButton(
+                    onClick = host::dismissPendingTeleport,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("external_teleport_cancel"),
+                ) {
+                    Text("Cancel")
+                }
+                Button(
+                    onClick = host::confirmPendingTeleport,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("external_teleport_confirm"),
+                ) {
+                    Text("Teleport")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun HeaderActionIcons(
+    balance: String,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    host: ViewerHost? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    var showAccountHub by rememberSaveable { mutableStateOf(false) }
+    var showAltSwitcher by rememberSaveable { mutableStateOf(false) }
+    var showPresenceDialog by rememberSaveable { mutableStateOf(false) }
+
+    // Anchor 1: Compact L$ Balance pill
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = cs.primaryContainer.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.5f)),
+        modifier = Modifier
+            .padding(end = 2.dp)
+            .minimumInteractiveComponentSize()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Refresh L$ balance and view payments",
+                onClick = onOpenBalance,
+            )
+            .testTag("topbar_balance_pill"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = balance,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.primary,
+                maxLines = 1,
+            )
+        }
+    }
+
+    // Anchor 2: Theme & Layout selector
+    IconButton(
+        onClick = onOpenAppearance,
+        modifier = Modifier.testTag("topbar_appearance_button").minimumInteractiveComponentSize(),
+    ) {
+        Icon(Icons.Filled.Palette, contentDescription = "Theme and layout")
+    }
+
+    // Anchor 3: Unified Account Hub (Avatar + Presence dot -> Profile, Presence, TP History, Alts, Log Out)
+    val presenceStatus = if (host != null) {
+        host.session.presenceConfig.collectAsState().value.status
+    } else {
+        PresenceStatus.ONLINE
+    }
+    val presenceDotColor = when (presenceStatus) {
+        PresenceStatus.ONLINE -> cs.primary
+        PresenceStatus.AWAY -> cs.tertiary
+        PresenceStatus.BUSY -> cs.error
+    }
+    IconButton(
+        onClick = { showAccountHub = true },
+        modifier = Modifier
+            .testTag("topbar_account_hub_button")
+            .minimumInteractiveComponentSize(),
+    ) {
+        Box(contentAlignment = Alignment.BottomEnd) {
+            Icon(
+                imageVector = Icons.Filled.AccountCircle,
+                contentDescription = "Account menu (${presenceStatus.label})",
+            )
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(presenceDotColor)
+                    .border(1.5.dp, cs.surface, CircleShape),
+            )
+        }
+    }
+
+    if (showAccountHub) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val layout = LocalLinkpointLayout.current
+        ModalBottomSheet(
+            onDismissRequest = { showAccountHub = false },
+            sheetState = sheetState,
+            containerColor = cs.surfaceContainerLow,
+            contentColor = cs.onSurface,
+            modifier = Modifier.testTag("account_hub_sheet"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Resident Header
+                val residentName = host?.activeAccountLabel() ?: "Resident"
+                val gridLabel = if (host != null) {
+                    val customGrids by host.customGrids.collectAsState()
+                    Grid.byKey(host.prefs.gridKey, customGrids).label
+                } else {
+                    "—"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(contentAlignment = Alignment.BottomEnd) {
+                        Icon(
+                            imageVector = Icons.Filled.AccountCircle,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(38.dp),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(presenceDotColor)
+                                .border(1.5.dp, cs.surfaceContainerLow, CircleShape),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = residentName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "$gridLabel · ${presenceStatus.label} · $balance",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            showAccountHub = false
+                            onOpenMyProfile()
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("topbar_my_profile_button"),
+                    ) {
+                        Text("My Profile")
+                    }
+                }
+
+                // Presence Quick-Switch Strip
+                if (host != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        ThemedSectionTitle("Presence")
+                        TextButton(
+                            onClick = {
+                                showAccountHub = false
+                                showPresenceDialog = true
+                            },
+                            modifier = Modifier.testTag("account_hub_autoreply_button"),
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Auto-Reply")
+                        }
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        PresenceStatus.entries.forEach { st ->
+                            ThemedHudChip(
+                                label = st.shortLabel,
+                                icon = st.icon(),
+                                active = presenceStatus == st,
+                                onClick = { host.setPresenceStatus(st) },
+                                modifier = Modifier.testTag("account_hub_presence_${st.name.lowercase()}"),
+                            )
+                        }
+                    }
+
+                    // Teleport History (only shown when Back/Forward is available)
+                    val teleportHistory by host.session.teleportHistory.collectAsState()
+                    if (teleportHistory.canGoBack || teleportHistory.canGoForward) {
+                        ThemedSectionTitle("Teleport History")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    showAccountHub = false
+                                    host.session.teleportBack()
+                                },
+                                enabled = teleportHistory.canGoBack,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("topbar_teleport_back_button"),
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("TP Back")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    showAccountHub = false
+                                    host.session.teleportForward()
+                                },
+                                enabled = teleportHistory.canGoForward,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("topbar_teleport_forward_button"),
+                            ) {
+                                Text("TP Forward")
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+
+                    // Switch Alt & Quick Actions
+                    val savedAccounts by host.savedAccounts.collectAsState()
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = cs.surfaceContainerHigh.copy(alpha = 0.65f),
+                        border = BorderStroke(layout.borderWidth, cs.outlineVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                leadingContent = { Icon(Icons.Filled.SwitchAccount, contentDescription = null, tint = cs.primary) },
+                                headlineContent = { Text("Switch Alt Account") },
+                                supportingContent = {
+                                    Text(
+                                        if (savedAccounts.size > 1) {
+                                            "${savedAccounts.size} saved accounts ready"
+                                        } else {
+                                            "Manage saved accounts & instant switching"
+                                        },
+                                    )
+                                },
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) {
+                                        showAccountHub = false
+                                        showAltSwitcher = true
+                                    }
+                                    .testTag("topbar_alt_switcher_button"),
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
+
+                // Separated safe Log Out footer (never accidentally tapped next to Theme)
+                OutlinedButton(
+                    onClick = {
+                        showAccountHub = false
+                        onLogout()
+                    },
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, cs.error.copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.error),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("topbar_logout_button"),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Log Out")
+                }
+            }
+        }
+    }
+
+    if (host != null && showAltSwitcher) {
+        AltAccountSwitcherDialog(
+            host = host,
+            onOpenPresenceSettings = { showPresenceDialog = true },
+            onDismiss = { showAltSwitcher = false },
+        )
+    }
+    if (host != null && showPresenceDialog) {
+        PresenceSettingsDialog(
+            host = host,
+            onDismiss = { showPresenceDialog = false },
+        )
+    }
+}
+
+/**
+ * True whenever the on-screen soft keyboard (IME) is open or animating into view.
+ * Mobile bottom-bar navigation shells hide their bottom dock while the IME is active so chat
+ * composers and text fields sit flush above the keyboard without wasting vertical space.
+ */
+@Composable
+internal fun rememberImeVisible(): Boolean {
+    val density = LocalDensity.current
+    return WindowInsets.ime.getBottom(density) > 0
+}
+
+/**
+ * Applies a [Scaffold]'s inner padding, consumes those insets so system bars are never
+ * double-counted, and applies [imePadding] so chat composers and text boxes ALWAYS remain
+ * visibly above the on-screen soft keyboard in edge-to-edge mode.
+ */
+internal fun Modifier.keyboardSafeScaffoldBody(scaffoldPadding: PaddingValues): Modifier =
+    this
+        .padding(scaffoldPadding)
+        .consumeWindowInsets(scaffoldPadding)
+        .imePadding()
+        .fillMaxSize()
+
+/** 1. Polished / Glass: rounded floating pill dock on mobile, sleek side NavigationRail on wide screens. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PolishedGlassShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    isWide: Boolean,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxSize().background(cs.background)) {
+        if (isWide) {
+            NavigationRail(
+                containerColor = cs.surfaceContainer,
+                contentColor = cs.onSurface,
+                modifier = Modifier.testTag("shell_polished_rail"),
+            ) {
+                Spacer(Modifier.height(8.dp))
+                for (t in Tab.entries) {
+                    NavigationRailItem(
+                        selected = selectedTab == t,
+                        onClick = { onSelectTab(t) },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.label, maxLines = 1) },
+                        modifier = Modifier.testTag("nav_tab_${t.name.lowercase()}"),
+                    )
+                }
+            }
+            VerticalDivider(color = cs.outlineVariant)
+        }
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            containerColor = cs.background,
+            topBar = {
+                Column {
+                    ErrorRecoveryBanner(host)
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = cs.surfaceContainer,
+                            titleContentColor = cs.onSurface,
+                            actionIconContentColor = cs.onSurface,
+                        ),
+                        title = {
+                            Column {
+                                Text(
+                                    title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() },
+                                )
+                                if (subtitle.isNotBlank()) {
+                                    Text(subtitle, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        },
+                        actions = { HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host) },
+                    )
+                }
+            },
+            snackbarHost = { SnackbarHost(snack) },
+            bottomBar = {
+                val imeVisible = rememberImeVisible()
+                if (!isWide && !imeVisible) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(cs.background)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("shell_polished_dock"),
+                            shape = MaterialTheme.shapes.large,
+                            color = cs.surfaceContainerHigh,
+                            contentColor = cs.onSurface,
+                            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.7f)),
+                            tonalElevation = 4.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    .selectableGroup(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                for (t in Tab.entries) {
+                                    val active = selectedTab == t
+                                    val pillBg = if (active) cs.primaryContainer else Color.Transparent
+                                    val pillFg = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+                                            .clip(MaterialTheme.shapes.medium)
+                                            .background(pillBg)
+                                            .selectable(
+                                                selected = active,
+                                                onClick = { onSelectTab(t) },
+                                                role = Role.Tab,
+                                            )
+                                            .padding(vertical = 6.dp, horizontal = 2.dp)
+                                            .testTag("nav_tab_${t.name.lowercase()}"),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Icon(t.icon, contentDescription = null, tint = pillFg, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            t.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = pillFg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        ) { pad ->
+            Box(Modifier.keyboardSafeScaffoldBody(pad)) { content() }
+        }
+    }
+}
+
+/** 2. Terminal: crisp 1dp wireframe chrome, monospace status readout, `>` active command tabs. */
+@Composable
+private fun TerminalWireframeShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    isWide: Boolean,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxSize().background(cs.background)) {
+        if (isWide) {
+            Column(
+                modifier = Modifier
+                    .width(124.dp)
+                    .fillMaxHeight()
+                    .background(cs.surface)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(6.dp)
+                    .verticalScroll(rememberScrollState())
+                    .testTag("shell_terminal_rail"),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    "// NAV",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.primary,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (t in Tab.entries) {
+                        val active = selectedTab == t
+                        val tabFg = if (active) cs.onPrimaryContainer else cs.onSurface
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .border(1.dp, if (active) cs.primary else cs.outlineVariant, MaterialTheme.shapes.small)
+                                .background(if (active) cs.primaryContainer else cs.surface, MaterialTheme.shapes.small)
+                                .selectable(
+                                    selected = active,
+                                    onClick = { onSelectTab(t) },
+                                    role = Role.Tab,
+                                )
+                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                                .testTag("nav_tab_${t.name.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (active) "> " else "  ",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tabFg,
+                                modifier = Modifier.clearAndSetSemantics {},
+                            )
+                            Text(
+                                text = t.label.uppercase(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tabFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            VerticalDivider(thickness = 1.dp, color = cs.primary.copy(alpha = 0.5f))
+        }
+
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            containerColor = cs.background,
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cs.surface)
+                        .statusBarsPadding(),
+                ) {
+                    ErrorRecoveryBanner(host)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "[ $title ]",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = cs.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (subtitle.isNotBlank()) {
+                                Text(
+                                    text = "UID: ${subtitle.uppercase()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host)
+                    }
+                    HorizontalDivider(thickness = 1.dp, color = cs.primary.copy(alpha = 0.65f))
+                }
+            },
+            snackbarHost = { SnackbarHost(snack) },
+            bottomBar = {
+                val imeVisible = rememberImeVisible()
+                if (!isWide && !imeVisible) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(cs.surface)
+                            .navigationBarsPadding()
+                            .testTag("shell_terminal_bar"),
+                    ) {
+                        HorizontalDivider(thickness = 1.dp, color = cs.primary.copy(alpha = 0.65f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                .selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (t in Tab.entries) {
+                                val active = selectedTab == t
+                                val tabFg = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .border(1.dp, if (active) cs.primary else cs.outlineVariant, MaterialTheme.shapes.small)
+                                        .background(if (active) cs.primaryContainer else Color.Transparent, MaterialTheme.shapes.small)
+                                        .selectable(
+                                            selected = active,
+                                            onClick = { onSelectTab(t) },
+                                            role = Role.Tab,
+                                        )
+                                        .padding(vertical = 5.dp, horizontal = 2.dp)
+                                        .testTag("nav_tab_${t.name.lowercase()}"),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        t.icon,
+                                        contentDescription = null,
+                                        tint = tabFg,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (active) {
+                                            Text(
+                                                text = ">",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = tabFg,
+                                                modifier = Modifier.clearAndSetSemantics {},
+                                            )
+                                        }
+                                        Text(
+                                            text = t.label.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = tabFg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        ) { pad ->
+            Box(Modifier.keyboardSafeScaffoldBody(pad)) { content() }
+        }
+    }
+}
+
+/**
+ * 3. LCARS: authentic split-frame elbow geometry on a pure-black void
+ * (docs/NEW-VERSION-DESIGN.md §7 — never recoloured cards).
+ */
+@Composable
+private fun LcarsSplitFrameShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    isWide: Boolean,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val spineWidth = if (isWide) 108.dp else 72.dp
+    val blockColors = listOf(cs.primary, cs.secondary, cs.tertiary, cs.primaryContainer, cs.secondary, cs.tertiary)
+    val blockOnColors = listOf(cs.onPrimary, cs.onSecondary, cs.onTertiary, cs.onPrimaryContainer, cs.onSecondary, cs.onTertiary)
+
+    Scaffold(
+        containerColor = Color.Black,
+        snackbarHost = { SnackbarHost(snack) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { pad ->
+        Column(
+            modifier = Modifier
+                .padding(pad)
+                .consumeWindowInsets(pad)
+                .fillMaxSize()
+                .background(Color.Black)
+                .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                .testTag("shell_lcars_frame"),
+        ) {
+            ErrorRecoveryBanner(host)
+            // Top LCARS sweeping header elbow bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Elbow corner cap
+                Box(
+                    modifier = Modifier
+                        .width(spineWidth)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(topStart = 24.dp, bottomStart = 4.dp))
+                        .background(cs.primary)
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.BottomEnd,
+                ) {
+                    Text(
+                        text = "LP-01",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Black,
+                        color = cs.onPrimary,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                // Horizontal sweep bar + live title
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(cs.primary),
+                        )
+                        Box(
+                            Modifier
+                                .width(42.dp)
+                                .fillMaxHeight()
+                                .background(cs.secondary),
+                        )
+                        Box(
+                            Modifier
+                                .width(22.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp))
+                                .background(cs.tertiary),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = cs.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (subtitle.isNotBlank()) {
+                                Text(
+                                    text = subtitle.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // Split-frame body: left colour-blocked LCARS spine + pure-black framed viewport
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(spineWidth)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Tab.entries.forEachIndexed { idx, t ->
+                        val active = selectedTab == t
+                        val bg = if (active) cs.onBackground else blockColors[idx % blockColors.size]
+                        val fg = if (active) Color.Black else blockOnColors[idx % blockOnColors.size]
+                        val shape = RoundedCornerShape(
+                            topStart = if (idx == 0) 4.dp else 4.dp,
+                            bottomStart = if (idx == Tab.entries.lastIndex) 20.dp else 4.dp,
+                            topEnd = 14.dp,
+                            bottomEnd = 14.dp,
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+                                .clip(shape)
+                                .background(bg)
+                                .selectable(
+                                    selected = active,
+                                    onClick = { onSelectTab(t) },
+                                    role = Role.Tab,
+                                )
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .testTag("nav_tab_${t.name.lowercase()}"),
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(t.icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = t.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Black,
+                                color = fg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.width(6.dp))
+
+                // Main content viewport nestled inside the LCARS elbow
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    shape = RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 6.dp, bottomEnd = 6.dp),
+                    color = cs.surface,
+                    contentColor = cs.onSurface,
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+/** 4. Metro: flat 0dp typography-forward header + horizontal scrollable top pivot strip. */
+@Composable
+private fun MetroPivotShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Scaffold(
+        containerColor = cs.background,
+        snackbarHost = { SnackbarHost(snack) },
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(cs.background)
+                    .statusBarsPadding()
+                    .testTag("shell_metro_pivot"),
+            ) {
+                ErrorRecoveryBanner(host)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 6.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = cs.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host)
+                }
+                // Classic Metro horizontal pivot strip (oversized typography, 0dp accent bar)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    for (t in Tab.entries) {
+                        val active = selectedTab == t
+                        Column(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .selectable(
+                                    selected = active,
+                                    onClick = { onSelectTab(t) },
+                                    role = Role.Tab,
+                                )
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                .testTag("nav_tab_${t.name.lowercase()}"),
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
+                            Text(
+                                text = t.label.lowercase(),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = if (active) FontWeight.Normal else FontWeight.Light,
+                                color = if (active) cs.onBackground else cs.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(36.dp)
+                                    .height(3.dp)
+                                    .background(if (active) cs.primary else Color.Transparent),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        Box(Modifier.keyboardSafeScaffoldBody(pad)) {
+            content()
+        }
+    }
+}
+
+/** 5. Art Deco: persistent architectural left rail separated by crisp 1dp hairline rules. */
+@Composable
+private fun RuleAndRailShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    isWide: Boolean,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val railWidth = if (isWide) 92.dp else 68.dp
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(cs.background)
+            .testTag("shell_rule_rail"),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(railWidth)
+                .fillMaxHeight()
+                .background(cs.surfaceContainerLow)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .width(24.dp)
+                    .height(2.dp)
+                    .background(cs.primary),
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                for (t in Tab.entries) {
+                    val active = selectedTab == t
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
+                            .background(if (active) cs.surfaceContainerHigh else Color.Transparent)
+                            .selectable(
+                                selected = active,
+                                onClick = { onSelectTab(t) },
+                                role = Role.Tab,
+                            )
+                            .testTag("nav_tab_${t.name.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(32.dp)
+                                .background(if (active) cs.primary else Color.Transparent),
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                t.icon,
+                                contentDescription = null,
+                                tint = if (active) cs.primary else cs.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = t.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) cs.onSurface else cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant.copy(alpha = 0.5f))
+                }
+            }
+        }
+
+        VerticalDivider(thickness = 1.dp, color = cs.outlineVariant)
+
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            containerColor = cs.background,
+            snackbarHost = { SnackbarHost(snack) },
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cs.surface)
+                        .statusBarsPadding(),
+                ) {
+                    ErrorRecoveryBanner(host)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (subtitle.isNotBlank()) {
+                                Text(subtitle.uppercase(), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host)
+                    }
+                    // Signature double hairline architectural rule
+                    HorizontalDivider(thickness = 1.dp, color = cs.primary)
+                    Spacer(Modifier.height(2.dp))
+                    HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant)
+                }
+            },
+        ) { pad ->
+            Box(Modifier.keyboardSafeScaffoldBody(pad)) { content() }
+        }
+    }
+}
+
+/** 6. Press: editorial serif masthead framed by ink rules + clean ruled index strip. */
+@Composable
+private fun PressEditorialShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    isWide: Boolean,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxSize().background(cs.background)) {
+        if (isWide) {
+            Column(
+                modifier = Modifier
+                    .width(116.dp)
+                    .fillMaxHeight()
+                    .background(cs.background)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                    .verticalScroll(rememberScrollState())
+                    .testTag("shell_press_rail"),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text("CONTENTS", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                HorizontalDivider(thickness = 1.5.dp, color = cs.onBackground, modifier = Modifier.padding(vertical = 6.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    for (t in Tab.entries) {
+                        val active = selectedTab == t
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .selectable(
+                                    selected = active,
+                                    onClick = { onSelectTab(t) },
+                                    role = Role.Tab,
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp)
+                                .testTag("nav_tab_${t.name.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = t.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                color = if (active) cs.primary else cs.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant)
+                    }
+                }
+            }
+            VerticalDivider(thickness = 1.dp, color = cs.outlineVariant)
+        }
+
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            containerColor = cs.background,
+            snackbarHost = { SnackbarHost(snack) },
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cs.background)
+                        .statusBarsPadding(),
+                ) {
+                    ErrorRecoveryBanner(host)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (subtitle.isNotBlank()) {
+                                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host)
+                    }
+                    HorizontalDivider(thickness = 1.5.dp, color = cs.onBackground.copy(alpha = 0.75f), modifier = Modifier.padding(horizontal = 12.dp))
+                    Spacer(Modifier.height(2.dp))
+                    HorizontalDivider(thickness = 0.5.dp, color = cs.outlineVariant, modifier = Modifier.padding(horizontal = 12.dp))
+                }
+            },
+            bottomBar = {
+                val imeVisible = rememberImeVisible()
+                if (!isWide && !imeVisible) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(cs.surface)
+                            .navigationBarsPadding()
+                            .testTag("shell_press_bar"),
+                    ) {
+                        HorizontalDivider(thickness = 1.dp, color = cs.outlineVariant)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectableGroup(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            for (t in Tab.entries) {
+                                val active = selectedTab == t
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+                                        .selectable(
+                                            selected = active,
+                                            onClick = { onSelectTab(t) },
+                                            role = Role.Tab,
+                                        )
+                                        .testTag("nav_tab_${t.name.lowercase()}"),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.7f)
+                                            .height(2.5.dp)
+                                            .background(if (active) cs.primary else Color.Transparent),
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Icon(
+                                        t.icon,
+                                        contentDescription = null,
+                                        tint = if (active) cs.onSurface else cs.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = t.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (active) cs.onSurface else cs.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        ) { pad ->
+            Box(Modifier.keyboardSafeScaffoldBody(pad)) { content() }
+        }
+    }
+}
+
+/** 7. Orbital HUD: floating translucent spatial canopy + glowing capsule pill dock. */
+@Composable
+private fun OrbitalHudShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    isWide: Boolean,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxSize().background(cs.background)) {
+        if (isWide) {
+            Column(
+                modifier = Modifier
+                    .width(88.dp)
+                    .fillMaxHeight()
+                    .background(cs.surfaceContainer)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 10.dp)
+                    .verticalScroll(rememberScrollState())
+                    .testTag("shell_orbital_rail"),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(cs.primary),
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    for (t in Tab.entries) {
+                        val active = selectedTab == t
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .border(
+                                    width = if (active) 1.5.dp else 1.dp,
+                                    color = if (active) cs.primary else cs.outlineVariant,
+                                    shape = RoundedCornerShape(999.dp),
+                                )
+                                .background(if (active) cs.primaryContainer else cs.surfaceContainerHigh.copy(alpha = 0.6f))
+                                .selectable(
+                                    selected = active,
+                                    onClick = { onSelectTab(t) },
+                                    role = Role.Tab,
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp)
+                                .testTag("nav_tab_${t.name.lowercase()}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                t.icon,
+                                contentDescription = null,
+                                tint = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = t.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            VerticalDivider(color = cs.primary.copy(alpha = 0.25f))
+        }
+
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            containerColor = cs.background,
+            snackbarHost = { SnackbarHost(snack) },
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    ErrorRecoveryBanner(host)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(999.dp),
+                        color = cs.surfaceContainerHigh.copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.4f)),
+                        tonalElevation = 4.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(cs.primary),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() },
+                                )
+                                if (subtitle.isNotBlank()) {
+                                    Text(subtitle.uppercase(), style = MaterialTheme.typography.labelSmall, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host)
+                        }
+                    }
+                }
+            },
+            bottomBar = {
+                val imeVisible = rememberImeVisible()
+                if (!isWide && !imeVisible) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(cs.background)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("shell_orbital_dock"),
+                            shape = RoundedCornerShape(999.dp),
+                            color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f)),
+                            tonalElevation = 6.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    .selectableGroup(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                for (t in Tab.entries) {
+                                    val active = selectedTab == t
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(if (active) cs.primaryContainer else Color.Transparent)
+                                            .selectable(
+                                                selected = active,
+                                                onClick = { onSelectTab(t) },
+                                                role = Role.Tab,
+                                            )
+                                            .padding(vertical = 6.dp, horizontal = 2.dp)
+                                            .testTag("nav_tab_${t.name.lowercase()}"),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Icon(
+                                            t.icon,
+                                            contentDescription = null,
+                                            tint = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = t.label.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        ) { pad ->
+            Box(Modifier.keyboardSafeScaffoldBody(pad)) { content() }
+        }
+    }
+}
+
+/** 8. Compact Dock: ultra-slim spatial rail & micro top header for maximum 3D viewport area. */
+@Composable
+private fun CompactDockShell(
+    title: String,
+    subtitle: String,
+    balance: String,
+    selectedTab: Tab,
+    isWide: Boolean,
+    snack: SnackbarHostState,
+    host: ViewerHost,
+    onSelectTab: (Tab) -> Unit,
+    onOpenBalance: () -> Unit,
+    onOpenMyProfile: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onLogout: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxSize().background(cs.background)) {
+        if (isWide) {
+            Column(
+                modifier = Modifier
+                    .width(68.dp)
+                    .fillMaxHeight()
+                    .background(cs.surfaceContainerLow)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(vertical = 6.dp, horizontal = 4.dp)
+                    .verticalScroll(rememberScrollState())
+                    .selectableGroup()
+                    .testTag("shell_compact_rail"),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                for (t in Tab.entries) {
+                    val active = selectedTab == t
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (active) cs.primaryContainer else Color.Transparent)
+                            .selectable(
+                                selected = active,
+                                onClick = { onSelectTab(t) },
+                                role = Role.Tab,
+                            )
+                            .padding(vertical = 6.dp, horizontal = 2.dp)
+                            .testTag("nav_tab_${t.name.lowercase()}"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            t.icon,
+                            contentDescription = null,
+                            tint = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = t.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            VerticalDivider(thickness = 0.75.dp, color = cs.outlineVariant)
+        }
+
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            containerColor = cs.background,
+            snackbarHost = { SnackbarHost(snack) },
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cs.surfaceContainerLow)
+                        .statusBarsPadding(),
+                ) {
+                    ErrorRecoveryBanner(host)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (subtitle.isNotBlank()) {
+                                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        HeaderActionIcons(balance, onOpenBalance, onOpenMyProfile, onOpenAppearance, onLogout, host)
+                    }
+                    HorizontalDivider(thickness = 0.75.dp, color = cs.outlineVariant)
+                }
+            },
+            bottomBar = {
+                val imeVisible = rememberImeVisible()
+                if (!isWide && !imeVisible) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(cs.surfaceContainerLow)
+                            .navigationBarsPadding()
+                            .testTag("shell_compact_bar"),
+                    ) {
+                        HorizontalDivider(thickness = 0.75.dp, color = cs.outlineVariant)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                .selectableGroup(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            for (t in Tab.entries) {
+                                val active = selectedTab == t
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(if (active) cs.primaryContainer else Color.Transparent)
+                                        .selectable(
+                                            selected = active,
+                                            onClick = { onSelectTab(t) },
+                                            role = Role.Tab,
+                                        )
+                                        .padding(vertical = 4.dp, horizontal = 2.dp)
+                                        .testTag("nav_tab_${t.name.lowercase()}"),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        t.icon,
+                                        contentDescription = null,
+                                        tint = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = t.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (active) cs.onPrimaryContainer else cs.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        ) { pad ->
+            Box(Modifier.keyboardSafeScaffoldBody(pad)) { content() }
+        }
+    }
+}
+
+/**
+ * The front of the script-dialog queue (llDialog / llTextBox): object name, owner, prompt,
+ * up to twelve choice buttons or a text box, plus Block/Unblock actions for the scripted
+ * object and its owner.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ScriptDialogCard(host: ViewerHost) {
+    val session = host.session
+    val dialogs by session.dialogs.collectAsState()
+    val dialog = dialogs.firstOrNull() ?: return
+    val mutedIds by session.mutedIds.collectAsState()
+    val muteList by session.muteList.collectAsState()
+    var typed by remember(dialog) { mutableStateOf("") }
+
+    val objectMuted = dialog.objectId in mutedIds ||
+        muteList.any { it.type == MuteType.BY_NAME && it.name.equals(dialog.objectName, ignoreCase = true) }
+    val ownerId = dialog.ownerId?.takeIf { it != java.util.UUID(0, 0) && it != session.selfId }
+    val ownerMuted = ownerId != null && ownerId in mutedIds
+
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("script_dialog_card"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(dialog.objectName.ifBlank { "Object" }, style = MaterialTheme.typography.titleSmall)
+                if (dialogs.size > 1) {
+                    Text(
+                        "1 of ${dialogs.size}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (dialog.ownerName.isNotBlank()) {
+                Text(
+                    "by ${dialog.ownerName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (dialog.message.isNotBlank()) {
+                Text(dialog.message, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (dialog.isTextBox) {
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    label = { Text("Response") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (typed.isNotEmpty() && session.answerDialogText(dialog, typed)) {
+                                typed = ""
+                            }
+                        },
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .worldTextInputFocus(host.worldInput)
+                        .testTag("script_dialog_textbox_input"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { if (session.answerDialogText(dialog, typed)) typed = "" },
+                        enabled = typed.isNotEmpty(),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("script_dialog_textbox_submit"),
+                    ) {
+                        Text("Submit")
+                    }
+                }
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    dialog.visibleButtons.forEachIndexed { i, label ->
+                        FilledTonalButton(onClick = { session.answerDialog(dialog, i) }) { Text(label) }
+                    }
+                }
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TextButton(
+                    onClick = {
+                        if (objectMuted) {
+                            session.unmuteEntity(dialog.objectId, dialog.objectName)
+                        } else {
+                            session.muteEntity(dialog.objectId, dialog.objectName.ifBlank { "Object" }, isObject = true)
+                        }
+                    },
+                    modifier = Modifier.testTag("script_dialog_block_object"),
+                ) {
+                    Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (objectMuted) "Unblock object" else "Block object")
+                }
+                if (ownerId != null) {
+                    TextButton(
+                        onClick = {
+                            if (ownerMuted) {
+                                session.unmuteEntity(ownerId, dialog.ownerName)
+                            } else {
+                                session.muteEntity(ownerId, dialog.ownerName.ifBlank { "Resident" }, isObject = false)
+                            }
+                        },
+                        modifier = Modifier.testTag("script_dialog_block_owner"),
+                    ) {
+                        Icon(Icons.Filled.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (ownerMuted) "Unblock owner" else "Block owner")
+                    }
+                }
+                TextButton(
+                    onClick = { session.dismissDialog(dialog) },
+                    modifier = Modifier.testTag("script_dialog_ignore"),
+                ) {
+                    Text("Ignore")
+                }
+            }
+        }
+    }
+}
