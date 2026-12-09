@@ -126,8 +126,12 @@ camera locally only.
 
 ## Commit
 
-- Local leg commit: TBD (fill after local commit)
-- Remote leg commit: TBD (fill after push; parent must be the
-  fresh remote head read immediately before pushing, tree
-  must equal the local tree; read back via API)
+- Local leg commit: `7e876b7f2c4e56f961dfcf76af1b6524de3deec1`
+  (tree `5ecfddf80585b9b6953e8f6ad028e8251bab3748`, parent
+  `2e9fc4bd53546f10bdd61a32c38ab3782a63e74c`).
+- Remote leg commit: `f444d8052ddf287949023cf405de2fa6803ab7d0`
+  (parent exactly `075d6fc1824d9d603ffed0fc39ddabed529700ba`,
+  tree exactly `5ecfddf8…` == local tree; read back via API:
+  4 files, +1263/−0). Remote main verified at
+  `f444d8052…` after the ref update.
 - Record commit: TBD (fill after record commit)
