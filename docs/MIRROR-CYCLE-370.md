@@ -176,6 +176,11 @@ remote head tree, so the push gate holds.
   pushing: `2082921b…` (tree `49f0113b…` == local
   parent tree). Pushed via the PAT + Git Database
   API route (`api_push_linkpoint_mac.py` + PATCH
-  ref). Remote commit: _(filled below after push)_.
-- Post-push readback: remote tree == local tree,
-  file list verified. _(filled below after push)_.
+  ref). Remote commit:
+  `a4143a99ef8859bf58d0bb2d66e11ffca5111382`.
+- Post-push readback: remote tree
+  `7c185d2e72e387492a88882d6147b48aefbb967a` == local
+  tree; parent `2082921b…` (the pre-push head);
+  8 files (6 modified + 2 added, listed above);
+  remote main now `a4143a99…`. Verified fresh via
+  the commit API + branches API after the PATCH.
