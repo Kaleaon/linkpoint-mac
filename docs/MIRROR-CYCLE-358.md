@@ -8,10 +8,12 @@ commit `a60b1d1ce7477f1946cd67cc0c63a1fc678f0500`
 preferences", v2.0.0.106), parent
 `cea65f1af32c09f2a428309244150adcc2b96224`.
 
-Remote macOS sha: `TBD` (local twin `TBD`; remote head
-re-read fresh immediately before pushing, `804acc27…`;
-its tree `fb8a1b89…` == local parent tree — sync gate
-holds; filled in after the push).
+Remote macOS sha: `9108c1ac1a18122337264b398c50986d4f505f2b`
+(local twin `fd95fa8fec8aca5ecee60a7d2f66b208d1448ba7`;
+remote head verified fresh after the PATCH — tree
+`dacdf66c4803b3e6cbb5f8a0f5cd790e7532428d` == local
+target tree, parent
+`804acc2709c0ff47dea24de853a4b0452373f6c6`).
 
 ## Android source (verified this cycle, not trusted from the brief)
 
@@ -166,5 +168,8 @@ code. No live-socket tests; OpenSim answers on
   local parent tree — sync gate holds. Pushed via
   `push/api_push_linkpoint_mac.py` +
   `patch_ref_linkpoint_mac.py` (literal full shas, no
-  substitution, no chaining). Remote commit `TBD`
-  (tree verified == local target tree).
+  substitution, no chaining). Remote commit
+  `9108c1ac1a18122337264b398c50986d4f505f2b`
+  (tree verified == local target tree, parent ==
+  prior remote head). Record-fill commit below is the
+  second push of this leg.
