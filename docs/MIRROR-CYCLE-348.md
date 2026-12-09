@@ -171,4 +171,7 @@ values here are pure — they cannot hold a stale stick.
   tree exactly `5967198c…` == local tree; read back via API:
   3 files, +1030/−0). Remote main verified at
   `801247d1…` after the ref update.
-- Record commit: `PLACEHOLDER` (filled after push; see below).
+- Record commit: `fd7baf2131356dfc610c738b970c4d2a1bc46da7`
+  (parent exactly `801247d1…`, tree exactly
+  `886dda8c…` == local tree; remote main verified at
+  this sha by fresh readback after the ref update).
