@@ -66,10 +66,10 @@ import SwiftUI
 // - No `setMovement`, no forward/back dispatch, no pad, no
 //   joystick state (D-C352-10).
 //
-// Colour mapping (established precedent, D-C350-6, not invented
-// here): Android `cs.background` → `theme.background`;
+// Colour mapping (D-C353-1, mirror cycle 353 — SUPERSEDES
+// D-C350-6): Android `cs.background` → `theme.background`;
 // `cs.surfaceContainer` → `theme.surface`;
-// `cs.surfaceContainerLow` → `theme.surface2`;
+// `cs.surfaceContainerLow` → `theme.surfaceLow`;
 // `cs.surfaceContainerHigh` → `theme.surfaceHigh`;
 // `cs.primary` → `theme.primary`; `cs.primaryContainer` →
 // `theme.primaryContainer`; `cs.onPrimaryContainer` →
@@ -77,12 +77,12 @@ import SwiftUI
 // `cs.onSurfaceVariant` → `theme.ink2`;
 // `cs.outlineVariant` → `theme.outlineVariant`;
 // `cs.tertiary` → `theme.tertiary`; `cs.error` → `theme.error`.
-// NOTE (D-C352-9): `MacNavChromeGeometry.swift`'s slot map says
-// `surfaceContainerLow` = `surfaceLow`, while D-C350-6 (used by
-// R2/R3 and here) says `surface2` — and in `MacTheme.swift`
-// `surface2 == surfaceHigh == rawSurf2`, so D-C350-6 collapses
-// Low and High to the same value. The two mappings disagree;
-// R5 reconciles them. This file follows D-C350-6 like R2/R3.
+// (D-C352-9, now RESOLVED by D-C353-1: D-C350-6 mapped Low →
+// `surface2`, collapsing Low and High, while
+// `MacNavChromeGeometry.swift`'s slot map said Low =
+// `surfaceLow`. Android `Theme.kt:174–178` at `a60b1d1c`
+// proves Low = `surfLow`; the tile / section surfaces in
+// this file now read `surfaceLow`.)
 //
 // FIRST XCODE BUILD items (correct in this file only — no Xcode
 // on this VM, Apple proof pending): the SF Symbol names chosen
@@ -293,7 +293,7 @@ enum MacMoreHubStyle {
         }
     }
 
-    // MARK: Surfaces (Android `MoreScreens.kt:248–267`, D-C350-6)
+    // MARK: Surfaces (Android `MoreScreens.kt:248–267`, D-C353-1)
 
     /// Profile-card surface — PIP_BOY background, STARGATE
     /// surfaceContainer, LIQUID surfaceContainerHigh α0.78,
@@ -314,7 +314,7 @@ enum MacMoreHubStyle {
     static func tileSurface(chrome: MacNavChrome, theme: MacResolvedTheme) -> MacChromeFill {
         switch chrome {
         case .pipBoy: return .opaque(theme.background)
-        case .stargateCommand: return .opaque(theme.surface2)
+        case .stargateCommand: return .opaque(theme.surfaceLow)
         case .liquidGlass: return MacChromeFill(color: theme.surface, alpha: 0.74)
         case .m3Expressive: return .opaque(theme.surface)
         default: return .opaque(theme.surface)
@@ -327,10 +327,10 @@ enum MacMoreHubStyle {
     static func sectionSurface(chrome: MacNavChrome, theme: MacResolvedTheme) -> MacChromeFill {
         switch chrome {
         case .pipBoy: return .opaque(theme.background)
-        case .stargateCommand: return .opaque(theme.surface2)
-        case .liquidGlass: return MacChromeFill(color: theme.surface2, alpha: 0.72)
-        case .m3Expressive: return .opaque(theme.surface2)
-        default: return .opaque(theme.surface2)
+        case .stargateCommand: return .opaque(theme.surfaceLow)
+        case .liquidGlass: return MacChromeFill(color: theme.surfaceLow, alpha: 0.72)
+        case .m3Expressive: return .opaque(theme.surfaceLow)
+        default: return .opaque(theme.surfaceLow)
         }
     }
 

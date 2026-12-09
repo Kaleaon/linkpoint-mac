@@ -71,12 +71,21 @@ import SwiftUI
 // conditional Toggle section (native keyboard accessible);
 // haptics are dropped (no haptic API on macOS).
 //
-// Surface mapping (D-C350-6): Android `surfaceContainer` →
-// macOS `resolved.surface`; `surfaceContainerLow` →
-// `resolved.surface2`; the badge's `surfaceContainerHigh` →
-// `resolved.surfaceHigh` (blended with the accent at 0.24,
+// Surface mapping (D-C353-1, mirror cycle 353 — SUPERSEDES
+// D-C350-6): Android `surfaceContainer` → macOS
+// `resolved.surface`; `surfaceContainerLow` →
+// `resolved.surfaceLow`; the badge's
+// `surfaceContainerHigh` → `resolved.surfaceHigh`
+// (blended with the accent at 0.24,
 // `MacColorContrast.blend`, then `ensureMinContrast` — the
 // same two calls Android's `SettingsAccentBadge` makes).
+// D-C350-6 mapped Low → `surface2`, which collapses Low
+// and High (`surface2 == surfaceHigh == rawSurf2`);
+// Android `Theme.kt:174–178` at `a60b1d1c` proves Low =
+// `surfLow`. The one `surfaceContainerLow` site in this
+// file (the featured-combo tile) now reads `surfaceLow`;
+// the wireframe's `surface2` is `surfaceVariant` and is
+// correct as-is.
 //
 // FORWARD/BACK: this leg changes NO forward/back behaviour
 // on macOS — there is no `setMovement` call site here, no
@@ -224,68 +233,13 @@ struct MacAccentBadge: View {
     }
 }
 
-// MARK: - CRT scanline overlay
+// MARK: - CRT scanline overlay (canonical definition moved)
 
-/// The scanline + phosphor-glow + vignette overlay the live
-/// preview card draws when Pip-Boy is active and CRT effects
-/// are on. Numbers verbatim from Android's
-/// `CrtScanlineOverlay` (`DesignPackShells.kt:45–99` at
-/// `d7557524`): 3pt line step, 1pt stroke; dark packs draw
-/// black lines at 0.14 alpha, light packs primary at 0.045;
-/// the phosphor glow is a radial gradient (stops 0.0 / 0.68 /
-/// 1.0, centre (0.5w, 0.45h), radius 0.78× the larger side)
-/// from primary at 0.03 (light) / 0.045 (dark) to the vignette
-/// edge (onSurface 0.06 light / black 0.22 dark).
-///
-/// This is the preview-card-local equivalent (D-C350-5): the
-/// overlay's owning definition is `DesignPackShells.kt`,
-/// whose full port is R5 — R5 reconciles this view with the
-/// shell-wide overlay instead of duplicating it.
-struct MacCrtScanlineOverlay: View {
-    let resolved: MacResolvedTheme
-
-    var body: some View {
-        Canvas { context, size in
-            let w = size.width
-            let h = size.height
-            let lineColor: Color = resolved.isLight
-                ? Color(macRGB: resolved.primary).opacity(0.045)
-                : Color.black.opacity(0.14)
-            var y: CGFloat = 0
-            while y < h {
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: y))
-                path.addLine(to: CGPoint(x: w, y: y))
-                context.stroke(path, with: .color(lineColor), lineWidth: 1)
-                y += 3
-            }
-            let glowAlpha: Double = resolved.isLight ? 0.03 : 0.045
-            let edgeAlpha: Double = resolved.isLight ? 0.06 : 0.22
-            let edgeColor: Color = resolved.isLight
-                ? Color(macRGB: resolved.ink).opacity(edgeAlpha)
-                : Color.black.opacity(edgeAlpha)
-            let radius = max(w, h) * 0.78
-            if radius > 1 {
-                let gradient = Gradient(stops: [
-                    .init(color: Color(macRGB: resolved.primary).opacity(glowAlpha), location: 0.0),
-                    .init(color: .clear, location: 0.68),
-                    .init(color: edgeColor, location: 1.0),
-                ])
-                context.fill(
-                    Path(CGRect(x: 0, y: 0, width: w, height: h)),
-                    with: .radialGradient(
-                        gradient,
-                        center: CGPoint(x: w * 0.5, y: h * 0.45),
-                        startRadius: 0,
-                        endRadius: radius
-                    )
-                )
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
+/// The scanline overlay's canonical definition now lives in
+/// `MacDesignPackShells.swift` (`MacCrtScanlineOverlay`, D-C353-2,
+/// mirror cycle 353) — the live preview card below uses it
+/// unchanged. (The R2-local definition that lived here was moved
+/// verbatim; the numbers are unchanged.)
 
 // MARK: - Live design preview card
 
@@ -437,7 +391,7 @@ struct MacFeaturedDesignCombosStrip: View {
                         .buttonStyle(.plain)
                         .frame(minHeight: 48)
                         .background(
-                            Color(macRGB: isSelected ? resolved.primaryContainer : resolved.surface2)
+                            Color(macRGB: isSelected ? resolved.primaryContainer : resolved.surfaceLow)
                                 .opacity(isSelected ? 0.65 : 1.0),
                             in: shape
                         )

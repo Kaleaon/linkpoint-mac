@@ -48,8 +48,9 @@ import SwiftUI
 // (`MacNavChromeGeometry.swift:71–72`); `cs.outline` in this
 // file is `cs.outlineVariant` → `theme.outlineVariant`;
 // `cs.surfaceContainer` → `theme.surface`,
-// `cs.surfaceContainerLow` → `theme.surface2`
-// (D-C350-6). Angles: Android `drawArc` startAngle is
+// `cs.surfaceContainerLow` → `theme.surfaceLow`
+// (D-C353-1, mirror cycle 353 — SUPERSEDES D-C350-6, which
+// mapped Low → `surface2`). Angles: Android `drawArc` startAngle is
 // degrees clockwise from 3 o'clock with y down; SwiftUI
 // `Path.addArc` in a y-down Canvas measures the same way,
 // so `startAngle = yawDeg − 25`, `endAngle = yawDeg + 25`,
@@ -169,11 +170,11 @@ enum MacRadarScopeStyle {
         case .pipBoy, .bottomTerminal:
             return MacChromeFill(color: theme.background, alpha: 1.0)
         case .liquidGlass:
-            return MacChromeFill(color: theme.surface2, alpha: 0.78)
+            return MacChromeFill(color: theme.surfaceLow, alpha: 0.78)
         case .m3Expressive:
             return MacChromeFill(color: theme.surface, alpha: 1.0)
         default:
-            return MacChromeFill(color: theme.surface2, alpha: 1.0)
+            return MacChromeFill(color: theme.surfaceLow, alpha: 1.0)
         }
     }
 
