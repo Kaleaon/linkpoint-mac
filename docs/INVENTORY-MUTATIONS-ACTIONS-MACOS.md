@@ -185,6 +185,22 @@ wires against the base surface below; the adapter pins are in
 - F83-B6 — base has no gesture-activate verb (only
   `playGesture`, :2828). Activate Gesture is disabled until it
   lands.
+- C342-B1 (cycle 342) — base has no Quick Unpacker engine:
+  no rez-to-ground verb (`rezInventoryItem` is trunk-only),
+  no task-inventory fetch (`requestTaskInventory` /
+  `inspectObject`), and no `MoveTaskInventory` sender
+  (`copyTaskInventoryToFolder` is new in the trunk's own
+  `a60b1d1c` core half and is not in linkpoint-base). The
+  banner + `MacUnpackProgressState` land in the shell; the
+  "Unpack Box" menu row is disabled until the base surface
+  lands. See `docs/INVENTORY-SHOPPING-TOOLS-MACOS.md`.
+- C342-B2 (cycle 342) — base has no notecard create/save
+  verbs (`createNotecardAsync` / `saveNotecardText`, both
+  new in the trunk's `a60b1d1c` core half, two-step
+  `UpdateNotecardAgentInventory` capability upload). The
+  editor dialog + model land in the shell; Save stays
+  disabled until they land. The notecard READ path is the
+  older F83-B3 gap, unchanged.
 
 ## Open items
 

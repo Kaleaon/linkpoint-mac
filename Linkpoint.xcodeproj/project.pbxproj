@@ -193,6 +193,7 @@
 		A1B2C3D400010001000000F6 /* MacGroupChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F6 /* MacGroupChatView.swift */; };
 		A1B2C3D400010001000000F7 /* MacInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F7 /* MacInventory.swift */; };
 		A1B2C3D400010001000000F8 /* MacInventorySessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F8 /* MacInventorySessionAdapter.swift */; };
+		A1B2C3D40001000100000155 /* MacInventoryShoppingTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000155 /* MacInventoryShoppingTools.swift */; };
 		A1B2C3D400010001000000F9 /* MacInventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F9 /* MacInventoryView.swift */; };
 		A1B2C3D400010001000000FA /* MacGitHubBugReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */; };
 		A1B2C3D400010001000000FB /* MacCrashReportPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */; };
@@ -456,6 +457,7 @@
 		A1B2C3D400030003000000F6 /* MacGroupChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGroupChatView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000F7 /* MacInventory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventory.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000F8 /* MacInventorySessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventorySessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000155 /* MacInventoryShoppingTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryShoppingTools.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000F9 /* MacInventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGitHubBugReportBuilder.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCrashReportPopup.swift; sourceTree = "<group>"; };
@@ -760,6 +762,7 @@
 				A1B2C3D400030003000000F6 /* MacGroupChatView.swift */,
 				A1B2C3D400030003000000F7 /* MacInventory.swift */,
 				A1B2C3D400030003000000F8 /* MacInventorySessionAdapter.swift */,
+				A1B2C3D40003000300000155 /* MacInventoryShoppingTools.swift */,
 				A1B2C3D400030003000000F9 /* MacInventoryView.swift */,
 				A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */,
 				A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */,
@@ -1067,6 +1070,7 @@
 				A1B2C3D400010001000000F6 /* MacGroupChatView.swift in Sources */,
 				A1B2C3D400010001000000F7 /* MacInventory.swift in Sources */,
 				A1B2C3D400010001000000F8 /* MacInventorySessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000155 /* MacInventoryShoppingTools.swift in Sources */,
 				A1B2C3D400010001000000F9 /* MacInventoryView.swift in Sources */,
 				A1B2C3D400010001000000FA /* MacGitHubBugReportBuilder.swift in Sources */,
 				A1B2C3D400010001000000FB /* MacCrashReportPopup.swift in Sources */,

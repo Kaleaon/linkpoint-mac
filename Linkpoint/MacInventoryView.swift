@@ -27,6 +27,15 @@ import SwiftUI
 // Activate Gesture, and Empty Trash; the base has no verb for
 // any of them yet (F83-B2, F83-B4, F83-B5, F83-B6), so those rows
 // are disabled with their reasons in the menu itself.
+//
+// Cycle 342 (Android a60b1d1c shopping tools): texture taps
+// open the zoomable preview sheet, the inventory header gains
+// "New Notecard", the action menu gains "Preview Texture" /
+// "Edit Notecard" / "New Notecard Here", and object rows gain
+// "Unpack Box" — DISABLED with its C342-B1 reason, same rule.
+// The unpack banner sits under the search field (Idle renders
+// nothing); the notecard editor's Save is disabled with its
+// C342-B2 reason. See docs/INVENTORY-SHOPPING-TOOLS-MACOS.md.
 
 /// The inventory workspace window (the trunk's `InventoryScreen`
 /// in macOS parameters).
@@ -139,6 +148,13 @@ public struct MacInventoryView: View {
                             .disabled(true)
                             .help("Empty Trash needs the core purge verb (base follow-up F83-B2).")
                     } else if !isTrash {
+                        Button("New Notecard") {
+                            if let folderId = currentFolderId {
+                                adapter.openNotecardEditor(mode: .create(folderId: folderId))
+                            }
+                        }
+                        .disabled(adapter.state.rootId == nil || !adapter.isSessionAttached)
+                        .help("Create a notecard in the current folder.")
                         Button("New Folder") {
                             newFolderName = ""
                             createFolderParentId = currentFolderId
@@ -159,6 +175,13 @@ public struct MacInventoryView: View {
                     .padding(.bottom, 8)
                     .help("Search loaded folders & items (⌘F). A non-blank query searches everywhere loaded, not just this folder.")
                     .onSubmit { searchFocused = false }
+
+                // Quick Unpacker progress banner (cycle 342, the
+                // trunk's `InventoryUnpackStatusBanner` under its
+                // search field): renders nothing while Idle.
+                MacInventoryUnpackBanner(
+                    state: adapter.unpackProgress,
+                    onDismiss: { adapter.dismissUnpackProgress() })
 
                 // Filter tabs (pc `PcInventoryFilterTab` — the
                 // segmented control is the macOS translation of
@@ -342,10 +365,49 @@ public struct MacInventoryView: View {
                     error: adapter.notecardError,
                     onRetry: { adapter.retryNotecard() },
                     onClose: { adapter.closeNotecard() },
+                    onEdit: {
+                        let currentBody = adapter.notecardBody ?? ""
+                        adapter.closeNotecard()
+                        adapter.openNotecardEditor(mode: .edit(item: card, initialText: currentBody))
+                    },
                     onTeleportDestination: { dest in
                         adapter.closeNotecard()
                         slurlDeepLink?.pendingTeleportPrompt = dest
                     })
+            }
+        }
+        // Texture preview sheet (cycle 342, the trunk's
+        // `InventoryTexturePreviewDialog`).
+        .sheet(isPresented: Binding(
+            get: { adapter.previewingTexture != nil },
+            set: { if !$0 { adapter.closeTexturePreview() } }
+        )) {
+            if let texItem = adapter.previewingTexture {
+                MacInventoryTexturePreview(
+                    item: texItem,
+                    image: adapter.texturePreviewImage,
+                    width: adapter.texturePreviewWidth,
+                    height: adapter.texturePreviewHeight,
+                    hasAlpha: adapter.texturePreviewHasAlpha,
+                    isLoading: adapter.texturePreviewLoading,
+                    error: adapter.texturePreviewError,
+                    onRetry: { adapter.retryTexturePreview() },
+                    onDismiss: { adapter.closeTexturePreview() })
+            }
+        }
+        // Notecard editor sheet (cycle 342, the trunk's
+        // `NotecardEditorDialog`). Save stays disabled until
+        // the base lands the create/save surface (C342-B2).
+        .sheet(isPresented: Binding(
+            get: { adapter.notecardEditorMode != nil },
+            set: { if !$0 { adapter.closeNotecardEditor() } }
+        )) {
+            if let mode = adapter.notecardEditorMode {
+                MacInventoryNotecardEditor(
+                    mode: mode,
+                    saveUnavailableReason: "Saving needs the base notecard create/save surface (base follow-up C342-B2).",
+                    onSave: nil,
+                    onDismiss: { adapter.closeNotecardEditor() })
             }
         }
     }
@@ -358,6 +420,8 @@ public struct MacInventoryView: View {
             confirmLandmarkTeleport = item
         case .openNotecardReader:
             adapter.openNotecard(item: item)
+        case .openTexturePreview:
+            adapter.requestTexturePreview(item: item)
         case .openActionSheet:
             // The trunk opens a bottom sheet; macOS has no bottom
             // sheets — the row's More menu IS the action surface,
@@ -395,10 +459,20 @@ public struct MacInventoryView: View {
                     Button("Read Notecard") {
                         adapter.openNotecard(item: item)
                     }
+                    Button("Edit Notecard") {
+                        adapter.openNotecardEditor(mode: .edit(item: item, initialText: adapter.notecardBody ?? ""))
+                    }
+                case MacInventoryAssetType.texture:
+                    Button("Preview Texture") {
+                        adapter.requestTexturePreview(item: item)
+                    }
                 case MacInventoryAssetType.object:
                     Button("Wear / Attach") { }
                         .disabled(true)
                     Text("Wear / Attach needs a core inventory wear verb (F83-B5).")
+                    Button("Unpack Box (Rez & Copy Contents)") { }
+                        .disabled(true)
+                    Text("Unpack Box needs the base rez + task-inventory surface (base follow-up C342-B1).")
                 case MacInventoryAssetType.clothing, MacInventoryAssetType.bodyPart:
                     Button("Wear") { }
                         .disabled(true)
@@ -421,6 +495,11 @@ public struct MacInventoryView: View {
                     switch target {
                     case .folder(let f): createFolderParentId = f.id
                     case .item(let i): createFolderParentId = i.parentId
+                    }
+                }
+                if case .folder(let f) = target, !caps.isTrashRootFolder {
+                    Button("New Notecard Here") {
+                        adapter.openNotecardEditor(mode: .create(folderId: f.id))
                     }
                 }
             }
@@ -735,6 +814,7 @@ private struct MacInventoryNotecardReader: View {
     let error: String?
     let onRetry: () -> Void
     let onClose: () -> Void
+    let onEdit: () -> Void
     let onTeleportDestination: (MacSlurlDestination) -> Void
 
     var body: some View {
@@ -769,6 +849,8 @@ private struct MacInventoryNotecardReader: View {
                 }
             }
             HStack {
+                Button("Edit") { onEdit() }
+                    .help("Edit this notecard (saving needs the base create/save surface, C342-B2).")
                 Spacer()
                 Button("Close") { onClose() }
                     .keyboardShortcut(.cancelAction)

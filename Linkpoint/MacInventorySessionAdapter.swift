@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import SwiftUI
 
@@ -104,6 +105,18 @@ import SwiftUI
 //   * F83-B6 — base has no gesture-activate verb (only
 //     `playGesture`); Activate Gesture is disabled until it
 //     lands.
+//   * C342-B1 (cycle 342) — base has no Quick Unpacker engine:
+//     no rez-to-ground verb, no task-inventory fetch, and no
+//     `MoveTaskInventory` sender (`copyTaskInventoryToFolder`
+//     is new in the trunk's `a60b1d1c` core half, not in
+//     linkpoint-base). The banner + state land in the shell;
+//     "Unpack Box" is disabled in the menu until it lands.
+//   * C342-B2 (cycle 342) — base has no notecard create/save
+//     verbs (`createNotecardAsync` / `saveNotecardText`, both
+//     new in the trunk's `a60b1d1c` core half, using the
+//     `UpdateNotecardAgentInventory` capability). The editor
+//     dialog + model land in the shell; Save stays disabled
+//     until they land.
 
 /// The ways a folder creation can fail the shell's strict
 /// id check (PR #22: the service must return a real new id —
@@ -178,6 +191,24 @@ public final class MacInventorySessionAdapter: ObservableObject {
     @Published public private(set) var notecardLoading: Bool = false
     /// The reader's error, when the fetch failed or is unavailable.
     @Published public private(set) var notecardError: String?
+    /// The Quick Unpacker progress state the banner shows
+    /// (cycle 342, trunk `UnpackProgressState`); idle until
+    /// the engine lands (C342-B1).
+    @Published public private(set) var unpackProgress: MacUnpackProgressState = .idle
+    /// The texture the preview sheet shows, if one is open.
+    @Published public private(set) var previewingTexture: MacInventoryItem?
+    /// The preview's decoded image, once fetched.
+    @Published public private(set) var texturePreviewImage: CGImage?
+    /// The preview image's dimensions + alpha flag.
+    @Published public private(set) var texturePreviewWidth: Int = 0
+    @Published public private(set) var texturePreviewHeight: Int = 0
+    @Published public private(set) var texturePreviewHasAlpha: Bool = false
+    /// True while the preview waits on the fetch.
+    @Published public private(set) var texturePreviewLoading: Bool = false
+    /// The preview's error, when the fetch failed or is unavailable.
+    @Published public private(set) var texturePreviewError: String?
+    /// The notecard editor's mode, when the editor is open.
+    @Published public private(set) var notecardEditorMode: MacNotecardEditMode?
 
     private var session: LinkpointBase.ViewerSession?
     private var pollTimer: Timer?
@@ -534,6 +565,66 @@ public final class MacInventorySessionAdapter: ObservableObject {
         notecardBody = nil
         notecardLoading = false
         notecardError = nil
+    }
+
+    // MARK: Shopping tools (cycle 342)
+
+    /// Dismiss the unpack banner (trunk
+    /// `dismissUnpackProgress`): back to Idle.
+    public func dismissUnpackProgress() {
+        unpackProgress = .idle
+    }
+
+    /// Open the zoomable texture preview for [item]. The
+    /// preview UI + RGBA8 conversion are built; the fetch
+    /// itself is UNAVAILABLE until the macOS texture fetcher
+    /// lands (O185-2 — no GetTexture capability client, no
+    /// J2K decoder) — the sheet shows that reason with a
+    /// Retry button, and the call site is already written.
+    /// The fetch runs through the adapter (not the view) so
+    /// the fetcher seam plugs in here.
+    public func requestTexturePreview(item: MacInventoryItem) {
+        previewingTexture = item
+        texturePreviewImage = nil
+        texturePreviewWidth = 0
+        texturePreviewHeight = 0
+        texturePreviewHasAlpha = false
+        texturePreviewLoading = true
+        texturePreviewError = nil
+        texturePreviewLoading = false
+        texturePreviewError = "Texture previews need the core texture fetcher (GetTexture + J2K decode, base follow-up O185-2)."
+    }
+
+    /// Retry the texture preview fetch (the sheet's Retry button).
+    public func retryTexturePreview() {
+        guard let item = previewingTexture else { return }
+        requestTexturePreview(item: item)
+    }
+
+    /// Close the texture preview sheet.
+    public func closeTexturePreview() {
+        previewingTexture = nil
+        texturePreviewImage = nil
+        texturePreviewWidth = 0
+        texturePreviewHeight = 0
+        texturePreviewHasAlpha = false
+        texturePreviewLoading = false
+        texturePreviewError = nil
+    }
+
+    /// Open the notecard editor in [mode] (trunk
+    /// `NotecardEditMode`). Save stays disabled in the
+    /// dialog until the base lands `createNotecardAsync` /
+    /// `saveNotecardText` (C342-B2); the dialog reports
+    /// that reason itself.
+    public func openNotecardEditor(mode: MacNotecardEditMode) {
+        notecardEditorMode = mode
+    }
+
+    /// Close the notecard editor (typed text is discarded —
+    /// the dialog only closes via Cancel / Escape).
+    public func closeNotecardEditor() {
+        notecardEditorMode = nil
     }
 
     // MARK: Base → shell mapping

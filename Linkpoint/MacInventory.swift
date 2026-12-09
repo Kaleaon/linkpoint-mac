@@ -648,6 +648,7 @@ extension MacInventoryTarget: Identifiable {}
 public enum MacInventoryPrimaryTapDecision: Equatable {
     case openLandmarkTeleportConfirm
     case openNotecardReader
+    case openTexturePreview
     case openActionSheet
 }
 
@@ -711,12 +712,14 @@ public enum MacInventoryActionLogic {
 
     /// Primary single-tap behavior on an item (trunk
     /// `primaryTapDecision`): landmarks ask before teleporting,
-    /// notecards open the reader, everything else opens the
-    /// action menu.
+    /// notecards open the reader, textures open the zoomable
+    /// preview (cycle 342, trunk `OPEN_TEXTURE_PREVIEW`),
+    /// everything else opens the action menu.
     public static func primaryTapDecision(item: MacInventoryItem) -> MacInventoryPrimaryTapDecision {
         switch item.assetType {
         case MacInventoryAssetType.landmark: return .openLandmarkTeleportConfirm
         case MacInventoryAssetType.notecard: return .openNotecardReader
+        case MacInventoryAssetType.texture: return .openTexturePreview
         default: return .openActionSheet
         }
     }
