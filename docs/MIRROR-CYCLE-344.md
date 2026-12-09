@@ -165,5 +165,15 @@ UI was 340/343, presence was 343 — none redone here.
 
 ## Commit
 
-- Leg commit: fb95131 (local) → 0d353e917fdbccb768afe2be962c7b97aed0734b (remote main)
-- Record commit (this file's sha filled in): <RECORD_SHA> (local) → <RECORD_REMOTE_SHA> (remote main)
+- Local leg commit: `fb951310042a365f27509da713bb5368d532849c`
+  (parent exactly `d44248f3…`, tree exactly
+  `0c568d77…`; 9 files, +1584/−0).
+- Remote leg commit: `0d353e917fdbccb768afe2be962c7b97aed0734b`
+  (parent exactly `38ee54f0…`, tree exactly
+  `0c568d77…` == local tree; read back via API:
+  9 files, +1584/−0). Remote main verified at
+  `0d353e91…` after the ref update.
+- Record commit: `95f59c9a7f2ea17692b4b4e9e0b68c44f5f7daf6`
+  (parent exactly `0d353e91…`, tree exactly
+  `7b895531…` == local tree; remote main verified at
+  this sha by fresh readback after the ref update).
