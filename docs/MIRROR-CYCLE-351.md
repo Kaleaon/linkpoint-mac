@@ -14,9 +14,9 @@ riders). Depends on R1 (`MacSettingsThemeStyle.swift`,
 cycle 349) and R2 (`MacAppearancePicker.swift` + CRT store
 default, cycle 350).
 
-Remote macOS sha: `REMOTE_SHA_PLACEHOLDER` (local twin
-`LOCAL_SHA_PLACEHOLDER`; remote head verified fresh after
-the PATCH — tree `TREE_PLACEHOLDER` == local target tree,
+Remote macOS sha: `d1a69a6cbd30d5108bd3c290143fd9e3898e7ba2` (local twin
+`771716852c1c974d3d66be2c1f95836f5fd906d3`; remote head verified fresh after
+the PATCH — tree `94649b0b7d58af0cb3ef8bbf77932ae8023f4d1e` == local target tree,
 parent `0777d76bbd19fd93cbd17299eb9a2c7f2eaeefa8`).
 
 ## Android source (verified this cycle, not trusted from the brief)
@@ -183,6 +183,6 @@ head `f251ca87`).
   `push/api_push_linkpoint_mac.py` +
   `patch_ref_linkpoint_mac.py` (literal shas, no
   substitution, no chaining). Remote commit
-  `REMOTE_SHA_PLACEHOLDER` (tree verified == local target
+  `d1a69a6cbd30d5108bd3c290143fd9e3898e7ba2` (tree verified == local target
   tree). Record-fill commit below is the second push of
   this leg.
