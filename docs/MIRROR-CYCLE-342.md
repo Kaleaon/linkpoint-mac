@@ -188,12 +188,12 @@ already mirrored in cycle 338 and are NOT re-done.
 
 ## Landing
 
-- Local commit: `PLACEHOLDER`
-  (tree `PLACEHOLDER`)
-- Remote commit: `PLACEHOLDER`
-  (tree `PLACEHOLDER` == local tree; parent exactly
-  `PLACEHOLDER`; branch main now at `PLACEHOLDER` —
-  verified by fresh readback).
+- Local commit: `b7312f38eaddd16811a59673b62320e98abd7c0b`
+  (tree `a2e39237e92d1d19b5fd46e8a269d9e0b60ea507`)
+- Remote commit: `f380fb50c87014ab825c4011a704a4ae9430758f`
+  (tree `a2e39237e92d1d19b5fd46e8a269d9e0b60ea507` == local tree; parent exactly
+  `5c4aed2837221c64ffe02b84ee6833a0e977be24`; branch main
+  now at `f380fb50` — verified by fresh readback).
 - Remote head before push: `5c4aed2837221c64ffe02b84ee6833a0e977be24` (tree
   `6f34d361053878aecfe42b39d40ba4ad14831356` == local parent tree — push gate satisfied, re-read
   fresh immediately before pushing).
