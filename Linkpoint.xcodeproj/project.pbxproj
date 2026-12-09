@@ -171,6 +171,8 @@
 		A1B2C3D40001000100000148 /* MacAdaptiveFrameGovernor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000148 /* MacAdaptiveFrameGovernor.swift */; };
 		A1B2C3D40001000100000149 /* MacBackgroundFramePrepWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000149 /* MacBackgroundFramePrepWorker.swift */; };
 		A1B2C3D4000100010000014A /* MacAdaptiveOptimizationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000014A /* MacAdaptiveOptimizationSettings.swift */; };
+		A1B2C3D4000100010000014B /* MacVirtualJoystick.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000014B /* MacVirtualJoystick.swift */; };
+		A1B2C3D4000100010000014C /* MacMovementControlSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000014C /* MacMovementControlSettings.swift */; };
 		A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000ED /* MacPaymentModel.swift */; };
 		A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EE /* MacPaymentView.swift */; };
 		A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */; };
@@ -424,6 +426,8 @@
 		A1B2C3D40003000300000148 /* MacAdaptiveFrameGovernor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAdaptiveFrameGovernor.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000149 /* MacBackgroundFramePrepWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBackgroundFramePrepWorker.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000014A /* MacAdaptiveOptimizationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAdaptiveOptimizationSettings.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000014B /* MacVirtualJoystick.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVirtualJoystick.swift; sourceTree = "<group>"; };
+		A1B2C3D4000300030000014C /* MacMovementControlSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMovementControlSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000ED /* MacPaymentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentModel.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EE /* MacPaymentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPaymentSessionAdapter.swift; sourceTree = "<group>"; };
@@ -718,6 +722,8 @@
 				A1B2C3D40003000300000148 /* MacAdaptiveFrameGovernor.swift */,
 				A1B2C3D40003000300000149 /* MacBackgroundFramePrepWorker.swift */,
 				A1B2C3D4000300030000014A /* MacAdaptiveOptimizationSettings.swift */,
+				A1B2C3D4000300030000014B /* MacVirtualJoystick.swift */,
+				A1B2C3D4000300030000014C /* MacMovementControlSettings.swift */,
 				A1B2C3D400030003000000ED /* MacPaymentModel.swift */,
 				A1B2C3D400030003000000EE /* MacPaymentView.swift */,
 				A1B2C3D400030003000000EF /* MacPaymentSessionAdapter.swift */,
@@ -1015,6 +1021,8 @@
 				A1B2C3D40001000100000148 /* MacAdaptiveFrameGovernor.swift in Sources */,
 				A1B2C3D40001000100000149 /* MacBackgroundFramePrepWorker.swift in Sources */,
 				A1B2C3D4000100010000014A /* MacAdaptiveOptimizationSettings.swift in Sources */,
+				A1B2C3D4000100010000014B /* MacVirtualJoystick.swift in Sources */,
+				A1B2C3D4000100010000014C /* MacMovementControlSettings.swift in Sources */,
 				A1B2C3D400010001000000ED /* MacPaymentModel.swift in Sources */,
 				A1B2C3D400010001000000EE /* MacPaymentView.swift in Sources */,
 				A1B2C3D400010001000000EF /* MacPaymentSessionAdapter.swift in Sources */,

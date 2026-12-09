@@ -450,6 +450,20 @@ struct LinkpointApp: App {
     // (see the onChange below); signed out it holds the
     // viewer defaults and writes nothing.
     @StateObject private var worldInputStore = MacWorldInputSettingsStore()
+    // The movement control prefs (mirror cycle 338, the
+    // Android movement preferences + VirtualTouchJoystick):
+    // the store at the app level for the same reason as
+    // the world-input one — so the Settings window's
+    // MOVEMENT pane reads the same object the world view
+    // applies on attach. There is no adapter yet (no
+    // world view exists to attach one to), so the pane's
+    // values persist only — the LOD precedent — and the
+    // joystick feed (`MacJoystickFeed.axes` +
+    // `feedGameControlInput`) picks them up when the
+    // world view lands. The store's account follows the
+    // login (see the onChange below); signed out it holds
+    // the viewer defaults and writes nothing.
+    @StateObject private var movementControlStore = MacMovementControlStore()
     // The gamepad mapping (mirror cycle 123, the Android
     // gamepad controller mapping visualizer): the store at
     // the app level for the same reason as the world-input
@@ -748,6 +762,12 @@ struct LinkpointApp: App {
                 // account. There is no adapter to push into yet
                 // — the world view picks the values up on attach.
                 worldInputStore.setAccount(newValue)
+                // The movement control prefs follow the same
+                // login (mirror cycle 338): the store points at
+                // the new account. There is no adapter to push
+                // into yet — the world view picks the values up
+                // on attach.
+                movementControlStore.setAccount(newValue)
                 // The gamepad mapping follows the same login
                 // (mirror cycle 123): the store points at the
                 // new account. There is no adapter to push into
@@ -1588,6 +1608,25 @@ struct LinkpointApp: App {
                     worldInputStore.setAccount(loginViewModel.session?.fullName)
                 }
                 .tabItem { Text("Controls") }
+                // The MOVEMENT pane (mirror cycle 338, the
+                // Android movement preferences +
+                // VirtualTouchJoystick): the control-style
+                // picker (D-Pad / Touch Joystick), the
+                // joystick horizontal-mode picker (Turn /
+                // Strafe), and a live joystick preview that
+                // resolves drags. Keyboard-first, per-account
+                // persistence. The pane reads the app-level
+                // movement-control store; the joystick feed
+                // (`MacJoystickFeed.axes` +
+                // `feedGameControlInput`) picks the values up
+                // when the world view lands.
+                MacMovementControlSettingsView(
+                    store: movementControlStore,
+                    theme: appearanceStore.resolved)
+                .onAppear {
+                    movementControlStore.setAccount(loginViewModel.session?.fullName)
+                }
+                .tabItem { Text("Movement") }
                 // The CONTROLLER MAPPING pane (mirror cycle 123,
                 // the Android gamepad controller mapping
                 // visualizer): the preset picker, the left-stick
