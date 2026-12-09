@@ -442,6 +442,22 @@ struct LinkpointApp: App {
     // `MacChatLogSessionAdapter.attach`); until then
     // the window shows the file's contents only.
     @StateObject private var chatLogAdapter = MacChatLogSessionAdapter()
+    // The presence adapter lives at the app level so the
+    // Presence window + the Switch Alt window read the
+    // same object the session cycle attaches the live
+    // ViewerSession to once a session exists (mirror
+    // cycle 343, the PresenceAndLogsUi half of Android
+    // a60b1d1c). Until then it holds the stored
+    // messages + flag and the session-lived status
+    // (always Online at launch — the trunk's restore
+    // rule), and the windows say the animation sync
+    // waits on attach. It owns no account of its own
+    // (the trunk's presence prefs are viewer-global,
+    // not per-account), so there is no setAccount call
+    // in the login onChange below; the adapter is
+    // attached by the session cycle when a session
+    // exists (see `MacPresenceSessionAdapter.attach`).
+    @StateObject private var presenceAdapter = MacPresenceSessionAdapter()
     // The photo studio (U-53, mirror cycle 53): the poser store +
     // adapter and the photo-tools store, at the app level for the
     // same reason as the AO ones — so the Settings window's POSER
@@ -720,7 +736,7 @@ struct LinkpointApp: App {
                 if loginViewModel.session == nil {
                     LoginView(viewModel: loginViewModel)
                 } else {
-                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore, localChatAdapter: dockedLocalChatAdapter, renderBackendStore: renderBackendStore)
+                    SessionView(viewModel: loginViewModel, voiceAdapter: voiceAdapter, textModeModel: textModeModel, textureCache: textureCache, cameraModel: cameraModel, lodAdapter: lodAdapter, streamingAdapter: streamingAdapter, teleportAdapter: teleportAdapter, moderationAdapter: moderationAdapter, dialogAdapter: dialogAdapter, minimapAdapter: minimapAdapter, groupChatAdapter: groupChatAdapter, inventoryAdapter: inventoryAdapter, viewerModeStore: viewerModeStore, viewerModeAdapter: viewerModeAdapter, renderModeStore: renderModeStore, renderModeAdapter: renderModeAdapter, objectMediaAdapter: objectMediaAdapter, mediaPlaybackAdapter: mediaPlaybackAdapter, paymentAdapter: paymentAdapter, assetUploadAdapter: assetUploadAdapter, dockedStore: dockedLayoutStore, localChatAdapter: dockedLocalChatAdapter, renderBackendStore: renderBackendStore, presenceAdapter: presenceAdapter)
                 }
             }
             // Whole-UI font scaling (mirror cycle 144, pc slice
@@ -1139,6 +1155,33 @@ struct LinkpointApp: App {
             MacChatLogView(adapter: chatLogAdapter, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 720, height: 560)
+        // The presence window (mirror cycle 343, the
+        // PresenceAndLogsUi half of Android a60b1d1c):
+        // Online / Away / Busy status, the Away + Busy
+        // auto-reply messages, and the Busy teleport
+        // auto-decline — as a desktop window, opened
+        // from the Window menu or the session screen's
+        // presence button. The messages save now; the
+        // live auto-reply / decline arm waits on the
+        // base presence surface (B343-2 / B343-3),
+        // and the window says so. The Away / Busy
+        // animations apply while connected.
+        WindowGroup(id: "presence") {
+            MacPresenceSettingsView(adapter: presenceAdapter)
+        }
+        .defaultSize(width: 560, height: 600)
+        // The Switch Alt window (mirror cycle 343, the
+        // AltAccountSwitcherDialog third of the same
+        // file): the quick presence picker + the saved
+        // accounts (cycle 341) with Switch / Remove —
+        // as a desktop window, opened from the Window
+        // menu. Switch logs out first when a session
+        // is live, then auto-logs-in when the Keychain
+        // hash exists and the grid's ToS is accepted.
+        WindowGroup(id: "alt-switcher") {
+            MacAltAccountSwitcherView(adapter: presenceAdapter, loginViewModel: loginViewModel)
+        }
+        .defaultSize(width: 600, height: 560)
         // The Groups window (PR #5, mirror cycle 82): group
         // chat sessions as a desktop source-list / detail
         // window, group notices as list / detail / compose, and
@@ -2117,6 +2160,27 @@ struct LinkpointApp: App {
                 .keyboardShortcut("l", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the chat-log window (mirror cycle 340) — this account's transcript of local chat, IMs, and group messages, with a channel picker, search, plain-text export, and Reveal in Finder.")
+                // The Presence + Switch Alt entries (mirror
+                // cycle 343, the PresenceAndLogsUi half of
+                // Android a60b1d1c): the presence settings
+                // window and the alt-switcher window. Both
+                // need a session — the trunk's dialogs need
+                // a host, and the animation sync needs an
+                // attached session. No keyboard shortcuts:
+                // the free chords near these letters are
+                // taken (⌃⌘L is the chat log, ⌃⌘A is Area
+                // Search), and two more chords would crowd
+                // the menu.
+                Button("Presence…") {
+                    openWindow(id: "presence")
+                }
+                .disabled(loginViewModel.session == nil)
+                .help("Open the Presence window (mirror cycle 343) — Online / Away / Busy status, the Away + Busy auto-reply messages, and the Busy teleport auto-decline. The messages save now; live auto-replies wait on the base presence surface.")
+                Button("Presence & Switch Alt…") {
+                    openWindow(id: "alt-switcher")
+                }
+                .disabled(loginViewModel.session == nil)
+                .help("Open the alt-switcher window (mirror cycle 343) — the quick presence picker plus the saved accounts with Switch / Remove.")
                 // The Groups entry (PR #5, mirror cycle 82):
                 // group chat sessions, group notices, and
                 // pending offer cards in one resizable desktop

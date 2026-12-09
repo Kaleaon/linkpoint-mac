@@ -115,6 +115,15 @@ struct SessionView: View {
     // status lines are the honest surface until the renderer
     // cycle wires the world view in.
     @ObservedObject var renderBackendStore: MacRenderBackendStore
+    // Presence (Online / Away / Busy + auto-response,
+    // mirror cycle 343): the adapter is the session
+    // surface (the session cycle attaches the live
+    // ViewerSession to it). The session screen shows
+    // the presence chip — tappable, opening the
+    // Presence window — and never claims a status
+    // the adapter has not set: it reads the
+    // adapter's config, which starts Online.
+    @ObservedObject var presenceAdapter: MacPresenceSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     /// The docked-layout flag as read once, at session-window
@@ -374,6 +383,15 @@ struct SessionView: View {
                     paymentAdapter.openBalanceSheet()
                 }
                 .help("Open the L$ balance & payments window (mirror cycle 77) — live region balance and session payment notices; tapping a notice re-opens the payment modal for its target.")
+                // Presence (mirror cycle 343): the status
+                // chip — the trunk's ChatScreen chip,
+                // translated to the scaffold's window-button
+                // row. Opens the Presence window; the label
+                // is the adapter's live status, never a
+                // guess. The docked-root header chip is a
+                // follow-up (the docked header lives in
+                // DockedSessionWindow).
+                MacPresenceStatusChip(adapter: presenceAdapter)
                 Button("Groups") {
                     openWindow(id: "groups")
                 }
