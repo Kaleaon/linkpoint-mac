@@ -274,7 +274,7 @@ records with the session; the file stays on disk.
   downloads. Disk: 55 GB free at cycle start — AT
   the 55 GB floor. Source-only, nothing to clean
   from this leg's side.
-- Disk at close: TBD.
+- Disk at close: 55 GB free — AT the 55 GB floor, unchanged from cycle start. Source-only, nothing to clean from this leg's side.
 
 ## Pending / not claimed
 
@@ -295,8 +295,12 @@ records with the session; the file stays on disk.
 
 ## Landing
 
-- Local commit: TBD (filled by the follow-up record commit)
-- Remote commit: TBD (filled by the follow-up record commit)
+- Local commit: `6dfd413e3d69b9c27c026bd3780e791b29edcde1`
+  (tree `3cc1744b3bc3b371cda1239ede30192ce7bc33ca`)
+- Remote commit: `cbf949dd4d0a1f63c36c561bdb8c916380babae7`
+  (tree `3cc1744b3bc3b371cda1239ede30192ce7bc33ca` ==
+  local tree; parent exactly `5322db51`; branch main
+  now at `cbf949dd` — verified by fresh readback).
 - Remote head before push: `5322db51` (tree
   `03e372152f5a42807a88d9b7b806ecbac339a8cd` ==
   local parent tree — push gate satisfied, re-read
