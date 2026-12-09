@@ -207,6 +207,7 @@
 		A1B2C3D40001000100000160 /* MacSettingsThemeStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000160 /* MacSettingsThemeStyle.swift */; };
 		A1B2C3D40001000100000161 /* MacAppearancePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000161 /* MacAppearancePicker.swift */; };
 		A1B2C3D40001000100000162 /* MacRadarScopeStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000162 /* MacRadarScopeStyle.swift */; };
+		A1B2C3D40001000100000163 /* MacMoreHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000163 /* MacMoreHub.swift */; };
 		A1B2C3D400010001000000F9 /* MacInventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F9 /* MacInventoryView.swift */; };
 		A1B2C3D400010001000000FA /* MacGitHubBugReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */; };
 		A1B2C3D400010001000000FB /* MacCrashReportPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */; };
@@ -484,6 +485,7 @@
 		A1B2C3D40003000300000160 /* MacSettingsThemeStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsThemeStyle.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000161 /* MacAppearancePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAppearancePicker.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000162 /* MacRadarScopeStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarScopeStyle.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000163 /* MacMoreHub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMoreHub.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000F9 /* MacInventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGitHubBugReportBuilder.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCrashReportPopup.swift; sourceTree = "<group>"; };
@@ -832,6 +834,7 @@
 				A1B2C3D40003000300000160 /* MacSettingsThemeStyle.swift */,
 				A1B2C3D40003000300000161 /* MacAppearancePicker.swift */,
 				A1B2C3D40003000300000162 /* MacRadarScopeStyle.swift */,
+				A1B2C3D40003000300000163 /* MacMoreHub.swift */,
 			);
 			path = Linkpoint;
 			sourceTree = "<group>";
@@ -1181,6 +1184,7 @@
 				A1B2C3D40001000100000160 /* MacSettingsThemeStyle.swift in Sources */,
 				A1B2C3D40001000100000161 /* MacAppearancePicker.swift in Sources */,
 				A1B2C3D40001000100000162 /* MacRadarScopeStyle.swift in Sources */,
+				A1B2C3D40001000100000163 /* MacMoreHub.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
