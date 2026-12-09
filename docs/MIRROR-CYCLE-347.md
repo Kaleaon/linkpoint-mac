@@ -178,4 +178,7 @@ B346-1 lands; a turn tap orbits the camera locally only.
   tree exactly `726695e9…` == local tree; read back via API:
   4 files, +1721/−1). Remote main verified at
   `ed2f1656…` after the ref update.
-- Record commit: (filled below once pushed)
+- Record commit: `b2ed9ed34eb83bfad6fc86dbda1ed2583dd7cd43`
+  (parent exactly `ed2f1656…`, tree exactly
+  `75ee6ce9…` == local tree; remote main verified at
+  this sha by fresh readback after the ref update).
