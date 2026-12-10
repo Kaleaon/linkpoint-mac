@@ -83,3 +83,9 @@ cleanly). Base untouched (U-67).
   updateIceServers/track-swap at U-32, ParcelProperties ->
   refreshParcelVoice trigger in session cycle, core
   microphoneMuted StateFlow spelling at first Xcode build.
+
+Landed on remote mac main as
+`36f3cf345c2b72636878856bf9abcc6726ced2de` (parent
+`791f608d`, tree `e9670687dbaa2dddbe1fe02b33e386d59dccfd47`
+= local tree; read back via gh_commit.py, 8 files). This
+record-fill commit follows it.
