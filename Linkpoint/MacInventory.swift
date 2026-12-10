@@ -1878,3 +1878,758 @@ public enum MacAgentWearablesCofSync422TestVectors {
         return failures
     }
 }
+
+// MARK: - AgentWearablesUpdate / COF foundation — Android 46ea14d6 (cycle 423)
+//
+// Mirror of Android PR #59 merge 46ea14d6dba81f3f0d77d3616222c9c693d20d64
+// "Wire AgentWearablesUpdate and Current Outfit Folder sync"
+// (+1346/-100: ViewerSession +480/-41, Messages +45, Wire +1,
+// Models +11, RlvaEngine +5/-1, UI +188/-51, tests +603;
+// ThemedToolChrome hunk is Android UI chrome, out of scope).
+// This is the distinct foundation PR #69 (cycle 422) built on:
+// wire codec, worn-map state, wear/take-off/outfit plans and
+// COF add-items sync that cycles 420-422 did not carry. Where
+// PR #69 later changed behaviour (serial reset, parse guards,
+// link synthesis, mutex, untruncated createLink returning the
+// target id), the 422 policy above governs; foundation quirks
+// that differ are named as such below, not silently unified.
+// macOS translation: pure policy for the desktop outfit window
+// / inventory context menus / menu-bar actions (mouse+keyboard,
+// multi-window); live session, AIS transport and UDP sender are
+// base verbs (catch-up), nothing faked live here.
+
+public enum MacAgentWearablesFoundation {
+    /// `FT_CURRENT_OUTFIT = 46`, `AT_LINK = 24`,
+    /// `AT_LINK_FOLDER = 25` (ViewerSession companion, PR #59).
+    public static let ftCurrentOutfit = 46
+    public static let atLink = 24
+    public static let atLinkFolder = 25
+    /// Low message numbers: AgentWearablesRequest 381,
+    /// AgentWearablesUpdate 382 (added PR #59), AgentIsNowWearing 383.
+    public static let msgAgentWearablesRequestLow = 381
+    public static let msgAgentWearablesUpdateLow = 382
+    public static let msgAgentIsNowWearingLow = 383
+
+    /// COF folder: first folder with `typeDefault == 46`.
+    public static func currentOutfitFolderId(state: MacInventoryState) -> String? {
+        state.folders.values.first(where: { $0.typeDefault == ftCurrentOutfit })?.id
+    }
+
+    // MARK: Wire codec (Messages.kt / Wire.kt, PR #59)
+
+    public struct WireEntry: Equatable {
+        public let itemId: String
+        public let assetId: String
+        public let typeCode: Int
+        public init(itemId: String, assetId: String, typeCode: Int) {
+            self.itemId = itemId; self.assetId = assetId; self.typeCode = typeCode
+        }
+    }
+
+    public struct EncodePlan: Equatable {
+        public let serialNum: Int64
+        public let entries: [WireEntry]
+        public var count: Int { entries.count }
+    }
+
+    /// Outbound AgentWearablesUpdate (Low 382, zerocoded):
+    /// agent/session UUIDs, u32 serial, u8 count, then per
+    /// entry item UUID + asset UUID + u8 slot code. The list
+    /// is truncated to the first 255 entries, order as given
+    /// (sorting is the transmit step's job, below).
+    public static func encodePlan(serialNum: Int64, wearables: [MacWornWearable]) -> EncodePlan {
+        EncodePlan(serialNum: serialNum, entries: wearables.prefix(255).map {
+            WireEntry(itemId: $0.itemId, assetId: $0.assetId, typeCode: $0.wearableType.code & 0xFF)
+        })
+    }
+
+    /// Inbound parse (PR #59 form; PR #69 guards are cycle
+    /// 422): entries with an unknown slot code are skipped,
+    /// the rest keep wire order with blank names.
+    public static func decodeEntries(_ entries: [WireEntry]) -> [MacWornWearable] {
+        entries.compactMap { entry in
+            guard let slot = MacWearableType.fromCode(entry.typeCode) else { return nil }
+            return MacWornWearable(wearableType: slot, itemId: entry.itemId, assetId: entry.assetId)
+        }
+    }
+
+    // MARK: Worn-map state (ViewerSession, PR #59)
+
+    public struct ServerUpdateResult: Equatable {
+        public let accepted: Bool
+        /// Worn slots after the update, sorted by slot code
+        /// for the desktop outfit window list.
+        public let worn: [MacWornWearable]
+        public let nextSerial: Int64
+    }
+
+    /// Apply a server AgentWearablesUpdate: ignored unless the
+    /// agent id matches self or is the null UUID; serial
+    /// advances to max(current, incoming + 1) and never goes
+    /// backwards; null-item entries skipped; a duplicate slot
+    /// keeps the LAST entry; the map is replaced wholesale.
+    /// Name: entry name, else loaded inventory item name, else
+    /// the previous worn name for the same slot+item, else the
+    /// slot label.
+    public static func applyServerUpdate(
+        messageAgentId: String, selfAgentId: String, serialNum: Int64,
+        entries: [MacWornWearable], existing: [MacWornWearable],
+        state: MacInventoryState, currentSerial: Int64
+    ) -> ServerUpdateResult {
+        guard messageAgentId == selfAgentId || messageAgentId == macNullUuid else {
+            return ServerUpdateResult(accepted: false, worn: existing, nextSerial: currentSerial)
+        }
+        var bySlot: [MacWearableType: MacWornWearable] = [:]
+        for entry in entries where entry.itemId != macNullUuid {
+            let name: String
+            if !entry.name.isEmpty {
+                name = entry.name
+            } else if let loaded = state.findItem(entry.itemId) {
+                name = loaded.name
+            } else if let prev = existing.first(where: { $0.wearableType == entry.wearableType && $0.itemId == entry.itemId }), !prev.name.isEmpty {
+                name = prev.name
+            } else {
+                name = entry.wearableType.label
+            }
+            bySlot[entry.wearableType] = MacWornWearable(
+                wearableType: entry.wearableType, itemId: entry.itemId,
+                assetId: entry.assetId, name: name)
+        }
+        return ServerUpdateResult(
+            accepted: true,
+            worn: bySlot.values.sorted { $0.wearableType.code < $1.wearableType.code },
+            nextSerial: max(currentSerial, serialNum + 1))
+    }
+
+    public struct RequestOncePlan: Equatable {
+        public let sendRequest: Bool
+        public let syncedFromServer: Bool
+    }
+
+    /// On connect, request wearables once: only while
+    /// connected and not yet synced; the synced flag is set
+    /// BEFORE the send, so a missing circuit still consumes
+    /// the one request (PR #59 quirk, mirrored).
+    public static func requestOncePlan(connected: Bool, syncedFromServer: Bool) -> RequestOncePlan {
+        if connected && !syncedFromServer {
+            return RequestOncePlan(sendRequest: true, syncedFromServer: true)
+        }
+        return RequestOncePlan(sendRequest: false, syncedFromServer: syncedFromServer)
+    }
+
+    /// Login-state reset / teardown (PR #59): worn map emptied
+    /// and synced flag cleared. The serial is NOT reset here;
+    /// that reset arrived with PR #69 (cycle 422).
+    public static func resetPlan() -> (worn: [MacWornWearable], syncedFromServer: Bool) {
+        (worn: [], syncedFromServer: false)
+    }
+
+    public struct TransmitPlan: Equatable {
+        public let serialNum: Int64
+        public let nextSerial: Int64
+        /// AgentWearablesUpdate entries, sorted by slot code.
+        public let entries: [WireEntry]
+        /// AgentIsNowWearing pairs (itemId, slot code), same order.
+        public let nowWearingItemIds: [String]
+        public let nowWearingCodes: [Int]
+    }
+
+    /// Transmit worn wearables: sort by slot code, send
+    /// AgentWearablesUpdate with the current serial (then
+    /// increment), then AgentIsNowWearing with the same list.
+    public static func transmitPlan(worn: [MacWornWearable], currentSerial: Int64) -> TransmitPlan {
+        let sorted = worn.sorted { $0.wearableType.code < $1.wearableType.code }
+        return TransmitPlan(
+            serialNum: currentSerial, nextSerial: currentSerial + 1,
+            entries: sorted.map { WireEntry(itemId: $0.itemId, assetId: $0.assetId, typeCode: $0.wearableType.code) },
+            nowWearingItemIds: sorted.map { $0.itemId },
+            nowWearingCodes: sorted.map { $0.wearableType.code })
+    }
+
+    // MARK: Link + slot resolution (PR #59 forms)
+
+    /// PR #59 `resolveLinkedItem`: SINGLE step — a non-link
+    /// returns itself, a link with no target id returns
+    /// itself, a loaded target returns the target, an unloaded
+    /// target returns the link itself. (Cycle 420 follows the
+    /// chain; cycle 422 synthesizes. All three are kept,
+    /// named by the Android form they mirror.)
+    public static func resolveLinkedItemFoundation(state: MacInventoryState, item: MacInventoryItem) -> MacInventoryItem {
+        if item.assetType != atLink { return item }
+        guard let targetId = item.assetId else { return item }
+        return state.findItem(targetId) ?? item
+    }
+
+    /// PR #59 `resolveWearableType`: resolve one link step,
+    /// then clothing (5) takes a non-body-part code else
+    /// SHIRT (flags 0 never overwrites SHAPE), body part (13)
+    /// takes a body-part code else SHAPE, anything else —
+    /// including a still-unresolved link — is nil.
+    public static func resolveWearableTypeFoundation(state: MacInventoryState, item: MacInventoryItem) -> MacWearableType? {
+        let resolved = resolveLinkedItemFoundation(state: state, item: item)
+        switch resolved.assetType {
+        case 13:
+            if let slot = MacWearableType.fromCode(resolved.flags & 0xFF), slot.isBodyPart { return slot }
+            return .shape
+        case 5:
+            if let slot = MacWearableType.fromCode(resolved.flags & 0xFF), !slot.isBodyPart { return slot }
+            return .shirt
+        default:
+            return nil
+        }
+    }
+
+    // MARK: RLVa outfit guards (RlvaEngine, PR #59)
+
+    /// Layer-specific `@addoutfit` / `@remoutfit` checks:
+    /// a blanket restriction blocks every layer; a
+    /// layer-named restriction blocks only that layer.
+    /// `canModifyOutfit` is the blanket add AND remove check.
+    public static func canAddOutfit(restrictions: Set<String>, layerName: String = "") -> Bool {
+        !restrictions.contains("addoutfit")
+            && (layerName.isEmpty || !restrictions.contains("addoutfit:\(layerName)"))
+    }
+    public static func canRemoveOutfit(restrictions: Set<String>, layerName: String = "") -> Bool {
+        !restrictions.contains("remoutfit")
+            && (layerName.isEmpty || !restrictions.contains("remoutfit:\(layerName)"))
+    }
+    public static func canModifyOutfit(restrictions: Set<String>) -> Bool {
+        canAddOutfit(restrictions: restrictions) && canRemoveOutfit(restrictions: restrictions)
+    }
+
+    // MARK: Wear / take-off decisions (ViewerSession, PR #59)
+
+    public enum WearDecision: Equatable {
+        case wear(slot: MacWearableType, record: MacWornWearable, replacedItemId: String?)
+        /// Object/mesh (6/49) routes to attach at point 0.
+        case attach(itemId: String)
+        case refuseRlva(message: String)
+        case unsupported
+    }
+
+    /// `wearItem`: resolve one link step; a wearable slot
+    /// needs `@addoutfit:<layer>` and, when replacing,
+    /// `@remoutfit:<layer>`; the worn record takes the
+    /// resolved id/asset (null UUID when absent) and name
+    /// (slot label when blank); a replaced different item is
+    /// reported for COF stale-link removal. Non-wearable
+    /// object/mesh attaches; anything else is refused.
+    public static func wearDecision(
+        state: MacInventoryState, item: MacInventoryItem,
+        worn: [MacWornWearable], restrictions: Set<String>
+    ) -> WearDecision {
+        let resolved = resolveLinkedItemFoundation(state: state, item: item)
+        guard let slot = resolveWearableTypeFoundation(state: state, item: item) else {
+            if resolved.assetType == 6 || resolved.assetType == 49 {
+                return .attach(itemId: resolved.id)
+            }
+            return .unsupported
+        }
+        let existing = worn.first(where: { $0.wearableType == slot })
+        if !canAddOutfit(restrictions: restrictions, layerName: slot.rlvaName)
+            || (existing != nil && !canRemoveOutfit(restrictions: restrictions, layerName: slot.rlvaName)) {
+            return .refuseRlva(message: "Outfit changes are restricted by RLVa")
+        }
+        let record = MacWornWearable(
+            wearableType: slot, itemId: resolved.id,
+            assetId: resolved.assetId ?? macNullUuid,
+            name: resolved.name.isEmpty ? slot.label : resolved.name)
+        let replaced = existing.flatMap { $0.itemId != resolved.id ? $0.itemId : nil }
+        return .wear(slot: slot, record: record, replacedItemId: replaced)
+    }
+
+    public enum TakeOffDecision423: Equatable {
+        case takeOff(slot: MacWearableType, removedItemId: String, staleCofLinkIds: [String])
+        case refuseMandatory(message: String)
+        case refuseRlva(message: String)
+        case notWorn
+    }
+
+    /// `takeOffWearable(slot)`: mandatory body parts refuse
+    /// first (exact Android notice), then the layer
+    /// `@remoutfit` guard, then an unworn slot is a no-op;
+    /// stale COF links are the entry itself or an AT_LINK to it.
+    public static func takeOffDecision(
+        slot: MacWearableType, worn: [MacWornWearable],
+        cofItems: [MacInventoryItem], restrictions: Set<String>
+    ) -> TakeOffDecision423 {
+        if slot.isBodyPart {
+            return .refuseMandatory(message: "Cannot remove required body part (\(slot.label)) without a replacement")
+        }
+        if !canRemoveOutfit(restrictions: restrictions, layerName: slot.rlvaName) {
+            return .refuseRlva(message: "Removing \(slot.label) is restricted by RLVa")
+        }
+        guard let existing = worn.first(where: { $0.wearableType == slot }) else { return .notWorn }
+        return .takeOff(slot: slot, removedItemId: existing.itemId,
+                         staleCofLinkIds: MacAgentWearablesCofSync.staleCofLinkIds(cofItems: cofItems, removedItemId: existing.itemId))
+    }
+
+    public enum TakeOffItemDecision: Equatable {
+        case takeOffSlot(MacWearableType)
+        /// Not in the worn map but linked in COF: remove just
+        /// that COF entry and re-sync appearance.
+        case removeCofEntry(entryId: String)
+        case refuseMandatory(message: String)
+        case refuseRlva(message: String)
+        case notFound
+    }
+
+    /// `takeOffWearableItem(itemId)`: worn-map hit delegates
+    /// to the slot take-off; else a COF entry matching by id
+    /// or AT_LINK target resolves to a slot — mandatory and
+    /// RLVa guards still apply — and only that entry is
+    /// removed; a COF entry with no slot, or no match, fails.
+    public static func takeOffItemDecision(
+        state: MacInventoryState, itemId: String, worn: [MacWornWearable],
+        cofItems: [MacInventoryItem], restrictions: Set<String>
+    ) -> TakeOffItemDecision {
+        if let hit = worn.first(where: { $0.itemId == itemId }) {
+            return .takeOffSlot(hit.wearableType)
+        }
+        guard let cofItem = cofItems.first(where: { $0.id == itemId || ($0.assetType == atLink && $0.assetId == itemId) }),
+              let slot = resolveWearableTypeFoundation(state: state, item: cofItem) else {
+            return .notFound
+        }
+        if slot.isBodyPart {
+            return .refuseMandatory(message: "Cannot remove required body part (\(slot.label)) without a replacement")
+        }
+        if !canRemoveOutfit(restrictions: restrictions, layerName: slot.rlvaName) {
+            return .refuseRlva(message: "Removing \(slot.label) is restricted by RLVa")
+        }
+        return .removeCofEntry(entryId: cofItem.id)
+    }
+
+    /// `attachInventoryItem` routing: clothing/body part
+    /// routes to wear; otherwise the blanket `@addoutfit`
+    /// guard gates the rez (point 0 = default).
+    public enum AttachDecision: Equatable {
+        case wearItem(itemId: String)
+        case rez(itemId: String, attachmentPoint: Int)
+        case refuseRlva(message: String)
+    }
+    public static func attachDecision(
+        state: MacInventoryState, item: MacInventoryItem,
+        attachmentPoint: Int = 0, restrictions: Set<String>
+    ) -> AttachDecision {
+        let resolved = resolveLinkedItemFoundation(state: state, item: item)
+        if resolved.assetType == 5 || resolved.assetType == 13 {
+            return .wearItem(itemId: resolved.id)
+        }
+        if !canAddOutfit(restrictions: restrictions) {
+            return .refuseRlva(message: "Outfit changes are restricted by RLVa")
+        }
+        return .rez(itemId: resolved.id, attachmentPoint: attachmentPoint)
+    }
+
+    // MARK: COF add-items sync (ViewerSession, PR #59)
+
+    public struct CofLinkPlan: Equatable {
+        public let targetId: String
+        public let assetType: Int
+        public let invType: Int
+        public let name: String
+        public let description: String
+    }
+
+    public struct CofAddPlan: Equatable {
+        /// Stale links for replaced items, removed first.
+        public let staleLinkIds: [String]
+        /// New AT_LINK entries to create (already-linked skipped).
+        public let links: [CofLinkPlan]
+        /// Old AT_LINK_FOLDER entries removed when a base
+        /// outfit folder link replaces them.
+        public let oldFolderLinkIds: [String]
+        public let folderLink: CofLinkPlan?
+    }
+
+    /// `syncCofAddItems`: replaced items' stale COF links go
+    /// first; each item resolves one link step, skips when
+    /// already linked (entry id or AT_LINK target), and links
+    /// with invType 18 for clothing/body part else its own
+    /// invType; a base outfit folder removes old folder links
+    /// and adds one AT_LINK_FOLDER (invType 8, empty desc).
+    /// Note the already-linked check reads the COF snapshot
+    /// taken AFTER stale removal — callers pass that snapshot.
+    public static func cofAddPlan(
+        state: MacInventoryState, cofItemsAfterStaleRemoval: [MacInventoryItem],
+        itemsToLink: [MacInventoryItem], replacedItemIds: Set<String>,
+        baseOutfitFolder: MacInventoryFolder?
+    ) -> CofAddPlan {
+        let stale = cofItemsAfterStaleRemoval.filter {
+            replacedItemIds.contains($0.id)
+                || ($0.assetType == atLink && $0.assetId.map { replacedItemIds.contains($0) } == true)
+        }.map { $0.id }
+        var links: [CofLinkPlan] = []
+        for raw in itemsToLink {
+            let target = resolveLinkedItemFoundation(state: state, item: raw)
+            let already = cofItemsAfterStaleRemoval.contains {
+                $0.id == target.id || ($0.assetType == atLink && $0.assetId == target.id)
+            }
+            if already { continue }
+            links.append(CofLinkPlan(
+                targetId: target.id, assetType: atLink,
+                invType: (target.assetType == 5 || target.assetType == 13) ? 18 : target.invType,
+                name: target.name, description: target.description))
+        }
+        var oldFolder: [String] = []
+        var folderLink: CofLinkPlan? = nil
+        if let folder = baseOutfitFolder {
+            oldFolder = cofItemsAfterStaleRemoval.filter { $0.assetType == atLinkFolder }.map { $0.id }
+            folderLink = CofLinkPlan(targetId: folder.id, assetType: atLinkFolder,
+                                     invType: 8, name: folder.name, description: "")
+        }
+        return CofAddPlan(staleLinkIds: stale, links: links,
+                          oldFolderLinkIds: oldFolder, folderLink: folderLink)
+    }
+
+    /// PR #59 `createInventoryLink` foundation form: AISv3
+    /// `category/<folderId>` payload truncates name/desc to
+    /// 254 characters (PR #69 dropped the truncation — cycle
+    /// 422 plan); ANY AIS failure (capability, HTTP, other)
+    /// falls through to UDP LinkInventoryItem; the UDP path
+    /// returns a fresh random UUID, not the target id
+    /// (PR #69 changed that too).
+    public struct CreateLinkFoundationPlan: Equatable {
+        public let aisPath: String
+        public let name: String
+        public let description: String
+        public let fallsBackToUdpOnAnyAisFailure: Bool
+        public let udpReturnsRandomId: Bool
+    }
+    public static func createLinkFoundationPlan(folderId: String, name: String, description: String = "") -> CreateLinkFoundationPlan {
+        CreateLinkFoundationPlan(
+            aisPath: "category/\(folderId)",
+            name: String(name.prefix(254)),
+            description: String(description.prefix(254)),
+            fallsBackToUdpOnAnyAisFailure: true,
+            udpReturnsRandomId: true)
+    }
+
+    // MARK: Outfit-folder wear plans (ViewerSession, PR #59)
+
+    public struct OutfitFolderPlan: Equatable {
+        public let refusedRlva: Bool
+        /// Slots applied, in folder order (RLVa-skipped omitted).
+        public let appliedSlots: [MacWearableType]
+        public let attachmentItemIds: [String]
+        /// Worn item ids displaced (replace sweep + per-slot).
+        public let removedItemIds: [String]
+        /// COF entries to stale-remove in replace mode.
+        public let staleCofLinkIds: [String]
+        /// COF attachment targets to detach in replace mode.
+        public let detachItemIds: [String]
+        public let transmitWearables: Bool
+        public let baseFolderLink: Bool
+    }
+
+    /// `wearOutfitFolder(replace)`: replace needs blanket
+    /// modify, add-only needs blanket add; folder items
+    /// resolve one link step and split wearable vs
+    /// object/mesh (6/49) attachment, the rest ignored.
+    /// Replace preserves mandatory body parts unless replaced,
+    /// stale-removes COF folder links and non-body-part
+    /// wearable links, detaches COF attachments; per-slot
+    /// RLVa guards skip individual layers. Transmit only when
+    /// something applied or was removed; the base-folder COF
+    /// link is written only in replace mode.
+    public static func outfitFolderPlan(
+        state: MacInventoryState, folderItems: [MacInventoryItem],
+        worn: [MacWornWearable], cofItems: [MacInventoryItem],
+        replace: Bool, restrictions: Set<String>
+    ) -> OutfitFolderPlan {
+        let allowed = replace ? canModifyOutfit(restrictions: restrictions)
+                              : canAddOutfit(restrictions: restrictions)
+        guard allowed else {
+            return OutfitFolderPlan(refusedRlva: true, appliedSlots: [], attachmentItemIds: [],
+                                    removedItemIds: [], staleCofLinkIds: [], detachItemIds: [],
+                                    transmitWearables: false, baseFolderLink: false)
+        }
+        var wearableItems: [(MacWearableType, MacInventoryItem)] = []
+        var attachments: [MacInventoryItem] = []
+        for raw in folderItems {
+            let item = resolveLinkedItemFoundation(state: state, item: raw)
+            if let slot = resolveWearableTypeFoundation(state: state, item: raw) {
+                wearableItems.append((slot, item))
+            } else if item.assetType == 6 || item.assetType == 49 {
+                attachments.append(item)
+            }
+        }
+        var updated: [MacWearableType: MacWornWearable] = [:]
+        var removed: [String] = []
+        var stale: [String] = []
+        var detach: [String] = []
+        if replace {
+            for entry in worn {
+                if entry.wearableType.isBodyPart {
+                    updated[entry.wearableType] = entry
+                } else {
+                    removed.append(entry.itemId)
+                }
+            }
+            for entry in cofItems {
+                let resolved = resolveLinkedItemFoundation(state: state, item: entry)
+                let slot = resolveWearableTypeFoundation(state: state, item: entry)
+                if entry.assetType == atLinkFolder {
+                    stale.append(entry.id)
+                } else if let slot, !slot.isBodyPart {
+                    stale.append(entry.id)
+                } else if resolved.assetType == 6 || resolved.assetType == 49 {
+                    detach.append(resolved.id)
+                    stale.append(entry.id)
+                }
+            }
+        } else {
+            for entry in worn { updated[entry.wearableType] = entry }
+        }
+        var applied: [MacWearableType] = []
+        for (slot, item) in wearableItems {
+            let prev = updated[slot]
+            if !canAddOutfit(restrictions: restrictions, layerName: slot.rlvaName)
+                || (prev != nil && !canRemoveOutfit(restrictions: restrictions, layerName: slot.rlvaName)) {
+                continue
+            }
+            if let prev, prev.itemId != item.id { removed.append(prev.itemId) }
+            updated[slot] = MacWornWearable(wearableType: slot, itemId: item.id,
+                                            assetId: item.assetId ?? macNullUuid,
+                                            name: item.name.isEmpty ? slot.label : item.name)
+            applied.append(slot)
+        }
+        return OutfitFolderPlan(
+            refusedRlva: false, appliedSlots: applied,
+            attachmentItemIds: attachments.map { $0.id },
+            removedItemIds: removed, staleCofLinkIds: stale,
+            detachItemIds: detach,
+            transmitWearables: !applied.isEmpty || !removed.isEmpty,
+            baseFolderLink: replace)
+    }
+
+    /// `wearFolderOutfitItems`: blanket `@addoutfit` gate
+    /// (count 0 when refused); same split and per-slot guards
+    /// over the current worn map; returns the dispatched
+    /// count (applied wearables + attachments).
+    public static func wearFolderCount(
+        state: MacInventoryState, folderItems: [MacInventoryItem],
+        worn: [MacWornWearable], restrictions: Set<String>
+    ) -> (count: Int, appliedSlots: [MacWearableType], attachmentItemIds: [String], replacedItemIds: [String]) {
+        guard canAddOutfit(restrictions: restrictions) else { return (0, [], [], []) }
+        var updated: [MacWearableType: MacWornWearable] = [:]
+        for entry in worn { updated[entry.wearableType] = entry }
+        var applied: [MacWearableType] = []
+        var attachments: [String] = []
+        var replaced: [String] = []
+        for raw in folderItems {
+            let item = resolveLinkedItemFoundation(state: state, item: raw)
+            if let slot = resolveWearableTypeFoundation(state: state, item: raw) {
+                let prev = updated[slot]
+                if !canAddOutfit(restrictions: restrictions, layerName: slot.rlvaName)
+                    || (prev != nil && !canRemoveOutfit(restrictions: restrictions, layerName: slot.rlvaName)) {
+                    continue
+                }
+                if let prev, prev.itemId != item.id { replaced.append(prev.itemId) }
+                updated[slot] = MacWornWearable(wearableType: slot, itemId: item.id,
+                                                assetId: item.assetId ?? macNullUuid,
+                                                name: item.name.isEmpty ? slot.label : item.name)
+                applied.append(slot)
+            } else if item.assetType == 6 || item.assetType == 49 {
+                attachments.append(item.id)
+            }
+        }
+        return (applied.count + attachments.count, applied, attachments, replaced)
+    }
+
+    // MARK: Outfit window display (UI, PR #59)
+
+    public struct WornDisplayEntry: Equatable {
+        public let slotLabel: String
+        public let itemName: String
+        public let isBomLayer: Bool
+        public let takeOffEnabled: Bool
+    }
+
+    /// Currently-worn list for the desktop outfit window:
+    /// sorted by slot code, name falls back to the slot
+    /// label, mandatory body parts show take-off disabled
+    /// ("Required body part" in Android; the context menu
+    /// disables the item the same way).
+    public static func wornDisplayEntries(worn: [MacWornWearable]) -> [WornDisplayEntry] {
+        worn.sorted { $0.wearableType.code < $1.wearableType.code }.map {
+            WornDisplayEntry(
+                slotLabel: $0.wearableType.label,
+                itemName: $0.name.isEmpty ? $0.wearableType.label : $0.name,
+                isBomLayer: $0.wearableType.isBomLayer,
+                takeOffEnabled: !$0.wearableType.isBodyPart)
+        }
+    }
+
+    /// Worn attachments are the COF items that are neither a
+    /// worn wearable nor a link to one (OutfitsAppearanceScreen).
+    public static func wornAttachmentIds(cofItems: [MacInventoryItem], worn: [MacWornWearable]) -> [String] {
+        let wornIds = Set(worn.map { $0.itemId })
+        return cofItems.filter {
+            !wornIds.contains($0.id) && !($0.assetId.map { wornIds.contains($0) } ?? false)
+        }.map { $0.id }
+    }
+}
+
+/// Pinned cycle-423 vectors (46ea14d6 foundation; not
+/// executed — no Xcode; Apple proof pending).
+public enum MacAgentWearablesFoundation423TestVectors {
+    public static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) { if !ok { failures.append(name) } }
+        func item(_ id: String, _ asset: Int, inv: Int = 18, flags: Int = 0, assetId: String? = nil, name: String = "x", desc: String = "") -> MacInventoryItem {
+            MacInventoryItem(id: id, parentId: "f", name: name, assetType: asset, invType: inv, description: desc, assetId: assetId, flags: flags)
+        }
+        typealias F = MacAgentWearablesFoundation
+        // Constants + COF lookup.
+        check("constants", F.ftCurrentOutfit == 46 && F.atLink == 24 && F.atLinkFolder == 25
+            && F.msgAgentWearablesRequestLow == 381 && F.msgAgentWearablesUpdateLow == 382
+            && F.msgAgentIsNowWearingLow == 383)
+        let cofFolder = MacInventoryFolder(id: "cof", parentId: nil, name: "Current Outfit", typeDefault: 46, version: 1)
+        let shirt = item("shirt", 5, flags: 4, assetId: "asset-shirt", name: "Blue Shirt")
+        let jacket = item("jacket", 5, flags: 8, assetId: "asset-jacket", name: "Jacket")
+        let shape = item("shape", 13, flags: 0, assetId: "asset-shape", name: "Shape")
+        let obj = item("obj", 6, inv: 6, name: "Hat")
+        let state = MacInventoryState(folders: ["cof": cofFolder], items: ["f": [shirt, jacket, shape, obj]])
+        check("cofLookup", F.currentOutfitFolderId(state: state) == "cof"
+            && F.currentOutfitFolderId(state: MacInventoryState()) == nil)
+        // Wire codec.
+        let wornShirt = MacWornWearable(wearableType: .shirt, itemId: "shirt", assetId: "asset-shirt", name: "Blue Shirt")
+        let wornShape = MacWornWearable(wearableType: .shape, itemId: "shape", assetId: "asset-shape", name: "Shape")
+        let enc = F.encodePlan(serialNum: 7, wearables: [wornShirt, wornShape])
+        check("encodeOrderAsGiven", enc.count == 2 && enc.entries.map { $0.typeCode } == [4, 0] && enc.serialNum == 7)
+        let many = (0..<300).map { MacWornWearable(wearableType: .shirt, itemId: "i\($0)") }
+        check("encodeTake255", F.encodePlan(serialNum: 1, wearables: many).count == 255)
+        let dec = F.decodeEntries([
+            F.WireEntry(itemId: "shirt", assetId: "a", typeCode: 4),
+            F.WireEntry(itemId: "junk", assetId: "b", typeCode: 99),
+            F.WireEntry(itemId: "shape", assetId: "c", typeCode: 0)])
+        check("decodeSkipsUnknown", dec.map { $0.itemId } == ["shirt", "shape"] && dec.allSatisfy { $0.name.isEmpty })
+        // Server update apply.
+        let applied = F.applyServerUpdate(
+            messageAgentId: "me", selfAgentId: "me", serialNum: 10,
+            entries: [MacWornWearable(wearableType: .shirt, itemId: "shirt", assetId: "asset-shirt"),
+                      MacWornWearable(wearableType: .jacket, itemId: macNullUuid),
+                      MacWornWearable(wearableType: .shirt, itemId: "shirt2", assetId: "a2", name: "Second")],
+            existing: [wornShape], state: state, currentSerial: 3)
+        check("applyAccepted", applied.accepted && applied.nextSerial == 11)
+        check("applyDupLastWinsNullSkipped", applied.worn.count == 1 && applied.worn.first?.itemId == "shirt2"
+            && applied.worn.first?.name == "Second")
+        let named = F.applyServerUpdate(
+            messageAgentId: macNullUuid, selfAgentId: "me", serialNum: 1,
+            entries: [MacWornWearable(wearableType: .shirt, itemId: "shirt", assetId: "asset-shirt"),
+                      MacWornWearable(wearableType: .pants, itemId: "gone-pants", assetId: "ap")],
+            existing: [], state: state, currentSerial: 50)
+        check("applyNamesAndSerialFloor", named.worn.map { $0.name } == ["Blue Shirt", "Pants"] && named.nextSerial == 50)
+        let rejected = F.applyServerUpdate(
+            messageAgentId: "other", selfAgentId: "me", serialNum: 99,
+            entries: [], existing: [wornShirt], state: state, currentSerial: 3)
+        check("applyRejectsOtherAgent", !rejected.accepted && rejected.worn == [wornShirt] && rejected.nextSerial == 3)
+        // Request-once + reset + transmit.
+        check("requestOnce", F.requestOncePlan(connected: true, syncedFromServer: false).sendRequest
+            && F.requestOncePlan(connected: true, syncedFromServer: false).syncedFromServer
+            && !F.requestOncePlan(connected: true, syncedFromServer: true).sendRequest
+            && !F.requestOncePlan(connected: false, syncedFromServer: false).sendRequest)
+        check("reset", F.resetPlan().worn.isEmpty && !F.resetPlan().syncedFromServer)
+        let tx = F.transmitPlan(worn: [wornShirt, wornShape], currentSerial: 5)
+        check("transmitSorted", tx.serialNum == 5 && tx.nextSerial == 6
+            && tx.nowWearingCodes == [0, 4] && tx.nowWearingItemIds == ["shape", "shirt"])
+        // Foundation resolution (single step, unresolved -> nil).
+        let linkShirt = item("l1", 24, flags: 4, assetId: "shirt")
+        let linkGone = item("l2", 24, flags: 4, assetId: "gone")
+        check("resolveSingleStep", F.resolveLinkedItemFoundation(state: state, item: linkShirt).id == "shirt"
+            && F.resolveLinkedItemFoundation(state: state, item: linkGone).id == "l2"
+            && F.resolveLinkedItemFoundation(state: state, item: shirt).id == "shirt")
+        check("slotFoundation", F.resolveWearableTypeFoundation(state: state, item: item("c0", 5, flags: 0)) == .shirt
+            && F.resolveWearableTypeFoundation(state: state, item: item("c1", 5, flags: 1)) == .shirt
+            && F.resolveWearableTypeFoundation(state: state, item: item("b9", 13, flags: 9)) == .shape
+            && F.resolveWearableTypeFoundation(state: state, item: linkGone) == nil
+            && F.resolveWearableTypeFoundation(state: state, item: obj) == nil)
+        // RLVa layer guards.
+        check("rlvaLayers", !F.canAddOutfit(restrictions: ["addoutfit"], layerName: "shirt")
+            && !F.canAddOutfit(restrictions: ["addoutfit:shirt"], layerName: "shirt")
+            && F.canAddOutfit(restrictions: ["addoutfit:shirt"], layerName: "jacket")
+            && F.canAddOutfit(restrictions: ["addoutfit:shirt"])
+            && !F.canRemoveOutfit(restrictions: ["remoutfit:shirt"], layerName: "shirt")
+            && F.canModifyOutfit(restrictions: ["addoutfit:shirt"])
+            && !F.canModifyOutfit(restrictions: ["remoutfit"]))
+        // Wear / take-off / attach decisions.
+        check("wearOk", F.wearDecision(state: state, item: jacket, worn: [wornShirt], restrictions: [])
+            == .wear(slot: .jacket,
+                     record: MacWornWearable(wearableType: .jacket, itemId: "jacket", assetId: "asset-jacket", name: "Jacket"),
+                     replacedItemId: nil))
+        let wornJacketOld = MacWornWearable(wearableType: .jacket, itemId: "old-jacket", name: "Old")
+        if case .wear(_, _, let replaced) = F.wearDecision(state: state, item: jacket, worn: [wornJacketOld], restrictions: []) {
+            check("wearReplaced", replaced == "old-jacket")
+        } else { check("wearReplaced", false) }
+        check("wearRlva", F.wearDecision(state: state, item: jacket, worn: [], restrictions: ["addoutfit:jacket"])
+            == .refuseRlva(message: "Outfit changes are restricted by RLVa"))
+        check("wearAttachRoute", F.wearDecision(state: state, item: obj, worn: [], restrictions: []) == .attach(itemId: "obj")
+            && F.wearDecision(state: state, item: item("note", 7, inv: 7), worn: [], restrictions: []) == .unsupported)
+        let cof = [item("cl1", 24, flags: 4, assetId: "shirt"), item("cl2", 24, flags: 8, assetId: "jacket")]
+        check("takeOffOk", F.takeOffDecision(slot: .shirt, worn: [wornShirt], cofItems: cof, restrictions: [])
+            == .takeOff(slot: .shirt, removedItemId: "shirt", staleCofLinkIds: ["cl1"]))
+        check("takeOffMandatory", F.takeOffDecision(slot: .shape, worn: [wornShape], cofItems: cof, restrictions: [])
+            == .refuseMandatory(message: "Cannot remove required body part (Shape) without a replacement"))
+        check("takeOffRlvaAndNotWorn", F.takeOffDecision(slot: .shirt, worn: [wornShirt], cofItems: cof, restrictions: ["remoutfit:shirt"])
+            == .refuseRlva(message: "Removing Shirt is restricted by RLVa")
+            && F.takeOffDecision(slot: .pants, worn: [wornShirt], cofItems: cof, restrictions: []) == .notWorn)
+        check("takeOffItem", F.takeOffItemDecision(state: state, itemId: "shirt", worn: [wornShirt], cofItems: cof, restrictions: []) == .takeOffSlot(.shirt)
+            && F.takeOffItemDecision(state: state, itemId: "jacket", worn: [], cofItems: cof, restrictions: []) == .removeCofEntry(entryId: "cl2")
+            && F.takeOffItemDecision(state: state, itemId: "nope", worn: [], cofItems: cof, restrictions: []) == .notFound)
+        check("attachRouting", F.attachDecision(state: state, item: shirt, restrictions: []) == .wearItem(itemId: "shirt")
+            && F.attachDecision(state: state, item: obj, restrictions: []) == .rez(itemId: "obj", attachmentPoint: 0)
+            && F.attachDecision(state: state, item: obj, restrictions: ["addoutfit"]) == .refuseRlva(message: "Outfit changes are restricted by RLVa"))
+        // COF add plan + create-link foundation quirks.
+        let cofPlan = F.cofAddPlan(
+            state: state,
+            cofItemsAfterStaleRemoval: [item("old", 24, flags: 4, assetId: "old-shirt"),
+                                        item("cl1", 24, flags: 4, assetId: "shirt"),
+                                        item("fl1", 25, inv: 8, assetId: "old-outfit")],
+            itemsToLink: [shirt, jacket, obj],
+            replacedItemIds: ["old-shirt"],
+            baseOutfitFolder: MacInventoryFolder(id: "outfit1", parentId: nil, name: "Party", typeDefault: -1, version: 1))
+        check("cofAddPlan", cofPlan.staleLinkIds == ["old"]
+            && cofPlan.links.map { $0.targetId } == ["jacket", "obj"]
+            && cofPlan.links.map { $0.invType } == [18, 6]
+            && cofPlan.oldFolderLinkIds == ["fl1"]
+            && cofPlan.folderLink?.assetType == 25 && cofPlan.folderLink?.invType == 8
+            && cofPlan.folderLink?.description == "")
+        let longName = String(repeating: "n", count: 300)
+        let linkPlan = F.createLinkFoundationPlan(folderId: "cof", name: longName, description: longName)
+        check("createLinkFoundation", linkPlan.aisPath == "category/cof"
+            && linkPlan.name.count == 254 && linkPlan.description.count == 254
+            && linkPlan.fallsBackToUdpOnAnyAisFailure && linkPlan.udpReturnsRandomId)
+        // Outfit folder plans.
+        let replacePlan = F.outfitFolderPlan(
+            state: state, folderItems: [jacket, obj, item("note", 7, inv: 7)],
+            worn: [wornShape, wornShirt],
+            cofItems: [item("fl1", 25, inv: 8, assetId: "old-outfit"),
+                       item("cl1", 24, flags: 4, assetId: "shirt"),
+                       item("cl3", 24, inv: 6, assetId: "obj")],
+            replace: true, restrictions: [])
+        check("outfitReplace", !replacePlan.refusedRlva
+            && replacePlan.appliedSlots == [.jacket]
+            && replacePlan.attachmentItemIds == ["obj"]
+            && replacePlan.removedItemIds == ["shirt"]
+            && replacePlan.staleCofLinkIds == ["fl1", "cl1", "cl3"]
+            && replacePlan.detachItemIds == ["obj"]
+            && replacePlan.transmitWearables && replacePlan.baseFolderLink)
+        check("outfitRefused", F.outfitFolderPlan(state: state, folderItems: [jacket], worn: [], cofItems: [], replace: true, restrictions: ["remoutfit"]).refusedRlva
+            && !F.outfitFolderPlan(state: state, folderItems: [jacket], worn: [], cofItems: [], replace: false, restrictions: ["remoutfit"]).refusedRlva)
+        let folderCount = F.wearFolderCount(state: state, folderItems: [shirt, obj], worn: [], restrictions: [])
+        check("wearFolderCount", folderCount.count == 2 && folderCount.appliedSlots == [.shirt]
+            && folderCount.attachmentItemIds == ["obj"]
+            && F.wearFolderCount(state: state, folderItems: [shirt], worn: [], restrictions: ["addoutfit"]).count == 0)
+        // Display entries + worn attachments.
+        let display = F.wornDisplayEntries(worn: [wornShirt, wornShape,
+            MacWornWearable(wearableType: .alpha, itemId: "alpha")])
+        check("display", display.map { $0.slotLabel } == ["Shape", "Shirt", "Alpha Mask"]
+            && display[0].takeOffEnabled == false && display[1].takeOffEnabled
+            && display[2].itemName == "Alpha Mask" && display[2].isBomLayer)
+        check("wornAttachments", F.wornAttachmentIds(
+            cofItems: [item("cl1", 24, flags: 4, assetId: "shirt"), item("cl9", 24, inv: 6, assetId: "obj"), shirt],
+            worn: [wornShirt]) == ["cl9"])
+        return failures
+    }
+}
