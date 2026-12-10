@@ -775,3 +775,570 @@ struct CameraSettingsView: View {
         }
     }
 }
+
+// MARK: - CameraRig coupling (mirror cycle 415, Android 96331384)
+//
+// Pure-contract translation of the CameraRig coupling chunk of
+// Android `96331384cc0617617a6f7446fd00bb86f71b55bb`
+// (`core/.../scene/CameraRig.kt` +313/-25, new
+// `CameraRigCouplingTest.kt` 233 lines), read fresh this cycle.
+// macOS parameters: the trunk's touch drag becomes a mouse drag
+// in points in the (future) world window — same coefficients,
+// AppKit drag deltas instead of touch pixels; mode/preset
+// commands belong on the menu bar / keyboard, not touch
+// controls. No live world view or Filament-on-Metal camera
+// consumes this yet, so this is pinned policy + vectors, not a
+// running-renderer claim. Apple proof pending (no Xcode here).
+
+/// Trunk `CameraMode` at 96331384: ORBIT relabelled "Follow",
+/// FOCUS "Free Orbit", FREE_PAN "Camera Pan".
+enum MacCameraRigMode: Equatable {
+    /// Locked behind the avatar's head; camera turn turns avatar.
+    case follow
+    /// First-person; camera turn turns avatar.
+    case mouselook
+    /// Camera-only orbit; never moves/turns the avatar.
+    case freeOrbit
+    /// Camera-only pan; dragging never moves the avatar.
+    case cameraPan
+
+    var label: String {
+        switch self {
+        case .follow: return "Follow"
+        case .mouselook: return "Mouselook"
+        case .freeOrbit: return "Free Orbit"
+        case .cameraPan: return "Camera Pan"
+        }
+    }
+
+    /// Trunk `couplesAvatarHeading`: ORBIT || MOUSELOOK only.
+    var couplesAvatarHeading: Bool {
+        self == .follow || self == .mouselook
+    }
+}
+
+/// Trunk `CameraSnapPreset`, values verbatim.
+enum MacCameraSnapPreset: Equatable {
+    case behind, shoulder, front, left, right, overhead
+
+    var label: String {
+        switch self {
+        case .behind: return "Behind"
+        case .shoulder: return "Shoulder"
+        case .front: return "Front"
+        case .left: return "Left"
+        case .right: return "Right"
+        case .overhead: return "Overhead"
+        }
+    }
+
+    var yawOffsetRad: Float {
+        switch self {
+        case .behind, .overhead: return 0
+        case .shoulder: return 0.24
+        case .front: return Float.pi
+        case .left: return Float.pi / 2
+        case .right: return -Float.pi / 2
+        }
+    }
+
+    var pitchRad: Float {
+        switch self {
+        case .behind: return MacCameraRigState.defaultPitch
+        case .shoulder, .left, .right: return 0.18
+        case .front: return 0.14
+        case .overhead: return 1.15
+        }
+    }
+
+    var distanceMeters: Float {
+        switch self {
+        case .behind: return MacCameraRigState.defaultDistance
+        case .shoulder: return 3.2
+        case .front: return 3.8
+        case .left, .right: return 4.6
+        case .overhead: return 12.0
+        }
+    }
+
+    var decouplesAvatar: Bool {
+        switch self {
+        case .front, .left, .right: return true
+        case .behind, .shoulder, .overhead: return false
+        }
+    }
+}
+
+/// Trunk `CameraSnapAngle`: `yaw|pitch|distance|1-or-0`.
+struct MacCameraSnapAngle: Equatable {
+    var yawOffsetRad: Float
+    var pitchRad: Float
+    var distanceMeters: Float
+    var decouplesAvatar: Bool
+
+    func serialize() -> String {
+        "\(yawOffsetRad)|\(pitchRad)|\(distanceMeters)|\(decouplesAvatar ? 1 : 0)"
+    }
+
+    static func parse(_ raw: String?) -> MacCameraSnapAngle? {
+        guard let raw, !raw.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let parts = raw.trimmingCharacters(in: .whitespaces)
+            .split(separator: "|", omittingEmptySubsequences: false)
+        guard parts.count == 4,
+              let yaw = Float(parts[0]), yaw.isFinite,
+              let pitch = Float(parts[1]), pitch.isFinite,
+              let dist = Float(parts[2]), dist.isFinite else { return nil }
+        let decouples: Bool
+        switch parts[3] {
+        case "1", "true": decouples = true
+        case "0", "false": decouples = false
+        default: return nil
+        }
+        return MacCameraSnapAngle(
+            yawOffsetRad: MacCameraRigState.wrapAngle(yaw),
+            pitchRad: min(max(pitch, -0.45), 1.42),
+            distanceMeters: min(max(dist, MacCameraRigState.minDistance),
+                                 MacCameraRigState.maxDistance),
+            decouplesAvatar: decouples)
+    }
+}
+
+/// Trunk `CameraMovementStep`.
+struct MacCameraMovementStep: Equatable {
+    var shouldDispatch: Bool
+    var avatarYaw: Float
+    var effectiveTurn: Int
+}
+
+/// The coupling-relevant slice of trunk `CameraRig` as a pure
+/// value. Stereo/cubemap/pose resolution is outside this chunk.
+struct MacCameraRigState: Equatable {
+    static let minDistance: Float = 1.2
+    static let maxDistance: Float = 64
+    static let defaultDistance: Float = 7.5
+    static let defaultPitch: Float = 0.32
+
+    var mode: MacCameraRigMode = .follow
+    var yaw: Float = 0
+    var pitch: Float = MacCameraRigState.defaultPitch
+    var distance: Float = MacCameraRigState.defaultDistance
+    var freeOffset: MacVec3 = .zero
+    /// 0 = directly behind the avatar's head (coupled modes).
+    var lockedYawOffset: Float = 0
+
+    /// Wrap into (-pi, pi]; non-finite becomes 0 (trunk verbatim).
+    static func wrapAngle(_ radians: Float) -> Float {
+        if !radians.isFinite { return 0 }
+        let twoPi = Float(2 * Double.pi)
+        var a = (radians + Float.pi).truncatingRemainder(dividingBy: twoPi)
+        if a < 0 { a += twoPi }
+        return a - Float.pi
+    }
+
+    mutating func orbit(deltaYaw: Float, deltaPitch: Float) {
+        yaw = Self.wrapAngle(yaw + deltaYaw)
+        let minPitch: Float = mode == .mouselook ? -1.42 : -0.45
+        pitch = min(max(pitch + deltaPitch, minPitch), 1.42)
+    }
+
+    /// Mouse-drag translation of trunk `handleTouchDrag`:
+    /// cameraPan pans (yaw untouched); every other mode orbits
+    /// at -0.006 rad/pt yaw, +0.004 rad/pt pitch.
+    mutating func handleMouseDrag(deltaXPoints: Float, deltaYPoints: Float) {
+        if deltaXPoints == 0 && deltaYPoints == 0 { return }
+        if mode == .cameraPan {
+            let panScale = min(max(distance * 0.0022, 0.006), 0.09)
+            pan(deltaRight: -deltaXPoints * panScale,
+                deltaUp: deltaYPoints * panScale)
+        } else {
+            orbit(deltaYaw: -deltaXPoints * 0.006,
+                  deltaPitch: deltaYPoints * 0.004)
+        }
+    }
+
+    mutating func pan(deltaRight: Float, deltaUp: Float) {
+        if mode != .cameraPan {
+            mode = .cameraPan
+            freeOffset = .zero
+        }
+        freeOffset = MacVec3(
+            x: freeOffset.x + sin(yaw) * deltaRight,
+            y: freeOffset.y - cos(yaw) * deltaRight,
+            z: freeOffset.z + deltaUp)
+    }
+
+    mutating func zoom(deltaMeters: Float) {
+        if mode == .mouselook {
+            if deltaMeters > 0.2 {
+                mode = .follow
+                lockedYawOffset = 0
+                distance = 2.5
+            }
+            return
+        }
+        distance = min(max(distance + deltaMeters, Self.minDistance),
+                       Self.maxDistance)
+        if distance <= Self.minDistance + 0.05 && deltaMeters < 0
+            && mode == .follow {
+            mode = .mouselook
+            lockedYawOffset = 0
+        }
+    }
+
+    mutating func enterMovementFollow(avatarYaw: Float) {
+        mode = .follow
+        freeOffset = .zero
+        lockedYawOffset = 0
+        yaw = Self.wrapAngle(avatarYaw)
+    }
+
+    mutating func enterCameraOnlyOrbit() {
+        mode = .freeOrbit
+        freeOffset = .zero
+    }
+
+    mutating func enterCameraOnlyPan() {
+        if mode != .cameraPan {
+            mode = .cameraPan
+            freeOffset = .zero
+        }
+    }
+
+    mutating func toggleMouselook() {
+        if mode == .mouselook {
+            mode = .follow
+            lockedYawOffset = 0
+            freeOffset = .zero
+            distance = max(distance, 4.5)
+            pitch = min(max(pitch, -0.45), 1.42)
+        } else {
+            mode = .mouselook
+            lockedYawOffset = 0
+            freeOffset = .zero
+            pitch = min(max(pitch, -1.2), 1.2)
+        }
+    }
+
+    /// Trunk order: Follow -> Free Orbit -> Camera Pan ->
+    /// Mouselook -> Follow.
+    mutating func cycleMode(avatarYaw: Float? = nil) {
+        switch mode {
+        case .follow: mode = .freeOrbit
+        case .freeOrbit: mode = .cameraPan
+        case .cameraPan: mode = .mouselook
+        case .mouselook: mode = .follow
+        }
+        freeOffset = .zero
+        switch mode {
+        case .follow:
+            lockedYawOffset = 0
+            if let avatarYaw { yaw = Self.wrapAngle(avatarYaw) }
+        case .mouselook:
+            lockedYawOffset = 0
+            if let avatarYaw { yaw = Self.wrapAngle(avatarYaw) }
+            pitch = min(max(pitch, -1.2), 1.2)
+        case .freeOrbit, .cameraPan:
+            break
+        }
+    }
+
+    mutating func snapToPreset(_ preset: MacCameraSnapPreset,
+                               avatarYaw: Float) {
+        freeOffset = .zero
+        if preset.decouplesAvatar {
+            mode = .freeOrbit
+            lockedYawOffset = 0
+        } else {
+            mode = .follow
+            lockedYawOffset = preset.yawOffsetRad
+        }
+        yaw = Self.wrapAngle(avatarYaw + preset.yawOffsetRad)
+        pitch = min(max(preset.pitchRad, -0.45), 1.42)
+        distance = min(max(preset.distanceMeters, Self.minDistance),
+                       Self.maxDistance)
+    }
+
+    mutating func snapToCustomAngle(_ angle: MacCameraSnapAngle,
+                                    avatarYaw: Float) {
+        freeOffset = .zero
+        if angle.decouplesAvatar {
+            mode = .freeOrbit
+            lockedYawOffset = 0
+        } else {
+            mode = .follow
+            lockedYawOffset = Self.wrapAngle(angle.yawOffsetRad)
+        }
+        yaw = Self.wrapAngle(avatarYaw + angle.yawOffsetRad)
+        pitch = min(max(angle.pitchRad, -0.45), 1.42)
+        distance = min(max(angle.distanceMeters, Self.minDistance),
+                       Self.maxDistance)
+    }
+
+    func captureCustomAngle(avatarYaw: Float) -> MacCameraSnapAngle {
+        MacCameraSnapAngle(
+            yawOffsetRad: Self.wrapAngle(yaw - avatarYaw),
+            pitchRad: min(max(pitch, -0.45), 1.42),
+            distanceMeters: min(max(distance, Self.minDistance),
+                                 Self.maxDistance),
+            decouplesAvatar: !mode.couplesAvatarHeading)
+    }
+
+    func avatarHeadingForMovement(currentAvatarYaw: Float) -> Float {
+        mode.couplesAvatarHeading
+            ? Self.wrapAngle(yaw - lockedYawOffset)
+            : Self.wrapAngle(currentAvatarYaw)
+    }
+
+    mutating func resetToDefault(avatarYaw: Float? = nil) {
+        mode = .follow
+        freeOffset = .zero
+        lockedYawOffset = 0
+        distance = Self.defaultDistance
+        pitch = Self.defaultPitch
+        if let avatarYaw { yaw = Self.wrapAngle(avatarYaw) }
+    }
+
+    /// Trunk `resolveMovementStep`, decision-for-decision:
+    /// coupled turn emits +/-1 past 0.03 rad (0.02 with input)
+    /// while autopilot-idle; camera-only modes never change
+    /// avatarYaw; a finished turn pulse dispatches one clean
+    /// turn=0 settle frame; explicit turn always wins.
+    static func resolveMovementStep(
+        mode: MacCameraRigMode,
+        cameraYaw: Float,
+        lockedYawOffset: Float,
+        currentAvatarYaw: Float,
+        lastDispatchedAvatarYaw: Float,
+        hasMovementInput: Bool,
+        explicitTurn: Int,
+        stateChanged: Bool,
+        moveRefreshDue: Bool,
+        autoPilotIdle: Bool,
+        cameraTurnPulseActive: Bool
+    ) -> MacCameraMovementStep {
+        let coupled = mode.couplesAvatarHeading
+        let targetAvatarYaw = coupled
+            ? wrapAngle(cameraYaw - lockedYawOffset)
+            : wrapAngle(currentAvatarYaw)
+        let yawDelta = wrapAngle(targetAvatarYaw - lastDispatchedAvatarYaw)
+        let yawThreshold: Float = hasMovementInput ? 0.02 : 0.03
+        let avatarYawChanged = coupled && abs(yawDelta) > yawThreshold
+        let effectiveTurn: Int
+        if explicitTurn != 0 {
+            effectiveTurn = explicitTurn
+        } else if avatarYawChanged && autoPilotIdle {
+            effectiveTurn = yawDelta > 0 ? 1 : -1
+        } else {
+            effectiveTurn = 0
+        }
+        let turnSettled = !avatarYawChanged && !hasMovementInput
+            && cameraTurnPulseActive
+        let shouldDispatch = stateChanged
+            || (hasMovementInput && (moveRefreshDue || avatarYawChanged))
+            || (avatarYawChanged && autoPilotIdle)
+            || turnSettled
+        return MacCameraMovementStep(
+            shouldDispatch: shouldDispatch,
+            avatarYaw: targetAvatarYaw,
+            effectiveTurn: effectiveTurn)
+    }
+}
+
+// MARK: - CameraRig coupling test vectors (cycle 415)
+//
+// The four trunk `CameraRigCouplingTest` cases, same inputs
+// and expectations, mouse-drag in place of touch-drag. The
+// trunk's resolveMono eye-pose asserts are not mirrored (pose
+// resolution is outside this chunk); behind-head is pinned by
+// yaw == avatarYaw + lockedYawOffset == 0 instead.
+
+enum MacCameraRigCouplingTestVectors {
+    static func checkAll() -> [String] {
+        checkMovementFollowCouples()
+            + checkCameraOnlyNeverTurnsAvatar()
+            + checkSnapPresets()
+            + checkCustomAngleRoundTrip()
+    }
+
+    private static func near(_ a: Float, _ b: Float,
+                             _ tol: Float = 1e-4) -> Bool {
+        abs(a - b) <= tol
+    }
+
+    private static func step(
+        _ rig: MacCameraRigState, current: Float, last: Float,
+        pulse: Bool = false
+    ) -> MacCameraMovementStep {
+        MacCameraRigState.resolveMovementStep(
+            mode: rig.mode, cameraYaw: rig.yaw,
+            lockedYawOffset: rig.lockedYawOffset,
+            currentAvatarYaw: current,
+            lastDispatchedAvatarYaw: last,
+            hasMovementInput: false, explicitTurn: 0,
+            stateChanged: false, moveRefreshDue: false,
+            autoPilotIdle: true, cameraTurnPulseActive: pulse)
+    }
+
+    static func checkMovementFollowCouples() -> [String] {
+        var f: [String] = []
+        var rig = MacCameraRigState()
+        rig.enterMovementFollow(avatarYaw: 0)
+        if rig.mode != .follow || !rig.mode.couplesAvatarHeading {
+            f.append("follow mode must couple")
+        }
+        if !near(rig.lockedYawOffset, 0, 1e-5) || !near(rig.yaw, 0) {
+            f.append("follow must lock behind head (offset 0)")
+        }
+        rig.handleMouseDrag(deltaXPoints: -60, deltaYPoints: 0)
+        if !(rig.yaw > 0.2) { f.append("drag must turn camera yaw") }
+        let turn = step(rig, current: 0, last: 0)
+        if !turn.shouldDispatch || !near(turn.avatarYaw, rig.yaw)
+            || turn.effectiveTurn != 1 {
+            f.append("coupled drag must dispatch turn +1 at camera yaw")
+        }
+        let settle = step(rig, current: turn.avatarYaw,
+                          last: turn.avatarYaw, pulse: true)
+        if !settle.shouldDispatch || settle.effectiveTurn != 0
+            || !near(settle.avatarYaw, rig.yaw) {
+            f.append("finished pulse must dispatch one turn=0 settle")
+        }
+        let idle = step(rig, current: turn.avatarYaw,
+                        last: turn.avatarYaw)
+        if idle.shouldDispatch || idle.effectiveTurn != 0 {
+            f.append("settled idle must not dispatch")
+        }
+        return f
+    }
+
+    static func checkCameraOnlyNeverTurnsAvatar() -> [String] {
+        var f: [String] = []
+        var rig = MacCameraRigState()
+        let avatarYaw: Float = 0.75
+        rig.enterMovementFollow(avatarYaw: avatarYaw)
+        rig.enterCameraOnlyPan()
+        if rig.mode != .cameraPan || rig.mode.couplesAvatarHeading {
+            f.append("camera pan must decouple")
+        }
+        let yawBefore = rig.yaw
+        rig.handleMouseDrag(deltaXPoints: 120, deltaYPoints: -80)
+        if !near(rig.yaw, yawBefore, 1e-5) {
+            f.append("pan drag must not change yaw")
+        }
+        if !(abs(rig.freeOffset.x) > 1e-3 || abs(rig.freeOffset.y) > 1e-3)
+            || !(abs(rig.freeOffset.z) > 1e-3) {
+            f.append("pan drag must move freeOffset")
+        }
+        let panStep = step(rig, current: avatarYaw, last: avatarYaw)
+        if panStep.shouldDispatch || panStep.effectiveTurn != 0
+            || !near(panStep.avatarYaw, avatarYaw, 1e-5) {
+            f.append("pan must never dispatch avatar turn")
+        }
+        rig.enterCameraOnlyOrbit()
+        if rig.mode != .freeOrbit || rig.mode.couplesAvatarHeading {
+            f.append("free orbit must decouple")
+        }
+        rig.handleMouseDrag(deltaXPoints: -200, deltaYPoints: 40)
+        if !(abs(MacCameraRigState.wrapAngle(rig.yaw - avatarYaw)) > 0.5) {
+            f.append("free orbit drag must orbit camera")
+        }
+        let orbitStep = step(rig, current: avatarYaw, last: avatarYaw)
+        if orbitStep.shouldDispatch || orbitStep.effectiveTurn != 0
+            || !near(orbitStep.avatarYaw, avatarYaw, 1e-5)
+            || !near(rig.avatarHeadingForMovement(
+                        currentAvatarYaw: avatarYaw), avatarYaw, 1e-5) {
+            f.append("free orbit must never turn avatar")
+        }
+        return f
+    }
+
+    static func checkSnapPresets() -> [String] {
+        var f: [String] = []
+        var rig = MacCameraRigState()
+        let avatarYaw: Float = 1.0
+        rig.snapToPreset(.front, avatarYaw: avatarYaw)
+        let frontYaw = rig.yaw
+        if rig.mode != .freeOrbit
+            || !near(frontYaw, MacCameraRigState.wrapAngle(
+                        avatarYaw + Float.pi)) {
+            f.append("front must snap decoupled to avatarYaw+pi")
+        }
+        rig.snapToPreset(.front, avatarYaw: avatarYaw)
+        if !near(rig.yaw, frontYaw, 1e-5)
+            || !near(rig.avatarHeadingForMovement(
+                        currentAvatarYaw: avatarYaw), avatarYaw, 1e-5) {
+            f.append("repeated front must not drift or turn avatar")
+        }
+        rig.snapToPreset(.left, avatarYaw: avatarYaw)
+        if rig.mode != .freeOrbit
+            || !near(rig.yaw, MacCameraRigState.wrapAngle(
+                        avatarYaw + Float.pi / 2)) {
+            f.append("left must snap decoupled to +pi/2")
+        }
+        rig.snapToPreset(.right, avatarYaw: avatarYaw)
+        if rig.mode != .freeOrbit
+            || !near(rig.yaw, MacCameraRigState.wrapAngle(
+                        avatarYaw - Float.pi / 2)) {
+            f.append("right must snap decoupled to -pi/2")
+        }
+        rig.snapToPreset(.shoulder, avatarYaw: avatarYaw)
+        if rig.mode != .follow
+            || !near(rig.avatarHeadingForMovement(
+                        currentAvatarYaw: avatarYaw), avatarYaw) {
+            f.append("shoulder must stay coupled at avatar heading")
+        }
+        rig.snapToPreset(.overhead, avatarYaw: avatarYaw)
+        if rig.mode != .follow || !near(rig.distance, 12.0) {
+            f.append("overhead must be coupled at 12 m")
+        }
+        rig.resetToDefault(avatarYaw: avatarYaw)
+        if rig.mode != .follow || !near(rig.yaw, avatarYaw)
+            || !near(rig.lockedYawOffset, 0, 1e-5)
+            || !near(rig.pitch, MacCameraRigState.defaultPitch)
+            || !near(rig.distance, MacCameraRigState.defaultDistance)
+            || rig.freeOffset != .zero {
+            f.append("reset must restore locked-behind-head default")
+        }
+        return f
+    }
+
+    static func checkCustomAngleRoundTrip() -> [String] {
+        var f: [String] = []
+        var rig = MacCameraRigState()
+        let avatarYaw: Float = -0.6
+        rig.enterCameraOnlyOrbit()
+        rig.yaw = MacCameraRigState.wrapAngle(avatarYaw + 1.25)
+        rig.pitch = 0.55
+        rig.distance = 9.25
+        let captured = rig.captureCustomAngle(avatarYaw: avatarYaw)
+        guard let parsed = MacCameraSnapAngle.parse(captured.serialize())
+        else { return ["custom angle must round-trip"] }
+        if !near(parsed.yawOffsetRad, captured.yawOffsetRad)
+            || !near(parsed.pitchRad, captured.pitchRad)
+            || !near(parsed.distanceMeters, captured.distanceMeters)
+            || parsed.decouplesAvatar != captured.decouplesAvatar {
+            f.append("custom angle fields must round-trip")
+        }
+        rig.resetToDefault(avatarYaw: 2.0)
+        rig.snapToCustomAngle(parsed, avatarYaw: 2.0)
+        if rig.mode != .freeOrbit
+            || !near(rig.yaw, MacCameraRigState.wrapAngle(2.0 + 1.25))
+            || !near(rig.pitch, 0.55) || !near(rig.distance, 9.25) {
+            f.append("custom angle must preserve relative offset")
+        }
+        if MacCameraSnapAngle.parse("") != nil
+            || MacCameraSnapAngle.parse("bad|data") != nil
+            || MacCameraSnapAngle.parse("NaN|0.2|5.0|1") != nil
+            || MacCameraSnapAngle.parse("0.2|0.2|5.0|maybe") != nil {
+            f.append("malformed custom angles must be rejected")
+        }
+        guard let clamped = MacCameraSnapAngle.parse("0.0|9.0|500.0|0")
+        else { return f + ["clamped custom angle must parse"] }
+        if !near(clamped.pitchRad, 1.42)
+            || !near(clamped.distanceMeters,
+                     MacCameraRigState.maxDistance)
+            || clamped.decouplesAvatar {
+            f.append("out-of-range custom angle must clamp")
+        }
+        return f
+    }
+}
