@@ -223,6 +223,7 @@ enum MacWorldTool: Equatable, CaseIterable, Hashable {
     case search
     case camera
     case quickTouch
+    case stats
     case rlva
     case inspect3D
 
@@ -230,7 +231,7 @@ enum MacWorldTool: Equatable, CaseIterable, Hashable {
     /// the live mode (`"Camera: <mode>"`); Quick-Touch
     /// reads `"Quick-Touch"` when on, `"Sheet Tap"`
     /// when off; RLVa shows its restriction count.
-    func label(cameraMode: MacCameraMode? = nil, quickTouchOn: Bool = false, rlvaRestrictionCount: Int = 0) -> String {
+    func label(cameraMode: MacCameraMode? = nil, quickTouchOn: Bool = false, statsVisible: Bool = false, rlvaRestrictionCount: Int = 0) -> String {
         switch self {
         case .photo: return "Photo"
         case .gestures: return "Gestures"
@@ -242,6 +243,8 @@ enum MacWorldTool: Equatable, CaseIterable, Hashable {
             return "Camera"
         case .quickTouch:
             return quickTouchOn ? "Quick-Touch" : "Sheet Tap"
+        case .stats:
+            return statsVisible ? "Stats · ON" : "Stats"
         case .rlva:
             return rlvaRestrictionCount > 0 ? "RLVa (\(rlvaRestrictionCount))" : "RLVa"
         case .inspect3D: return "Inspect 3D"
@@ -257,6 +260,7 @@ enum MacWorldTool: Equatable, CaseIterable, Hashable {
         case .search: return "mac_world_area_search_chip"
         case .camera: return "mac_world_camera_mode_chip"
         case .quickTouch: return "mac_world_quick_touch_chip"
+        case .stats: return MacRenderStatsContract.statsToggleChipIdentifier
         case .rlva: return "mac_world_rlva_badge"
         case .inspect3D: return "mac_world_inspect_3d_chip"
         }
@@ -272,7 +276,7 @@ enum MacWorldTool: Equatable, CaseIterable, Hashable {
         switch self {
         case .rlva: return rlvaEnabled
         case .inspect3D: return developerMode
-        case .photo, .gestures, .search, .camera, .quickTouch:
+        case .photo, .gestures, .search, .camera, .quickTouch, .stats:
             return true
         }
     }
@@ -310,6 +314,12 @@ enum MacWorldTool: Equatable, CaseIterable, Hashable {
             // for the nearby surface). The chip shows its
             // state and stays disabled until the verb lands.
             return .unmounted("No setQuickTouchEnabled verb in base yet.")
+        case .stats:
+            // Cycle 416: the toggle itself is mounted on
+            // the macOS prefs store (`MacRenderStatsStore`);
+            // the strip's live numbers wait on the world
+            // view / Filament-on-Metal renderer feeding it.
+            return .mounted("Toggles MacRenderStatsStore.showRenderStats; live strip numbers wait on the world view.")
         case .rlva:
             // No RLVa restrictions source exists on macOS
             // (only the Director RLVa gate hook); the
@@ -404,6 +414,21 @@ struct MacWorldCockpitState: Equatable {
     /// Tools chip's active state; false on macOS — no
     /// render-filter state exists yet).
     var renderFilterOverridesActive: Bool = false
+    /// Compact render-stats strip is on (cycle 416, trunk
+    /// `showRenderStats`, pref `show_render_stats`,
+    /// default false — hidden until World Tools → Stats).
+    var showRenderStats: Bool = false
+    /// Full Performance Monitor overlay is on (trunk
+    /// `performanceMonitorEnabled`, default false). It
+    /// takes precedence over the compact strip.
+    var performanceMonitorEnabled: Bool = false
+
+    /// The Stats chip reads ON while either surface shows
+    /// (trunk `statsVisible = showRenderStats ||
+    /// perfMonitorEnabled`).
+    var statsVisible: Bool {
+        showRenderStats || performanceMonitorEnabled
+    }
 
     /// The AO chip label — verbatim (WorldScreen.kt:1160):
     /// `"AO · <slot>"` only while AO is enabled, else
@@ -429,8 +454,24 @@ struct MacWorldCockpitState: Equatable {
     /// are active.
     var toolsChipActive: Bool {
         drawers.isOpen(.toolsMenu) || secondaryToolActive
-            || quickTouchOn || rlvaRestrictionCount > 0
+            || quickTouchOn || showRenderStats
+            || performanceMonitorEnabled
+            || rlvaRestrictionCount > 0
             || renderFilterOverridesActive
+    }
+
+    /// World Tools → Stats (cycle 416): turning stats OFF
+    /// clears BOTH the compact strip and the full
+    /// Performance Monitor; turning it ON sets only the
+    /// compact strip (the trunk chip's exact rule). The
+    /// world view persists via `MacRenderStatsStore`.
+    mutating func toggleStatsChip() {
+        if statsVisible {
+            showRenderStats = false
+            performanceMonitorEnabled = false
+        } else {
+            showRenderStats = true
+        }
     }
 
     /// Toggle a drawer (W8 — one at a time).
@@ -611,8 +652,8 @@ struct MacWorldZenToggleView: View {
 
 /// The "World Tools" menu (W5 + W8) — the trunk's
 /// `ThemedToolPanel` (WorldScreen.kt:1959–2060): title
-/// "World Tools", subtitle "Photo, Gestures, Search,
-/// Camera & Tap Mode" (verbatim), entries in a wrapping
+/// "World Tools", subtitle "Photo, Stats, Gestures,
+/// Search, Camera & Tap Mode" (cycle 416), entries in a wrapping
 /// grid (the macOS `FlowRow` — `LazyVGrid` with
 /// adaptive columns), max 380 pt wide, TopStart, top
 /// 112 pt (the mount geometry in `MacWorldDrawerMount`).
@@ -626,6 +667,12 @@ struct MacWorldToolsMenuView: View {
     var cameraMode: MacCameraMode?
     /// Quick-Touch state for the Quick-Touch chip label.
     var quickTouchOn: Bool = false
+    /// Stats visible (compact strip or full monitor) for
+    /// the Stats chip label/active state (cycle 416).
+    var statsVisible: Bool = false
+    /// Called when the Stats chip is clicked; the world
+    /// view applies `toggleStatsChip()` + persists.
+    var onToggleStats: () -> Void = {}
     /// RLVa enabled (the RLVa entry shows only then).
     var rlvaEnabled: Bool = false
     /// RLVa restriction count for the RLVa chip label.
@@ -648,7 +695,7 @@ struct MacWorldToolsMenuView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("World Tools")
                         .font(.headline)
-                    Text("Photo, Gestures, Search, Camera & Tap Mode")
+                    Text("Photo, Stats, Gestures, Search, Camera & Tap Mode")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -667,12 +714,19 @@ struct MacWorldToolsMenuView: View {
                         label: tool.label(
                             cameraMode: cameraMode,
                             quickTouchOn: quickTouchOn,
+                            statsVisible: statsVisible,
                             rlvaRestrictionCount: rlvaRestrictionCount),
-                        active: false,
+                        active: tool == .stats && statsVisible,
                         identifier: tool.accessibilityIdentifier,
-                        help: tool.mountStatus.reason
+                        help: tool == .stats
+                            ? MacRenderStatsContract.statsChipHelp(statsVisible: statsVisible)
+                            : tool.mountStatus.reason
                     ) {
-                        onSelect(tool)
+                        if tool == .stats {
+                            onToggleStats()
+                        } else {
+                            onSelect(tool)
+                        }
                     }
                     .disabled(!tool.mountStatus.isMounted)
                 }
@@ -1320,5 +1374,294 @@ extension MacCameraMode {
         case .flycam: return "Flycam"
         case .orbit: return "Orbit"
         }
+    }
+}
+
+// MARK: - Compact render-stats HUD toggle (mirror cycle 416)
+//
+// Android `b3e3f113` ("feat(viewer): add compact render
+// stats HUD toggle to World Tools", parent `087c87c7`):
+// `Prefs.showRenderStats` (key `show_render_stats`,
+// default false), `ViewerHost.showRenderStats` +
+// `setShowRenderStats`, the compact strip gated
+// `else if (showRenderStats)` behind the full Performance
+// Monitor overlay, a Stats chip in World Tools that also
+// clears the perf monitor when turning stats off, and
+// DeveloperSettings copy pointing at the Stats toggle.
+//
+// macOS translation (not a copy): mouse/keyboard chip in
+// the World Tools menu (above), UserDefaults per machine
+// behind one store seam (the LOD/Diagnostics precedent),
+// Filament-on-Metal wording in help text. No live world
+// view or renderer feeds strip numbers yet — the strip
+// view renders caller-supplied lines only, and nothing
+// here invents FPS/avatar/mesh values.
+
+/// Pinned identifiers + copy from Android `b3e3f113`.
+enum MacRenderStatsContract {
+    /// Compact strip identifier (trunk testTag, verbatim).
+    static let overlayIdentifier = "world_render_stats_overlay"
+    /// Stats chip identifier (trunk testTag, verbatim).
+    static let statsToggleChipIdentifier = "world_stats_toggle_chip"
+    /// Prefs key (trunk `show_render_stats`, verbatim).
+    static let showRenderStatsKey = "show_render_stats"
+    /// Perf-monitor prefs key (trunk, verbatim).
+    static let performanceMonitorKey = "performance_monitor_enabled"
+    /// World Tools subtitle after cycle 416 (verbatim).
+    static let worldToolsSubtitle =
+        "Photo, Stats, Gestures, Search, Camera & Tap Mode"
+
+    /// Stats chip help — macOS wording (Filament on
+    /// Metal; the trunk says "Filament and OpenGL ES").
+    static func statsChipHelp(statsVisible: Bool) -> String {
+        statsVisible
+            ? "Hide Filament render stats"
+            : "Show Filament render stats"
+    }
+
+    /// Breadcrumb the trunk records on toggle
+    /// (`ViewerHost.setShowRenderStats`).
+    static func breadcrumb(shown: Bool) -> String {
+        shown ? "Render stats HUD shown" : "Render stats HUD hidden"
+    }
+}
+
+/// Which stats surface the world view shows — the trunk's
+/// `if (perfMonitor) { full } else if (showRenderStats)
+/// { compact }` precedence, as a pure value.
+enum MacRenderStatsSurface: Equatable {
+    case hidden
+    case compactStrip
+    case performanceMonitor
+
+    static func resolve(showRenderStats: Bool,
+                        performanceMonitorEnabled: Bool)
+        -> MacRenderStatsSurface {
+        if performanceMonitorEnabled { return .performanceMonitor }
+        if showRenderStats { return .compactStrip }
+        return .hidden
+    }
+}
+
+/// DeveloperSettings Performance Monitor copy after
+/// `b3e3f113` (verbatim strings; no DeveloperSettings
+/// pane exists on macOS yet, so the copy is pinned here
+/// for that pane rather than faked into another pane).
+enum MacDeveloperSettingsPerfCopy {
+    static let title = "Performance Monitor Overlay"
+    static func subtitle(perfMonitorEnabled: Bool) -> String {
+        perfMonitorEnabled
+            ? "Live renderer & memory HUD enabled on World view"
+            : "Uses World Tools Stats toggle (hidden by default)"
+    }
+    static func summary(perfMonitorEnabled: Bool) -> String {
+        perfMonitorEnabled
+            ? "Enabled — overlays real-time FPS, frame time (ms), drawn/culled object counts, VRAM budget usage, GPU skinning, and mipmap preloading on World view."
+            : "Disabled — compact stats remain hidden unless turned on via World Tools → Stats."
+    }
+}
+
+/// Owns the render-stats prefs: loads stored values
+/// (both default false — hidden by default), persists
+/// every change immediately. The macOS analogue of trunk
+/// `Prefs` + `ViewerHost.setShowRenderStats` /
+/// `setPerformanceMonitorEnabled`.
+final class MacRenderStatsStore: ObservableObject {
+    @Published private(set) var showRenderStats: Bool
+    @Published private(set) var performanceMonitorEnabled: Bool
+    /// Last trunk-style breadcrumb, for the bug reporter
+    /// seam to drain; nil until the first toggle.
+    @Published private(set) var lastBreadcrumb: String?
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        // bool(forKey:) is false when unset — the trunk
+        // defaults (both false) with no registration.
+        self.showRenderStats =
+            defaults.bool(forKey: MacRenderStatsContract.showRenderStatsKey)
+        self.performanceMonitorEnabled =
+            defaults.bool(forKey: MacRenderStatsContract.performanceMonitorKey)
+    }
+
+    var statsVisible: Bool {
+        showRenderStats || performanceMonitorEnabled
+    }
+
+    var surface: MacRenderStatsSurface {
+        MacRenderStatsSurface.resolve(
+            showRenderStats: showRenderStats,
+            performanceMonitorEnabled: performanceMonitorEnabled)
+    }
+
+    func setShowRenderStats(_ enabled: Bool) {
+        showRenderStats = enabled
+        defaults.set(enabled,
+                     forKey: MacRenderStatsContract.showRenderStatsKey)
+        lastBreadcrumb =
+            MacRenderStatsContract.breadcrumb(shown: enabled)
+    }
+
+    func setPerformanceMonitorEnabled(_ enabled: Bool) {
+        performanceMonitorEnabled = enabled
+        defaults.set(enabled,
+                     forKey: MacRenderStatsContract.performanceMonitorKey)
+    }
+
+    /// World Tools → Stats: off clears BOTH surfaces
+    /// (compact + perf monitor), on sets only compact.
+    func toggleStatsChip() {
+        if statsVisible {
+            setShowRenderStats(false)
+            if performanceMonitorEnabled {
+                setPerformanceMonitorEnabled(false)
+            }
+        } else {
+            setShowRenderStats(true)
+        }
+    }
+}
+
+/// The compact render-stats strip — renders only while
+/// the surface resolves to `.compactStrip` (the trunk's
+/// `else if (showRenderStats)` gate), with caller-supplied
+/// lines from the future Filament-on-Metal world view.
+/// Empty lines render nothing; no values are invented.
+struct MacRenderStatsStripView: View {
+    var showRenderStats: Bool
+    var performanceMonitorEnabled: Bool
+    var lines: [String]
+
+    var body: some View {
+        if MacRenderStatsSurface.resolve(
+            showRenderStats: showRenderStats,
+            performanceMonitorEnabled: performanceMonitorEnabled)
+            == .compactStrip && !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(lines, id: \.self) { line in
+                    Text(line)
+                        .font(.caption.monospacedDigit())
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Color.secondary.opacity(0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityIdentifier(
+                MacRenderStatsContract.overlayIdentifier)
+        }
+    }
+}
+
+/// Cycle-416 vectors, mirroring the trunk tests added in
+/// `b3e3f113` (default-off + reload persistence, gated
+/// strip + chip identifiers) plus the chip-clear rule.
+enum MacRenderStatsTestVectors {
+    static func checkAll() -> [String] {
+        checkDefaultsAndPersistence()
+            + checkSurfaceGate()
+            + checkStatsChip()
+            + checkCopyAndIdentifiers()
+    }
+
+    static func checkDefaultsAndPersistence() -> [String] {
+        var f: [String] = []
+        let suite = "linkpoint.cycle416.vectors"
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            return ["vectors suite unavailable"]
+        }
+        defaults.removePersistentDomain(forName: suite)
+        let store = MacRenderStatsStore(defaults: defaults)
+        if store.showRenderStats {
+            f.append("compact render stats must default off")
+        }
+        if store.performanceMonitorEnabled {
+            f.append("performance monitor must default off")
+        }
+        store.setShowRenderStats(true)
+        store.setPerformanceMonitorEnabled(true)
+        let reloaded = MacRenderStatsStore(defaults: defaults)
+        if !reloaded.showRenderStats
+            || !reloaded.performanceMonitorEnabled {
+            f.append("both prefs must persist across reload")
+        }
+        if store.lastBreadcrumb != "Render stats HUD shown" {
+            f.append("shown breadcrumb mismatch")
+        }
+        defaults.removePersistentDomain(forName: suite)
+        return f
+    }
+
+    static func checkSurfaceGate() -> [String] {
+        var f: [String] = []
+        let cases: [(Bool, Bool, MacRenderStatsSurface)] = [
+            (false, false, .hidden),
+            (true, false, .compactStrip),
+            (false, true, .performanceMonitor),
+            (true, true, .performanceMonitor),
+        ]
+        for (show, perf, want) in cases {
+            let got = MacRenderStatsSurface.resolve(
+                showRenderStats: show,
+                performanceMonitorEnabled: perf)
+            if got != want {
+                f.append("surface gate \(show)/\(perf) != \(want)")
+            }
+        }
+        return f
+    }
+
+    static func checkStatsChip() -> [String] {
+        var f: [String] = []
+        var state = MacWorldCockpitState()
+        if state.statsVisible || state.toolsChipActive {
+            f.append("stats must start hidden, Tools inactive")
+        }
+        state.toggleStatsChip()
+        if !state.showRenderStats || state.performanceMonitorEnabled
+            || !state.toolsChipActive {
+            f.append("chip on must set compact only + Tools active")
+        }
+        if MacWorldTool.stats.label(statsVisible: true)
+            != "Stats · ON" {
+            f.append("chip label must read Stats · ON")
+        }
+        state.performanceMonitorEnabled = true
+        state.toggleStatsChip()
+        if state.showRenderStats || state.performanceMonitorEnabled {
+            f.append("chip off must clear compact AND perf monitor")
+        }
+        if MacWorldTool.stats.label() != "Stats" {
+            f.append("chip label must read Stats when off")
+        }
+        return f
+    }
+
+    static func checkCopyAndIdentifiers() -> [String] {
+        var f: [String] = []
+        if MacRenderStatsContract.overlayIdentifier
+            != "world_render_stats_overlay" {
+            f.append("overlay identifier mismatch")
+        }
+        if MacWorldTool.stats.accessibilityIdentifier
+            != "world_stats_toggle_chip" {
+            f.append("chip identifier mismatch")
+        }
+        if !MacWorldTool.stats.isVisible(
+            rlvaEnabled: false, developerMode: false) {
+            f.append("Stats chip must always show in World Tools")
+        }
+        if MacDeveloperSettingsPerfCopy.subtitle(
+            perfMonitorEnabled: false)
+            != "Uses World Tools Stats toggle (hidden by default)" {
+            f.append("developer subtitle (off) mismatch")
+        }
+        if MacDeveloperSettingsPerfCopy.summary(
+            perfMonitorEnabled: false)
+            != "Disabled — compact stats remain hidden unless turned on via World Tools → Stats." {
+            f.append("developer summary (off) mismatch")
+        }
+        return f
     }
 }
