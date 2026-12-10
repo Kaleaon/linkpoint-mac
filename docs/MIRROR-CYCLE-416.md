@@ -83,6 +83,12 @@ free, at the floor: source-only, no downloads.
 
 ## Verification
 
+- Landed on remote mac main as
+  `d6e2f5881186de8855efef140b0da0a9cdc5ed52`
+  (parent `74d2204a`, tree
+  `8f5648b87bb4ac87f61b106804c8eda3b34d40b9` = local
+  tree; 2 files read back via `gh_commit.py`). This
+  record-fill commit follows it.
 - Swift balance via fixed `vectors.py` `swift_balance`,
   imported and called directly: 0 errors.
 - Contract strings grep-verified in the landed file
