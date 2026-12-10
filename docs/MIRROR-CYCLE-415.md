@@ -72,6 +72,13 @@ source-only, no downloads.
 
 ## Verification
 
+- Landed on remote mac main as
+  `2fe0802ec153f630dd04cc1204dc978f3c0b8983`
+  (parent `936a8937`, tree
+  `349256e70b10dd85473d72cce53931c67ab4b0f7` = local
+  tree; 2 files read back via `gh_commit.py`). This
+  record-fill commit follows it.
+
 - Swift balance via fixed `vectors.py` `swift_balance`,
   imported and called directly: 0 errors.
 - Goldens recomputed in Python: drag -60 pt -> yaw 0.36;
