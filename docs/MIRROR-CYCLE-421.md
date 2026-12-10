@@ -60,3 +60,7 @@ line — read exactly via PAT gh.py, STATUS 200) onto cycle
 - Texture-upload half of d9639795 (separate cycle).
 - Android decision on unguarded step-2 quirk (clothing
   flags 0 = Shape/body-part) before any shell divergence.
+
+Landed: remote `676cd108ad7391c0981c0cc073131626103e5514`
+(parent `0fcba06c`, tree `226bb839ddc4bd4d08a4ed6178cdd5b9b6a6bf57`),
+verified by fresh head + commit readback (2 files).
