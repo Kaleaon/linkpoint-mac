@@ -295,36 +295,55 @@ final class MacAuroraPass {
 /// this enum pins the values the Swift side depends on so a
 /// backend typo fails loudly here instead of silently in-shader.
 enum MacAuroraMaterialContract {
-    /// `aurora_sky.mat`: unlit, additive blending, no culling,
-    /// no depth write, no depth culling, `vertexDomain: device`,
-    /// one `direction` variable; parameters `uAuroraStrength`
+    /// `aurora_sky.mat` (Android `96331384`, mirror cycle
+    /// 414): unlit, additive blending, no culling, no depth
+    /// write, depth culling ON, `vertexDomain: world`, one
+    /// `direction` variable; parameters `uAuroraStrength`
     /// (float), `uAuroraPhase` (float), `uTime` (float),
     /// `uAuroraPrimary` (float3), `uAuroraSecondary` (float3).
     /// Geometry: inward-wound unit icosphere, subdivision 2
     /// (the trunk's `icosphere(2)` — 20 × 4² = 320 faces),
-    /// bounding box ±1e6, render priority 1.
+    /// bounding box ±1e6, render priority 1. The vertex
+    /// shader centres the dome on the camera at 1050 m
+    /// (`getWorldCameraPosition() + p * 1050.0`), inside the
+    /// 1060 m sky dome, so foreground geometry occludes the
+    /// curtains through the depth test.
     static let auroraSkyMaterialName = "aurora_sky"
     static let auroraSkyParameters = [
         "uAuroraStrength", "uAuroraPhase", "uTime",
         "uAuroraPrimary", "uAuroraSecondary",
     ]
-    static let auroraSkyPriority = 1
+    static let auroraSkyPriority =
+        MacFilamentRenderPolicy.priorityStarsAndAurora
+    static let auroraSkyVertexDomain = "world"
+    static let auroraSkyDepthCulling = true
+    static let auroraSkyDomeRadiusMeters =
+        MacFilamentRenderPolicy.starsAuroraDomeRadiusMeters
     static let auroraSkyIcosphereSubdivision = 2
 
-    /// `god_rays.mat`: unlit, additive blending, no culling, no
-    /// depth write, no depth culling, `flipUV: false`,
-    /// `vertexDomain: device`, requires `uv0`; parameters
+    /// `god_rays.mat` (Android `96331384`, mirror cycle
+    /// 414): unlit, additive blending, no culling, no depth
+    /// write, depth culling ON, `flipUV: false`,
+    /// `vertexDomain: world`, requires `uv0`; parameters
     /// `uSunScreenPos` (float2), `uRayColor` (float3),
     /// `uRayStrength` (float), `uTime` (float), `uAspect`
-    /// (float). Geometry: 4-vertex fullscreen quad, positions
-    /// (-1,-1,0) … (1,1,0), UVs (0,0) … (1,1), index order
-    /// (0,1,2, 0,2,3), bounding box ±1e6, render priority 7,
-    /// layer mask `WATER_LAYER_SELECT` / `WATER_LAYER_VALUES`
-    /// (out of the refraction pass).
+    /// (float). Geometry is NO LONGER the fullscreen quad:
+    /// the trunk now builds the same unit icosphere(2) dome
+    /// (UV0 filled 0.5) and the vertex shader centres it on
+    /// the camera at 1030 m, so terrain/buildings/avatars
+    /// occlude the shafts natively. Bounding box ±1e6,
+    /// render priority 7, layer mask `WATER_LAYER_SELECT` /
+    /// `WATER_LAYER_VALUES` (out of the refraction pass).
     static let godRaysMaterialName = "god_rays"
     static let godRaysParameters = [
         "uSunScreenPos", "uRayColor", "uRayStrength",
         "uTime", "uAspect",
     ]
-    static let godRaysPriority = 7
+    static let godRaysPriority =
+        MacFilamentRenderPolicy.priorityGodRays
+    static let godRaysVertexDomain = "world"
+    static let godRaysDepthCulling = true
+    static let godRaysDomeRadiusMeters =
+        MacFilamentRenderPolicy.godRaysDomeRadiusMeters
+    static let godRaysIcosphereSubdivision = 2
 }

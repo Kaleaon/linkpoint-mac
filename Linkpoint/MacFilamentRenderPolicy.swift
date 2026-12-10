@@ -1,10 +1,12 @@
 import Foundation
 
-// MARK: - Filament render policy (mirror cycle 369, Android 853f4c00 materials half)
+// MARK: - Filament render policy (mirror cycles 369 + 414)
 //
 // Pure-Swift mirror of the trunk's `FilamentRenderPolicy`
 // (`core/src/main/kotlin/app/linkpoint/core/scene/
-// FilamentRenderPolicy.kt` at Android `853f4c00`, 202 lines)
+// FilamentRenderPolicy.kt` at Android `853f4c00`, 202 lines;
+// cycle 414 adds the `96331384` sky world-vertex-domain
+// priority/dome-shell hierarchy)
 // — the pure policy resolvers for Filament 1.81
 // post-processing, atmospheric view fog, and reversed-Z
 // sky-dome clipping invariants. Same guards, same caps,
@@ -112,15 +114,64 @@ enum MacFilamentRenderPolicy {
     /// screen (`FilamentRenderPolicy.kt:74`).
     static let maxFilamentGodRaysStrength: Float = 0.45
 
-    /// Sky-dome radius the 853f4c00 materials pin the dome
-    /// to: 1050 m, under the trunk camera far plane
-    /// (`WorldRenderer.CAMERA_FAR` = 1100 m, mirrored as
-    /// `macSunCameraFar` in `SunShadow.swift`) and above the
-    /// 512 m maximum draw distance, so the dome sits behind
-    /// every drawn object and hardware depth culling can
-    /// occlude it exactly (see `docs/
-    /// FILAMENT-RENDER-POLICY-MACOS.md`).
-    static let skyDomeRadiusMeters: Float = 1050
+    // MARK: Render priority & dome depth shell hierarchy
+    // (mirror cycle 414, Android 96331384)
+    //
+    // Filament renderable priority 0...7. Every sky layer is
+    // `vertexDomain: world`, camera-centred in its vertex
+    // shader (`getWorldCameraPosition() + p * radius`), with
+    // `depthWrite: false` + `depthCulling: true`, so native
+    // projection and the reversed-Z depth buffer occlude it
+    // behind terrain/prims/avatars — no device-domain
+    // `clip.xyww` pin. Radii are strictly inside the trunk
+    // camera far plane (`WorldRenderer.CAMERA_FAR` = 1100 m,
+    // mirrored as `macSunCameraFar` in `SunShadow.swift`)
+    // and beyond the 512 m maximum draw distance. On macOS
+    // the Metal backend applies the same values when the
+    // world view lands; until then they are pinned data
+    // (see `docs/MIRROR-CYCLE-414.md`).
+
+    /// Opaque sky dome draws first in the opaque pass
+    /// (trunk `PRIORITY_SKY`).
+    static let prioritySky = 0
+    /// Additive stars & sky-aurora curtains draw first in
+    /// the transparent pass, behind clouds (trunk
+    /// `PRIORITY_STARS_AND_AURORA`).
+    static let priorityStarsAndAurora = 1
+    /// Overhead Z-up cloud layer, over stars/aurora and
+    /// behind water/prims (trunk `PRIORITY_CLOUDS`).
+    static let priorityClouds = 2
+    /// Default opaque terrain, prims, and avatars (trunk
+    /// `PRIORITY_OPAQUE_WORLD`).
+    static let priorityOpaqueWorld = 4
+    /// Region water, underwater surface, and custom water
+    /// prims/walls (trunk `PRIORITY_WATER`).
+    static let priorityWater = 5
+    /// Alpha-blended prims and camera-facing particles,
+    /// over water (trunk
+    /// `PRIORITY_TRANSPARENT_AND_PARTICLES`).
+    static let priorityTransparentAndParticles = 6
+    /// Crepuscular god-ray shafts draw last in the
+    /// transparent pass, depth-occluded by world geometry
+    /// (trunk `PRIORITY_GOD_RAYS`).
+    static let priorityGodRays = 7
+
+    /// Atmospheric sky dome radius (trunk
+    /// `SKY_DOME_RADIUS_METERS`; `sky.mat` vertex shader).
+    /// Supersedes cycle 369's single 1050 m dome: 96331384
+    /// splits the shell so each layer depth-sorts against
+    /// the next.
+    static let skyDomeRadiusMeters: Float = 1060
+    /// Stars + aurora dome radius (trunk
+    /// `STARS_AURORA_DOME_RADIUS_METERS`; `stars.mat` /
+    /// `aurora_sky.mat`).
+    static let starsAuroraDomeRadiusMeters: Float = 1050
+    /// Cloud dome radius (trunk
+    /// `CLOUDS_DOME_RADIUS_METERS`; `clouds.mat`).
+    static let cloudsDomeRadiusMeters: Float = 1040
+    /// God-rays dome radius (trunk
+    /// `GOD_RAYS_DOME_RADIUS_METERS`; `god_rays.mat`).
+    static let godRaysDomeRadiusMeters: Float = 1030
 
     /// Resolve safe Filament post-processing and bloom
     /// options from viewer glow settings, Aurora frame
@@ -274,4 +325,76 @@ enum MacFilamentRenderPolicy {
         }
         return rawStrength.clamped(to: 0...1)
     }
+}
+
+// MARK: - Sky material contracts (mirror cycle 414, Android 96331384)
+
+/// One sky-layer Filament material contract, as data — the
+/// render state the macOS Metal backend must satisfy when
+/// it builds the material, pinned so a backend typo fails
+/// loudly here instead of silently in-shader. All layers
+/// are unlit, `culling: none`, `depthWrite: false`,
+/// `depthCulling: true`, `vertexDomain: world`, on a
+/// camera-centred dome (unit icosphere subdivision 2,
+/// bounding box ±1e6, culling off, no shadows — the
+/// trunk's `EnvironmentRenderer.buildSky/buildClouds/
+/// buildStars/buildAuroraSky/buildGodRays`).
+struct MacSkyLayerContract: Equatable {
+    var materialName: String
+    /// Filament blending: "opaque" / "add" / "transparent".
+    var blending: String
+    var vertexDomain: String
+    var depthWrite: Bool
+    var depthCulling: Bool
+    var priority: Int
+    var domeRadiusMeters: Float
+}
+
+/// The five world-domain sky layers at Android `96331384`
+/// (`sky.mat` / `stars.mat` / `aurora_sky.mat` /
+/// `clouds.mat` / `god_rays.mat`, all verified by blob
+/// fetch this cycle). The new `water.mat` /
+/// `underwater.mat` are NOT dome layers: they carry no
+/// `vertexDomain` line (Filament's world default), write
+/// world-space surface positions, and draw at
+/// `priorityWater` — pinned by name only here; their
+/// parameter contracts stay with the water contracts.
+enum MacSkyMaterialContract {
+    static let sky = MacSkyLayerContract(
+        materialName: "sky", blending: "opaque",
+        vertexDomain: "world", depthWrite: false,
+        depthCulling: true,
+        priority: MacFilamentRenderPolicy.prioritySky,
+        domeRadiusMeters: MacFilamentRenderPolicy.skyDomeRadiusMeters)
+    static let stars = MacSkyLayerContract(
+        materialName: "stars", blending: "add",
+        vertexDomain: "world", depthWrite: false,
+        depthCulling: true,
+        priority: MacFilamentRenderPolicy.priorityStarsAndAurora,
+        domeRadiusMeters: MacFilamentRenderPolicy.starsAuroraDomeRadiusMeters)
+    static let auroraSky = MacSkyLayerContract(
+        materialName: "aurora_sky", blending: "add",
+        vertexDomain: "world", depthWrite: false,
+        depthCulling: true,
+        priority: MacFilamentRenderPolicy.priorityStarsAndAurora,
+        domeRadiusMeters: MacFilamentRenderPolicy.starsAuroraDomeRadiusMeters)
+    static let clouds = MacSkyLayerContract(
+        materialName: "clouds", blending: "transparent",
+        vertexDomain: "world", depthWrite: false,
+        depthCulling: true,
+        priority: MacFilamentRenderPolicy.priorityClouds,
+        domeRadiusMeters: MacFilamentRenderPolicy.cloudsDomeRadiusMeters)
+    static let godRays = MacSkyLayerContract(
+        materialName: "god_rays", blending: "add",
+        vertexDomain: "world", depthWrite: false,
+        depthCulling: true,
+        priority: MacFilamentRenderPolicy.priorityGodRays,
+        domeRadiusMeters: MacFilamentRenderPolicy.godRaysDomeRadiusMeters)
+
+    /// Back-to-front shell order.
+    static let allLayers = [sky, stars, auroraSky, clouds, godRays]
+
+    /// New at 96331384, world-default domain, priority 5.
+    static let waterMaterialName = "water"
+    static let underwaterMaterialName = "underwater"
 }

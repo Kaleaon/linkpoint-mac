@@ -42,6 +42,7 @@ enum MacFilamentRenderPolicyTestVectors {
         failures += checkGodRaysAuroraAndDynamicResolution()
         failures += checkFilterReportsOverrides()
         failures += checkTelemetryMarkdown()
+        failures += checkSkyWorldVertexDomain()
         return failures
     }
 
@@ -334,6 +335,64 @@ enum MacFilamentRenderPolicyTestVectors {
         }
         if !md.contains("**Filament View Fog:** enabled=`false`, iblColor=`false`") {
             failures.append("V6: markdown must contain the view-fog line")
+        }
+        return failures
+    }
+
+    // MARK: - V7: sky world-vertex-domain shell (cycle 414, Android 96331384)
+
+    static func checkSkyWorldVertexDomain() -> [String] {
+        var failures: [String] = []
+        // Priority hierarchy, back to front.
+        let priorities = [
+            MacFilamentRenderPolicy.prioritySky,
+            MacFilamentRenderPolicy.priorityStarsAndAurora,
+            MacFilamentRenderPolicy.priorityClouds,
+            MacFilamentRenderPolicy.priorityOpaqueWorld,
+            MacFilamentRenderPolicy.priorityWater,
+            MacFilamentRenderPolicy.priorityTransparentAndParticles,
+            MacFilamentRenderPolicy.priorityGodRays,
+        ]
+        if priorities != [0, 1, 2, 4, 5, 6, 7] {
+            failures.append("V7: priority hierarchy must be 0,1,2,4,5,6,7")
+        }
+        // Dome shell: strictly nested, inside CAMERA_FAR
+        // 1100, beyond the 512 m max draw distance.
+        let radii = [
+            MacFilamentRenderPolicy.skyDomeRadiusMeters,
+            MacFilamentRenderPolicy.starsAuroraDomeRadiusMeters,
+            MacFilamentRenderPolicy.cloudsDomeRadiusMeters,
+            MacFilamentRenderPolicy.godRaysDomeRadiusMeters,
+        ]
+        if radii != [1060, 1050, 1040, 1030] {
+            failures.append("V7: dome radii must be 1060,1050,1040,1030")
+        }
+        for radius in radii where !(radius > 512 && radius < 1100) {
+            failures.append("V7: dome radius \(radius) outside 512..<1100")
+        }
+        // Every sky layer: world domain, depth-culled, no
+        // depth write.
+        for layer in MacSkyMaterialContract.allLayers {
+            if layer.vertexDomain != "world" {
+                failures.append("V7: \(layer.materialName) must be vertexDomain world")
+            }
+            if !layer.depthCulling || layer.depthWrite {
+                failures.append("V7: \(layer.materialName) must depth-cull without depth write")
+            }
+        }
+        if MacSkyMaterialContract.sky.blending != "opaque"
+            || MacSkyMaterialContract.clouds.blending != "transparent" {
+            failures.append("V7: sky opaque / clouds transparent blending")
+        }
+        // Aurora/god-rays contracts agree with the policy.
+        if MacAuroraMaterialContract.auroraSkyPriority != 1
+            || MacAuroraMaterialContract.godRaysPriority != 7
+            || MacAuroraMaterialContract.auroraSkyVertexDomain != "world"
+            || MacAuroraMaterialContract.godRaysVertexDomain != "world"
+            || !MacAuroraMaterialContract.auroraSkyDepthCulling
+            || !MacAuroraMaterialContract.godRaysDepthCulling
+            || MacAuroraMaterialContract.godRaysIcosphereSubdivision != 2 {
+            failures.append("V7: aurora/god-rays contract must match policy shell")
         }
         return failures
     }
