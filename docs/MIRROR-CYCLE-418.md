@@ -78,3 +78,9 @@ downloads.
 - First-Xcode-build pins already recorded in
   `LinkpointBaseLoginService` (LoginFailure crossing the
   suspend boundary) now also cover `failure.reason`.
+
+Landed on remote mac main as
+`449d9dc162ba167064a747abb8d8117f81ad40f9` (parent
+`7a1967fc`, tree `4bbe5ea11aa7ac3a909baeadea9f33ef81e64dc4`
+= local tree; head re-read fresh after PATCH). This
+record-fill commit follows it.
