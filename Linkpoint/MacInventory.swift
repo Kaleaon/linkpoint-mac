@@ -1184,6 +1184,36 @@ public enum MacWearableType: Int, CaseIterable, Equatable {
     }
     /// Mandatory base body parts: SHAPE/SKIN/HAIR/EYES (0-3).
     public var isBodyPart: Bool { rawValue <= 3 }
+    /// PR #69: mandatory slots cannot be removed without a
+    /// replacement — SHAPE/SKIN/HAIR/EYES (same set as body
+    /// parts today, named separately in Android Models.kt).
+    public var isMandatoryBodyPart: Bool {
+        self == .shape || self == .skin || self == .hair || self == .eyes
+    }
+    /// PR #69: lowercase RLVa slot name for
+    /// `@addoutfit:<slot>` / `@remoutfit:<slot>` (enum name
+    /// lowercased — alpha/tattoo/universal, not display label).
+    public var rlvaName: String {
+        switch self {
+        case .shape: return "shape"
+        case .skin: return "skin"
+        case .hair: return "hair"
+        case .eyes: return "eyes"
+        case .shirt: return "shirt"
+        case .pants: return "pants"
+        case .shoes: return "shoes"
+        case .socks: return "socks"
+        case .jacket: return "jacket"
+        case .gloves: return "gloves"
+        case .undershirt: return "undershirt"
+        case .underpants: return "underpants"
+        case .skirt: return "skirt"
+        case .alpha: return "alpha"
+        case .tattoo: return "tattoo"
+        case .physics: return "physics"
+        case .universal: return "universal"
+        }
+    }
     /// BoM layers: ALPHA/TATTOO/UNIVERSAL (not PHYSICS).
     public var isBomLayer: Bool { self == .alpha || self == .tattoo || self == .universal }
     public static func fromCode(_ code: Int) -> MacWearableType? { MacWearableType(rawValue: code) }
@@ -1201,7 +1231,9 @@ public struct MacWornWearable: Equatable {
         self.assetId = assetId
         self.name = name
     }
-    public var isMandatoryBodyPart: Bool { wearableType.isBodyPart }
+    /// PR #69 alias for `wearableType` (Android `type`).
+    public var type: MacWearableType { wearableType }
+    public var isMandatoryBodyPart: Bool { wearableType.isMandatoryBodyPart }
 }
 
 /// Inventory-type for wearable links (Android literal 18).
@@ -1583,6 +1615,266 @@ public enum MacWearableResolution421TestVectors {
         // COF sweep against one snapshot.
         let sweep = MacWearableResolution.cofReplaceSweep(state: state, cofItems: [cloth0, shirt, linkGoneObj], worn: [], incomingTargetIds: [])
         check("cofSweepSnapshot", sweep.count == 3 && sweep[0].decision == .keepBodyPart && sweep[1].decision == .staleLink && sweep[2].decision == .detachAndStale(targetId: "gone3"))
+        return failures
+    }
+}
+
+// MARK: - AgentWearablesUpdate / COF sync — Android 16c129fb (cycle 422)
+//
+// Mirror of Android PR #69 merge 16c129fbc5417c03ff814d7e8562abf64309d16b
+// "Wire AgentWearablesUpdate and Current Outfit Folder sync"
+// (ViewerSession +110/-50, AisClient +38, InventoryRepository
+// +13, UdpInventoryDataSource +30, Models +11/-1, Messages
+// +3/-2; ThemedToolChrome disabled-chip colour hunk is UI
+// chrome, not this contract). PR #59 carried the same title
+// and merged earlier (46ea14d6); PR #69 is a distinct later
+// delta on top, not a duplicate — this cycle mirrors the
+// #69 delta only. macOS translation: pure policy for the
+// desktop outfit window / menu-bar actions; live session,
+// AIS transport and UDP sender are base verbs (catch-up),
+// nothing faked live here. Filter tabs remain the live
+// consumer (cycle 420).
+
+extension MacInventoryState {
+    /// PR #69 `resolveLinkedItem`: non-link returns itself;
+    /// link with no target id returns itself; loaded target
+    /// returns the target; UNLOADED target synthesizes an
+    /// unwrapped item — id = target id, assetType inferred
+    /// (invType 18: body-part slot code -> 13 else 5, so a
+    /// SHAPE code-0 link reads 13 here, unlike
+    /// `effectiveAssetType`; invType 6 -> 6; else the link's
+    /// own assetType), assetId = worn entry matching the
+    /// target id, else nil. Other fields copy the link.
+    public func resolveLinkedItemSession(_ item: MacInventoryItem, worn: [MacWornWearable]) -> MacInventoryItem {
+        if item.assetType != 24 { return item }
+        guard let targetId = item.assetId else { return item }
+        if let loaded = findItem(targetId) { return loaded }
+        let inferred: Int
+        switch item.invType {
+        case 18:
+            inferred = MacWearableType.fromCode(item.flags & 0xFF)?.isBodyPart == true ? 13 : 5
+        case 6:
+            inferred = 6
+        default:
+            inferred = item.assetType
+        }
+        return MacInventoryItem(
+            id: targetId, parentId: item.parentId, name: item.name,
+            assetType: inferred, invType: item.invType,
+            description: item.description,
+            assetId: worn.first(where: { $0.itemId == targetId })?.assetId,
+            flags: item.flags)
+    }
+}
+
+public enum MacAgentWearablesCofSync {
+    /// PR #69: wearable serial resets to 1 on login-state
+    /// reset and on logout/disconnect teardown.
+    public static let wearableSerialAfterReset: Int64 = 1
+
+    /// PR #69 `AgentWearablesUpdate` parse guards: missing
+    /// count byte -> 0 entries; each entry needs 33 bytes
+    /// (item UUID + asset UUID + type byte), truncated tail
+    /// stops the loop (entries before it still parse).
+    public static func agentWearablesEntryCount(hasCountByte: Bool, declaredCount: Int, bytesAfterCount: Int) -> Int {
+        if !hasCountByte { return 0 }
+        return min(max(declaredCount, 0), max(bytesAfterCount, 0) / 33)
+    }
+
+    /// PR #69 `removeWearable(type)` is an alias for
+    /// `takeOffWearable(type)` — same mandatory/RLVa guards.
+    public static func removeWearableSlot(_ slot: MacWearableType) -> MacWearableType { slot }
+
+    // MARK: COF sync serialization (PR #69 cofSyncMutex)
+
+    public enum CofSyncOperation: Equatable {
+        case removeLinks(linkCount: Int)
+        case syncLinks
+        case takeOffStaleRemoval
+        case detachStaleRemoval(linkCount: Int)
+    }
+
+    public struct CofSyncPlan: Equatable {
+        public let acquiresMutex: Bool
+        /// Stale-link set is (re)computed after acquiring —
+        /// take-off does this; detach computes before calling
+        /// the locked remove; sync reads COF inside the lock.
+        public let computesStaleInsideLock: Bool
+    }
+
+    /// All COF link mutation is serialized on one mutex;
+    /// empty remove returns before locking (PR #69).
+    public static func cofSyncPlan(_ op: CofSyncOperation) -> CofSyncPlan {
+        switch op {
+        case .removeLinks(let n):
+            return CofSyncPlan(acquiresMutex: n > 0, computesStaleInsideLock: false)
+        case .syncLinks, .takeOffStaleRemoval:
+            return CofSyncPlan(acquiresMutex: true, computesStaleInsideLock: true)
+        case .detachStaleRemoval(let n):
+            return CofSyncPlan(acquiresMutex: n > 0, computesStaleInsideLock: false)
+        }
+    }
+
+    /// Stale COF links for a removed worn item: entry id is
+    /// the item, or an AT_LINK pointing at it.
+    public static func staleCofLinkIds(cofItems: [MacInventoryItem], removedItemId: String) -> [String] {
+        cofItems.filter { $0.id == removedItemId || ($0.assetType == 24 && $0.assetId == removedItemId) }.map { $0.id }
+    }
+
+    // MARK: createLink (AIS-first, UDP fallback — PR #69)
+
+    /// Link creation plan: repository tries AISv3
+    /// `POST category/<folderId>` with
+    /// `{"links":[{linked_id,type,inv_type,name,desc}]}`
+    /// (name/desc untruncated in PR #69), falls back to UDP
+    /// `LinkInventoryItem`; UDP path returns the target id.
+    /// Defaults: assetType 24 (AT_LINK), invType 18.
+    public struct CreateLinkPlan: Equatable {
+        public let folderId: String
+        public let targetId: String
+        public let assetType: Int
+        public let invType: Int
+        public let name: String
+        public let description: String
+        public var aisPath: String { "category/\(folderId)" }
+        public var udpLogLine: String {
+            "UDP:LinkInventoryItem(folderId=\(folderId), targetId=\(targetId), assetType=\(assetType), invType=\(invType), name=\(name))"
+        }
+        public var udpReturnedId: String { targetId }
+    }
+
+    public static func createLinkPlan(folderId: String, targetId: String, assetType: Int = 24, invType: Int = 18, name: String, description: String = "") -> CreateLinkPlan {
+        CreateLinkPlan(folderId: folderId, targetId: targetId, assetType: assetType, invType: invType, name: name, description: description)
+    }
+
+    /// Session return: parse the repository's returned id as
+    /// a UUID; unparseable/absent -> fresh random UUID
+    /// (caller supplies it; policy only).
+    public static func createLinkReturnedId(returned: String?, randomId: String) -> String {
+        if let returned, UUID(uuidString: returned) != nil { return returned }
+        return randomId
+    }
+
+    // MARK: detach routing (PR #69 detachInventoryItem)
+
+    public enum DetachDecision: Equatable {
+        /// Item is a worn wearable (directly, or via its COF
+        /// link target): route to take-off for that slot,
+        /// inheriting mandatory-body-part and RLVa
+        /// `@remoutfit` guards.
+        case takeOffWearable(slot: MacWearableType)
+        case refuseRlva(message: String)
+        /// Detach the COF link's target (or the item itself),
+        /// then remove stale COF links under the COF mutex.
+        case detach(targetId: String, staleCofLinkIds: [String])
+    }
+
+    public static func detachDecision(itemId: String, cofItems: [MacInventoryItem], worn: [MacWornWearable], canDetach: Bool) -> DetachDecision {
+        if let direct = worn.first(where: { $0.itemId == itemId }) {
+            return .takeOffWearable(slot: direct.wearableType)
+        }
+        if let cofLink = cofItems.first(where: { $0.id == itemId }),
+           let targetId = cofLink.assetId,
+           let viaCof = worn.first(where: { $0.itemId == targetId }) {
+            return .takeOffWearable(slot: viaCof.wearableType)
+        }
+        if !canDetach {
+            return .refuseRlva(message: "Detaching is restricted by RLVa")
+        }
+        let targetId = cofItems.first(where: { $0.id == itemId && $0.assetType == 24 })?.assetId ?? itemId
+        let stale = cofItems.filter {
+            $0.id == itemId || $0.id == targetId || ($0.assetType == 24 && $0.assetId == targetId)
+        }.map { $0.id }
+        return .detach(targetId: targetId, staleCofLinkIds: stale)
+    }
+
+    /// PR #69 saved-outfit addition: worn wearables not yet
+    /// linked into the new outfit folder get AT_LINK links
+    /// (invType 18, name = worn name else slot label, empty
+    /// description); null-UUID worn entries skipped; dedupe
+    /// against already-linked target ids, first wins.
+    public static func savedOutfitWornLinkPlan(worn: [MacWornWearable], alreadyLinkedTargetIds: Set<String>) -> [(targetId: String, assetType: Int, invType: Int, name: String, description: String)] {
+        var seen = alreadyLinkedTargetIds
+        var plan: [(targetId: String, assetType: Int, invType: Int, name: String, description: String)] = []
+        for entry in worn {
+            if entry.itemId == macNullUuid { continue }
+            if !seen.insert(entry.itemId).inserted { continue }
+            plan.append((targetId: entry.itemId, assetType: 24, invType: 18,
+                         name: entry.name.isEmpty ? entry.wearableType.label : entry.name,
+                         description: ""))
+        }
+        return plan
+    }
+}
+
+/// Pinned cycle-422 vectors (16c129fb delta; not executed —
+/// no Xcode; Apple proof pending).
+public enum MacAgentWearablesCofSync422TestVectors {
+    public static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) { if !ok { failures.append(name) } }
+        func item(_ id: String, _ asset: Int, inv: Int = 18, flags: Int = 0, assetId: String? = nil, name: String = "x") -> MacInventoryItem {
+            MacInventoryItem(id: id, parentId: "f", name: name, assetType: asset, invType: inv, description: "", assetId: assetId, flags: flags)
+        }
+        // Mandatory set + RLVa names + type alias (Models).
+        check("mandatory", MacWearableType.shape.isMandatoryBodyPart && MacWearableType.eyes.isMandatoryBodyPart
+            && !MacWearableType.shirt.isMandatoryBodyPart && !MacWearableType.tattoo.isMandatoryBodyPart
+            && !MacWearableType.universal.isMandatoryBodyPart)
+        check("rlvaNames", MacWearableType.alpha.rlvaName == "alpha" && MacWearableType.universal.rlvaName == "universal"
+            && MacWearableType.jacket.rlvaName == "jacket")
+        let wornShirt = MacWornWearable(wearableType: .shirt, itemId: "shirt", assetId: "asset-shirt", name: "Shirt")
+        check("wornTypeAlias", wornShirt.type == .shirt && !wornShirt.isMandatoryBodyPart)
+        // Serial reset + parse guards.
+        check("serialReset", MacAgentWearablesCofSync.wearableSerialAfterReset == 1)
+        check("parseNoCount", MacAgentWearablesCofSync.agentWearablesEntryCount(hasCountByte: false, declaredCount: 5, bytesAfterCount: 200) == 0)
+        check("parseTruncated", MacAgentWearablesCofSync.agentWearablesEntryCount(hasCountByte: true, declaredCount: 3, bytesAfterCount: 70) == 2)
+        check("parseExact", MacAgentWearablesCofSync.agentWearablesEntryCount(hasCountByte: true, declaredCount: 2, bytesAfterCount: 66) == 2)
+        // resolveLinkedItem synthesis.
+        let shirt = item("shirt", 5, flags: 4, assetId: "asset-shirt")
+        let state = MacInventoryState(items: ["f": [shirt]])
+        let linkLoaded = item("l1", 24, flags: 4, assetId: "shirt")
+        check("resolveLoaded", state.resolveLinkedItemSession(linkLoaded, worn: []).id == "shirt")
+        let linkShapeGone = item("l2", 24, flags: 0, assetId: "gone-shape")
+        let synthShape = state.resolveLinkedItemSession(linkShapeGone, worn: [MacWornWearable(wearableType: .shape, itemId: "gone-shape", assetId: "asset-shape")])
+        check("resolveSynthShape13", synthShape.id == "gone-shape" && synthShape.assetType == 13 && synthShape.assetId == "asset-shape")
+        let linkShirtGone = item("l3", 24, flags: 4, assetId: "gone-shirt")
+        check("resolveSynthCloth5", state.resolveLinkedItemSession(linkShirtGone, worn: []).assetType == 5
+            && state.resolveLinkedItemSession(linkShirtGone, worn: []).assetId == nil)
+        let linkObjGone = item("l4", 24, inv: 6, assetId: "gone-obj")
+        check("resolveSynthObj6", state.resolveLinkedItemSession(linkObjGone, worn: []).assetType == 6)
+        let linkOtherGone = item("l5", 24, inv: 7, assetId: "gone-note")
+        check("resolveSynthOtherKeeps24", state.resolveLinkedItemSession(linkOtherGone, worn: []).assetType == 24)
+        check("resolveNoTargetSelf", state.resolveLinkedItemSession(item("l6", 24), worn: []).id == "l6")
+        check("resolveNonLinkSelf", state.resolveLinkedItemSession(shirt, worn: []).id == "shirt")
+        // COF mutex plan + stale ids.
+        check("cofEmptyNoLock", !MacAgentWearablesCofSync.cofSyncPlan(.removeLinks(linkCount: 0)).acquiresMutex)
+        check("cofSyncLocked", MacAgentWearablesCofSync.cofSyncPlan(.syncLinks).acquiresMutex
+            && MacAgentWearablesCofSync.cofSyncPlan(.syncLinks).computesStaleInsideLock)
+        check("cofTakeOffInside", MacAgentWearablesCofSync.cofSyncPlan(.takeOffStaleRemoval).computesStaleInsideLock)
+        let cof = [item("shirt", 5, flags: 4), item("cl1", 24, flags: 4, assetId: "shirt"), item("cl2", 24, flags: 8, assetId: "jacket")]
+        check("staleIds", MacAgentWearablesCofSync.staleCofLinkIds(cofItems: cof, removedItemId: "shirt") == ["shirt", "cl1"])
+        // createLink plan.
+        let plan = MacAgentWearablesCofSync.createLinkPlan(folderId: "cof", targetId: "shirt", name: "Shirt")
+        check("createLinkDefaults", plan.assetType == 24 && plan.invType == 18 && plan.aisPath == "category/cof" && plan.udpReturnedId == "shirt")
+        check("createLinkLog", plan.udpLogLine == "UDP:LinkInventoryItem(folderId=cof, targetId=shirt, assetType=24, invType=18, name=Shirt)")
+        check("createLinkReturned", MacAgentWearablesCofSync.createLinkReturnedId(returned: "11111111-0000-4000-8000-000000000001", randomId: "rand") == "11111111-0000-4000-8000-000000000001"
+            && MacAgentWearablesCofSync.createLinkReturnedId(returned: "junk", randomId: "rand") == "rand"
+            && MacAgentWearablesCofSync.createLinkReturnedId(returned: nil, randomId: "rand") == "rand")
+        // Detach routing.
+        check("detachWornDirect", MacAgentWearablesCofSync.detachDecision(itemId: "shirt", cofItems: cof, worn: [wornShirt], canDetach: true) == .takeOffWearable(slot: .shirt))
+        check("detachWornViaCof", MacAgentWearablesCofSync.detachDecision(itemId: "cl1", cofItems: cof, worn: [wornShirt], canDetach: true) == .takeOffWearable(slot: .shirt))
+        check("detachRlva", MacAgentWearablesCofSync.detachDecision(itemId: "obj", cofItems: cof, worn: [], canDetach: false) == .refuseRlva(message: "Detaching is restricted by RLVa"))
+        check("detachCofTarget", MacAgentWearablesCofSync.detachDecision(itemId: "cl2", cofItems: cof, worn: [], canDetach: true) == .detach(targetId: "jacket", staleCofLinkIds: ["cl2"]))
+        check("detachPlain", MacAgentWearablesCofSync.detachDecision(itemId: "obj", cofItems: cof, worn: [], canDetach: true) == .detach(targetId: "obj", staleCofLinkIds: []))
+        check("removeAlias", MacAgentWearablesCofSync.removeWearableSlot(.jacket) == .jacket)
+        // Saved-outfit worn links.
+        let wornPlan = MacAgentWearablesCofSync.savedOutfitWornLinkPlan(
+            worn: [wornShirt, MacWornWearable(wearableType: .shape, itemId: macNullUuid),
+                   MacWornWearable(wearableType: .jacket, itemId: "jacket")],
+            alreadyLinkedTargetIds: ["shirt"])
+        check("savedWornPlan", wornPlan.count == 1 && wornPlan.first?.targetId == "jacket"
+            && wornPlan.first?.assetType == 24 && wornPlan.first?.invType == 18
+            && wornPlan.first?.name == "Jacket" && wornPlan.first?.description == "")
         return failures
     }
 }
