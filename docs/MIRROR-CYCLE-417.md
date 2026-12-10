@@ -67,3 +67,9 @@ source-only, no downloads.
   resolved values to Filament-on-Metal ColorGrading /
   DepthOfFieldOptions + backdrop isolation in the world
   view. Not claimed here.
+
+Landed on remote mac main as
+`bd495b1b4d5022b7104098864604ecb983bc6c14` (parent
+`c57bce81`, tree `d101895f421f7fb697ec105b763f0986261be779`
+= local tree; head re-read fresh after PATCH). This
+record-fill commit follows it.
