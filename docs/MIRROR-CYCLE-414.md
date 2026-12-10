@@ -76,11 +76,18 @@ sync gate passed before editing.
 
 ## Verification
 
+- Landed on remote mac main as
+  `b6c9e16aaf6d6ba48ed58933d5537de68caea536`
+  (parent `01e76067`, tree
+  `f6a64b497b8cf1570d9136fc7470ab3021f12b0d` = local
+  tree; 4 files read back via `gh_commit.py`). This
+  record-fill commit follows it.
 - Swift balance via the fixed `vectors.py`
   `swift_balance`, imported and called directly
-  (vectors.py ignores argv): see cycle close record.
+  (vectors.py ignores argv): 0 errors on all three
+  touched Swift files.
 - V7 goldens recomputed in Python from the pinned
-  constants (priorities, radii nesting/bounds).
+  constants (priorities, radii nesting/bounds): pass.
 - Apple proof pending — no Xcode compile on this VM;
   Filament-on-Metal consumption waits on the world view
   (same honest gap as cycle 369 O369-1/O369-4).
