@@ -70,3 +70,7 @@ sync gate passed. Disk 68 GB free.
 - Base wear/take-off/attach/detach + COF verbs to live-wire
   outfit window/menu actions; RLVa outfit guards.
 - Texture-upload half of d9639795 (separate cycle).
+
+Landed: remote `fd460965c75d7e444e70aaa5cb45307990d6b017`
+(parent `9c02ad16`, tree `4b02154e729f3d1d58d59bb3a1d5042f0b365d13`),
+verified by fresh gh_commit.py readback (2 files).
