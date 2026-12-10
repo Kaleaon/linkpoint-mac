@@ -23,15 +23,18 @@ import SwiftUI
 //   * Mouse + keyboard first: every control is a real AppKit-backed
 //     SwiftUI control with a keyboard path — no touch targets, no
 //     safe areas, no swipe gestures.
-//   * MFA is a sheet attached to the login window (B.3/A.7), never a
-//     field on this screen.
+//   * MFA is an inline field in this form (mirror cycle 418,
+//     Android PR64 `e46dd861`, replacing the B.3 sheet): shown
+//     while NeedsMfa, on agni/aditi up front, or once input is
+//     typed; Tab order after the password, Return submits, and
+//     the submit label becomes "Verify & Log in" while NeedsMfa.
 //   * Add-custom-grid is a popover on macOS (B.3/A.7).
 //   * The Local OpenSim grid (127.0.0.1:9000) triggers the one-time
 //     local-network permission prompt with the design's rationale
 //     copy — the note below tells the user it is coming.
 
 private enum LoginField: Hashable {
-    case grid, firstName, lastName, password, customStart
+    case grid, firstName, lastName, password, mfaCode, customStart
 }
 
 /// The login screen's canonical title (O3 spec §3, PC
@@ -295,9 +298,6 @@ struct LoginView: View {
         // through on macOS.
         .background(appearance.resolved.backgroundColor)
         .tint(appearance.resolved.primaryColor)
-        .sheet(isPresented: $viewModel.showMFASheet) {
-            mfaSheet
-        }
         .onChange(of: viewModel.grid) { _, _ in
             // The grid changed — re-read THIS grid's ToS acceptance
             // (mirror cycle 110, TPV; Android `LaunchedEffect
@@ -580,6 +580,47 @@ struct LoginView: View {
                 }
             }
 
+            // MARK: MFA code (mirror cycle 418, Android PR64)
+            //
+            // Inline in the form, Tab order after the password:
+            // shown while NeedsMfa, on agni/aditi up front, or
+            // once input exists (`MacMfaHardening.showsMfaField`).
+            // Typing/paste is filtered to alphanumeric / space /
+            // dash, cap 32; sanitize at submit strips the grouping
+            // characters. A rejected code with the input cleared
+            // shows the field error until the next code is typed.
+            if viewModel.showsMfaField {
+                Section("Multi-factor authentication") {
+                    if viewModel.mfaChallengePending {
+                        Text("This account uses multi-factor authentication. Enter the code from your authenticator app.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            // The MFA prompt is a polite live-region
+                            // status (cycle 90, PR #12 — the trunk's
+                            // `LoginUi.NeedsMfa` rule, carried from
+                            // the retired sheet to the inline field).
+                            .macPoliteStatus()
+                    }
+                    SecureField("Authentication code", text: $viewModel.mfaToken)
+                        .focused($focusedField, equals: .mfaCode)
+                        .onSubmit { viewModel.answerMFA() }
+                        .autocorrectionDisabled()
+                        .onChange(of: viewModel.mfaToken) { _, raw in
+                            let filtered = MacMfaHardening.filterMfaInput(raw)
+                            if filtered != raw {
+                                viewModel.mfaToken = filtered
+                            }
+                        }
+                    if viewModel.mfaFieldShowsError {
+                        Label("That code was not accepted. Enter the next code.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .macAssertiveAlert()
+                    }
+                }
+            }
+
             // MARK: LINKS row (U-64, design §14)
             //
             // The official viewer's `links` panel, translated to
@@ -738,7 +779,9 @@ struct LoginView: View {
                             // Indeterminate + Polite).
                             .macPoliteStatus()
                     } else {
-                        Button("Log In") {
+                        // Cycle 418 point 6b: "Verify & Log in"
+                        // while NeedsMfa, "Log In" otherwise.
+                        Button(viewModel.submitButtonTitle) {
                             viewModel.logIn()
                         }
                         .keyboardShortcut(.defaultAction)
@@ -790,46 +833,5 @@ struct LoginView: View {
         }
         .formStyle(.grouped)
         .disabled(viewModel.isLoggingIn)
-    }
-
-    // MARK: MFA sheet (attached to the login window)
-
-    private var mfaSheet: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Multi-factor authentication")
-                .font(.headline)
-            Text("This account uses multi-factor authentication. Enter the code from your authenticator app.")
-                // Mirror cycle 90, PR #12: the MFA prompt is a
-                // polite live-region status (the trunk's
-                // `LoginUi.NeedsMfa` + `linkpointPoliteStatus`).
-                .macPoliteStatus()
-            SecureField("Authentication code", text: $viewModel.mfaToken)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { viewModel.answerMFA() }
-            // A failed MFA answer surfaces here too (the form's
-            // error row sits behind the sheet): assertive, the
-            // trunk's `LoginUi.Failed` rule.
-            if let error = viewModel.error {
-                Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-                    .macAssertiveAlert()
-            }
-            HStack {
-                Spacer()
-                Button("Cancel") {
-                    viewModel.showMFASheet = false
-                    viewModel.mfaToken = ""
-                }
-                .keyboardShortcut(.cancelAction)
-                Button("Verify") {
-                    viewModel.answerMFA()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(viewModel.mfaToken.trimmingCharacters(in: .whitespaces).isEmpty)
-                .buttonStyle(.borderedProminent)
-            }
-        }
-        .padding()
-        .frame(width: 360)
     }
 }

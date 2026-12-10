@@ -231,8 +231,9 @@ enum LoginError: LocalizedError, Equatable {
         }
     }
 
-    /// True when the login screen must present the MFA sheet (B.3: a
-    /// sheet attached to the login window, never a field on the screen).
+    /// True when the login is in the NeedsMfa state (mirror cycle
+    /// 418: the inline MFA field + submit gate + "Verify & Log in"
+    /// label, replacing the B.3 sheet).
     var needsMFA: Bool {
         self == .mfaRequired || self == .mfaFailed
     }

@@ -130,7 +130,11 @@ final class LinkpointBaseLoginService: CoreLoginService {
             password: password,
             start: start,
             mfaToken: mfaToken,
-            mfaHash: mfaHash,
+            // Cycle 418 point 2b: an mfa_hash that trims to empty
+            // is null — the base field is a non-optional String
+            // today, so nil crosses as "" (never a blank-space
+            // hash the grid would read as a real one).
+            mfaHash: MacMfaHardening.normalizedMfaHash(mfaHash) ?? "",
             deviceId: deviceId,
             platformVersion: platformVersion,
             platform: platform)
@@ -214,11 +218,18 @@ final class LinkpointBaseLoginService: CoreLoginService {
     }
 
     private func mapFailure(_ failure: LinkpointBase.LoginFailure) -> LoginError {
-        switch failure.code {
+        // Cycle 418 point 2a: reason -> error_code fallback. The
+        // base's canonical `code` is the reason spelling this
+        // shell switches on; when it is blank, the raw `reason`
+        // (the grid's `error_code` spelling, e.g. `mfa_failure`)
+        // decides instead of falling through to unknown.
+        let effective = MacMfaHardening.resolvedFailureReason(
+            reason: failure.code, errorCode: failure.reason) ?? ""
+        switch effective {
         case "bad_credentials": return .badCredentials
         case "already_logged_in": return .alreadyLoggedIn
         case "mfa_required": return .mfaRequired
-        case "mfa_failed": return .mfaFailed
+        case "mfa_failed", "mfa_failure": return .mfaFailed
         case "terms": return .termsRequired
         case "update_required": return .updateRequired
         case "critical_message": return .criticalMessage(failure.gridMessage ?? "")

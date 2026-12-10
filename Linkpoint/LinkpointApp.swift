@@ -701,8 +701,9 @@ struct LinkpointApp: App {
 
     /// The crash sheet's presentation binding: the pure
     /// decision helper over the reporter's pending prompt.
-    /// "Overlay open" is the MFA sheet — the only overlay
-    /// that can be up while the login window is showing. (The
+    /// "Overlay open" is a pending MFA challenge (mirror cycle
+    /// 418: the inline field replaced the sheet, so the
+    /// challenge prompt is the login-window overlay). (The
     /// payment / SLurl sheets are session-state; if one is up
     /// while the crash sheet tries to present, SwiftUI shows
     /// the inner sheet and this binding re-evaluates on the
@@ -715,7 +716,7 @@ struct LinkpointApp: App {
                 MacLoginCrashPromptLogic.shouldShowPostCrashPopup(
                     pendingCrash: autoBugReporter.pendingCrashPrompt,
                     isLoginWorking: loginViewModel.isLoggingIn,
-                    isOverlayOpen: loginViewModel.showMFASheet)
+                    isOverlayOpen: loginViewModel.mfaChallengePending)
             },
             set: { newValue in
                 if !newValue, let id = autoBugReporter.pendingCrashPrompt?.id {

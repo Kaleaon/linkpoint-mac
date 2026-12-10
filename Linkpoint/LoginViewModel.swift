@@ -181,11 +181,50 @@ final class LoginViewModel: ObservableObject {
     @Published var tosAccepted = false
     private let tosAcceptance = MacTosAcceptanceStore()
 
-    // MFA (B.3: a sheet attached to the login window, never a field
-    // on the screen). `mfaHash` lets a later login skip the challenge.
+    // MFA (mirror cycle 418, Android PR64 `e46dd861`): an inline
+    // field in the login window's form — Tab order after the
+    // password, Return submits — shown per
+    // `MacMfaHardening.showsMfaField` (NeedsMfa, agni/aditi up
+    // front, or input already typed), replacing the B.3 sheet.
+    // `mfaHash` lets a later login skip the challenge;
+    // remember = false clears it (contract point 4).
     @Published var mfaToken = ""
-    @Published var showMFASheet = false
+    /// NeedsMfa: the grid challenged (or rejected a code) and the
+    /// next submit must carry a code. Drives the field, the
+    /// submit gate, and the "Verify & Log in" label.
+    @Published var mfaChallengePending = false
+    /// Contract point 3, latched at the failure that set it.
+    @Published var mfaCodeRejected = false
     private var mfaHash = ""
+    /// The sanitized token the last attempt actually submitted —
+    /// the token arm of the `rejectedCode` rule.
+    private var lastSubmittedMfaToken = ""
+
+    /// Contract point 5a, against the live form state.
+    var showsMfaField: Bool {
+        MacMfaHardening.showsMfaField(
+            needsMfa: mfaChallengePending, gridKey: grid.key, input: mfaToken)
+    }
+
+    /// Contract point 6a, against the live form state.
+    var mfaFieldShowsError: Bool {
+        MacMfaHardening.mfaFieldShowsError(rejectedCode: mfaCodeRejected, input: mfaToken)
+    }
+
+    /// Contract point 6b.
+    var submitButtonTitle: String {
+        MacMfaHardening.submitTitle(needsMfa: mfaChallengePending)
+    }
+
+    /// Contract point 6: changing account clears the MFA input
+    /// and the challenge prompt — a code typed for one account
+    /// never rides another account's login.
+    func clearMfaForAccountChange() {
+        mfaToken = ""
+        mfaChallengePending = false
+        mfaCodeRejected = false
+        lastSubmittedMfaToken = ""
+    }
 
     private let service: CoreLoginService
     private let savedAccountsKey = "app.linkpoint.mac.savedAccounts"
@@ -230,12 +269,21 @@ final class LoginViewModel: ObservableObject {
 
     // MARK: - Login
 
+    /// Contract point 5b (`MacMfaHardening.canSubmit`): Working,
+    /// blank name, empty password, unaccepted ToS, custom start
+    /// with no destination, or NeedsMfa with an empty sanitized
+    /// code each block submit.
     var canLogIn: Bool {
-        !isLoggingIn
-            && !firstName.trimmingCharacters(in: .whitespaces).isEmpty
-            && !lastName.trimmingCharacters(in: .whitespaces).isEmpty
-            && !password.isEmpty
-            && tosAccepted
+        MacMfaHardening.canSubmit(
+            working: isLoggingIn,
+            firstName: firstName,
+            lastName: lastName,
+            password: password,
+            tosAccepted: tosAccepted,
+            customStartMode: customStartMode,
+            hasCustomDestination: selectedDestination != nil,
+            needsMfa: mfaChallengePending,
+            mfaInput: mfaToken)
     }
 
     // MARK: - U-64 account creation (design §14, mirror cycle 20)
@@ -319,6 +367,15 @@ final class LoginViewModel: ObservableObject {
         error = nil
         guard canLogIn else { return }
         isLoggingIn = true
+        // Contract point 4: remember = false clears the stored
+        // MFA hash before the attempt, so it cannot skip this
+        // challenge either.
+        mfaHash = MacMfaHardening.storedMfaHash(remember: rememberAccount, current: mfaHash) ?? ""
+        // Contract point 1: only the sanitized token is submitted
+        // (the inline field means a code typed up front on
+        // agni/aditi rides the first attempt, Android parity).
+        let submittedToken = MacMfaHardening.sanitizeMfaToken(mfaToken)
+        lastSubmittedMfaToken = submittedToken
         Task {
             do {
                 let info = try await service.login(
@@ -327,7 +384,7 @@ final class LoginViewModel: ObservableObject {
                     lastName: lastName.trimmingCharacters(in: .whitespaces),
                     password: password,
                     start: startLocation,
-                    mfaToken: "",
+                    mfaToken: submittedToken,
                     mfaHash: mfaHash,
                     tosAccepted: tosAccepted)
                 loginSucceeded(info)
@@ -401,35 +458,26 @@ final class LoginViewModel: ObservableObject {
         startLocation = dest.toStartLocationUri()
     }
 
-    /// Answer the MFA challenge from the sheet. The grid returns an
-    /// `mfaHash` on success so this device is not challenged again.
+    /// Answer the MFA challenge from the inline field (cycle 418:
+    /// the sheet is retired; the field, the gate, and the
+    /// "Verify & Log in" label are the challenge surface). One
+    /// submit path — `logIn` sanitizes and latches the submitted
+    /// token for the `rejectedCode` rule.
     func answerMFA() {
-        error = nil
-        isLoggingIn = true
-        showMFASheet = false
-        Task {
-            do {
-                let info = try await service.login(
-                    grid: grid,
-                    firstName: firstName.trimmingCharacters(in: .whitespaces),
-                    lastName: lastName.trimmingCharacters(in: .whitespaces),
-                    password: password,
-                    start: startLocation,
-                    mfaToken: mfaToken.replacingOccurrences(of: "\\s", with: "", options: .regularExpression),
-                    mfaHash: mfaHash,
-                    tosAccepted: tosAccepted)
-                loginSucceeded(info)
-            } catch let loginError as LoginError {
-                loginFailed(loginError)
-            } catch {
-                loginFailed(.transport(error.localizedDescription))
-            }
-        }
+        logIn()
     }
 
     private func loginSucceeded(_ info: SessionInfo) {
         isLoggingIn = false
         mfaToken = ""
+        mfaChallengePending = false
+        mfaCodeRejected = false
+        lastSubmittedMfaToken = ""
+        // Contract point 4, success side: a hash the grid issued
+        // is only kept when remember is on. (Adopting a fresh
+        // `mfa_hash` from the result still waits on `SessionInfo`
+        // carrying one — see docs/MIRROR-CYCLE-418.md.)
+        mfaHash = MacMfaHardening.storedMfaHash(remember: rememberAccount, current: mfaHash) ?? ""
         session = info
         // Adopt the session scope (mirror cycle 42): build the
         // session owner — one fresh `linkpointMainScope()` scope,
@@ -445,7 +493,16 @@ final class LoginViewModel: ObservableObject {
     private func loginFailed(_ loginError: LoginError) {
         isLoggingIn = false
         error = loginError
-        showMFASheet = loginError.needsMFA
+        // Cycle 418: NeedsMfa latches the inline field + gate +
+        // label; `rejectedCode` (point 3) latches from the code
+        // and the token this attempt submitted, and the cleared
+        // input makes the field error show (point 6a) until the
+        // next code is typed.
+        mfaChallengePending = loginError.needsMFA
+        mfaCodeRejected = loginError.needsMFA && MacMfaHardening.isRejectedCode(
+            code: loginError.mfaFailureCode,
+            reason: nil,
+            submittedToken: lastSubmittedMfaToken)
         if loginError.needsMFA {
             mfaToken = ""
         }
@@ -458,11 +515,14 @@ final class LoginViewModel: ObservableObject {
         // the Keychain (if any) stays until the account is removed.
         password = ""
         mfaHash = ""
+        clearMfaForAccountChange()
     }
 
     // MARK: - Saved accounts
 
     func selectSavedAccount(_ account: SavedAccount) {
+        // Contract point 6: account change clears MFA + prompt.
+        clearMfaForAccountChange()
         selectedSavedAccount = account
         firstName = account.firstName
         lastName = account.lastName
@@ -685,5 +745,250 @@ final class LoginViewModel: ObservableObject {
         if let data = try? JSONEncoder().encode(pairs) {
             UserDefaults.standard.set(data, forKey: "app.linkpoint.mac.customGrids")
         }
+    }
+}
+
+// MARK: - MFA hardening (mirror cycle 418, Android PR64 `e46dd861`)
+//
+// The Android MFA-hardening contract, translated to macOS desktop
+// parameters (mouse + keyboard, Tab order through the login window's
+// form, Return submits — never an iOS copy, no touch targets or
+// safe areas). Pure policy: no SwiftUI, no base-framework calls, so
+// the vectors below pin it without a window. `LoginViewModel` and
+// `LoginView` drive it; `LinkpointBaseLoginService.mapFailure`
+// uses the failure-code resolution.
+//
+// Contract, point for point:
+//  1. `sanitizeMfaToken` strips whitespace plus U+00A0 / U+2007 /
+//     U+202F, and '-' plus U+2010...U+2015 / U+2212; cap 32.
+//  2. Failure reason falls back to `error_code`; an `mfa_hash`
+//     that trims to empty is null (nil), never "".
+//  3. `rejectedCode` = code `mfa_failed` OR reason `mfa_failure`
+//     OR a non-empty submitted token.
+//  4. remember = false clears the stored MFA hash.
+//  5. The MFA field shows when NeedsMfa, or the grid is agni /
+//     aditi, or the input is non-empty; input is filtered to
+//     alphanumeric / space / dash, cap 32; submit is gated on
+//     not-Working, non-blank name, non-empty password, ToS
+//     accepted, custom-start having a destination, and — while
+//     NeedsMfa — a non-empty sanitized code.
+//  6. Changing account clears the MFA input and prompt; the
+//     field error shows when `rejectedCode` and the sanitized
+//     input is empty; the submit label becomes "Verify & Log in"
+//     while NeedsMfa.
+enum MacMfaHardening {
+    /// Hard cap shared by sanitize and the input filter.
+    static let maxTokenLength = 32
+
+    /// Point 1: strip every whitespace scalar (including the
+    /// no-break spaces authenticator apps and pasteboards love:
+    /// U+00A0, U+2007, U+202F) and every dash variant ('-',
+    /// U+2010...U+2015, U+2212 minus), then cap at 32 characters.
+    static func sanitizeMfaToken(_ raw: String) -> String {
+        let stripped: Set<Unicode.Scalar> = [
+            "\u{00A0}", "\u{2007}", "\u{202F}",
+            "-", "\u{2010}", "\u{2011}", "\u{2012}", "\u{2013}",
+            "\u{2014}", "\u{2015}", "\u{2212}",
+        ]
+        let kept = raw.unicodeScalars.filter { scalar in
+            !stripped.contains(scalar)
+                && !CharacterSet.whitespacesAndNewlines.contains(scalar)
+        }
+        return String(String.UnicodeScalarView(kept).prefix(maxTokenLength))
+    }
+
+    /// Point 5 (input filter): as the user types or pastes, keep
+    /// only alphanumeric / space / dash, cap 32. Grouping spaces
+    /// and dashes survive typing; `sanitizeMfaToken` removes them
+    /// at submit.
+    static func filterMfaInput(_ raw: String) -> String {
+        let kept = raw.unicodeScalars.filter { scalar in
+            CharacterSet.alphanumerics.contains(scalar)
+                || scalar == " " || scalar == "-"
+        }
+        return String(String.UnicodeScalarView(kept).prefix(maxTokenLength))
+    }
+
+    /// Point 2a: the failure reason, falling back to `error_code`
+    /// when the reason is missing or blank. Nil when both are.
+    static func resolvedFailureReason(reason: String?, errorCode: String?) -> String? {
+        let trimmedReason = reason?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmedReason, !trimmedReason.isEmpty { return trimmedReason }
+        let trimmedCode = errorCode?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmedCode, !trimmedCode.isEmpty { return trimmedCode }
+        return nil
+    }
+
+    /// Point 2b: an `mfa_hash` that trims to empty is null.
+    static func normalizedMfaHash(_ raw: String?) -> String? {
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let trimmed, !trimmed.isEmpty else { return nil }
+        return trimmed
+    }
+
+    /// Point 3: the submitted code counts as rejected when the
+    /// failure code is `mfa_failed`, the reason is `mfa_failure`,
+    /// or a (sanitized) token was actually submitted and the
+    /// login still came back needing MFA.
+    static func isRejectedCode(code: String?, reason: String?, submittedToken: String) -> Bool {
+        code == "mfa_failed"
+            || reason == "mfa_failure"
+            || !sanitizeMfaToken(submittedToken).isEmpty
+    }
+
+    /// Point 4: remember = false clears the stored MFA hash;
+    /// remember = true keeps it (normalized, point 2b).
+    static func storedMfaHash(remember: Bool, current: String?) -> String? {
+        remember ? normalizedMfaHash(current) : nil
+    }
+
+    /// Point 5a: show the MFA field while NeedsMfa, on the Linden
+    /// grids (agni / aditi) up front, or whenever the user has
+    /// already typed something (never yank a field away mid-entry
+    /// on a grid switch).
+    static func showsMfaField(needsMfa: Bool, gridKey: String, input: String) -> Bool {
+        needsMfa || gridKey == "agni" || gridKey == "aditi" || !input.isEmpty
+    }
+
+    /// Point 5b: the submit gate. Working, a blank name, an empty
+    /// password, unaccepted ToS, a custom start with no parsed
+    /// destination, or NeedsMfa with an empty sanitized code each
+    /// block submit.
+    static func canSubmit(
+        working: Bool,
+        firstName: String,
+        lastName: String,
+        password: String,
+        tosAccepted: Bool,
+        customStartMode: Bool,
+        hasCustomDestination: Bool,
+        needsMfa: Bool,
+        mfaInput: String
+    ) -> Bool {
+        !working
+            && !firstName.trimmingCharacters(in: .whitespaces).isEmpty
+            && !lastName.trimmingCharacters(in: .whitespaces).isEmpty
+            && !password.isEmpty
+            && tosAccepted
+            && !(customStartMode && !hasCustomDestination)
+            && !(needsMfa && sanitizeMfaToken(mfaInput).isEmpty)
+    }
+
+    /// Point 6a: the field error shows exactly when a code was
+    /// rejected and the (cleared) sanitized input is empty —
+    /// typing the next code hides it again.
+    static func mfaFieldShowsError(rejectedCode: Bool, input: String) -> Bool {
+        rejectedCode && sanitizeMfaToken(input).isEmpty
+    }
+
+    /// Point 6b: the submit label while NeedsMfa; the macOS
+    /// form's existing "Log In" otherwise.
+    static func submitTitle(needsMfa: Bool) -> String {
+        needsMfa ? "Verify & Log in" : "Log In"
+    }
+}
+
+extension LoginError {
+    /// The base failure-code spelling of this error, for the
+    /// cycle-418 `rejectedCode` rule. Nil for non-MFA errors.
+    var mfaFailureCode: String? {
+        switch self {
+        case .mfaFailed: return "mfa_failed"
+        case .mfaRequired: return "mfa_required"
+        default: return nil
+        }
+    }
+}
+
+/// Pinned vectors for the cycle-418 contract. Returns the list of
+/// failures; empty means every vector holds. Pinned, not executed
+/// on this VM (no Swift/Xcode toolchain — Apple proof pending).
+enum MacMfaHardeningTestVectors {
+    static func checkAll() -> [String] {
+        var failures: [String] = []
+        func check(_ condition: Bool, _ name: String) {
+            if !condition { failures.append(name) }
+        }
+        typealias M = MacMfaHardening
+
+        // 1. Sanitize: grouping spaces/dashes, no-break spaces,
+        //    unicode dashes/minus, cap 32.
+        check(M.sanitizeMfaToken("123 456") == "123456", "sanitize spaces")
+        check(M.sanitizeMfaToken("123-456") == "123456", "sanitize dash")
+        check(M.sanitizeMfaToken("12\u{00A0}34\u{2007}56\u{202F}78") == "12345678",
+              "sanitize no-break spaces")
+        check(M.sanitizeMfaToken("1\u{2010}2\u{2011}3\u{2012}4\u{2013}5\u{2014}6\u{2015}7\u{2212}8")
+              == "12345678", "sanitize unicode dashes")
+        check(M.sanitizeMfaToken("\t 12\n34 ") == "1234", "sanitize whitespace")
+        check(M.sanitizeMfaToken(String(repeating: "7", count: 40)).count == 32,
+              "sanitize cap 32")
+        check(M.sanitizeMfaToken(" - ") == "", "sanitize to empty")
+
+        // 2. Reason -> error_code fallback; mfa_hash empty -> nil.
+        check(M.resolvedFailureReason(reason: "mfa_failure", errorCode: "x") == "mfa_failure",
+              "reason wins")
+        check(M.resolvedFailureReason(reason: "  ", errorCode: "mfa_failed") == "mfa_failed",
+              "error_code fallback")
+        check(M.resolvedFailureReason(reason: nil, errorCode: nil) == nil, "both nil")
+        check(M.normalizedMfaHash("  abc ") == "abc", "hash trimmed")
+        check(M.normalizedMfaHash("   ") == nil, "hash blank nil")
+        check(M.normalizedMfaHash(nil) == nil, "hash nil")
+
+        // 3. rejectedCode: each arm, and the all-clear case.
+        check(M.isRejectedCode(code: "mfa_failed", reason: nil, submittedToken: ""),
+              "rejected by code")
+        check(M.isRejectedCode(code: nil, reason: "mfa_failure", submittedToken: ""),
+              "rejected by reason")
+        check(M.isRejectedCode(code: "mfa_required", reason: nil, submittedToken: "123 456"),
+              "rejected by submitted token")
+        check(!M.isRejectedCode(code: "mfa_required", reason: nil, submittedToken: " - "),
+              "not rejected: no token submitted")
+
+        // 4. remember = false clears the stored hash.
+        check(M.storedMfaHash(remember: false, current: "abc") == nil, "remember off clears")
+        check(M.storedMfaHash(remember: true, current: " abc ") == "abc", "remember on keeps")
+
+        // 5. Field visibility, input filter, submit gate.
+        check(M.showsMfaField(needsMfa: true, gridKey: "osgrid", input: ""), "show: NeedsMfa")
+        check(M.showsMfaField(needsMfa: false, gridKey: "agni", input: ""), "show: agni")
+        check(M.showsMfaField(needsMfa: false, gridKey: "aditi", input: ""), "show: aditi")
+        check(M.showsMfaField(needsMfa: false, gridKey: "osgrid", input: "1"), "show: input")
+        check(!M.showsMfaField(needsMfa: false, gridKey: "osgrid", input: ""), "hide: osgrid")
+        check(M.filterMfaInput("12a 3-4!@#\u{00A0}5") == "12a 3-45", "filter alnum/space/dash")
+        check(M.filterMfaInput(String(repeating: "9", count: 40)).count == 32, "filter cap 32")
+
+        func submit(
+            working: Bool = false, first: String = "Test", last: String = "Resident",
+            password: String = "secret", tos: Bool = true,
+            custom: Bool = false, destination: Bool = false,
+            needsMfa: Bool = false, input: String = ""
+        ) -> Bool {
+            M.canSubmit(
+                working: working, firstName: first, lastName: last,
+                password: password, tosAccepted: tos,
+                customStartMode: custom, hasCustomDestination: destination,
+                needsMfa: needsMfa, mfaInput: input)
+        }
+        check(submit(), "submit: baseline")
+        check(!submit(working: true), "submit: Working blocks")
+        check(!submit(first: "  "), "submit: blank first name blocks")
+        check(!submit(last: ""), "submit: blank last name blocks")
+        check(!submit(password: ""), "submit: empty password blocks")
+        check(!submit(tos: false), "submit: no ToS blocks")
+        check(!submit(custom: true, destination: false), "submit: custom no destination blocks")
+        check(submit(custom: true, destination: true), "submit: custom with destination")
+        check(!submit(needsMfa: true, input: " - "), "submit: NeedsMfa empty code blocks")
+        check(submit(needsMfa: true, input: "123 456"), "submit: NeedsMfa with code")
+        check(submit(needsMfa: false, input: ""), "submit: no MFA needed, no code")
+
+        // 6. Field error + submit label. (Account-change clearing
+        //    is view-model state, wired in selectSavedAccount.)
+        check(M.mfaFieldShowsError(rejectedCode: true, input: ""), "error: rejected + empty")
+        check(!M.mfaFieldShowsError(rejectedCode: true, input: "123"), "error: typing hides")
+        check(!M.mfaFieldShowsError(rejectedCode: false, input: ""), "error: not rejected")
+        check(M.submitTitle(needsMfa: true) == "Verify & Log in", "label: Verify & Log in")
+        check(M.submitTitle(needsMfa: false) == "Log In", "label: Log In")
+
+        return failures
     }
 }
