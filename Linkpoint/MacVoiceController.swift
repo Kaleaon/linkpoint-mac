@@ -92,7 +92,34 @@ final class MacVoiceControllerModel {
     /// one; a leave cleared it).
     private(set) var hasSession: Bool = false
 
-    var microphoneMuted: Bool = false
+    /// Reactive mute (PR62: core StateFlow<Boolean>, was a plain
+    /// var): user toggles AND inbound self moderator-mutes write
+    /// this one value; UI reads only it, never a local copy.
+    private(set) var microphoneMuted: Bool = false
+
+    // PR62 auto-rejoin / TURN-cache state.
+    private(set) var cachedIceServers: [MacIceServerConfig] = []
+    private(set) var activeSpec: MacVoiceChannelSpec? = nil
+    private(set) var activeChannelUri: String? = nil
+    private(set) var spatialJoinDesired: Bool = false
+    private(set) var pendingParcelForRejoin: MacParcelVoiceInfo? = nil
+    private(set) var regionGeneration: Int64 = 0
+    private var iceRetryTriggered: Bool = false
+    private(set) var startedWithCachedIceServers: Bool = false
+
+    enum ParcelVoiceAction: Equatable {
+        case none
+        case storePending
+        case applySpatial
+        case leaveKeepIntent
+    }
+
+    enum ApplyParcelAction: Equatable {
+        case none
+        case leaveKeepIntent
+        case alreadyOnChannel
+        case join(parcelLocalId: Int?)
+    }
 
     /// The grid-default STUN servers for the current grid, as the
     /// join hands them to the engine's peer connection.
@@ -108,31 +135,114 @@ final class MacVoiceControllerModel {
     /// the gate to Unknown until the new region answers. A blank
     /// seed URL leaves the gate Unknown.
     /// (`VoiceController.kt:108-124`.)
-    func onRegionEntered(seedUrl: String) {
-        leave()
+    /// PR62: returns the new region generation; a stale features
+    /// answer (generation moved on) must be dropped. Multiagent
+    /// calls survive crossings; spatial sessions leave but keep
+    /// rejoin intent.
+    @discardableResult
+    func onRegionEntered(seedUrl: String) -> Int64 {
+        regionGeneration += 1
+        pendingParcelForRejoin = nil
+        if activeSpec?.isSpatial != false {
+            // nil (no call) or spatial: leave, keep intent.
+            leaveInternal(clearSpatialIntent: false)
+        }
         availability = .unknown
         parcelVoice = nil
-        if seedUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
-        // CORE-OWNED: signaling.simulatorFeatures(seedUrl); when the
-        // region answers, availability = VoiceAvailability.fromFeatures.
+        return regionGeneration
     }
 
-    /// Apply fetched SimulatorFeatures to the gate. Any fetched
-    /// features map selects WebRTC; only a region that never
-    /// answered at all (nil) stays Unknown.
-    /// (`VoiceController.kt:120-123`.)
-    func applyFeatures(_ features: [String: Any?]?) {
-        guard features != nil else { return }
+    /// Apply fetched SimulatorFeatures (PR62 generation guard).
+    /// Returns the pending parcel to auto-rejoin, if any: pending
+    /// info + spatial intent + no multiagent + WebRTC gate.
+    func applyFeatures(_ features: [String: Any?]?, generation: Int64) -> MacParcelVoiceInfo? {
+        guard regionGeneration == generation, features != nil else { return nil }
         availability = .webRTC
+        let pending = pendingParcelForRejoin
+        pendingParcelForRejoin = nil
+        guard let pending, spatialJoinDesired,
+              activeSpec?.isSpatial != false else { return nil }
+        return pending
     }
 
-    /// The session is going away entirely (logout / disconnect).
-    /// Fire-and-forget teardown; the gate resets to Unknown.
-    /// (`VoiceController.kt:126-134`.)
+    /// PR62 refreshParcelVoice decision (info already fetched and
+    /// generation-checked by the caller/core).
+    func refreshParcelVoiceDecision(info: MacParcelVoiceInfo, generation: Int64) -> ParcelVoiceAction {
+        guard regionGeneration == generation else { return .none }
+        parcelVoice = info
+        if activeSpec?.isSpatial == false || !spatialJoinDesired { return .none }
+        switch availability {
+        case .unknown:
+            pendingParcelForRejoin = info
+            return .storePending
+        case .webRTC:
+            return .applySpatial
+        case .unavailable:
+            return activeSpec?.isSpatial == true ? .leaveKeepIntent : .none
+        }
+    }
+
+    /// PR62 applyParcelVoiceForSpatial decision.
+    func applyParcelVoiceDecision(info: MacParcelVoiceInfo, generation: Int64) -> ApplyParcelAction {
+        guard regionGeneration == generation, spatialJoinDesired,
+              activeSpec?.isSpatial != false else { return .none }
+        let voiceDisabled = info.channelUri.isEmpty
+            || (!info.voiceServerType.isEmpty && info.voiceServerType != MacVoiceServerType.webRTC)
+        if voiceDisabled {
+            return activeSpec?.isSpatial == true ? .leaveKeepIntent : .none
+        }
+        if activeSpec?.isSpatial == true, hasSession,
+           state == .connected, activeChannelUri == info.channelUri {
+            return .alreadyOnChannel
+        }
+        return .join(parcelLocalId: info.parcelLocalId == 0 ? nil : info.parcelLocalId)
+    }
+
+    /// The session is going away entirely (PR62: intent, pending
+    /// parcel and cached TURN all clear; generation bumps).
     func onDisconnected() {
-        leave()
+        regionGeneration += 1
+        spatialJoinDesired = false
+        pendingParcelForRejoin = nil
+        cachedIceServers = []
+        leaveInternal(clearSpatialIntent: true)
         availability = .unknown
         parcelVoice = nil
+    }
+
+    /// Cache provisioned ICE servers (non-empty only, PR62).
+    func noteIceServersProvisioned(_ servers: [MacIceServerConfig]) {
+        if !servers.isEmpty { cachedIceServers = servers }
+    }
+
+    /// Servers the next join's peer connection is created with.
+    func initialIceServersForJoin() -> [MacIceServerConfig] {
+        MacVoiceChannelSessionModel.initialIceServers(cached: cachedIceServers, gridKey: gridKey)
+    }
+
+    /// Single ICE retry (PR62): only when this join did NOT start
+    /// with cached servers, provisioned servers have since been
+    /// cached, the failing session is still current, and no retry
+    /// has fired yet. Marks the retry when it returns true.
+    func shouldRetryAfterIceFailure(isIceRetry: Bool, sessionIsCurrent: Bool) -> Bool {
+        guard !isIceRetry, !startedWithCachedIceServers,
+              !cachedIceServers.isEmpty, sessionIsCurrent,
+              !iceRetryTriggered else { return false }
+        iceRetryTriggered = true
+        return true
+    }
+
+    /// Inbound self moderator-mute writes reactive mute (PR62);
+    /// an unmute never clears it.
+    func noteSelfModeratorMuted(_ muted: Bool) {
+        if muted { microphoneMuted = true }
+    }
+
+    /// Session parcel mirror: records the active channel URI
+    /// (empty -> nil, PR62).
+    func noteSessionParcelVoice(_ info: MacParcelVoiceInfo) {
+        parcelVoice = info
+        activeChannelUri = info.channelUri.isEmpty ? nil : info.channelUri
     }
 
     // MARK: - Join / leave (VoiceController.kt:141-197)
@@ -150,8 +260,13 @@ final class MacVoiceControllerModel {
     /// state — the gate is handed off, never re-fetched.
     /// (`VoiceController.kt:156-184`.)
     func beginJoin(spec: MacVoiceChannelSpec) -> String? {
+        spatialJoinDesired = spec.isSpatial
+        pendingParcelForRejoin = nil
         guard engineInstalled else { return Self.joinRefusalWithoutEngine() }
-        leave()
+        leaveInternal(clearSpatialIntent: false)
+        startedWithCachedIceServers = !cachedIceServers.isEmpty
+        iceRetryTriggered = false
+        activeSpec = spec
         isSpatialChannel = spec.isSpatial
         hasSession = true
         return nil
@@ -168,7 +283,18 @@ final class MacVoiceControllerModel {
 
     /// Leave the active channel, if any. Idempotent.
     /// (`VoiceController.kt:186-197`.)
+    /// Explicit leave clears spatial auto-rejoin intent (PR62).
     func leave() {
+        leaveInternal(clearSpatialIntent: true)
+    }
+
+    func leaveInternal(clearSpatialIntent: Bool) {
+        if clearSpatialIntent {
+            spatialJoinDesired = false
+            pendingParcelForRejoin = nil
+        }
+        activeSpec = nil
+        activeChannelUri = nil
         guard hasSession else { return }
         hasSession = false
         isSpatialChannel = false
@@ -318,7 +444,14 @@ extension LinkpointBaseVoiceAdapter {
     /// remembered and applied at the next join
     /// (`VoiceController.kt:202-205`).
     func setMicrophoneMuted(_ muted: Bool) {
+        shell.setMicrophoneMuted(muted)
         session.voice.setMicrophoneMuted(muted: muted)
+    }
+
+    /// Toggle from the reactive value (PR62 VoiceUi/WorldScreen:
+    /// `setMicrophoneMuted(!microphoneMuted.value)`).
+    func toggleMicrophoneMuted() {
+        setMicrophoneMuted(!shell.microphoneMuted)
     }
 
     /// Per-peer volume (a user slider change: the x220 scale, not
@@ -360,6 +493,28 @@ extension LinkpointBaseVoiceAdapter {
         _ = (sp, sh, lp, lh)
     }
 
+    /// PR62 spatial pose: speaker = avatar (body-yaw heading),
+    /// listener = camera eye/forward when ears-at-camera and a
+    /// camera pose exists, else speaker. Pure builder; the core
+    /// 100 ms ticker sends and skips unchanged frames.
+    static func spatialPose(
+        regionHandle: UInt64,
+        speakerLocal: (Float, Float, Float),
+        bodyYawRadians: Float,
+        earsAtCamera: Bool,
+        cameraEyeLocal: (Float, Float, Float)?,
+        cameraForward: (Float, Float, Float)?
+    ) -> (sp: MacSlData.GlobalPos, sh: MacSlData.Heading, lp: MacSlData.GlobalPos, lh: MacSlData.Heading) {
+        let sp = MacSlData.GlobalPos.fromRegionHandle(regionHandle, localX: speakerLocal.0, localY: speakerLocal.1, localZ: speakerLocal.2)
+        let sh = MacSlData.Heading.fromYaw(bodyYawRadians)
+        if earsAtCamera, let eye = cameraEyeLocal, let fwd = cameraForward {
+            return (sp, sh,
+                    MacSlData.GlobalPos.fromRegionHandle(regionHandle, localX: eye.0, localY: eye.1, localZ: eye.2),
+                    MacSlData.Heading.fromForward(fwd.0, fwd.1, fwd.2))
+        }
+        return (sp, sh, sp, sh)
+    }
+
     /// Ask the current parcel about its voice channel without
     /// joining. Nil when the cap is absent or does not answer.
     /// (`VoiceController.kt:141-147`.)
@@ -381,6 +536,11 @@ extension LinkpointBaseVoiceAdapter {
     /// from the core and publish them. No session → IDLE, no
     /// failure, not spatial (never faked).
     func refreshVoiceState() {
+        // PR62 reactive mute: read the core StateFlow value so a
+        // moderator mute is reflected without a local copy.
+        if let muted = session.voice.microphoneMuted.value as? Bool {
+            shell.setMicrophoneMuted(muted)
+        }
         shell.setVoiceIsSpatialChannel(session.voice.isSpatialChannel.value as? Bool ?? false)
         shell.setVoiceFailure(session.voice.failure.value as? String)
         guard let coreState = session.voice.state.value as? LinkpointBase.VoiceSessionState else {
@@ -417,19 +577,11 @@ extension LinkpointBaseVoiceAdapter {
         shell.updateVoiceParticipants(rows)
     }
 
-    /// Re-read the provisioned ICE servers from the core. They
-    /// arrive with the provision answer, so they configure
-    /// reconnects, not the peer connection that made the offer.
-    /// Empty until a provision answers (never faked).
-    /// TODO(first-Xcode-build): pin the
-    /// `VoiceChannelSession.provisionedIceServers` exposure (the
-    /// controller does not surface it — the session object is
-    /// reached through the core's session handle) and the
-    /// `IceServerConfig` list bridging against the built framework.
-    /// Until that exposure is found, this refresh is a documented
-    /// no-op — the defaults
-    /// (`MacIceServerConfig.defaultStunServers(gridKey:)`) are what
-    /// the next join hands the engine.
+    /// Provisioned ICE servers (PR62): cached inside the core
+    /// controller, applied to the live peer before the remote
+    /// answer and reused at the next peer creation; the core no
+    /// longer exposes `provisionedIceServers`, so the shell copy
+    /// stays empty rather than faking the cache.
     func refreshProvisionedIceServers() {
         shell.setVoiceProvisionedIceServers([])
     }
@@ -510,5 +662,110 @@ extension LinkpointBaseVoiceAdapter {
         if core == LinkpointBase.VoiceSessionState.closed { return .closed }
         if core == LinkpointBase.VoiceSessionState.failed { return .failed }
         return .idle
+    }
+}
+
+// MARK: - Mirror cycle 419 vectors (Android PR62 facb66d0)
+
+/// Pinned vectors mirroring PR62's VoiceSessionTest additions.
+/// Returns failure labels; empty = pass. Not executed on this VM
+/// (no Swift toolchain) — Apple proof pending.
+enum MacVoiceParity419TestVectors {
+    static func checkAll() -> [String] {
+        var failures: [String] = []
+        func check(_ label: String, _ ok: Bool) { if !ok { failures.append(label) } }
+
+        // SlData goldens (spatialFramesSkipUnchanged...).
+        let handle: UInt64 = (256_000 << 32) | 512_000
+        check("fromRegionHandle", MacSlData.GlobalPos.fromRegionHandle(handle, localX: 128.5, localY: 64.25, localZ: 22.0)
+            == MacSlData.GlobalPos(x: 25_612_850, y: 51_206_425, z: 2_200))
+        check("fromYawEast", MacSlData.Heading.fromYaw(0) == MacSlData.Heading(x: 0, y: 0, z: 0, w: 100))
+        check("fromYawNorth", MacSlData.Heading.fromYaw(Float.pi / 2) == MacSlData.Heading(x: 0, y: 0, z: 71, w: 71))
+        check("fromForwardEast", MacSlData.Heading.fromForward(1, 0, 0) == .identity)
+        check("fromForwardDegenerate", MacSlData.Heading.fromForward(0, 0, 0) == .identity)
+        check("positionInterval100ms", MacSlData.positionUpdateIntervalMs == 100)
+
+        // TURN cache + initial servers.
+        let turn = [MacIceServerConfig(urls: ["turn:relay.secondlife.io:3478?transport=udp"], username: "turn-user", credential: "turn-pass")]
+        let c = MacVoiceControllerModel()
+        c.engineInstalled = true
+        c.gridKey = "agni"
+        check("initialStun3", c.initialIceServersForJoin().count == 3)
+        c.noteIceServersProvisioned([])
+        check("emptyProvisionNoCache", c.cachedIceServers.isEmpty)
+        c.noteIceServersProvisioned(turn)
+        check("initialCachedTurn", c.initialIceServersForJoin() == turn)
+
+        // Single ICE retry.
+        let r = MacVoiceControllerModel()
+        r.engineInstalled = true
+        _ = r.beginJoin(spec: .local())
+        check("noRetryWithoutCache", !r.shouldRetryAfterIceFailure(isIceRetry: false, sessionIsCurrent: true))
+        r.noteIceServersProvisioned(turn)
+        check("retryOnce", r.shouldRetryAfterIceFailure(isIceRetry: false, sessionIsCurrent: true))
+        check("noSecondRetry", !r.shouldRetryAfterIceFailure(isIceRetry: false, sessionIsCurrent: true))
+        check("noRetryOnRetryJoin", !r.shouldRetryAfterIceFailure(isIceRetry: true, sessionIsCurrent: true))
+
+        // Auto-rejoin: spatial intent survives crossing, pending
+        // parcel applies once features answer WebRTC.
+        let a = MacVoiceControllerModel()
+        a.engineInstalled = true
+        _ = a.beginJoin(spec: .local())
+        check("spatialIntent", a.spatialJoinDesired)
+        let gen = a.onRegionEntered(seedUrl: "https://sim/seedB")
+        check("crossingKeepsIntent", a.spatialJoinDesired && !a.hasSession)
+        let parcelB = MacParcelVoiceInfo(parcelLocalId: 20, regionName: "B", channelUri: "sip:regionB-parcel20", channelCredentials: "cred-20", voiceServerType: "webrtc")
+        check("pendingWhileUnknown", a.refreshParcelVoiceDecision(info: parcelB, generation: gen) == .storePending)
+        check("staleGenerationDropped", a.applyFeatures([:], generation: gen - 1) == nil)
+        check("pendingAppliesOnWebRtc", a.applyFeatures([:], generation: gen) == parcelB)
+        check("rejoinJoin20", a.applyParcelVoiceDecision(info: parcelB, generation: gen) == .join(parcelLocalId: 20))
+
+        // Disabled parcel pauses, keeps intent; parcel 0 -> nil id.
+        let disabled = MacParcelVoiceInfo(parcelLocalId: 1, regionName: "A", channelUri: "", channelCredentials: "", voiceServerType: "webrtc")
+        _ = a.beginJoin(spec: .local(parcelLocalId: 1))
+        check("disabledLeavesKeepIntent", a.applyParcelVoiceDecision(info: disabled, generation: gen) == .leaveKeepIntent)
+        let zero = MacParcelVoiceInfo(parcelLocalId: 0, regionName: "A", channelUri: "sip:x", channelCredentials: "c", voiceServerType: "")
+        check("parcelZeroNil", a.applyParcelVoiceDecision(info: zero, generation: gen) == .join(parcelLocalId: nil))
+
+        // Multiagent preserved across crossing; explicit leave and
+        // disconnect clear intent/cache.
+        let m = MacVoiceControllerModel()
+        m.engineInstalled = true
+        _ = m.beginJoin(spec: .multiagent(channel: "group-chan", credentials: "group-cred"))
+        _ = m.onRegionEntered(seedUrl: "https://sim/seed")
+        check("multiagentPreserved", m.hasSession && !m.spatialJoinDesired)
+        check("multiagentNoParcelAction", m.refreshParcelVoiceDecision(info: parcelB, generation: m.regionGeneration) == .none)
+        m.noteIceServersProvisioned(turn)
+        m.onDisconnected()
+        check("disconnectClearsCache", m.cachedIceServers.isEmpty && !m.hasSession)
+
+        // Reactive mute: moderator mute sets, unmute never clears.
+        let mu = MacVoiceControllerModel()
+        mu.setMicrophoneMuted(true)
+        check("muteSet", mu.microphoneMuted)
+        mu.setMicrophoneMuted(false)
+        mu.noteSelfModeratorMuted(true)
+        check("moderatorMuteSets", mu.microphoneMuted)
+        mu.noteSelfModeratorMuted(false)
+        check("moderatorUnmuteKeeps", mu.microphoneMuted)
+
+        // Negotiation order: updateIceServers before remote SDP.
+        let order = MacVoiceChannelSessionModel.joinOrder
+        let upd = order.firstIndex { $0.contains("updateIceServers") } ?? -1
+        let rem = order.firstIndex { $0.contains("setRemoteDescription") } ?? -1
+        check("updateIceBeforeRemote", upd >= 0 && rem > upd)
+        check("gatherContinually", MacWebRtcVoiceEngine.requiredContinualGathering == "gatherContinually")
+
+        // Spatial pose: ears-at-camera vs avatar fallback.
+        let cam = LinkpointBaseVoiceAdapter.spatialPose(
+            regionHandle: handle, speakerLocal: (128.5, 64.25, 22.0), bodyYawRadians: 0,
+            earsAtCamera: true, cameraEyeLocal: (130.0, 64.25, 24.0), cameraForward: (1, 0, 0))
+        check("spatialSpeaker", cam.sp == MacSlData.GlobalPos(x: 25_612_850, y: 51_206_425, z: 2_200))
+        check("spatialListenerCam", cam.lp.z == 2_400 && cam.lh == .identity)
+        let av = LinkpointBaseVoiceAdapter.spatialPose(
+            regionHandle: handle, speakerLocal: (128.5, 64.25, 22.0), bodyYawRadians: 0,
+            earsAtCamera: false, cameraEyeLocal: (130.0, 64.25, 24.0), cameraForward: (1, 0, 0))
+        check("spatialListenerAvatar", av.lp == av.sp && av.lh == av.sh)
+        return failures
     }
 }

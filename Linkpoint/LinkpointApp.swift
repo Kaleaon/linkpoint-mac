@@ -2022,6 +2022,14 @@ struct LinkpointApp: App {
                 Text(voiceAdapter.statusText)
                 Text(voiceAdapter.statusDetail)
                     .foregroundStyle(.secondary)
+                // PR62 reactive mute: menu reads/writes the one
+                // adapter value (moderator mutes land there too);
+                // no local copy. Core sync via the session adapter
+                // once a live session exists.
+                Toggle("Microphone muted", isOn: Binding(
+                    get: { voiceAdapter.microphoneMuted },
+                    set: { voiceAdapter.setMicrophoneMuted($0) }
+                ))
             }
             CommandMenu("GPU") {
                 Text(textureCache.diagnostics.summaryLine)

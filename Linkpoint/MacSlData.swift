@@ -70,6 +70,18 @@ enum MacSlData {
                 z: Int((local.2 * 100).rounded())
             )
         }
+
+        /// Region handle + local metres -> global centimetres
+        /// (PR62 `SlData.GlobalPos.fromRegionHandle`): handle high
+        /// 32 bits = origin X metres, low 32 = origin Y metres.
+        static func fromRegionHandle(_ regionHandle: UInt64, localX: Float, localY: Float, localZ: Float) -> GlobalPos {
+            let originXM = Double(regionHandle >> 32)
+            let originYM = Double(regionHandle & 0xFFFF_FFFF)
+            return GlobalPos(
+                x: Int(((originXM + Double(localX)) * 100.0).rounded()),
+                y: Int(((originYM + Double(localY)) * 100.0).rounded()),
+                z: Int((localZ * 100).rounded()))
+        }
     }
 
     /// A unit quaternion scaled by 100, as sent on the wire.
@@ -86,6 +98,40 @@ enum MacSlData {
                 z: Int((q.2 * 100).rounded()),
                 w: Int((q.3 * 100).rounded())
             )
+        }
+
+        static let identity = Heading(x: 0, y: 0, z: 0, w: 100)
+
+        /// Z-up yaw quaternion (0 faces +X east, +pi/2 faces +Y
+        /// north) — PR62 `Heading.fromYaw`.
+        static func fromYaw(_ yawRadians: Float) -> Heading {
+            let half = yawRadians * 0.5
+            return Heading(x: 0, y: 0,
+                           z: Int((sin(half) * 100).rounded()),
+                           w: Int((cos(half) * 100).rounded()))
+        }
+
+        /// Z-up unit quaternion facing forward `(fx, fy, fz)` with
+        /// world up `+Z` (yaw around `+Z`, then pitch around local
+        /// `+Y`); degenerate vectors fall back to identity — PR62
+        /// `Heading.fromForward`, verbatim.
+        static func fromForward(_ fx: Float, _ fy: Float, _ fz: Float) -> Heading {
+            let len = sqrt(fx * fx + fy * fy + fz * fz)
+            if len <= 1e-5 { return .identity }
+            let nx = fx / len
+            let ny = fy / len
+            let nz = min(max(fz / len, -1), 1)
+            let halfYaw = atan2(ny, nx) * 0.5
+            let halfPitch = -asin(nz) * 0.5
+            let sz = sin(halfYaw)
+            let cz = cos(halfYaw)
+            let sy = sin(halfPitch)
+            let cy = cos(halfPitch)
+            return Heading(
+                x: Int((-sz * sy * 100).rounded()),
+                y: Int((cz * sy * 100).rounded()),
+                z: Int((sz * cy * 100).rounded()),
+                w: Int((cz * cy * 100).rounded()))
         }
     }
 

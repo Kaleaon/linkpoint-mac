@@ -110,11 +110,11 @@ final class VoiceSessionAdapter: ObservableObject {
     /// `VoiceController.isSpatialChannel` flow.
     @Published private(set) var voiceIsSpatialChannel: Bool = false
 
-    /// ICE servers from the provision answer; they configure
-    /// reconnects, not the peer connection that made the offer.
-    /// Empty until a provision answers (never faked). Written by
-    /// the adapter extension; see `refreshProvisionedIceServers`
-    /// (`MacVoiceController.swift`) for the exposure TODO.
+    /// ICE servers from the provision answer. PR62: the core now
+    /// caches them in the controller, applies them to the live
+    /// peer via updateIceServers before the remote answer, and
+    /// creates later peers with them — but does not expose the
+    /// cache to the shell, so this stays empty (never faked).
     @Published private(set) var voiceProvisionedIceServers: [MacIceServerConfig] = []
 
     /// Participants of the active channel, as moderation rows.
@@ -124,6 +124,21 @@ final class VoiceSessionAdapter: ObservableObject {
     /// `MacVoiceModerationAdapter.updateParticipants` for the
     /// moderation window. Empty until a session is connected.
     @Published private(set) var voiceParticipants: [MacVoiceParticipant] = []
+
+    /// Reactive microphone mute (PR62): the ONE mute value every
+    /// macOS surface reads (Voice menu toggle, session window) —
+    /// user toggles and inbound self moderator-mutes write it via
+    /// the adapter extension; no view keeps a local copy.
+    @Published private(set) var microphoneMuted: Bool = false
+
+    func setMicrophoneMuted(_ muted: Bool) {
+        microphoneMuted = muted
+    }
+
+    /// Self moderator-mute sets reactive mute; unmute never clears.
+    func noteSelfModeratorMuted(_ muted: Bool) {
+        if muted { microphoneMuted = true }
+    }
 
     /// The one-line status the session window and menu bar show.
     var statusText: String { availability.statusText }
@@ -194,9 +209,10 @@ final class VoiceSessionAdapter: ObservableObject {
         availability = .unavailable(reason: reason)
     }
 
-    /// Region entry: leave any channel, forget the parcel, reset
-    /// the gate to Unknown until the new region answers. Mirrors
-    /// `VoiceController.onRegionEntered` (VoiceController.kt:82-93).
+    /// Region entry: forget the parcel, reset the gate to Unknown
+    /// until the new region answers. PR62: the core preserves
+    /// multiagent calls and spatial rejoin intent across the
+    /// crossing — the shell must not clear mute or intent here.
     func resetOnRegionEntered() {
         availability = .unknown
         parcelVoice = nil

@@ -94,7 +94,7 @@ enum MacWebRtcVoiceEngineAdapter {
     // The trunk maps each `IceServerConfig` to an ICE server
     // (username / credential only when non-empty, :101-106) and
     // builds the configuration with UNIFIED_PLAN, MAXBUNDLE,
-    // REQUIRE RTCP mux, and GATHER_ONCE continual gathering
+    // REQUIRE RTCP mux, and GATHER_CONTINUALLY continual gathering
     // (:107-111). The macOS engine sets the same four values
     // explicitly — including `.maxBundle`, because the framework
     // defaults to BALANCED (cycle-70 header note: the trap
@@ -102,13 +102,13 @@ enum MacWebRtcVoiceEngineAdapter {
     // `MacVoiceEngineContract.configurationSatisfiesBoundary` as
     // the pre-offer check. `continualGatheringPolicy` has no
     // verified ObjC spelling yet (TODO-6); the engine must not
-    // guess it — GATHER_ONCE is the required value, the spelling
+    // guess it — GATHER_CONTINUALLY is the required value, the spelling
     // is pinned at the framework version.
     static let requiredBundlePolicy: String = MacVoiceEngineContract.requiredBundlePolicy
     static let requiredRtcpMuxPolicy: String = MacVoiceEngineContract.defaultRtcpMuxPolicy
     static let requiredSdpSemantics: String = MacVoiceEngineContract.defaultSdpSemantics
     /// The required continual-gathering value; ObjC spelling TODO-6.
-    static let requiredContinualGathering: String = "gatherOnce"
+    static let requiredContinualGathering: String = "gatherContinually"
 
     // MARK: - §5 Microphone track (trunk :163-193)
     //
@@ -251,7 +251,7 @@ enum MacWebRtcVoiceEngineAdapter {
         "TODO-A3 device picker: the Settings-window audio-device picker (keyboard-first, menu-bar Settings window, beside the voice-processing pane) exposing the framework's CoreAudio device selection — cycle-70 TODO-2, unchanged; the picker is a first-engine-build item, the default device is the system default until it lands.",
         "TODO-A4 APM hook: where the MacVoiceApmConfig plan is fed into the factory — at factory creation, before the first peer connection, re-applied on settings change (cycle-70 TODO-3, unchanged — the trunk's goog* constraints are §5, the macOS hook spelling is still unpinned).",
         "TODO-A5 VoiceProcessingIO: how the OS voice-processing effect is enabled on macOS (cycle-70 TODO-4, unchanged).",
-        "TODO-A6 continual gathering: the ObjC spelling of the GATHER_ONCE continual-gathering policy (§4) — verify it exists on RTCConfiguration at the pinned framework version; do not guess it, do not omit the value.",
+        "TODO-A6 continual gathering: the ObjC spelling of the GATHER_CONTINUALLY continual-gathering policy (§4) — verify it exists on RTCConfiguration at the pinned framework version; do not guess it, do not omit the value.",
         "TODO-A7 SDP bridging: the RTCPeerConnectionDelegate / SdpObserver equivalent the Swift engine bridges to async throws (§8) — pin the delegate method names at the framework version; failures surface as MacVoiceError.",
         "TODO-A8 framework pin: the WebRTC framework version / commit the adapter builds against (cycle-70 TODO-6, unchanged — re-pin the RTCConfiguration defaults BALANCED / REQUIRE / UNIFIED_PLAN to the built framework's version before freezing the adapter).",
         "TODO-A9 bridging shape: the core's VoiceEngine is a Kotlin interface, so the engine the core actually holds is a Kotlin-side object (cycle-70 TODO-8 / MacVoiceEngine.swift BRIDGING NOTE, unchanged — decide Kotlin/Native-side engine vs Swift class conforming to the exported protocol, and pin it against the built framework).",

@@ -156,9 +156,15 @@ final class MacVoiceChannelSessionModel {
     /// → provision POST → record answer ICE servers (for reconnects)
     /// → setRemoteDescription → CONNECTED → join frame → trickle
     /// flush loop + spatial ticker. (`VoiceSession.kt:144-232`.)
+    /// PR62 initial ICE servers: cached provisioned (TURN) servers
+    /// when non-empty, else grid STUN defaults.
+    static func initialIceServers(cached: [MacIceServerConfig], gridKey: String?) -> [MacIceServerConfig] {
+        cached.isEmpty ? MacIceServerConfig.defaultStunServers(gridKey: gridKey) : cached
+    }
+
     static let joinOrder: [String] = [
         "parcelVoiceInfo (local only; vetoes: non-WebRTC type, empty channel)",
-        "engine.createPeerConnection(defaultStunServers(gridKey))",
+        "engine.createPeerConnection(cachedIceServers or defaultStunServers(gridKey))",
         "engine.applyVoiceProcessing(settings) (best-effort)",
         "peerConnection.createDataChannel(\"SLData\") BEFORE createOffer",
         "peerConnection.addMicrophoneTrack()",
@@ -167,23 +173,25 @@ final class MacVoiceChannelSessionModel {
         "SdpMunger.mungeSecondLifeOpusSdp(offer)",
         "peerConnection.setLocalDescription(munged)",
         "signaling.provision(provisionUrl, channelFields, munged)",
-        "record answer.iceServers (reconnects only)",
+        "if answer.iceServers non-empty: cache them + peerConnection.updateIceServers(answer.iceServers)",
         "peerConnection.setRemoteDescription(answer.answerSdp)",
         "state = CONNECTED; maybeSendJoin(); startTrickleFlush(); startSpatialTicker()",
     ]
 
     // MARK: - Join / leave state transitions (pure halves)
 
-    /// Record a successful provision: the session is CONNECTED and
-    /// the answer's ICE servers are recorded for reconnects (they
-    /// arrived too late to configure this peer connection).
-    /// (`VoiceSession.kt:218-228`.)
-    func applyProvisionAnswer(_ answer: MacProvisionAnswer) {
+    /// Record a successful provision (PR62): returns the ICE
+    /// servers the core must cache in the controller AND apply via
+    /// `updateIceServers` BEFORE `setRemoteDescription` — empty
+    /// when the answer carried none (no cache write, no update).
+    func applyProvisionAnswer(_ answer: MacProvisionAnswer) -> [MacIceServerConfig] {
         viewerSession = answer.viewerSession
-        provisionedIceServers = answer.iceServers
+        let toApply = answer.iceServers.isEmpty ? [] : answer.iceServers
+        if !toApply.isEmpty { provisionedIceServers = toApply }
         remoteDescriptionSet = true
         state = .connected
         joinSent = false
+        return toApply
     }
 
     /// Mark the join frame sent. The join frame is sent only once

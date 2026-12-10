@@ -29,9 +29,11 @@
 // trunk's own words, not from a guess.
 //
 // The contract an engine must honour (the core relies on every point):
-//  1. Peer connections are created with Unified Plan SDP, `max-bundle`
-//     and `require` RTCP mux, and the ICE servers from
-//     `createPeerConnection`.
+//  1. Peer connections are created with Unified Plan SDP, `max-bundle`,
+//     `require` RTCP mux, continual ICE gathering (PR62:
+//     GATHER_CONTINUALLY, was GATHER_ONCE), and the ICE servers from
+//     `createPeerConnection` (cached provisioned TURN when present,
+//     else grid STUN defaults).
 //  2. `createDataChannel` is called by the core BEFORE `createOffer`;
 //     the returned channel is the ordered "SLData" channel and must
 //     appear in the offer's SDP, or the voice server rejects spatial
@@ -40,8 +42,9 @@
 //     before the offer is created.
 //  4. SDP crosses the boundary as plain strings: the core munges the
 //     offer (see `MacSdpMunger`) and calls `setLocalDescription` with
-//     the munged text, then later `setRemoteDescription` with the
-//     server's answer, verbatim.
+//     the munged text, then optionally updates ICE servers via
+//     `updateIceServers` (provisioned TURN, PR62) and calls
+//     `setRemoteDescription` with the server's answer, verbatim.
 //  5. Listener callbacks may arrive on ANY engine thread. The core
 //     funnels them onto its signaling scope; implementations must never
 //     block in a callback.
@@ -75,7 +78,17 @@ protocol MacVoiceEngine: AnyObject {
 
 extension MacVoiceEngine {
     func applyVoiceProcessing(settings: MacVoiceProcessingSettings) {
-        // Default no-op — see the header note.
+        // Default no-op — see the header note. PR62: a live engine
+        // re-applies to every active peer by swapping its audio
+        // track/source (preserving the remembered mic-enabled flag);
+        // listen-only peers are skipped. It must NOT unmute.
+    }
+}
+
+extension MacVoicePeerConnection {
+    func updateIceServers(iceServers: [MacIceServerConfig]) {
+        // Default no-op — engines without setConfiguration keep the
+        // servers they were created with (PR62 default).
     }
 }
 
@@ -96,6 +109,13 @@ protocol MacVoicePeerConnection: AnyObject {
 
     /// Apply the (core-munged) local offer SDP.
     func setLocalDescription(sdp: String) async throws
+
+    /// Update ICE servers (provisioned TURN relays) via the peer
+    /// connection's setConfiguration, BEFORE the remote answer, so
+    /// continual gathering can allocate relay candidates (PR62
+    /// `VoicePeerConnection.updateIceServers`). Default no-op;
+    /// empty lists and closed peers are ignored by the engine.
+    func updateIceServers(iceServers: [MacIceServerConfig])
 
     /// Apply the server's answer SDP, verbatim.
     func setRemoteDescription(sdp: String) async throws
