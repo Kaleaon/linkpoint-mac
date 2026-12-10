@@ -78,4 +78,6 @@ Android UI chrome, out of this contract's scope.
 - RLVa `@addoutfit`/`@remoutfit`/`@detach` live guards.
 - Texture-upload half of d9639795 (separate cycle).
 
-Landed: (pending push — record-fill follows)
+Landed: remote `0726016e6d4365497d3a78c51ba19f9f63b3b63d`
+(parent `95b8a11e`, tree `21c7f833dc6165a8cbb8d757c655b27d1af32d1c`),
+verified by fresh head + commit readback (2 files).
