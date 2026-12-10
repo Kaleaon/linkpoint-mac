@@ -470,3 +470,301 @@ struct PhotoToolsSettingsView: View {
     private var split3Binding: Binding<Double> { splitBinding(2) }
     private var split3Label: String { store.settings.cascadeSplitPositions.map { String(format: "%.2f", $0[2]) } ?? "unset" }
 }
+
+// MARK: - Cinematic look (mirror cycle 417, Android 087c87c7)
+//
+// Pure Swift translation of the Android CinematicLook core
+// contract: photo-look presets, tone-mapper curve, studio
+// backdrop, defaults, resolve clamps, circle of confusion,
+// and the >0.02 active thresholds. No SwiftUI, no Filament
+// calls here — the macOS shell (Settings-window pane /
+// menu-bar commands, mouse + keyboard, multi-window desktop
+// parameters; not an iOS copy) binds pickers and steppers to
+// `MacCinematicLookSettings`, persists it, and feeds the
+// resolved values to Filament-on-Metal ColorGrading /
+// DepthOfFieldOptions. That live wiring is catch-up, not
+// claimed here; Apple proof pending (no Xcode on this VM).
+//
+// Preset tuple order is (exposure, contrast, saturation,
+// temperature). Resolve combines preset with the manual
+// controls — exposure/temperature add, contrast/saturation
+// multiply — then clamps; Neutral is the identity, so the
+// defaults resolve neutral.
+
+/// Photo-look preset (Android `PhotoLookFilter`).
+enum MacPhotoLookFilter: String, CaseIterable, Codable, Equatable {
+    case neutral = "NEUTRAL"
+    case goldenFilm = "GOLDEN_FILM"
+    case noir = "NOIR"
+    case cyberNeon = "CYBER_NEON"
+    case pastelDream = "PASTEL_DREAM"
+    case arcticFrost = "ARCTIC_FROST"
+
+    var label: String {
+        switch self {
+        case .neutral: return "Neutral"
+        case .goldenFilm: return "Golden Film"
+        case .noir: return "Noir B&W"
+        case .cyberNeon: return "Cyber Neon"
+        case .pastelDream: return "Pastel Dream"
+        case .arcticFrost: return "Arctic Frost"
+        }
+    }
+
+    var exposure: Double {
+        switch self {
+        case .neutral: return 0
+        case .goldenFilm: return 0.12
+        case .noir: return 0.05
+        case .cyberNeon: return 0.08
+        case .pastelDream: return 0.22
+        case .arcticFrost: return 0.06
+        }
+    }
+
+    var contrast: Double {
+        switch self {
+        case .neutral: return 1
+        case .goldenFilm: return 1.08
+        case .noir: return 1.32
+        case .cyberNeon: return 1.20
+        case .pastelDream: return 0.90
+        case .arcticFrost: return 1.06
+        }
+    }
+
+    var saturation: Double {
+        switch self {
+        case .neutral: return 1
+        case .goldenFilm: return 1.14
+        case .noir: return 0.04
+        case .cyberNeon: return 1.38
+        case .pastelDream: return 0.86
+        case .arcticFrost: return 0.88
+        }
+    }
+
+    var temperature: Double {
+        switch self {
+        case .neutral: return 0
+        case .goldenFilm: return 0.26
+        case .noir: return -0.05
+        case .cyberNeon: return -0.18
+        case .pastelDream: return 0.10
+        case .arcticFrost: return -0.34
+        }
+    }
+}
+
+/// Tone-mapping curve (Android `ToneMapperCurve`).
+enum MacToneMapperCurve: String, CaseIterable, Codable, Equatable {
+    case neutral = "NEUTRAL"
+    case aces = "ACES"
+    case filmic = "FILMIC"
+    case linear = "LINEAR"
+
+    var label: String {
+        switch self {
+        case .neutral: return "Neutral"
+        case .aces: return "ACES"
+        case .filmic: return "Filmic"
+        case .linear: return "Linear"
+        }
+    }
+}
+
+/// Studio backdrop (Android `StudioBackdropMode`); tuple
+/// order is (isolatesSubject, red, green, blue). WORLD keeps
+/// the live scene; the studio modes replace the backdrop.
+enum MacStudioBackdropMode: String, CaseIterable, Codable, Equatable {
+    case world = "WORLD"
+    case studioBlack = "STUDIO_BLACK"
+    case studioWhite = "STUDIO_WHITE"
+    case chromaGreen = "CHROMA_GREEN"
+    case softSlate = "SOFT_SLATE"
+
+    var label: String {
+        switch self {
+        case .world: return "World"
+        case .studioBlack: return "Studio Black"
+        case .studioWhite: return "Studio White"
+        case .chromaGreen: return "Chroma Green"
+        case .softSlate: return "Soft Slate"
+        }
+    }
+
+    var isolatesSubject: Bool { self != .world }
+
+    var red: Double {
+        switch self {
+        case .world: return 0
+        case .studioBlack: return 0.02
+        case .studioWhite: return 0.96
+        case .chromaGreen: return 0.02
+        case .softSlate: return 0.14
+        }
+    }
+
+    var green: Double {
+        switch self {
+        case .world: return 0
+        case .studioBlack: return 0.02
+        case .studioWhite: return 0.96
+        case .chromaGreen: return 0.78
+        case .softSlate: return 0.17
+        }
+    }
+
+    var blue: Double {
+        switch self {
+        case .world: return 0
+        case .studioBlack: return 0.03
+        case .studioWhite: return 0.98
+        case .chromaGreen: return 0.14
+        case .softSlate: return 0.22
+        }
+    }
+}
+
+/// The cinematic-look setup as the macOS shell holds it.
+/// Defaults are the Android defaults verbatim: Neutral
+/// filter, Neutral curve, exposure 0, contrast 1,
+/// saturation 1, temperature 0, depth of field off, focus
+/// 4.0 m, f/2.8, subject isolation off, WORLD backdrop.
+struct MacCinematicLookSettings: Codable, Equatable {
+    var filter: MacPhotoLookFilter = .neutral
+    var toneMapper: MacToneMapperCurve = .neutral
+    var exposure: Double = 0
+    var contrast: Double = 1
+    var saturation: Double = 1
+    var temperature: Double = 0
+    var depthOfFieldEnabled: Bool = false
+    /// Focus distance in metres.
+    var focusDistance: Double = 4.0
+    var fStop: Double = 2.8
+    var isolateSubject: Bool = false
+    var backdrop: MacStudioBackdropMode = .world
+
+    static let viewerDefaults = MacCinematicLookSettings()
+
+    /// Preset + manual controls, clamped to the Android
+    /// resolve ranges. Pure: same input, same output.
+    func resolved() -> MacResolvedCinematicLook {
+        let exposure = Self.clamp(filter.exposure + self.exposure, -2.5, 2.5)
+        let contrast = Self.clamp(filter.contrast * self.contrast, 0.4, 2.0)
+        let saturation = Self.clamp(filter.saturation * self.saturation, 0, 2.0)
+        let temperature = Self.clamp(filter.temperature + self.temperature, -1, 1)
+        let focus = Self.clamp(focusDistance, 0.5, 120)
+        let fStop = Self.clamp(self.fStop, 1.4, 16)
+        // Circle-of-confusion scale from aperture: f/2.8 = 1.
+        let coc = Self.clamp(2.8 / fStop, 0.18, 2.2)
+        return MacResolvedCinematicLook(
+            filter: filter,
+            toneMapper: toneMapper,
+            exposure: exposure,
+            contrast: contrast,
+            saturation: saturation,
+            temperature: temperature,
+            depthOfFieldEnabled: depthOfFieldEnabled,
+            focusDistance: focus,
+            fStop: fStop,
+            circleOfConfusion: coc,
+            isolateSubject: isolateSubject,
+            backdrop: backdrop
+        )
+    }
+
+    static func clamp(_ value: Double, _ lower: Double, _ upper: Double) -> Double {
+        min(max(value, lower), upper)
+    }
+}
+
+/// Resolved cinematic look: what the shell would hand to
+/// Filament-on-Metal ColorGrading / DepthOfFieldOptions
+/// once the live wiring lands (catch-up, not this chunk).
+struct MacResolvedCinematicLook: Equatable {
+    var filter: MacPhotoLookFilter
+    var toneMapper: MacToneMapperCurve
+    var exposure: Double
+    var contrast: Double
+    var saturation: Double
+    var temperature: Double
+    var depthOfFieldEnabled: Bool
+    var focusDistance: Double
+    var fStop: Double
+    var circleOfConfusion: Double
+    var isolateSubject: Bool
+    var backdrop: MacStudioBackdropMode
+
+    /// Active = the resolved value departs from neutral by
+    /// more than the Android 0.02 threshold.
+    var exposureActive: Bool { abs(exposure) > 0.02 }
+    var contrastActive: Bool { abs(contrast - 1) > 0.02 }
+    var saturationActive: Bool { abs(saturation - 1) > 0.02 }
+    var temperatureActive: Bool { abs(temperature) > 0.02 }
+    var colorGradingActive: Bool {
+        exposureActive || contrastActive || saturationActive || temperatureActive
+    }
+    var backdropActive: Bool { backdrop.isolatesSubject }
+}
+
+/// Pinned vectors mirroring the Android contract; run from
+/// a test target / debug menu on Apple hardware (pinned,
+/// not executed on this VM — no Swift toolchain here).
+enum MacCinematicLookTestVectors {
+    static func checkAll() -> Bool {
+        // Defaults resolve neutral.
+        let d = MacCinematicLookSettings.viewerDefaults.resolved()
+        guard d.filter == .neutral, d.toneMapper == .neutral,
+              d.exposure == 0, d.contrast == 1, d.saturation == 1,
+              d.temperature == 0, !d.depthOfFieldEnabled,
+              d.focusDistance == 4.0, d.fStop == 2.8,
+              d.circleOfConfusion == 1, !d.isolateSubject,
+              d.backdrop == .world, !d.colorGradingActive,
+              !d.backdropActive else { return false }
+        // Preset tuples + labels.
+        guard MacPhotoLookFilter.allCases.map(\.label) == [
+            "Neutral", "Golden Film", "Noir B&W",
+            "Cyber Neon", "Pastel Dream", "Arctic Frost",
+        ] else { return false }
+        let noir = MacCinematicLookSettings(filter: .noir).resolved()
+        guard noir.exposure == 0.05, noir.contrast == 1.32,
+              noir.saturation == 0.04, noir.temperature == -0.05,
+              noir.saturationActive else { return false }
+        let golden = MacCinematicLookSettings(filter: .goldenFilm).resolved()
+        guard golden.exposure == 0.12, golden.contrast == 1.08,
+              golden.saturation == 1.14, golden.temperature == 0.26
+        else { return false }
+        // Manual controls combine, then clamp.
+        var hot = MacCinematicLookSettings()
+        hot.exposure = 9; hot.contrast = 9; hot.saturation = 9
+        hot.temperature = -9; hot.focusDistance = 999; hot.fStop = 0.5
+        let hr = hot.resolved()
+        guard hr.exposure == 2.5, hr.contrast == 2.0,
+              hr.saturation == 2.0, hr.temperature == -1,
+              hr.focusDistance == 120, hr.fStop == 1.4,
+              hr.circleOfConfusion == 2.0 else { return false }
+        var cold = MacCinematicLookSettings()
+        cold.exposure = -9; cold.contrast = 0; cold.saturation = -1
+        cold.temperature = 9; cold.focusDistance = 0; cold.fStop = 99
+        let cr = cold.resolved()
+        guard cr.exposure == -2.5, cr.contrast == 0.4,
+              cr.saturation == 0, cr.temperature == 1,
+              cr.focusDistance == 0.5, cr.fStop == 16,
+              cr.circleOfConfusion == 0.18 else { return false }
+        // Active threshold is strictly > 0.02.
+        var edge = MacCinematicLookSettings()
+        edge.exposure = 0.02
+        guard !edge.resolved().exposureActive else { return false }
+        edge.exposure = 0.021
+        guard edge.resolved().exposureActive else { return false }
+        // Backdrops: WORLD keeps scene, studio modes isolate.
+        guard !MacStudioBackdropMode.world.isolatesSubject,
+              MacStudioBackdropMode.chromaGreen.isolatesSubject,
+              MacStudioBackdropMode.chromaGreen.green == 0.78,
+              MacStudioBackdropMode.studioWhite.blue == 0.98,
+              MacStudioBackdropMode.softSlate.red == 0.14
+        else { return false }
+        return true
+    }
+}
