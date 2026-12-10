@@ -91,3 +91,7 @@ ThemedToolChrome hunk is Android UI chrome, out of scope.
   menu-bar actions (same base gap as cycle 422).
 - Base `InventoryItem.flags` exposure + adapter pass-through.
 - RLVa restriction source feeding the layer guards live.
+
+Landed: remote `dcc4301b408d5f96a26187734109322cff13e618`
+(parent `77c55b5d`, tree `28f64897084578e73f7d59902edf03653d4bc5aa`),
+verified by fresh commit readback (2 files).
