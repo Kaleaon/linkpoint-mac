@@ -80,4 +80,8 @@ STATUS 200). Disk 67 GB free. Base untouched (U-67).
   title normalization when U-67 lands; then wire the mac shell
   to it and compile + run vectors under Xcode on a Mac.
 
-Landed: (pending push)
+Landed: remote `12f9d900221fd205524f40a192160478eb749b46`
+(parent `e5eae7360d45af66d064d4020e95057c3c9bcbd5`, tree
+`e8fd3da0dcdfd6d3da79048765068c0d06ebc9a7` == local tree),
+verified by fresh branch readback (2 files: MacInventory.swift
++342, this doc +83).
