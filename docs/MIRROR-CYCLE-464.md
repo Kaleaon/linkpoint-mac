@@ -72,4 +72,6 @@ Verification: swift_balance ([],0) x2 via fixed vectors.py
 import form; python mirror of label/traffic arithmetic
 PASS; vectors pinned not executed, no Xcode. Disk 66 GB.
 
-Remote: (record-fill follows)
+Remote: a159a825ca52082d4cacdbea05df898f94b24384, tree
+13d21d5c4244ad42380f7a1ba5be281708fe07cd (verified equal
+local/remote, parent cc218f49, 4 files).
