@@ -53,3 +53,8 @@ tree `615f5afa` == local HEAD tree). Disk 67 GB free.
   on a Mac.
 - Notecard upload verbs remain a base gap — no upload path
   claimed here.
+
+Landed: remote `d6ef21b64079e30a9fe6d3c1ff5ec13b08eebe4e`
+(parent `cd716fb9`, tree
+`a4aefd81953eb9812d6fec43a1a12646ff49153c`), verified by
+fresh commit readback (4 files).
