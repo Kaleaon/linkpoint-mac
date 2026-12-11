@@ -63,3 +63,7 @@ aligns macOS to the form consistent with shipped audit logs.
   deliberately change shipped code + logs together.
 - G-451-2: Xcode/device proof, XCTest target for vectors
   (carried from G-449-2 / G-450-1).
+
+Remote: 441f514af6c6912b3f208568688dbdc92397cfa3, tree
+094a88b23b8e4831879181c1f5871b69ab9515fc (verified equal
+local/remote, parent 18e1310639c5d6c69fd8707316c913735217dd1a).
