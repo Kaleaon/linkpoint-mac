@@ -89,6 +89,14 @@ struct LinkpointApp: App {
     // resurrects it, app termination tears it down cleanly, and
     // the idle watchdog thresholds match Android exactly.
     @StateObject private var mcpBridge = MacMcpBridgeLifecycleController()
+    // SwapChain surface registry (mirror cycle 437, Android
+    // PR81): one bounded-teardown coordinator per window
+    // surface, beginFrame gating, occlusion/minimize pause.
+    // The Filament Metal view has not landed in the mac shell
+    // yet, so the engine seam is nil and nothing creates a
+    // real SwapChain — app termination still destroyAll()s
+    // every coordinator, ready for the view to plug in.
+    @StateObject private var swapChainSurfaces = MacSwapChainSurfaceStore()
     // The camera window's model lives at the app level so the
     // window, the session screen, and the Settings pane share it —
     // and so the session cycle can attach the live ViewerSession's
@@ -974,6 +982,10 @@ struct LinkpointApp: App {
             .onReceive(NotificationCenter.default.publisher(
                 for: NSApplication.willTerminateNotification)) { _ in
                 mcpBridge.handleAppTermination()
+                // SwapChain teardown on app termination (cycle
+                // 437): destroyAll every window coordinator
+                // synchronously, cancelling deferred drains.
+                swapChainSurfaces.handleAppTermination()
             }
             // The appearance store is the environment for the whole
             // main window: the login window reads it for its tint
