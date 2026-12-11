@@ -669,3 +669,434 @@ public enum MacNetworkRecovery424TestVectors {
         return failures
     }
 }
+
+// MARK: - Background session / notifications / auto-relogin — Android e2584fd5 sub-chunk A (cycle 426)
+//
+// macOS desktop translation of the Lumiya-model half of Android
+// e2584fd5bd8072965afb53e2838e0ac2734b96fa (ViewerHost /
+// ViewerService / Prefs / GraphicsSettingsSection / MainActivity;
+// the crash-fix half is other sub-chunks, not here). Android's
+// foreground service has no macOS equivalent and none is faked:
+// START_STICKY + onTaskRemoved become "app inactive / last
+// window closed does not log out" (multi-window desktop: the
+// session lives per window, the app outlives its windows), the
+// WiFi lock becomes a ProcessInfo activity assertion held while
+// connected, the ongoing notification becomes Dock/menu-bar
+// status text, and message notifications become
+// UNUserNotificationCenter posts gated on the app not being
+// foreground. Pure policy + a UserDefaults prefs store only:
+// live posting / NSApp-active feed / base login verb are
+// catch-up (no notification surface or wired connect() exists
+// yet — see docs/MIRROR-CYCLE-426.md). No iOS copy.
+
+public struct MacBackgroundSessionPrefs426: Equatable {
+    public var autoReconnect: Bool      // Android auto_reconnect, default ON
+    public var notifyImGroup: Bool      // Android notify_im_group, default ON
+    public var notifyLocalChat: Bool    // Android notify_local_chat, default OFF
+    public var keepConnectionInBackground: Bool  // Android keep_wifi_on, default ON
+    public init(autoReconnect: Bool = true, notifyImGroup: Bool = true,
+                notifyLocalChat: Bool = false,
+                keepConnectionInBackground: Bool = true) {
+        self.autoReconnect = autoReconnect
+        self.notifyImGroup = notifyImGroup
+        self.notifyLocalChat = notifyLocalChat
+        self.keepConnectionInBackground = keepConnectionInBackground
+    }
+    public static let defaults = MacBackgroundSessionPrefs426()
+}
+
+/// UserDefaults-backed store (the macOS Prefs equivalent).
+/// Absent key -> the Android default, never false-by-accident
+/// for the three default-ON prefs.
+public final class MacBackgroundSessionPrefsStore426 {
+    public static let autoReconnectKey = "auto_reconnect"
+    public static let notifyImGroupKey = "notify_im_group"
+    public static let notifyLocalChatKey = "notify_local_chat"
+    public static let keepConnectionKey = "keep_wifi_on"
+    private let defaults: UserDefaults
+    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private func bool(_ key: String, fallback: Bool) -> Bool {
+        defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key)
+    }
+    public func load() -> MacBackgroundSessionPrefs426 {
+        MacBackgroundSessionPrefs426(
+            autoReconnect: bool(Self.autoReconnectKey, fallback: true),
+            notifyImGroup: bool(Self.notifyImGroupKey, fallback: true),
+            notifyLocalChat: bool(Self.notifyLocalChatKey, fallback: false),
+            keepConnectionInBackground: bool(Self.keepConnectionKey, fallback: true))
+    }
+    public func save(_ prefs: MacBackgroundSessionPrefs426) {
+        defaults.set(prefs.autoReconnect, forKey: Self.autoReconnectKey)
+        defaults.set(prefs.notifyImGroup, forKey: Self.notifyImGroupKey)
+        defaults.set(prefs.notifyLocalChat, forKey: Self.notifyLocalChatKey)
+        defaults.set(prefs.keepConnectionInBackground, forKey: Self.keepConnectionKey)
+    }
+}
+
+public enum MacBackgroundSession426 {
+    // Pinned Android constants (e2584fd5 sub-chunk A).
+    public static let maxAutoReloginAttempts = 10
+    public static let autoReloginDelayMs: Int64 = 3_000
+    public static let autoReloginWaitCapMs: Int64 = 45_000
+    public static let autoReloginWaitPollMs: Int64 = 500
+    public static let reloginStartLocation = "last"
+    public static let notificationCategory = "messages"
+    public static let notificationBodyLimit = 240
+    public static let notificationExpandedLimit = 1_000
+    public static let reconnectingStatusText = "Reconnecting…"
+    public static let connectedStatusText = "Connected"
+
+    // MARK: Settings toggles (Settings window pane; titles/summaries
+    // are Android's, keep-connection row is the desktop fourth)
+    public struct ToggleDescriptor: Equatable {
+        public var key: String
+        public var title: String
+        public var summaryOn: String
+        public var summaryOff: String
+        public var testTag: String
+    }
+    public static let toggles: [ToggleDescriptor] = [
+        ToggleDescriptor(
+            key: MacBackgroundSessionPrefsStore426.autoReconnectKey,
+            title: "Auto-Reconnect After Network Change",
+            summaryOn: "Active — if the connection drops or you switch networks, Linkpoint logs back in at your last location automatically",
+            summaryOff: "Off — a dropped connection stays logged out until you sign in again",
+            testTag: "settings_auto_reconnect_toggle"),
+        ToggleDescriptor(
+            key: MacBackgroundSessionPrefsStore426.notifyImGroupKey,
+            title: "IM & Group Notifications in Background",
+            summaryOn: "Active — incoming IMs and group chat notify while Linkpoint runs in the background",
+            summaryOff: "Off — no message notifications while backgrounded",
+            testTag: "settings_notify_im_group_toggle"),
+        ToggleDescriptor(
+            key: MacBackgroundSessionPrefsStore426.notifyLocalChatKey,
+            title: "Local Chat Notifications in Background",
+            summaryOn: "Active — nearby local chat also notifies while backgrounded",
+            summaryOff: "Off — nearby chat stays quiet in the background",
+            testTag: "settings_notify_local_chat_toggle"),
+        ToggleDescriptor(
+            key: MacBackgroundSessionPrefsStore426.keepConnectionKey,
+            title: "Keep Connection in Background",
+            summaryOn: "Active — the session stays connected while Linkpoint is inactive or its windows are closed",
+            summaryOff: "Off — macOS may suspend the connection while Linkpoint is in the background",
+            testTag: "settings_keep_connection_background_toggle"),
+    ]
+
+    // MARK: Foreground definition (macOS parameters)
+    /// Android appInForeground (MainActivity onStart/onStop,
+    /// initial true) translated: foreground only while the app
+    /// is active AND a session window is visible (not hidden,
+    /// miniaturized, or closed). Anything else is background
+    /// for notification purposes; the session itself stays up.
+    public static func appInForeground(appActive: Bool,
+                                       anySessionWindowVisible: Bool) -> Bool {
+        appActive && anySessionWindowVisible
+    }
+    /// Closing the last window / resigning active NEVER logs
+    /// out (onTaskRemoved translation); only explicit logout,
+    /// alt-switch, or app termination ends the session.
+    public static func sessionSurvivesWindowCloseOrResignActive(connected: Bool) -> Bool {
+        connected
+    }
+    /// Activity-assertion (WiFi-lock translation) lifecycle:
+    /// held while connected and the pref is on, released on
+    /// disconnect/logout or when the pref turns off.
+    public enum KeepAliveAction: Equatable { case acquire, release, none }
+    public static func keepAliveAction(connected: Bool, prefOn: Bool,
+                                       assertionHeld: Bool) -> KeepAliveAction {
+        if connected && prefOn && !assertionHeld { return .acquire }
+        if (!connected || !prefOn) && assertionHeld { return .release }
+        return .none
+    }
+    /// Ongoing-notification status text -> Dock/menu-bar status.
+    public static func statusText(state: MacConnectionState424) -> String? {
+        switch state {
+        case .connected: return connectedStatusText
+        case .reconnecting, .connecting: return reconnectingStatusText
+        case .disconnected, .loggingOut: return nil
+        }
+    }
+
+    // MARK: Message notifications
+    public enum ChatKind426: Equatable { case im, objectIm, group, local, system }
+    public struct MessageNotification: Equatable {
+        public var title: String
+        public var body: String          // first 240 chars
+        public var expandedBody: String  // first 1000 chars
+        public var identifierBucket: Int // 2000 + (id & 0x3FF)
+        public var category: String      // "messages"
+        public var dismissOnOpen: Bool   // Android autoCancel
+    }
+    /// nil = do not post. Outgoing and SYSTEM never post;
+    /// IM/object-IM/group follow notifyImGroup, LOCAL follows
+    /// notifyLocalChat; nothing posts while foreground.
+    public static func messageNotification(kind: ChatKind426, outgoing: Bool,
+                                           appForeground: Bool,
+                                           prefs: MacBackgroundSessionPrefs426,
+                                           fromName: String, groupName: String? = nil,
+                                           text: String,
+                                           sessionHash: Int) -> MessageNotification? {
+        if outgoing || appForeground { return nil }
+        let wanted: Bool
+        switch kind {
+        case .im, .objectIm, .group: wanted = prefs.notifyImGroup
+        case .local: wanted = prefs.notifyLocalChat
+        case .system: wanted = false
+        }
+        guard wanted else { return nil }
+        var title = fromName
+        if kind == .group {
+            title = "\(groupName ?? "Group") · \(fromName)"
+        }
+        if title.trimmingCharacters(in: .whitespaces).isEmpty { title = "Linkpoint" }
+        return MessageNotification(
+            title: title,
+            body: String(text.prefix(notificationBodyLimit)),
+            expandedBody: String(text.prefix(notificationExpandedLimit)),
+            identifierBucket: 2000 + (sessionHash & 0x3FF),
+            category: notificationCategory,
+            dismissOnOpen: true)
+    }
+    /// Chat watermark: the first emission is login history, not
+    /// new mail — it only sets the watermark. Later emissions
+    /// yield ids above it; the watermark never moves backwards.
+    public struct ChatWatermark: Equatable {
+        public private(set) var lastChatId: Int64 = -1
+        public private(set) var firstEmission = true
+        public init() {}
+        public mutating func freshIds(_ ids: [Int64]) -> [Int64] {
+            if firstEmission {
+                firstEmission = false
+                if let maxId = ids.max() { lastChatId = maxId }
+                return []
+            }
+            let fresh = ids.filter { $0 > lastChatId }
+            if let maxId = ids.max() { lastChatId = max(lastChatId, maxId) }
+            return fresh
+        }
+    }
+    /// Group watermark: a group first seen counts as fully
+    /// seen (no backfill); only indices past the previous
+    /// count are fresh.
+    public struct GroupWatermark: Equatable {
+        public private(set) var seenCounts: [String: Int] = [:]
+        public init() {}
+        public mutating func freshIndices(groupId: String, count: Int) -> [Int] {
+            let prev = seenCounts[groupId] ?? count
+            seenCounts[groupId] = count
+            guard prev < count else { return [] }
+            return Array(prev..<count)
+        }
+    }
+
+    // MARK: Retained credentials + auto-relogin (final fallback
+    // behind cycle-424 PR72 handover: it runs only once the
+    // session has reached DISCONNECTED, never while RECONNECTING)
+    /// Memory-only retention (never persisted beyond the opt-in
+    /// saved-password/Keychain store). Logout and alt-switch
+    /// clear userWantsConnected + the secret and cancel the
+    /// job; grid/name are retained exactly as Android retains
+    /// them (only the secret is cleared).
+    public struct RetainedLogin: Equatable {
+        public private(set) var userWantsConnected = false
+        public private(set) var gridKey: String?
+        public private(set) var name = ""
+        public private(set) var secret = ""
+        public init() {}
+        public mutating func retain(gridKey: String, name: String, secret: String) {
+            userWantsConnected = true
+            self.gridKey = gridKey
+            self.name = name
+            self.secret = secret
+        }
+        /// Returns true: the caller must also cancel any
+        /// in-flight auto-relogin job.
+        @discardableResult
+        public mutating func clearOnLogoutOrAltSwitch() -> Bool {
+            userWantsConnected = false
+            secret = ""
+            return true
+        }
+        /// Retained secret wins; empty falls back to the saved
+        /// password (Keychain on macOS).
+        public func secretForRelogin(savedPassword: String) -> String {
+            secret.isEmpty ? savedPassword : secret
+        }
+    }
+    /// Schedule gate, evaluated on the DISCONNECTED transition:
+    /// was connected, user still wants the connection, pref on,
+    /// no job already running, and a usable retained login.
+    public static func shouldScheduleAutoRelogin(
+        wasConnected: Bool, retained: RetainedLogin, prefs: MacBackgroundSessionPrefs426,
+        jobAlreadyRunning: Bool, savedPassword: String) -> Bool {
+        wasConnected && retained.userWantsConnected && prefs.autoReconnect
+            && !jobAlreadyRunning && retained.gridKey != nil
+            && !retained.name.trimmingCharacters(in: .whitespaces).isEmpty
+            && !retained.secretForRelogin(savedPassword: savedPassword).isEmpty
+    }
+    public enum ReloginAttemptDecision: Equatable {
+        case attempt(delayMs: Int64, startLocation: String)
+        case stop
+    }
+    /// Per-attempt gate (attempt is 0-based, at most 10): stop
+    /// when the user logged out, the pref turned off, or the
+    /// session is already back; otherwise wait 3 s, re-check
+    /// still-DISCONNECTED (caller), and log in at "last".
+    public static func reloginAttempt(attempt: Int, retained: RetainedLogin,
+                                      prefs: MacBackgroundSessionPrefs426,
+                                      state: MacConnectionState424) -> ReloginAttemptDecision {
+        guard attempt < maxAutoReloginAttempts, retained.userWantsConnected,
+              prefs.autoReconnect, state != .connected else { return .stop }
+        return .attempt(delayMs: autoReloginDelayMs, startLocation: reloginStartLocation)
+    }
+    public enum LoginUi426: Equatable { case idle, working, needsMfa, failed, connected }
+    public enum ReloginWaitDecision: Equatable {
+        case success, stopForMfa, nextAttempt, keepWaiting
+    }
+    /// Resolve-wait after each login call: poll every 500 ms
+    /// for up to 45 s; CONNECTED wins, an MFA demand stops the
+    /// whole loop, FAILED while DISCONNECTED moves to the next
+    /// attempt, and the 45 s cap also moves on (Android loop).
+    public static func reloginWait(state: MacConnectionState424, loginUi: LoginUi426,
+                                   waitedMs: Int64,
+                                   userWantsConnected: Bool) -> ReloginWaitDecision {
+        if state == .connected { return .success }
+        if !userWantsConnected { return .nextAttempt }
+        if waitedMs >= autoReloginWaitCapMs { return .nextAttempt }
+        if loginUi == .needsMfa { return .stopForMfa }
+        if loginUi == .failed && state == .disconnected { return .nextAttempt }
+        return .keepWaiting
+    }
+}
+
+/// Pinned cycle-426 vectors (e2584fd5 sub-chunk A; not
+/// executed — no Xcode/swiftc on this VM, Apple proof pending).
+public enum MacBackgroundSession426TestVectors {
+    public static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) { if !ok { failures.append(name) } }
+        typealias B = MacBackgroundSession426
+        let prefs = MacBackgroundSessionPrefs426.defaults
+
+        check("defaults", prefs.autoReconnect && prefs.notifyImGroup
+              && !prefs.notifyLocalChat && prefs.keepConnectionInBackground)
+        check("toggleRows", B.toggles.count == 4
+              && B.toggles[0].testTag == "settings_auto_reconnect_toggle"
+              && B.toggles[1].title == "IM & Group Notifications in Background"
+              && B.toggles[2].testTag == "settings_notify_local_chat_toggle")
+
+        check("foreground", B.appInForeground(appActive: true, anySessionWindowVisible: true)
+              && !B.appInForeground(appActive: false, anySessionWindowVisible: true)
+              && !B.appInForeground(appActive: true, anySessionWindowVisible: false))
+        check("survivesClose", B.sessionSurvivesWindowCloseOrResignActive(connected: true)
+              && !B.sessionSurvivesWindowCloseOrResignActive(connected: false))
+        check("keepAlive", B.keepAliveAction(connected: true, prefOn: true, assertionHeld: false) == .acquire
+              && B.keepAliveAction(connected: true, prefOn: true, assertionHeld: true) == .none
+              && B.keepAliveAction(connected: true, prefOn: false, assertionHeld: true) == .release
+              && B.keepAliveAction(connected: false, prefOn: true, assertionHeld: true) == .release
+              && B.keepAliveAction(connected: false, prefOn: true, assertionHeld: false) == .none)
+        check("statusText", B.statusText(state: .connected) == "Connected"
+              && B.statusText(state: .reconnecting) == "Reconnecting…"
+              && B.statusText(state: .disconnected) == nil)
+
+        let im = B.messageNotification(kind: .im, outgoing: false, appForeground: false,
+                                       prefs: prefs, fromName: "Joe", text: "hi", sessionHash: 5)
+        check("notifyIm", im?.title == "Joe" && im?.body == "hi"
+              && im?.identifierBucket == 2005 && im?.category == "messages"
+              && im?.dismissOnOpen == true)
+        check("notifyObjectIm", B.messageNotification(kind: .objectIm, outgoing: false,
+              appForeground: false, prefs: prefs, fromName: "Obj", text: "x",
+              sessionHash: 0) != nil)
+        let group = B.messageNotification(kind: .group, outgoing: false, appForeground: false,
+                                          prefs: prefs, fromName: "Joe", groupName: "Crew",
+                                          text: "yo", sessionHash: 0)
+        check("notifyGroup", group?.title == "Crew · Joe")
+        check("notifyGroupNoName", B.messageNotification(kind: .group, outgoing: false,
+              appForeground: false, prefs: prefs, fromName: "Joe", text: "yo",
+              sessionHash: 0)?.title == "Group · Joe")
+        check("notifyLocalOffByDefault", B.messageNotification(kind: .local, outgoing: false,
+              appForeground: false, prefs: prefs, fromName: "Joe", text: "hi",
+              sessionHash: 0) == nil)
+        var localOn = prefs; localOn.notifyLocalChat = true
+        check("notifyLocalOn", B.messageNotification(kind: .local, outgoing: false,
+              appForeground: false, prefs: localOn, fromName: "Joe", text: "hi",
+              sessionHash: 0) != nil)
+        var imOff = prefs; imOff.notifyImGroup = false
+        check("notifyImOff", B.messageNotification(kind: .im, outgoing: false,
+              appForeground: false, prefs: imOff, fromName: "Joe", text: "hi",
+              sessionHash: 0) == nil)
+        check("notifyGuards", B.messageNotification(kind: .im, outgoing: true,
+              appForeground: false, prefs: prefs, fromName: "Joe", text: "hi", sessionHash: 0) == nil
+              && B.messageNotification(kind: .im, outgoing: false, appForeground: true,
+              prefs: prefs, fromName: "Joe", text: "hi", sessionHash: 0) == nil
+              && B.messageNotification(kind: .system, outgoing: false, appForeground: false,
+              prefs: localOn, fromName: "Sys", text: "hi", sessionHash: 0) == nil)
+        let long = String(repeating: "a", count: 1500)
+        let trunc = B.messageNotification(kind: .im, outgoing: false, appForeground: false,
+                                          prefs: prefs, fromName: " ", text: long, sessionHash: -1)
+        check("notifyTruncate", trunc?.title == "Linkpoint" && trunc?.body.count == 240
+              && trunc?.expandedBody.count == 1000
+              && trunc?.identifierBucket == 2000 + (-1 & 0x3FF))
+
+        var wm = B.ChatWatermark()
+        check("chatHistorySuppressed", wm.freshIds([1, 2, 3]).isEmpty && wm.lastChatId == 3)
+        check("chatFresh", wm.freshIds([2, 3, 4, 5]) == [4, 5] && wm.lastChatId == 5)
+        check("chatWatermarkMonotonic", wm.freshIds([1]).isEmpty && wm.lastChatId == 5)
+        var gw = B.GroupWatermark()
+        check("groupNoBackfill", gw.freshIndices(groupId: "g", count: 3).isEmpty)
+        check("groupFresh", gw.freshIndices(groupId: "g", count: 5) == [3, 4])
+        check("groupShrink", gw.freshIndices(groupId: "g", count: 2).isEmpty
+              && gw.freshIndices(groupId: "g", count: 3) == [2])
+
+        var retained = B.RetainedLogin()
+        check("retainedEmpty", !retained.userWantsConnected && retained.secret.isEmpty)
+        retained.retain(gridKey: "agni", name: "Joe Resident", secret: "s3cret")
+        check("retainedSecretWins", retained.secretForRelogin(savedPassword: "saved") == "s3cret")
+        check("schedule", B.shouldScheduleAutoRelogin(wasConnected: true, retained: retained,
+              prefs: prefs, jobAlreadyRunning: false, savedPassword: ""))
+        check("scheduleGuards", !B.shouldScheduleAutoRelogin(wasConnected: false, retained: retained,
+              prefs: prefs, jobAlreadyRunning: false, savedPassword: "")
+              && !B.shouldScheduleAutoRelogin(wasConnected: true, retained: retained,
+              prefs: prefs, jobAlreadyRunning: true, savedPassword: ""))
+        var noSecret = B.RetainedLogin()
+        noSecret.retain(gridKey: "agni", name: "Joe Resident", secret: "")
+        check("savedPasswordFallback", noSecret.secretForRelogin(savedPassword: "saved") == "saved"
+              && B.shouldScheduleAutoRelogin(wasConnected: true, retained: noSecret,
+                  prefs: prefs, jobAlreadyRunning: false, savedPassword: "saved")
+              && !B.shouldScheduleAutoRelogin(wasConnected: true, retained: noSecret,
+                  prefs: prefs, jobAlreadyRunning: false, savedPassword: ""))
+
+        check("attempt", B.reloginAttempt(attempt: 0, retained: retained, prefs: prefs,
+              state: .disconnected) == .attempt(delayMs: 3_000, startLocation: "last")
+              && B.reloginAttempt(attempt: 9, retained: retained, prefs: prefs,
+                  state: .disconnected) != .stop)
+        check("attemptCap", B.reloginAttempt(attempt: 10, retained: retained, prefs: prefs,
+              state: .disconnected) == .stop && B.maxAutoReloginAttempts == 10)
+        var reloginOff = prefs; reloginOff.autoReconnect = false
+        check("attemptGuards", B.reloginAttempt(attempt: 0, retained: retained,
+              prefs: reloginOff, state: .disconnected) == .stop
+              && B.reloginAttempt(attempt: 0, retained: retained, prefs: prefs,
+                  state: .connected) == .stop)
+
+        check("wait", B.reloginWait(state: .connected, loginUi: .working, waitedMs: 0,
+              userWantsConnected: true) == .success
+              && B.reloginWait(state: .disconnected, loginUi: .needsMfa, waitedMs: 0,
+                  userWantsConnected: true) == .stopForMfa
+              && B.reloginWait(state: .disconnected, loginUi: .failed, waitedMs: 0,
+                  userWantsConnected: true) == .nextAttempt
+              && B.reloginWait(state: .connecting, loginUi: .working, waitedMs: 44_500,
+                  userWantsConnected: true) == .keepWaiting
+              && B.reloginWait(state: .connecting, loginUi: .working, waitedMs: 45_000,
+                  userWantsConnected: true) == .nextAttempt
+              && B.autoReloginWaitPollMs == 500)
+
+        let cancelJob = retained.clearOnLogoutOrAltSwitch()
+        check("clearOnLogout", cancelJob && !retained.userWantsConnected
+              && retained.secret.isEmpty && retained.name == "Joe Resident"
+              && retained.gridKey == "agni")
+        check("noScheduleAfterLogout", !B.shouldScheduleAutoRelogin(wasConnected: true,
+              retained: retained, prefs: prefs, jobAlreadyRunning: false,
+              savedPassword: "saved"))
+        return failures
+    }
+}
