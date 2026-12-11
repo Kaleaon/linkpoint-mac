@@ -58,7 +58,7 @@ macOS parameters, never copied:
 
 ## Verification
 
-- swift_balance via vectors.py import (see cycle record).
+- swift_balance ([], 0) x3 via vectors.py import.
 - Python mirror of the coordinator semantics passes the
   vector sequences (sync/deferred/FIFO/destroyAll).
 - No Xcode — Apple proof pending, UNVERIFIED-ON-APPLE.
@@ -71,3 +71,8 @@ macOS parameters, never copied:
   store, frame loop calling runWindowFrame with real
   beginFrame/endFrame + frame-health backpressure; Xcode
   compile + on-device run.
+
+Landed: remote `1c16ee60e9c12e6e265b26f7a5e610a2742291aa`
+(parent `36b4d648963641624b73d30d984a998e6129ad2a`, tree
+`3120a2c73771d61652f168b7eb7742e4379128d9` == local tree),
+verified by commit readback (5 files).
