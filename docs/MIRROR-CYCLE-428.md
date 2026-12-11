@@ -101,3 +101,8 @@ defect untouched):
   XCTest target so the source-scan ban and vectors run in
   CI like Android's; visual pass on row metrics in the
   plain list.
+
+Landed: remote `cd869f2dd3435dcc59bf9b41000e69949aea8260`
+(parent `1e82a655`, tree
+`6b5cf1d407de20d22c5539d9de4fcf97897a9bad` == local tree),
+verified by fresh branch readback.
