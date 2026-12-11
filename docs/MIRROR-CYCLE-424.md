@@ -110,4 +110,7 @@ read exactly via PAT gh.py compare, STATUS 200) onto cycle
 - NWPathMonitor desktop interface feed into the snapshot
   policy; disconnect-notice login-window UI.
 
-Landed: (record-fill below)
+Landed: remote `01929345d8fbb77ac0d3db94bdb9c163701825d2`
+(parent `4dc6e21e`, tree
+`9416e6533c506bfa8c0a038ea02ce06e3355fb20`), verified by
+fresh commit readback (2 files).
