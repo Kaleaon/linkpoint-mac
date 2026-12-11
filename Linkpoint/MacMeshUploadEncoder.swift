@@ -471,17 +471,10 @@ public enum MacMeshUploadEncoder {
     /// `normalizeVec3Array`, unchanged): a degenerate normal
     /// becomes up (0, 1, 0).
     static func normalizeVec3Array(_ n: [Float]) -> [Float] {
+        // Cycle 459: canonical MacMath.normalizeVec3Array
+        // (Math.kt), +Y degenerate fallback preserved.
         var out = n
-        var i = 0
-        while i + 2 < out.count {
-            let l = sqrt(out[i] * out[i] + out[i + 1] * out[i + 1] + out[i + 2] * out[i + 2])
-            if l > 1e-12 {
-                out[i] /= l; out[i + 1] /= l; out[i + 2] /= l
-            } else {
-                out[i] = 0; out[i + 1] = 1; out[i + 2] = 0
-            }
-            i += 3
-        }
+        MacMath.normalizeVec3Array(&out, fallback: MacMath.Vec3(0, 1, 0))
         return out
     }
 

@@ -412,9 +412,8 @@ enum MacAuroraAtmosphere {
     /// internal): the Hermite edge, with the degenerate
     /// edge0 == edge1 branch preserved.
     static func smoothstep(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
-        if edge0 == edge1 { return x < edge0 ? 0 : 1 }
-        let t = ((x - edge0) / (edge1 - edge0)).clamped(to: 0...1)
-        return t * t * (3 - 2 * t)
+        // Cycle 459: canonical MacMath.smoothstep (Math.kt).
+        MacMath.smoothstep(edge0, edge1, x)
     }
 
     /// The trunk's `normalizeOrDefault`
