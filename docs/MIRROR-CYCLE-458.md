@@ -57,3 +57,5 @@ exempt 75; macLocalizedString key calls 11. Coverage before:
 - G-458-2: first Xcode run must execute pinnedVectors458()
   and confirm catalog extraction matches Xcode's own —
   Apple proof pending.
+
+Remote: c59deec37a244ffc2d8220f305c5f670ea925a8f, tree d7aa4193b62172849f5e24bc75060710093949ac (verified equal local/remote, parent 499610bf, 5 files). Vectors 17 python-mirror PASS; swift_balance ([],0) x2; 307 Swift = 307 buildFiles. Apple proof pending — UNVERIFIED-ON-APPLE.
