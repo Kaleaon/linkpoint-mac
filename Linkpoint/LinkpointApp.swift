@@ -2072,6 +2072,12 @@ struct LinkpointApp: App {
             // actions are disabled until a bridge runs.
             CommandMenu("MCP") {
                 Text(mcpBridge.statusText)
+                // Cycle 446: scope + relay state lines (Android
+                // McpRuntimeStatus.Running scope / relayState).
+                Text(mcpBridge.accessScope.label)
+                    .foregroundStyle(.secondary)
+                Text("Relay: \(mcpBridge.relayState.statusText)")
+                    .foregroundStyle(.secondary)
                 if let notice = mcpBridge.notice {
                     Text(notice)
                         .foregroundStyle(.secondary)

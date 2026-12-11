@@ -72,6 +72,12 @@ struct MacMcpBridgeStartRequest {
     var enabled: Bool
     /// Access scope (mirror cycle 445, Android 5959400e A).
     var accessScope: MacMcpAccessScope = .loopback
+    /// Public / relay URLs (mirror cycle 446, sub-chunk B:
+    /// Android mcp_public_url / mcp_relay_url extras).
+    var publicEndpointUrl: String? = nil
+    var relayUrl: String? = nil
+    var endpointUrl: String = ""
+    var port: Int = MacMcpServerPolicy445.defaultPort
     /// Policy controller + session bridge both present
     /// (Android: McpRuntime.policyController / sessionBridge).
     var hasPolicyAndBridge: Bool
@@ -91,6 +97,11 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
     @Published private(set) var notice: String?
     /// Live access scope of the running bridge (cycle 445).
     @Published private(set) var accessScope: MacMcpAccessScope = .loopback
+    /// Live relay connection state (cycle 446): the menu-bar
+    /// analogue of Android's McpRuntime.relayState flow.
+    @Published private(set) var relayState = MacMcpRelayConnectionState()
+    /// Running endpoint record (cycle 446), nil when stopped.
+    @Published private(set) var runningInfo: MacMcpRunningInfo?
     /// Fed from LinkpointApp's login onChange — the analogue of
     /// ViewerHost wiring McpRuntime.isSessionConnected.
     var sessionConnected = false
@@ -157,6 +168,29 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
             try next.start()
             transport = next
             accessScope = request.accessScope
+            // Cycle 446: relay state + running record. The relay
+            // socket itself is dormant (base U-67); a relay-scope
+            // start publishes Connecting with the trimmed URL
+            // until the client callback feeds updateRelayState,
+            // other scopes publish Off (<label>) exactly.
+            if MacMcpBridgeService446.relayRuns(scope: request.accessScope) {
+                relayState = MacMcpRelayClient446.connectingState(
+                    validatedUrl: (request.relayUrl ?? "")
+                        .trimmingCharacters(in: .whitespaces))
+            } else {
+                relayState = .off(scope: request.accessScope)
+            }
+            runningInfo = MacMcpRunningInfo(
+                endpointUrl: request.endpointUrl,
+                lanEnabled: MacMcpBridgeService446.lanFlag(scope: request.accessScope),
+                port: request.port, scope: request.accessScope,
+                localLoopbackUrl: MacMcpBridgeService446.localUrl(
+                    advertisedHost: MacMcpServerPolicy445.defaultLoopbackHost,
+                    port: request.port),
+                publicEndpointUrl: request.publicEndpointUrl,
+                relayUrl: MacMcpBridgeService446.relayRuns(scope: request.accessScope)
+                    ? (request.relayUrl ?? "").trimmingCharacters(in: .whitespaces)
+                    : nil)
             setEnabledPref(true)
             status = .running(endpointLabel: request.endpointLabel)
             notice = request.endpointLabel
@@ -192,6 +226,12 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
         shutdown(clearEnabledPref: true, updateStatusToStopped: true)
     }
 
+    /// Relay client state feed (cycle 446): Android's
+    /// onStateChanged -> McpRuntime.updateRelayState.
+    func updateRelayState(_ next: MacMcpRelayConnectionState) {
+        relayState = next
+    }
+
     /// Per-request activity stamp (core processJsonRpc delta).
     func noteRequestActivity() {
         transport?.touchActivity(nowMs: nowMs())
@@ -213,6 +253,10 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
     func shutdown(clearEnabledPref: Bool, updateStatusToStopped: Bool) {
         cancelIdleWatchdog()
         stopTransportAndRelay()
+        // Cycle 446 stopServerAndRelay: relay state resets to
+        // the default Off and the running record clears.
+        relayState = MacMcpRelayConnectionState()
+        runningInfo = nil
         if clearEnabledPref { setEnabledPref(false) }
         if updateStatusToStopped { status = .stopped }
         notice = nil
