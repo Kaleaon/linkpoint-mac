@@ -83,4 +83,7 @@ translated to macOS parameters, never copied:
   bindWaterEnvironmentMap + unbind-before-uninstall in the
   world renderer, Xcode compile + on-device run.
 
-Landed: pending record-fill.
+Landed: remote `a1c2794085cca72c4af0eca91380996a4c14acc5`
+(parent `60ad21377e5ed2866f87d9315c0a2cbe83c3b225`, tree
+`f5e34fe18cafe78ea897370c13fad4a30cc69498` == local tree),
+verified by commit readback (4 files).
