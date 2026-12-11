@@ -75,4 +75,7 @@ labelled, not faked parity.
   start(request:); policy/bridge + kill-switch wiring to the
   live session; Xcode compile + on-device run.
 
-Landed: (filled by record commit)
+Landed: remote `efa4ffd0291807037c32111ad59dac50e956a635`
+(parent `db3f1d5d95891e2fc33a53dcb3c27f37c771d43a`, tree
+`0dc7e8911f05f86a478ab41a972619dbe5af768b` == local tree),
+verified by commit readback (5 files).
