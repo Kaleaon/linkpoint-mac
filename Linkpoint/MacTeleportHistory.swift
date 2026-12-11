@@ -50,6 +50,11 @@ struct MacTeleportHistoryEntry: Equatable {
 struct MacTeleportHistoryState: Equatable {
     var backStack: [MacTeleportHistoryEntry] = []
     var forwardStack: [MacTeleportHistoryEntry] = []
+    /// Recent teleport locations (mirror cycle 448, Android
+    /// 5959400e Models.kt D residual) — independent of the
+    /// back/forward stacks; every transition copies the state,
+    /// so it is preserved untouched by Back/Forward navigation.
+    var recentLocations: [MacTeleportHistoryEntry] = []
 
     var canGoBack: Bool { !backStack.isEmpty }
     var canGoForward: Bool { !forwardStack.isEmpty }
