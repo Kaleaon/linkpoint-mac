@@ -84,4 +84,7 @@ parameters, never copied:
   instance creation, resident re-resolution, clamped
   shadow-cascade sync; Xcode compile + on-device run.
 
-Landed: (record commit fills remote sha/tree)
+Landed: remote `5877686b1530697f3ae63375fce62ef872488ac8`
+(parent `117b253fc0275203a60426d5540f76b44451ffdc`, tree
+`227319719e17f66ef6a0b283a422794bff52dea8` == local tree),
+verified by commit readback (4 files).
