@@ -68,3 +68,5 @@ Extracted via PAT patch vs parent e3118ece.
 - G-449-2: Xcode/device proof, XCTest target for vectors.
 - G-449-3: Android audit-redaction code/test mismatch
   (*** vs <redacted>) for the Android loop.
+
+Remote: dd7971da25750ad738ea42031eb7620fc24351ee, tree 3d551e3282f6688c2d2dab3211f954ebf5c47cba (verified equal local/remote, parent d0dba309).
