@@ -195,12 +195,13 @@ enum MacMcpCorePolicyTestVectors {
         let summary = MacMcpPolicy445.summarizeArguments(
             [("password", "SuperSecretPassword123"), ("action", "login")])
         check(!summary.contains("SuperSecretPassword123"))
-        // Canonical shipped-log redaction is *** (cycle 451), exact form:
-        check(summary == "password=***, action=login")
+        // House-form redaction is [REDACTED] (Android ffc5db73; cycle-451
+        // realignment superseding ***), exact form:
+        check(summary == "password=[REDACTED], action=login")
         check(!summary.contains("<redacted>"))
         check(MacMcpPolicy445.summarizeArguments([]) == "(no arguments)")
         check(MacMcpPolicy445.summarizeArguments(
-            [("bearerToken", "abc")]) == "bearerToken=***")
+            [("bearerToken", "abc")]) == "bearerToken=[REDACTED]")
 
         // Health payload
         let health = MacMcpServerPolicy445.healthFields(

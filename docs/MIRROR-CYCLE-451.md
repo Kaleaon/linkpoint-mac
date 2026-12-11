@@ -1,5 +1,36 @@
 # Mirror cycle 451 (macOS) — canonical MCP audit password redaction
 
+## Realignment follow-up (supersedes the *** alignment below)
+
+Android landed `ffc5db73` harmonizing MCP audit redaction to
+`password=[REDACTED]` — the house form already used by the
+macOS auto-bug-reporter / diagnostics redactors
+(`key=[REDACTED]`, `Bearer [REDACTED]`). That supersedes this
+cycle's just-landed `***` alignment (macOS `441f514a` + record
+`01d9fcf8`, the prior mac head). macOS now emits exactly
+`[REDACTED]` for password/token keys in
+`MacMcpPolicy445.summarizeArguments`, with exact-form vectors:
+`password=[REDACTED], action=login`,
+`bearerToken=[REDACTED]`, and (449 vectors)
+`action=login_credentials, password=[REDACTED]`; the secret
+and the old `<redacted>` / `***` markers never appear.
+
+Root cause of the original mismatch confusion: a display
+artifact — tool-output redaction rewrites the literal
+`password=***` as `password=<redacted>` in displayed text,
+while the file bytes are `***` (byte-verified this cycle:
+line 199 of MacMcpCorePolicyTestVectors.swift held
+`password=` + 0x2A 0x2A 0x2A). Readings taken from displayed
+output therefore appeared to show an `<redacted>` assertion
+matching no shipped code. The `[REDACTED]` house form is
+immune to that artifact and matches Android ffc5db73.
+
+The section below is the original cycle-451 record, retained
+for provenance; its `***`-canonical conclusion and G-451-1
+are superseded by the realignment above.
+
+---
+
 Target: resolve the cycle-449 G-449-3 mismatch. Cycle 449
 followed the Android sub-chunk E test assertion; this cycle
 aligns macOS to the form consistent with shipped audit logs.
@@ -58,9 +89,9 @@ aligns macOS to the form consistent with shipped audit logs.
 
 ## Catch-up
 
-- G-451-1: Android loop to fix the E-test assertion
-  (`password=<redacted>`) to the shipped `***` form, or
-  deliberately change shipped code + logs together.
+- G-451-1: CLOSED by Android `ffc5db73` — shipped code +
+  test harmonized to the `[REDACTED]` house form; macOS
+  realigned in the follow-up above.
 - G-451-2: Xcode/device proof, XCTest target for vectors
   (carried from G-449-2 / G-450-1).
 
