@@ -80,4 +80,7 @@ macOS parameters, never copied:
   in the real renderer; run the guard over real sources;
   Xcode compile + on-device run.
 
-Landed: (pending push)
+Landed: remote `46a91ca7a9fcb1a1bd8f7d65e9fdb165450909a2`
+(parent `d807b27a9ba634c86422022dc27897aa11f9dbd6`, tree
+`ee8e9e2239c2827a41e52a94b39e354fe33441c5` == local tree),
+verified by commit readback (4 files).
