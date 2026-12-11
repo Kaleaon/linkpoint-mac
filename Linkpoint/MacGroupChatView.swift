@@ -98,9 +98,14 @@ public struct MacGroupChatView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
+                                // Cycle 444 (PR68 GroupsChat): headline
+                                // truncates tail; badges keep intrinsic
+                                // width and exist only when present.
                                 Text(session.name.isEmpty ? "—" : session.name)
                                     .font(.headline)
                                     .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 Spacer()
                                 if session.hasInvite {
                                     Text("Invite")
@@ -149,6 +154,7 @@ public struct MacGroupChatView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
+                                .truncationMode(.tail)
                         }
                     }
                     .buttonStyle(.plain)

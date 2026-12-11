@@ -666,7 +666,10 @@ struct MacMoreHubView: View {
     private func sectionRow(_ destination: MacMoreDestination) -> some View {
         Button(action: { onOpen(destination) }) {
             HStack(spacing: MacMoreHubStyle.sectionRowSpacing) {
+                // Cycle 444 (PR68 More): icon/chevron intrinsic,
+                // label+subtitle truncate tail in a narrow window.
                 Image(systemName: destination.sfSymbol)
+                    .fixedSize()
                     .font(.system(size: MacMoreHubStyle.sectionIconSize))
                     .foregroundStyle(Color(macRGB: resolved.primary))
                 VStack(alignment: .leading, spacing: 2) {
@@ -674,15 +677,18 @@ struct MacMoreHubView: View {
                         .font(.body)
                         .foregroundStyle(Color(macRGB: resolved.ink))
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     if !destination.subtitle.isEmpty {
                         Text(destination.subtitle)
                             .font(.caption)
                             .foregroundStyle(Color(macRGB: resolved.ink2))
                             .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
+                    .fixedSize()
                     .font(.system(size: MacMoreHubStyle.sectionChevronSize))
                     .foregroundStyle(Color(macRGB: resolved.ink2).opacity(MacMoreHubStyle.sectionChevronAlpha))
             }

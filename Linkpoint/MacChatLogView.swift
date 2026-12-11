@@ -238,10 +238,15 @@ public struct MacChatLogView: View {
                 .clipShape(Capsule())
                 .frame(width: 110, alignment: .leading)
                 .lineLimit(1)
+                .truncationMode(.tail)
             VStack(alignment: .leading, spacing: 2) {
+                // Cycle 444 (PR68 Chat): sender truncates tail;
+                // message body keeps wrapping (log, not preview).
                 Text(line.outgoing ? "You" : line.senderName)
                     .font(.subheadline)
                     .fontWeight(line.outgoing ? .semibold : .regular)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Text(line.message)
                     .font(.body)
                     .textSelection(.enabled)

@@ -230,8 +230,10 @@
 		A1B2C3D40001000100000177 /* MacFilamentRendererSafetyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000177 /* MacFilamentRendererSafetyTestVectors.swift */; };
 		A1B2C3D40001000100000178 /* MacUploadedCpuEviction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000178 /* MacUploadedCpuEviction.swift */; };
 		A1B2C3D40001000100000180 /* MacSceneDirtyScans.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000180 /* MacSceneDirtyScans.swift */; };
+		A1B2C3D40001000100000182 /* MacSafeListNarrowRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000182 /* MacSafeListNarrowRows.swift */; };
 		A1B2C3D40001000100000179 /* MacUploadedCpuEvictionTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000179 /* MacUploadedCpuEvictionTestVectors.swift */; };
 		A1B2C3D40001000100000181 /* MacSceneDirtyScansTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000181 /* MacSceneDirtyScansTestVectors.swift */; };
+		A1B2C3D40001000100000183 /* MacSafeListNarrowRowsTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000183 /* MacSafeListNarrowRowsTestVectors.swift */; };
 		A1B2C3D400010001000000F9 /* MacInventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000F9 /* MacInventoryView.swift */; };
 		A1B2C3D400010001000000FA /* MacGitHubBugReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */; };
 		A1B2C3D400010001000000FB /* MacCrashReportPopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */; };
@@ -532,8 +534,10 @@
 		A1B2C3D40003000300000177 /* MacFilamentRendererSafetyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFilamentRendererSafetyTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000178 /* MacUploadedCpuEviction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUploadedCpuEviction.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000180 /* MacSceneDirtyScans.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSceneDirtyScans.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000182 /* MacSafeListNarrowRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSafeListNarrowRows.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000179 /* MacUploadedCpuEvictionTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUploadedCpuEvictionTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000181 /* MacSceneDirtyScansTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSceneDirtyScansTestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000183 /* MacSafeListNarrowRowsTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSafeListNarrowRowsTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000F9 /* MacInventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryView.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FA /* MacGitHubBugReportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGitHubBugReportBuilder.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000FB /* MacCrashReportPopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCrashReportPopup.swift; sourceTree = "<group>"; };
@@ -905,8 +909,10 @@
 				A1B2C3D40003000300000177 /* MacFilamentRendererSafetyTestVectors.swift */,
 				A1B2C3D40003000300000178 /* MacUploadedCpuEviction.swift */,
 				A1B2C3D40003000300000180 /* MacSceneDirtyScans.swift */,
+				A1B2C3D40003000300000182 /* MacSafeListNarrowRows.swift */,
 				A1B2C3D40003000300000179 /* MacUploadedCpuEvictionTestVectors.swift */,
 				A1B2C3D40003000300000181 /* MacSceneDirtyScansTestVectors.swift */,
+				A1B2C3D40003000300000183 /* MacSafeListNarrowRowsTestVectors.swift */,
 			);
 			path = Linkpoint;
 			sourceTree = "<group>";
@@ -1279,8 +1285,10 @@
 				A1B2C3D40001000100000177 /* MacFilamentRendererSafetyTestVectors.swift in Sources */,
 				A1B2C3D40001000100000178 /* MacUploadedCpuEviction.swift in Sources */,
 				A1B2C3D40001000100000180 /* MacSceneDirtyScans.swift in Sources */,
+				A1B2C3D40001000100000182 /* MacSafeListNarrowRows.swift in Sources */,
 				A1B2C3D40001000100000179 /* MacUploadedCpuEvictionTestVectors.swift in Sources */,
 				A1B2C3D40001000100000181 /* MacSceneDirtyScansTestVectors.swift in Sources */,
+				A1B2C3D40001000100000183 /* MacSafeListNarrowRowsTestVectors.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

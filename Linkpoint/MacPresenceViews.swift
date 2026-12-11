@@ -335,15 +335,19 @@ private struct MacAltAccountRow: View {
     var body: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
+                // Cycle 444 (PR68 People): name truncates tail so
+                // Switch/Remove keep intrinsic width when narrow.
                 Text(account.fullName)
                     .font(.body)
                     .fontWeight(.semibold)
                     .lineLimit(1)
+                    .truncationMode(.tail)
                 HStack(spacing: 4) {
                     Text(isActive ? "\(gridLabel) · Active" : gridLabel)
                         .font(.caption)
                         .foregroundStyle(isActive ? Color.accentColor : .secondary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     if hasSavedPassword {
                         Image(systemName: "key.fill")
                             .font(.caption2)
