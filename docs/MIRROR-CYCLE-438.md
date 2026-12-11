@@ -62,4 +62,7 @@ parameters, never copied:
   analogue feeding per-window instances; Xcode compile +
   on-device run.
 
-Landed: (record-fill follows)
+Landed: remote `712c17acdf496cf17a0e7b6fede0829bd2e5dacd`
+(parent `3f11394c0e30da94547f705d9fd7e9e8de3e8476`, tree
+`92dcdf6e2f3daa93c8f815ad11173790f6757797` == local tree),
+verified by commit readback (4 files).
