@@ -332,8 +332,21 @@ public final class MacInventorySessionAdapter: ObservableObject {
     /// an id that does not parse and a fetch that throws are
     /// load failures, never quiet no-ops.
     public func fetchFolderIfNeeded(_ folderId: String) {
+        fetchFolder(folderId, forceRefresh: false)
+    }
+
+    /// Forced folder refresh (Android 117B `inventory_refresh`
+    /// / `forceRefreshNonce`, cycle 463): bypasses the loaded
+    /// guard so Refresh re-fetches an already-loaded folder.
+    public func forceRefreshFolder(_ folderId: String) {
+        fetchFolder(folderId, forceRefresh: true)
+    }
+
+    private func fetchFolder(_ folderId: String, forceRefresh: Bool) {
         guard let session = session else { return }
-        guard !state.loaded.contains(folderId) else { return }
+        guard MacContentsCopyPolicy.shouldFetchFolder(
+            forcedRefresh: forceRefresh,
+            alreadyLoaded: state.loaded.contains(folderId)) else { return }
         guard let uuid = LinkpointBase.Uuid.parse(text: folderId) else {
             lastError = "The folder id did not parse as a UUID."
             loadError = lastError
@@ -573,6 +586,23 @@ public final class MacInventorySessionAdapter: ObservableObject {
     /// `dismissUnpackProgress`): back to Idle.
     public func dismissUnpackProgress() {
         unpackProgress = .idle
+    }
+
+    /// Manually delete a temporary rezzed box kept in-world
+    /// after an unconfirmed unpack (Android 117B
+    /// `deleteUnpackedBox`, cycle 463): the delete is sent
+    /// only while connected and the banner always returns to
+    /// Idle. Base exposes no deleteObject shell verb yet
+    /// (G-463-2), so the send itself is still owed — the plan
+    /// is returned so the gap is visible, never faked.
+    @discardableResult
+    public func deleteUnpackedBox(localId: UInt32)
+        -> (sendDelete: Bool, resetToIdle: Bool) {
+        let plan = MacSafeUnpackPolicy.deleteBoxPlan(
+            connected: isSessionAttached)
+        _ = localId
+        if plan.resetToIdle { unpackProgress = .idle }
+        return plan
     }
 
     /// Open the zoomable texture preview for [item]. The

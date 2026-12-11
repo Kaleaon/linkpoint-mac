@@ -92,6 +92,11 @@ public enum MacUnpackProgressState: Equatable {
     case idle
     case working(itemName: String, stepLabel: String)
     case done(itemName: String, summary: String)
+    /// Copy confirmation timed out; the temporary rezzed box
+    /// is kept in-world so no-copy items are not lost
+    /// (Android 117B `Unconfirmed`, cycle 463). `boxLocalId`
+    /// is retained for manual cleanup via Delete Box.
+    case unconfirmed(itemName: String, reason: String, boxLocalId: UInt32)
     case error(itemName: String, reason: String)
 }
 
@@ -152,10 +157,15 @@ public func macCopyToClipboard(_ text: String) {
 public struct MacInventoryUnpackBanner: View {
     public let state: MacUnpackProgressState
     public let onDismiss: () -> Void
+    /// Manual cleanup for an Unconfirmed box (Android 117B
+    /// banner Delete Box button, cycle 463).
+    public let onDeleteBox: ((UInt32) -> Void)?
 
-    public init(state: MacUnpackProgressState, onDismiss: @escaping () -> Void) {
+    public init(state: MacUnpackProgressState, onDismiss: @escaping () -> Void,
+                onDeleteBox: ((UInt32) -> Void)? = nil) {
         self.state = state
         self.onDismiss = onDismiss
+        self.onDeleteBox = onDeleteBox
     }
 
     public var body: some View {
@@ -176,6 +186,14 @@ public struct MacInventoryUnpackBanner: View {
                 detail: summary,
                 tint: .primary,
                 showDismiss: true)
+        case .unconfirmed(_, let reason, let boxLocalId):
+            bannerRow(
+                icon: AnyView(Image(systemName: "exclamationmark.circle")),
+                title: "Copy unconfirmed — box kept in-world",
+                detail: reason,
+                tint: .orange,
+                showDismiss: true,
+                deleteBoxLocalId: boxLocalId)
         case .error(let itemName, let reason):
             bannerRow(
                 icon: AnyView(Image(systemName: "exclamationmark.triangle.fill")),
@@ -186,7 +204,7 @@ public struct MacInventoryUnpackBanner: View {
         }
     }
 
-    private func bannerRow(icon: AnyView, title: String, detail: String, tint: Color, showDismiss: Bool) -> some View {
+    private func bannerRow(icon: AnyView, title: String, detail: String, tint: Color, showDismiss: Bool, deleteBoxLocalId: UInt32? = nil) -> some View {
         HStack(alignment: .center, spacing: 10) {
             icon
             VStack(alignment: .leading, spacing: 2) {
@@ -197,6 +215,11 @@ public struct MacInventoryUnpackBanner: View {
                 Text(detail)
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                if let deleteBoxLocalId, let onDeleteBox {
+                    Button("Delete Box") { onDeleteBox(deleteBoxLocalId) }
+                        .help("Delete the temporary box kept in-world after the unconfirmed unpack.")
+                        .accessibilityIdentifier("inventory_unpack_banner_delete_box")
+                }
             }
             Spacer()
             if showDismiss {

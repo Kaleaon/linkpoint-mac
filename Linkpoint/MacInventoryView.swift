@@ -143,6 +143,24 @@ public struct MacInventoryView: View {
                             .controlSize(.small)
                             .help("An inventory change is in flight.")
                     }
+                    if !visible.isGlobalSearch {
+                        // Cycle 463 (Android 117B inventory_refresh):
+                        // forced refresh bypasses the loaded guard.
+                        Button("Refresh") {
+                            if let folderId = currentFolderId {
+                                adapter.forceRefreshFolder(folderId)
+                            }
+                        }
+                        .keyboardShortcut("r", modifiers: [.command])
+                        .disabled(!MacContentsCopyPolicy.refreshEnabled(
+                            loading: false,
+                            mutationBusy: adapter.mutationBusy,
+                            isGlobalSearch: visible.isGlobalSearch)
+                            || !adapter.isSessionAttached
+                            || currentFolderId == nil)
+                        .help("Refresh this folder from the simulator (⌘R).")
+                        .accessibilityIdentifier("inventory_refresh")
+                    }
                     if isTrash && !visible.isGlobalSearch {
                         Button("Empty Trash") { }
                             .disabled(true)
@@ -181,7 +199,8 @@ public struct MacInventoryView: View {
                 // search field): renders nothing while Idle.
                 MacInventoryUnpackBanner(
                     state: adapter.unpackProgress,
-                    onDismiss: { adapter.dismissUnpackProgress() })
+                    onDismiss: { adapter.dismissUnpackProgress() },
+                    onDeleteBox: { adapter.deleteUnpackedBox(localId: $0) })
 
                 // Filter tabs (pc `PcInventoryFilterTab` — the
                 // segmented control is the macOS translation of
@@ -470,9 +489,13 @@ public struct MacInventoryView: View {
                     Button("Wear / Attach") { }
                         .disabled(true)
                     Text("Wear / Attach needs a core inventory wear verb (F83-B5).")
+                    Button("Rez in World") { }
+                        .disabled(true)
+                        .accessibilityIdentifier("inventory_sheet_rez_in_world")
+                    Text("Places this object 2 m in front of your avatar — needs the base rezInventoryItem verb (G-463-2).")
                     Button("Unpack Box (Rez & Copy Contents)") { }
                         .disabled(true)
-                    Text("Unpack Box needs the base rez + task-inventory surface (base follow-up C342-B1).")
+                    Text("Rezzes box, copies contents into a folder, then verifies arrival before cleanup — needs the base rez + task-inventory surface (base follow-up C342-B1).")
                 case MacInventoryAssetType.clothing, MacInventoryAssetType.bodyPart:
                     Button("Wear") { }
                         .disabled(true)
