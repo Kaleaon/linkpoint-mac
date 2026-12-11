@@ -1,0 +1,239 @@
+import Foundation
+import Combine
+
+// MARK: - macOS MCP bridge lifecycle (mirror cycle 436)
+//
+// Android PR80 (ea44e024) tightened McpBridgeService against the
+// Android 15+ dataSync foreground-service timeout: never resurrect
+// on a null-intent OS restart, START_NOT_STICKY everywhere, stop
+// with the task, onTimeout (API 34 + 35 forms) tears down
+// immediately, an idle watchdog (60 s check; 15 min disconnected /
+// 60 min connected, activity = McpLocalServer.lastActivityAtMs
+// stamped on start and on every processJsonRpc) stops the service
+// proactively, start failures clear the enabled pref while keeping
+// the Failed status, and ViewerHost wires isSessionConnected +
+// guards the foreground-service start.
+//
+// macOS translation — NOT a copy. macOS has no foreground service,
+// no dataSync quota, no onTimeout, no task stack, and no sticky
+// restart. The same bounded-lifecycle contract expressed in macOS
+// parameters:
+//   * One app-level controller (multi-window app: one bridge for
+//     the whole app, not one per window), owned by LinkpointApp
+//     as a @StateObject; the menu bar is the persistent surface
+//     (status line + Kill Switch / Stop), replacing Android's
+//     persistent notification.
+//   * "Null-intent restart" maps to a start request with no
+//     explicit user intent (nil request): never silently
+//     resurrect the bridge; shut down, keep the enabled pref
+//     untouched, report Stopped.
+//   * "stopWithTask / onTaskRemoved" maps to app termination
+//     (NSApplication.willTerminateNotification, wired in
+//     LinkpointApp): clean teardown, enabled pref cleared.
+//   * "onTimeout" maps to handleSystemTimeout(): any future
+//     system-imposed stop (sandbox/network revocation, base
+//     server quota) funnels through the same immediate teardown.
+//   * Idle watchdog keeps the exact Android thresholds
+//     (15 / 60 min, 60 s check) so behaviour matches across
+//     platforms even though macOS imposes no quota — an idle
+//     listening socket in a sandboxed desktop app should not
+//     linger indefinitely. Incoming connections are already
+//     covered by com.apple.security.network.server in
+//     Linkpoint.entitlements; no new entitlement, no file access.
+//   * The transport seam is where the base McpLocalServer delta
+//     lands (lastActivityAtMs on start + per request). Base is
+//     untouched this cycle (U-67); no MCP server exists in the
+//     mac shell yet, so nothing auto-starts — the controller is
+//     live-wired (menu, termination, session-connected feed) and
+//     honestly Stopped until the base server + Settings surface
+//     land. Never faked parity.
+
+enum MacMcpBridgeStatus: Equatable {
+    case stopped
+    case starting
+    case running(endpointLabel: String)
+    case failed(String)
+}
+
+/// The base-server seam. `lastActivityAtMs` is the PR80 core
+/// delta: stamped when the server starts and on every processed
+/// JSON-RPC request (`touchActivity`).
+@MainActor
+protocol MacMcpBridgeTransport: AnyObject {
+    var lastActivityAtMs: Int64 { get }
+    func start() throws
+    func touchActivity(nowMs: Int64)
+    func close()
+}
+
+/// One explicit start request. A nil request is the macOS
+/// analogue of Android's null-intent OS restart.
+struct MacMcpBridgeStartRequest {
+    var enabled: Bool
+    /// Policy controller + session bridge both present
+    /// (Android: McpRuntime.policyController / sessionBridge).
+    var hasPolicyAndBridge: Bool
+    var endpointLabel: String
+    var makeTransport: @MainActor () throws -> MacMcpBridgeTransport
+}
+
+@MainActor
+final class MacMcpBridgeLifecycleController: ObservableObject {
+    // Exact PR80 thresholds.
+    static let idleDisconnectedTimeoutMs: Int64 = 15 * 60 * 1_000
+    static let idleConnectedTimeoutMs: Int64 = 60 * 60 * 1_000
+    static let idleWatchdogCheckIntervalSeconds: TimeInterval = 60
+
+    @Published private(set) var status: MacMcpBridgeStatus = .stopped
+    /// Menu-bar notice line (Android's notification text analogue).
+    @Published private(set) var notice: String?
+    /// Fed from LinkpointApp's login onChange — the analogue of
+    /// ViewerHost wiring McpRuntime.isSessionConnected.
+    var sessionConnected = false
+    var onKillSwitch: (() -> Void)?
+    /// Relay teardown hook (Android stopServerAndRelay also
+    /// closes the WSS relay and marks relay state inactive).
+    var relayCloser: (() -> Void)?
+
+    private(set) var transport: MacMcpBridgeTransport?
+    private var watchdog: DispatchSourceTimer?
+    private let setEnabledPref: (Bool) -> Void
+    private let nowMs: () -> Int64
+
+    init(setEnabledPref: @escaping (Bool) -> Void = { enabled in
+             UserDefaults.standard.set(enabled, forKey: "mcpEnabled")
+         },
+         nowMs: @escaping () -> Int64 = {
+             Int64(Date().timeIntervalSince1970 * 1_000)
+         }) {
+        self.setEnabledPref = setEnabledPref
+        self.nowMs = nowMs
+    }
+
+    var statusText: String {
+        switch status {
+        case .stopped: return "MCP bridge stopped"
+        case .starting: return "Starting MCP bridge…"
+        case .running(let label): return "MCP bridge running · \(label)"
+        case .failed(let message): return "MCP bridge failed: \(message)"
+        }
+    }
+
+    var isRunning: Bool {
+        if case .running = status { return true }
+        return false
+    }
+
+    /// Bounded, idempotent start. Returns true only when the
+    /// bridge is running. Every path is non-sticky: nothing here
+    /// ever arranges a silent restart.
+    @discardableResult
+    func start(request: MacMcpBridgeStartRequest?) -> Bool {
+        guard let request else {
+            // No explicit intent — never resurrect. Pref kept.
+            shutdown(clearEnabledPref: false, updateStatusToStopped: true)
+            return false
+        }
+        guard request.enabled else {
+            shutdown(clearEnabledPref: true, updateStatusToStopped: true)
+            return false
+        }
+        guard request.hasPolicyAndBridge else {
+            status = .failed("Viewer session is not initialized yet.")
+            notice = nil
+            return false
+        }
+        // Idempotent restart: cancel watchdog, close the old
+        // transport/relay before starting the new one.
+        cancelIdleWatchdog()
+        stopTransportAndRelay()
+        status = .starting
+        do {
+            let next = try request.makeTransport()
+            try next.start()
+            transport = next
+            setEnabledPref(true)
+            status = .running(endpointLabel: request.endpointLabel)
+            notice = request.endpointLabel
+            startIdleWatchdog()
+            return true
+        } catch {
+            status = .failed(error.localizedDescription)
+            // Clear the pref, keep the Failed status visible.
+            shutdown(clearEnabledPref: true, updateStatusToStopped: false)
+            return false
+        }
+    }
+
+    /// Kill switch (menu-bar analogue of the notification action):
+    /// halt agent actions, keep the bridge itself up, say so.
+    func triggerKillSwitch() {
+        onKillSwitch?()
+        notice = "Kill Switch engaged — agent actions halted"
+    }
+
+    /// System-imposed stop (Android onTimeout, both API forms).
+    func handleSystemTimeout() {
+        shutdown(clearEnabledPref: true, updateStatusToStopped: true)
+    }
+
+    /// App termination (Android stopWithTask / onTaskRemoved).
+    func handleAppTermination() {
+        shutdown(clearEnabledPref: true, updateStatusToStopped: true)
+    }
+
+    /// User stop from the menu bar.
+    func stop() {
+        shutdown(clearEnabledPref: true, updateStatusToStopped: true)
+    }
+
+    /// Per-request activity stamp (core processJsonRpc delta).
+    func noteRequestActivity() {
+        transport?.touchActivity(nowMs: nowMs())
+    }
+
+    /// One watchdog evaluation; true when it stopped the bridge.
+    @discardableResult
+    func evaluateIdleWatchdog() -> Bool {
+        guard let active = transport else { return false }
+        let idleMs = max(0, nowMs() - active.lastActivityAtMs)
+        let threshold = sessionConnected
+            ? Self.idleConnectedTimeoutMs
+            : Self.idleDisconnectedTimeoutMs
+        guard idleMs >= threshold else { return false }
+        shutdown(clearEnabledPref: true, updateStatusToStopped: true)
+        return true
+    }
+
+    func shutdown(clearEnabledPref: Bool, updateStatusToStopped: Bool) {
+        cancelIdleWatchdog()
+        stopTransportAndRelay()
+        if clearEnabledPref { setEnabledPref(false) }
+        if updateStatusToStopped { status = .stopped }
+        notice = nil
+    }
+
+    private func stopTransportAndRelay() {
+        relayCloser?()
+        relayCloser = nil
+        transport?.close()
+        transport = nil
+    }
+
+    private func startIdleWatchdog() {
+        cancelIdleWatchdog()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + Self.idleWatchdogCheckIntervalSeconds,
+                       repeating: Self.idleWatchdogCheckIntervalSeconds)
+        timer.setEventHandler { [weak self] in
+            Task { @MainActor in self?.evaluateIdleWatchdog() }
+        }
+        watchdog = timer
+        timer.resume()
+    }
+
+    private func cancelIdleWatchdog() {
+        watchdog?.cancel()
+        watchdog = nil
+    }
+}

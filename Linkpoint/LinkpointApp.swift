@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 // MARK: - Linkpoint for macOS — app entry
 //
@@ -79,6 +80,15 @@ struct LinkpointApp: App {
     // trim ride the same source once their seams are
     // wired (O-136-1, O-136-2 — open, never faked).
     @StateObject private var memoryPressure = MacMemoryPressure()
+    // The MCP bridge lifecycle controller (mirror cycle 436,
+    // Android PR80): one bridge for the whole multi-window app;
+    // the menu bar carries its status + kill switch (the macOS
+    // analogue of Android's persistent notification). No base
+    // MCP server exists yet (U-67), so it honestly reads Stopped
+    // and nothing auto-starts — a nil-intent start never
+    // resurrects it, app termination tears it down cleanly, and
+    // the idle watchdog thresholds match Android exactly.
+    @StateObject private var mcpBridge = MacMcpBridgeLifecycleController()
     // The camera window's model lives at the app level so the
     // window, the session screen, and the Settings pane share it —
     // and so the session cycle can attach the live ViewerSession's
@@ -768,6 +778,10 @@ struct LinkpointApp: App {
             // another account's appearance never leaks into the pane.
             // The camera store follows the same login, the same way.
             .onChange(of: loginViewModel.session?.fullName) { _, newValue in
+                // MCP idle-watchdog connected feed (cycle 436):
+                // the analogue of ViewerHost wiring
+                // McpRuntime.isSessionConnected.
+                mcpBridge.sessionConnected = newValue != nil
                 // The bug reporter's session context follows
                 // the login (mirror cycle 84, PR #20).
                 refreshBugReporterContext()
@@ -953,6 +967,13 @@ struct LinkpointApp: App {
                 }
                 memoryPressure.start()
                 await diagnosticsCenter.flushIfEnabled()
+            }
+            // MCP bridge teardown on app termination (cycle
+            // 436): the macOS analogue of Android stopWithTask /
+            // onTaskRemoved — clean shutdown, pref cleared.
+            .onReceive(NotificationCenter.default.publisher(
+                for: NSApplication.willTerminateNotification)) { _ in
+                mcpBridge.handleAppTermination()
             }
             // The appearance store is the environment for the whole
             // main window: the login window reads it for its tint
@@ -2030,6 +2051,27 @@ struct LinkpointApp: App {
                     get: { voiceAdapter.microphoneMuted },
                     set: { voiceAdapter.setMicrophoneMuted($0) }
                 ))
+            }
+            // MCP menu (mirror cycle 436, Android PR80): the
+            // menu bar is the persistent surface replacing
+            // Android's foreground-service notification — status,
+            // notice, kill switch, stop. No base MCP server yet
+            // (U-67), so it honestly reads stopped and the
+            // actions are disabled until a bridge runs.
+            CommandMenu("MCP") {
+                Text(mcpBridge.statusText)
+                if let notice = mcpBridge.notice {
+                    Text(notice)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Kill Switch") {
+                    mcpBridge.triggerKillSwitch()
+                }
+                .disabled(!mcpBridge.isRunning)
+                Button("Stop MCP Bridge") {
+                    mcpBridge.stop()
+                }
+                .disabled(!mcpBridge.isRunning)
             }
             CommandMenu("GPU") {
                 Text(textureCache.diagnostics.summaryLine)
