@@ -57,3 +57,8 @@ PAT gh.py GH_LIMIT=1000000, STATUS 200). Disk 67 GB. Base untouched
   serving, interactive viewport pan/zoom/LRU + GridSearch
   inspector UI, radar terrain backdrop; then wire mac map/search
   windows to base and compile under Xcode.
+
+Landed: remote `69e13f740c3306e5cb9db03d695e8d3bc727a7ed`
+(parent `465861af4203b0cbc86b1c2c4a751df122f5725f`, tree
+`8673a3ff0db5f9aa06c7b90ed003c4af64ee5a22` == local tree),
+verified by commit readback (3 files).
