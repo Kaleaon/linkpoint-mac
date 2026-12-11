@@ -571,6 +571,42 @@ final class MacAvatarPoseCoordinator {
     private var states: [Int64: MacAvatarPoseState] = [:]
     private var animeshStates: [Int64: MacAnimeshPoseState] = [:]
 
+    /// Live local-avatar bone rotation overrides from the
+    /// Avatar Poser Studio (mirror cycle 454, Android PR #112
+    /// ea17f1bc: `SharedAvatarPoseCoordinator.selfPoserOverrides`).
+    /// PR #112 moved this out of the Filament-only
+    /// `AvatarRenderer` into the shared coordinator so the GLES
+    /// backend (whose `avatarPoseState` setter now forwards
+    /// `AvatarPoser.toQuaternionMap(value)`) and Filament read
+    /// ONE pose state. macOS has a single backend (Filament on
+    /// Metal, no GLES), so the translation is: this coordinator
+    /// is the only pose-state owner, and the poser pane /
+    /// session adapter writes here — never a second copy in a
+    /// renderer. Assigning a changed map marks every tracked
+    /// avatar dirty so the next pose step applies it even
+    /// inside the idle cadence; re-assigning the same map is
+    /// a no-op (Android setter guard, pinned by its test).
+    var selfPoserOverrides: [String: MacQuat] = [:] {
+        didSet {
+            if oldValue != selfPoserOverrides {
+                for (id, state) in states where !state.overridesDirty {
+                    var updated = state
+                    updated.overridesDirty = true
+                    states[id] = updated
+                }
+            }
+        }
+    }
+
+    /// The poser overrides a pose step must apply: self only.
+    /// A remote avatar never receives the local Avatar Poser
+    /// override (PR #112 `poser = if (isSelf) ... else emptyMap()`
+    /// on both the create and update paths, so frame-0 creation
+    /// with overrides already active poses self immediately).
+    func poserOverrides(isSelf: Bool) -> [String: MacQuat] {
+        isSelf ? selfPoserOverrides : [:]
+    }
+
     /// Register or replace an avatar's state (the renderer
     /// cycle calls this when the region gains an avatar).
     func registerAvatar(_ state: MacAvatarPoseState) {
@@ -580,6 +616,24 @@ final class MacAvatarPoseCoordinator {
     /// Register or replace an Animesh object's state.
     func registerAnimesh(_ state: MacAnimeshPoseState) {
         animeshStates[state.localId] = state
+    }
+
+    /// PR #112 indexed-update gate: only a mesh-sculpt Animesh
+    /// (`sculpt?.kind == SculptKind.MESH`) is pose-tracked; a
+    /// non-mesh Animesh is filtered out of the coordinator
+    /// entirely (and, by the retain-seen sweep, evicted if it
+    /// was tracked before its sculpt kind changed). Returns
+    /// whether the state was registered.
+    @discardableResult
+    func registerAnimeshIfMesh(
+        _ state: MacAnimeshPoseState, sculptKindIsMesh: Bool
+    ) -> Bool {
+        guard sculptKindIsMesh else {
+            animeshStates.removeValue(forKey: state.localId)
+            return false
+        }
+        animeshStates[state.localId] = state
+        return true
     }
 
     /// Forget an avatar's state (region left / object gone).
@@ -692,6 +746,126 @@ final class MacAvatarPoseCoordinator {
     func clear() {
         states.removeAll()
         animeshStates.removeAll()
+    }
+
+    // MARK: Unified rigged attachment / Animesh (cycle 454, PR #112)
+    //
+    // PR #112 deleted the duplicated attachment-vs-Animesh
+    // paths in both Android backends: one
+    // `buildRiggedOrStaticMeshDrawn` setup, one
+    // `reskinRiggedIfNeeded(owner, isAnimesh, ...)` and one
+    // distance-gated dispatch. Cycle 429 already landed the
+    // GPU-skinning half here (variants, material keys,
+    // `canUseOpaqueGpuSkinning`, CPU-skinning requirement in
+    // GraphicsQualitySettings.swift); what was missing is this
+    // unified decision layer. No live Metal world view exists
+    // in this shell yet, so these are the exact Android
+    // decisions as pure functions the Metal renderer wires
+    // into — honestly labelled contract, Apple proof pending.
+
+    /// What one rigged-or-static mesh build produces.
+    enum RiggedBuildKind: Equatable {
+        case riggedAttachment
+        case riggedAnimesh
+        case staticMesh
+    }
+
+    /// `buildRiggedOrStaticMeshDrawn` classification: the path
+    /// is entered only for a body attachment (owner avatar
+    /// present) or an Animesh object with a mesh sculpt;
+    /// rigged iff a skin exists AND at least one face is
+    /// rigged, otherwise the static-mesh fallback (mirror-mask
+    /// cached faces). `isAnimesh` is exactly `owner == nil`
+    /// on Android; both flags set is a caller error and the
+    /// owner wins, matching `ownerAvatar == null` derivation.
+    static func riggedBuildKind(
+        ownerAvatarLocalId: Int64?,
+        isAnimesh: Bool,
+        sculptKindIsMesh: Bool,
+        hasSkin: Bool,
+        anyFaceRigged: Bool
+    ) -> RiggedBuildKind? {
+        let animesh = ownerAvatarLocalId == nil && isAnimesh
+        guard sculptKindIsMesh, ownerAvatarLocalId != nil || animesh else {
+            return nil
+        }
+        guard hasSkin && anyFaceRigged else { return .staticMesh }
+        return animesh ? .riggedAnimesh : .riggedAttachment
+    }
+
+    /// Progressive-streaming priority from the unified build:
+    /// `progressive && (owner == self || dist < skinDistance)`
+    /// — strict `<`, self attachments always prioritised, an
+    /// Animesh (no owner) only by distance. The distance
+    /// constant stays the renderer's (Android
+    /// `AVATAR_SKIN_DISTANCE`); it is a parameter, not copied.
+    static func shouldPrioritizeRiggedMesh(
+        progressiveStreaming: Bool,
+        ownerAvatarLocalId: Int64?,
+        selfLocalId: Int64?,
+        distance: Float,
+        skinDistance: Float
+    ) -> Bool {
+        progressiveStreaming
+            && (ownerAvatarLocalId != nil && ownerAvatarLocalId == selfLocalId
+                || distance < skinDistance)
+    }
+
+    /// GPU bone count recorded on the drawn object: the skin's
+    /// joint count when GPU-skinned, else 0 (CPU path).
+    static func riggedBoneCount(useGpuSkinning: Bool, jointCount: Int) -> Int {
+        useGpuSkinning ? jointCount : 0
+    }
+
+    /// Per-frame reskin decision — the unified
+    /// `reskinRiggedIfNeeded` guard shared by Filament and
+    /// GLES after PR #112: missing pose state skips, a
+    /// JellyDolled owner's rigged attachments skip (the GLES
+    /// guard PR #112 added; Animesh has no JellyDoll), and a
+    /// reskin happens only when the applied revision differs
+    /// from the current pose revision.
+    enum RiggedReskinDecision: Equatable {
+        case skipMissingState
+        case skipJellyDolled
+        case upToDate
+        case reskin(poseRevision: Int64)
+    }
+
+    func riggedReskinDecision(
+        ownerLocalId: Int64,
+        isAnimesh: Bool,
+        appliedPoseRevision: Int64
+    ) -> RiggedReskinDecision {
+        let revision: Int64
+        if isAnimesh {
+            guard let state = animeshStates[ownerLocalId] else {
+                return .skipMissingState
+            }
+            revision = state.poseRevision
+        } else {
+            guard let state = states[ownerLocalId] else {
+                return .skipMissingState
+            }
+            if state.jellyDolled { return .skipJellyDolled }
+            revision = state.poseRevision
+        }
+        return appliedPoseRevision == revision
+            ? .upToDate
+            : .reskin(poseRevision: revision)
+    }
+
+    /// Distance gate from `reskinRiggedIfWithinDistance`:
+    /// squared distance to the camera against the GPU or CPU
+    /// skinning limit, inclusive (`<=`) at the boundary.
+    static func riggedReskinWithinDistance(
+        dx: Float, dy: Float, dz: Float,
+        isGpuSkinned: Bool,
+        maxSkinDistanceSquared: Float,
+        maxGpuSkinDistanceSquared: Float
+    ) -> Bool {
+        let limit = isGpuSkinned
+            ? maxGpuSkinDistanceSquared : maxSkinDistanceSquared
+        return dx * dx + dy * dy + dz * dz <= limit
     }
 }
 
