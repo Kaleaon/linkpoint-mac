@@ -70,3 +70,8 @@ intent translated, no GLES code here.
   Metal, wire variant selection + compaction + VB pair
   into the avatar draw path when it lands; retire the
   shell compaction copy when base lands AvatarRig (U-67).
+
+Landed: remote `6dce8f47b179a5f43853b3bf1d8be11ffe37a39a`
+(parent `4657609e`, tree
+`ea51a9efeda7421de508029ba42c5b8d51c34c15` == local tree),
+verified by fresh branch readback.
