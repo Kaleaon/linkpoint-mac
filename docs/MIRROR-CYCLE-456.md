@@ -67,4 +67,4 @@ RLVa clamp.
 - G-456-2: first Xcode run must execute
   `pinnedVectors456()` — Apple proof pending.
 
-Remote: (record-fill after push)
+Remote: af0ead7e335c41aec87dac7cfa4264cb64670ecd, tree a1df63c10ac0977f497722a55ceb3d42afec1aa5 (verified equal local/remote, parent 7ed59e4e, 4 files read back). Vectors 31 python-mirror PASS; swift_balance ([],0) x2. Apple proof pending — UNVERIFIED-ON-APPLE.
