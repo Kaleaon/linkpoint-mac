@@ -61,7 +61,11 @@ final class MacUpdateChecker {
         request.setValue(macUpdateUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await session.data(for: request)
+            // Cycle 455: bounded read (1 MiB metadata cap,
+            // error bodies 64 KiB) — was unbounded data(for:).
+            let (data, response) = try await macBoundedData(
+                session: session, request: request,
+                maxResponseBytes: MacHttpByteCaps.updateMetadataBytes)
             guard let http = response as? HTTPURLResponse,
                   (200...299).contains(http.statusCode),
                   let text = String(data: data, encoding: .utf8) else {
@@ -90,7 +94,8 @@ final class MacUpdateChecker {
         guard let url = URL(string: asset.downloadUrl) else {
             throw MacUpdateDownloadError.badAssetURL
         }
-        let tempFile = try await downloadToTempFile(url: url, onProgress: onProgress)
+        let tempFile = try await downloadToTempFile(
+            url: url, maxBytes: asset.sizeBytes, onProgress: onProgress)
         do {
             let size = try fileSize(at: tempFile)
             if asset.sizeBytes > 0 && size != asset.sizeBytes {
@@ -121,10 +126,12 @@ final class MacUpdateChecker {
     /// Download to a temp file via a delegate download task (progress via `didWriteData`).
     private func downloadToTempFile(
         url: URL,
+        maxBytes: Int64,
         onProgress: @escaping (Int64, Int64) -> Void
     ) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
             let delegate = MacDownloadDelegate(
+                maxBytes: maxBytes,
                 onProgress: onProgress,
                 onFinish: { tempURL in continuation.resume(returning: tempURL) },
                 onError: { error in continuation.resume(throwing: error) })
@@ -189,6 +196,11 @@ enum MacUpdateDownloadError: Error, LocalizedError {
 /// once (the `finished` guard — `didCompleteWithError`
 /// fires after `didFinishDownloadingTo`).
 private final class MacDownloadDelegate: NSObject, URLSessionDownloadDelegate {
+    /// Cycle 455: API-reported asset size; written bytes past it
+    /// cancel the download instead of filling the disk first and
+    /// failing the size check after. 0 = unknown, no early cap
+    /// (post-download size/SHA-256 verification still applies).
+    private let maxBytes: Int64
     private let onProgress: (Int64, Int64) -> Void
     private let onFinish: (URL) -> Void
     private let onError: (Error) -> Void
@@ -196,10 +208,12 @@ private final class MacDownloadDelegate: NSObject, URLSessionDownloadDelegate {
     private var finished = false
 
     init(
+        maxBytes: Int64,
         onProgress: @escaping (Int64, Int64) -> Void,
         onFinish: @escaping (URL) -> Void,
         onError: @escaping (Error) -> Void
     ) {
+        self.maxBytes = maxBytes
         self.onProgress = onProgress
         self.onFinish = onFinish
         self.onError = onError
@@ -217,6 +231,15 @@ private final class MacDownloadDelegate: NSObject, URLSessionDownloadDelegate {
         totalBytesWritten: Int64,
         totalBytesExpectedToWrite: Int64
     ) {
+        if maxBytes > 0 && totalBytesWritten > maxBytes {
+            if !finished {
+                finished = true
+                downloadTask.cancel()
+                onError(MacUpdateDownloadError.sizeMismatch(
+                    expected: maxBytes, actual: totalBytesWritten))
+            }
+            return
+        }
         onProgress(totalBytesWritten, totalBytesExpectedToWrite)
     }
 

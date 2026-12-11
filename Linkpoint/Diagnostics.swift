@@ -344,7 +344,12 @@ struct MacURLSessionTransport: MacReportTransport {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         request.timeoutInterval = TimeInterval(MacDiagnosticsReporter.flushTimeoutMs) / 1000.0
-        let (_, response) = try await URLSession.shared.data(for: request)
+        // Cycle 455: bounded read (1 MiB cap, error bodies
+        // 64 KiB); body discarded after, as before — was an
+        // unbounded data(for:) download.
+        let (_, response) = try await macBoundedData(
+            session: URLSession.shared, request: request,
+            maxResponseBytes: MacHttpByteCaps.diagnosticsResponseBytes)
         return (response as? HTTPURLResponse)?.statusCode ?? 0
     }
 }
