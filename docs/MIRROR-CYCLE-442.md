@@ -46,3 +46,5 @@ PR77 (435), PR58 (439). Base untouched (U-67).
   geometry scratch path into the real Filament-Metal upload path.
 - G-442-3: Xcode/device proof.
 - G-442-4: base untouched (U-67).
+
+Remote: f23e9b0e743817bea754f90920b5cd327080234f, tree 02ad272f5286651c97e5437db3a896bef6c88ee9 (verified equal local/remote, parent d250026a).
