@@ -86,3 +86,10 @@ pbxproj MARKETING_VERSION / CURRENT_PROJECT_VERSION (1.0 / 1)
 - G-452-2: when a macOS release pipeline lands, MARKETING_VERSION
   stamping (run component, D76.3) and the policy fallback pair
   must move together; the vectors fail first if they drift.
+
+Remote: 0ad6857fdf2b1acb522bca08503acbbcbd39b687, tree
+e4e0e2ef2f6416cf4b8b822d1ab95d025de6284d (verified equal
+local/remote, parent e50cbcc382f1a108823c2c215b31cce0a4006d74).
+Vectors 10/10 python mirror PASS; swift_balance ([],0) x9
+via vectors.py import form. Apple proof pending —
+UNVERIFIED-ON-APPLE.
