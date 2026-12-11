@@ -25,10 +25,12 @@ not retryable. Disk 67 GB free. Base untouched (U-67).
   / other), `MacCapabilityGoneException430` (constructible
   only on 404/410), `MacCapabilityGone430` PermanentFailure
   pins (non-retryable, maxAttempts 1, no bug report),
-  `*_GONE` telemetry codes (SEED_GONE /
-  EXT_ENVIRONMENT_GONE / CAPABILITY_GONE), doubling seed
-  re-probe backoff (1s/2s/4s/8s, bounded at 4, aligned with
-  cycle-424 cap-refresh bound), per-window `Supervisor`
+  exact telemetry codes (CAPS_FETCH_GONE /
+  ENV_FETCH_GONE / generic "<taskCode>_GONE"), doubling seed
+  re-probe backoff (base*2^probe, probe from 1: 2s..64s at
+  1s base, MAX_SEED_GONE_PROBES=6, disconnect on the 7th
+  gone answer; constants cross-checked against the iOS
+  leg's exact Android read), restoring/disconnected notices, per-window `Supervisor`
   (seed gone drops all stale cap URLs -> bounded re-probes
   -> disconnect-for-auto-relogin into the cycle-426
   last-location relogin; ExtEnvironment gone forgotten once,

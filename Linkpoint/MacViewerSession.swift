@@ -1134,12 +1134,14 @@ public enum MacCapabilityKind430: Equatable {
     case extEnvironment
     case other(name: String)
 
-    /// Telemetry code stem: SEED / EXT_ENVIRONMENT / CAPABILITY.
-    public var telemetryStem: String {
+    /// Exact Android telemetry codes: seed CAPS_FETCH_GONE,
+    /// ExtEnvironment ENV_FETCH_GONE; other caps use the
+    /// generic PermanentFailure "<taskCode>_GONE" form.
+    public var telemetryCode: String {
         switch self {
-        case .seed: return "SEED"
-        case .extEnvironment: return "EXT_ENVIRONMENT"
-        case .other: return "CAPABILITY"
+        case .seed: return "CAPS_FETCH_GONE"
+        case .extEnvironment: return "ENV_FETCH_GONE"
+        case .other(let name): return name + "_GONE"
         }
     }
 }
@@ -1169,8 +1171,16 @@ public enum MacCapabilityGone430 {
     /// (aligned with the cycle-424 EventQueue base backoff).
     public static let seedReprobeBaseBackoffMs: Int64 = 1_000
     /// Bounded seed re-probes before disconnect-for-relogin
-    /// (aligned with the cycle-424 MAX_CAP_REFRESHES bound).
-    public static let maxSeedReprobes = 4
+    /// (Android MAX_SEED_GONE_PROBES = 6; disconnect on the
+    /// 7th gone answer).
+    public static let maxSeedReprobes = 6
+    /// Notice shown once, on the first gone seed answer.
+    public static let restoringNotice =
+        "The region's capabilities expired; trying to restore them\u{2026}"
+    /// Notice when the seed stays gone and we disconnect so
+    /// auto-relogin can fetch a fresh seed.
+    public static let disconnectedNotice =
+        "The region's capabilities expired and could not be restored"
 
     public static func classify(kind: MacCapabilityKind430,
                                 httpStatus: Int) -> MacCapabilityGoneException430? {
@@ -1179,13 +1189,14 @@ public enum MacCapabilityGone430 {
 
     /// One *_GONE telemetry event per gone capability.
     public static func telemetryCode(_ gone: MacCapabilityGoneException430) -> String {
-        gone.kind.telemetryStem + "_GONE"
+        gone.kind.telemetryCode
     }
 
     /// Doubling backoff for seed re-probe `attempt` (0-based):
-    /// 1s, 2s, 4s, 8s for the bounded re-probes.
+    /// Android delay is base * 2^probe with probe counting
+    /// from 1, i.e. 2s, 4s, 8s, 16s, 32s, 64s at base 1s.
     public static func seedReprobeDelayMs(attempt: Int) -> Int64 {
-        seedReprobeBaseBackoffMs << Int64(max(0, attempt))
+        seedReprobeBaseBackoffMs << Int64(max(0, attempt) + 1)
     }
 
     public enum SupervisorAction: Equatable {
@@ -1271,30 +1282,32 @@ public enum MacCapabilityGone430TestVectors {
         check("classify200NotGone", G.classify(kind: .seed, httpStatus: 200) == nil)
         check("permanentFailure", !G.isRetryable && G.maxAttempts == 1 && !G.filesBugReport)
         check("telemetrySeed", G.classify(kind: .seed, httpStatus: 404)
-              .map(G.telemetryCode) == "SEED_GONE")
+              .map(G.telemetryCode) == "CAPS_FETCH_GONE")
         check("telemetryExtEnv", G.classify(kind: .extEnvironment, httpStatus: 410)
-              .map(G.telemetryCode) == "EXT_ENVIRONMENT_GONE")
+              .map(G.telemetryCode) == "ENV_FETCH_GONE")
         check("telemetryOther", G.classify(kind: .other(name: "ChatSessionRequest"),
-              httpStatus: 404).map(G.telemetryCode) == "CAPABILITY_GONE")
-        check("backoffDoubling", G.seedReprobeDelayMs(attempt: 0) == 1_000
-              && G.seedReprobeDelayMs(attempt: 1) == 2_000
-              && G.seedReprobeDelayMs(attempt: 2) == 4_000
-              && G.seedReprobeDelayMs(attempt: 3) == 8_000)
+              httpStatus: 404).map(G.telemetryCode) == "ChatSessionRequest_GONE")
+        check("backoffDoubling", G.seedReprobeDelayMs(attempt: 0) == 2_000
+              && G.seedReprobeDelayMs(attempt: 1) == 4_000
+              && G.seedReprobeDelayMs(attempt: 5) == 64_000
+              && G.maxSeedReprobes == 6)
 
         var sup = G.Supervisor()
         sup.installCaps(["seed": "https://seed", "ExtEnvironment": "https://env",
                          "ChatSessionRequest": "https://chat"])
         let seedGone = G.classify(kind: .seed, httpStatus: 404)!
-        check("seedDropsStaleCaps", sup.onGone(seedGone) == .reprobeSeed(delayMs: 1_000)
+        check("seedDropsStaleCaps", sup.onGone(seedGone) == .reprobeSeed(delayMs: 2_000)
               && sup.capURLs.isEmpty)
-        check("seedReprobeDoubling", sup.onGone(seedGone) == .reprobeSeed(delayMs: 2_000)
-              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 4_000)
-              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 8_000))
+        check("seedReprobeDoubling", sup.onGone(seedGone) == .reprobeSeed(delayMs: 4_000)
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 8_000)
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 16_000)
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 32_000)
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 64_000))
         check("seedStillGoneDisconnects", sup.onGone(seedGone) == .disconnectForAutoRelogin)
         sup.onSeedReprobeSucceeded(["seed": "https://seed2"])
         check("reprobeSuccessResets", sup.capURLs == ["seed": "https://seed2"]
               && sup.seedReprobesUsed == 0
-              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 1_000))
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 2_000))
 
         var env = G.Supervisor()
         env.installCaps(["seed": "https://seed", "ExtEnvironment": "https://env"])
