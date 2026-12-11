@@ -46,4 +46,4 @@ NOT B-E (app relay/test-runner/bridge/UI/scene). PR80 lifecycle
 - G-445-2: Xcode/device proof, XCTest target for vectors.
 - G-445-3: sub-chunks B-E in later cycles.
 
-Remote: (pending)
+Remote: 817b6617cce95e177364dcd01860339bb76a2bd1, tree 5c612a14d9adc40cc7d094554b9e9bca353bdfe5 (verified equal local/remote, parent 6a6d8da8).
