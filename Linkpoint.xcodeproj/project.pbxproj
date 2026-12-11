@@ -164,6 +164,8 @@
 		A1B2C3D40001000100000207 /* MacLocalizationCallSitesTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000207 /* MacLocalizationCallSitesTestVectors.swift */; };
 		A1B2C3D40001000100000208 /* MacMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000208 /* MacMath.swift */; };
 		A1B2C3D40001000100000209 /* MacMathTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000209 /* MacMathTestVectors.swift */; };
+		A1B2C3D40001000100000210 /* MacInventoryStreaming.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000210 /* MacInventoryStreaming.swift */; };
+		A1B2C3D40001000100000211 /* MacInventoryStreamingTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000211 /* MacInventoryStreamingTestVectors.swift */; };
 		A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */; };
 		A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EA /* MacUpdateController.swift */; };
 		A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */; };
@@ -493,6 +495,8 @@
 		A1B2C3D40003000300000207 /* MacLocalizationCallSitesTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLocalizationCallSitesTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000208 /* MacMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMath.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000209 /* MacMathTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMathTestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000210 /* MacInventoryStreaming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryStreaming.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000211 /* MacInventoryStreamingTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryStreamingTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateChecker.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EA /* MacUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateController.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateInstaller.swift; sourceTree = "<group>"; };
@@ -863,6 +867,8 @@
 				A1B2C3D40003000300000207 /* MacLocalizationCallSitesTestVectors.swift */,
 				A1B2C3D40003000300000208 /* MacMath.swift */,
 				A1B2C3D40003000300000209 /* MacMathTestVectors.swift */,
+				A1B2C3D40003000300000210 /* MacInventoryStreaming.swift */,
+				A1B2C3D40003000300000211 /* MacInventoryStreamingTestVectors.swift */,
 				A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */,
 				A1B2C3D400030003000000EA /* MacUpdateController.swift */,
 				A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */,
@@ -1236,6 +1242,8 @@
 				A1B2C3D40001000100000207 /* MacLocalizationCallSitesTestVectors.swift in Sources */,
 				A1B2C3D40001000100000208 /* MacMath.swift in Sources */,
 				A1B2C3D40001000100000209 /* MacMathTestVectors.swift in Sources */,
+				A1B2C3D40001000100000210 /* MacInventoryStreaming.swift in Sources */,
+				A1B2C3D40001000100000211 /* MacInventoryStreamingTestVectors.swift in Sources */,
 				A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */,
 				A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */,
 				A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */,

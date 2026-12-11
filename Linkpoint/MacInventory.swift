@@ -216,8 +216,39 @@ public struct MacInventoryItem: Equatable, Hashable, Identifiable {
     /// clothing (5) / body part (13) (Android `flags`, cycle
     /// 420). Defaults 0 until the base item exposes flags.
     public let flags: Int
+    // Mirror cycle 461 (Android PR #117A, c99b1162): authentic
+    // inventory metadata. Defaults are Android's exactly, so
+    // every pre-461 constructor call keeps its meaning.
+    public let creatorId: String
+    public let ownerId: String
+    public let lastOwnerId: String
+    public let groupId: String
+    public let groupOwned: Bool
+    public let baseMask: UInt32
+    public let ownerMask: UInt32
+    public let groupMask: UInt32
+    public let everyoneMask: UInt32
+    public let nextOwnerMask: UInt32
+    public let saleType: Int
+    public let salePrice: Int
+    public let creationDate: Int32
+    public let crc32: UInt32
 
-    public init(id: String, parentId: String, name: String, assetType: Int, invType: Int, description: String, assetId: String?, flags: Int = 0) {
+    public static let nullUuid = "00000000-0000-0000-0000-000000000000"
+
+    public init(id: String, parentId: String, name: String, assetType: Int, invType: Int, description: String, assetId: String?, flags: Int = 0,
+                creatorId: String = MacInventoryItem.nullUuid,
+                ownerId: String = MacInventoryItem.nullUuid,
+                lastOwnerId: String = MacInventoryItem.nullUuid,
+                groupId: String = MacInventoryItem.nullUuid,
+                groupOwned: Bool = false,
+                baseMask: UInt32 = 0x7FFFFFFF,
+                ownerMask: UInt32 = 0x7FFFFFFF,
+                groupMask: UInt32 = 0,
+                everyoneMask: UInt32 = 0,
+                nextOwnerMask: UInt32 = 0x7FFFFFFF,
+                saleType: Int = 0, salePrice: Int = 0,
+                creationDate: Int32 = 0, crc32: UInt32 = 0) {
         self.id = id
         self.parentId = parentId
         self.name = name
@@ -226,10 +257,106 @@ public struct MacInventoryItem: Equatable, Hashable, Identifiable {
         self.description = description
         self.assetId = assetId
         self.flags = flags
+        self.creatorId = creatorId
+        self.ownerId = ownerId
+        self.lastOwnerId = lastOwnerId
+        self.groupId = groupId
+        self.groupOwned = groupOwned
+        self.baseMask = baseMask
+        self.ownerMask = ownerMask
+        self.groupMask = groupMask
+        self.everyoneMask = everyoneMask
+        self.nextOwnerMask = nextOwnerMask
+        self.saleType = saleType
+        self.salePrice = salePrice
+        self.creationDate = creationDate
+        self.crc32 = crc32
     }
 
     /// True for `AT_LINK` (24) or `AT_LINK_FOLDER` (25).
     public var isLink: Bool { assetType == 24 || assetType == 25 }
+
+    /// Authentic CRC32 for UDP messages (`RezObject` /
+    /// `UpdateCreateInventoryItem`), computed per
+    /// `LLInventoryItem::getCRC32()` when `crc32` is 0
+    /// (Android `effectiveCrc32`).
+    public var effectiveCrc32: UInt32 {
+        crc32 != 0 ? crc32 : computeCrc32()
+    }
+
+    public func computeCrc32() -> UInt32 {
+        MacInventoryItem.computeCrc32(
+            itemId: id, parentId: parentId, creatorId: creatorId,
+            ownerId: ownerId, lastOwnerId: lastOwnerId,
+            groupId: groupId, baseMask: baseMask,
+            ownerMask: ownerMask, everyoneMask: everyoneMask,
+            groupMask: groupMask, nextOwnerMask: nextOwnerMask,
+            assetId: assetId ?? MacInventoryItem.nullUuid,
+            assetType: assetType, invType: invType, flags: flags,
+            salePrice: salePrice, saleType: saleType,
+            creationDate: creationDate)
+    }
+
+    /// `LLUUID::getCRC32()`: sum of the four little-endian U32
+    /// words of the 16-byte big-endian UUID array. Shell ids
+    /// are canonical UUID strings; a non-canonical string
+    /// contributes 0 (Android's typed UUID cannot be invalid).
+    static func uuidCrc32(_ id: String) -> UInt32 {
+        let hex = id.filter { $0 != "-" }
+        guard hex.count == 32 else { return 0 }
+        var bytes: [UInt8] = []
+        var idx = hex.startIndex
+        while idx < hex.endIndex {
+            let next = hex.index(idx, offsetBy: 2)
+            guard let byte = UInt8(hex[idx..<next], radix: 16)
+            else { return 0 }
+            bytes.append(byte)
+            idx = next
+        }
+        var sum: UInt32 = 0
+        for word in 0..<4 {
+            var value: UInt32 = 0
+            for i in 0..<4 {
+                value |= UInt32(bytes[word * 4 + i]) << (i * 8)
+            }
+            sum = sum &+ value
+        }
+        return sum
+    }
+
+    /// Pure implementation of `LLInventoryItem::getCRC32()`
+    /// (`llinventory.cpp`), Android PR #117A verbatim —
+    /// including everyoneMask summed before groupMask and the
+    /// saleType multiplier 0x07073096 on the low byte only.
+    public static func computeCrc32(
+        itemId: String, parentId: String, creatorId: String,
+        ownerId: String, lastOwnerId: String, groupId: String,
+        baseMask: UInt32, ownerMask: UInt32,
+        everyoneMask: UInt32, groupMask: UInt32,
+        nextOwnerMask: UInt32, assetId: String,
+        assetType: Int, invType: Int, flags: Int,
+        salePrice: Int, saleType: Int,
+        creationDate: Int32
+    ) -> UInt32 {
+        var crc: UInt32 = 0
+        for id in [itemId, parentId, creatorId, ownerId,
+                   lastOwnerId, groupId] {
+            crc = crc &+ uuidCrc32(id)
+        }
+        crc = crc &+ baseMask
+        crc = crc &+ ownerMask
+        crc = crc &+ everyoneMask
+        crc = crc &+ groupMask
+        crc = crc &+ nextOwnerMask
+        crc = crc &+ uuidCrc32(assetId)
+        crc = crc &+ UInt32(bitPattern: Int32(truncatingIfNeeded: assetType))
+        crc = crc &+ UInt32(bitPattern: Int32(truncatingIfNeeded: invType))
+        crc = crc &+ UInt32(bitPattern: Int32(truncatingIfNeeded: flags))
+        crc = crc &+ UInt32(bitPattern: Int32(truncatingIfNeeded: salePrice))
+        crc = crc &+ (UInt32(saleType & 0xFF) &* 0x07073096)
+        crc = crc &+ UInt32(bitPattern: creationDate)
+        return crc
+    }
 
     /// Wearable slot from `flags & 0xFF` for clothing/body part.
     public var wearableType: MacWearableType? {
@@ -1665,7 +1792,15 @@ extension MacInventoryState {
             assetType: inferred, invType: item.invType,
             description: item.description,
             assetId: worn.first(where: { $0.itemId == targetId })?.assetId,
-            flags: item.flags)
+            flags: item.flags,
+            creatorId: item.creatorId, ownerId: item.ownerId,
+            lastOwnerId: item.lastOwnerId, groupId: item.groupId,
+            groupOwned: item.groupOwned, baseMask: item.baseMask,
+            ownerMask: item.ownerMask, groupMask: item.groupMask,
+            everyoneMask: item.everyoneMask,
+            nextOwnerMask: item.nextOwnerMask,
+            saleType: item.saleType, salePrice: item.salePrice,
+            creationDate: item.creationDate, crc32: item.crc32)
     }
 }
 

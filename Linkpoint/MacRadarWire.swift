@@ -160,6 +160,12 @@ struct MacWireReader {
         take(1).map { Int($0[0]) }
     }
 
+    /// Signed byte — Android `WireReader.s8()` (PR #117A,
+    /// cycle 461): asset/inv/folder types travel signed.
+    mutating func s8() -> Int? {
+        take(1).map { Int(Int8(bitPattern: $0[0])) }
+    }
+
     mutating func bool() -> Bool? {
         u8().map { $0 != 0 }
     }
