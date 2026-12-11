@@ -198,7 +198,7 @@ enum MacMcpCorePolicyTestVectors {
         check(summary.contains("password=***"))
         check(MacMcpPolicy445.summarizeArguments([]) == "(no arguments)")
         check(MacMcpPolicy445.summarizeArguments(
-            [("bearerToken", "abc")]).contains("bearerToken=***"))
+            [("bearerToken", "abc")]).contains("bearerToken=<redacted>"))
 
         // Health payload
         let health = MacMcpServerPolicy445.healthFields(
