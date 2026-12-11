@@ -56,3 +56,5 @@ collide; existing call-site types are untouched.
 Verification: swift_balance ([],0) x4 (both new files + both
 edited files); python numeric mirror of smoothstep/TRS PASS;
 vectors pinned not executed. Disk 68 GB.
+
+Remote: 17abacac03102fb7ef438ee60c97064672e9b677, tree feb5fa7cac949384b503344c5f6b5b9977d53d85 (verified equal local/remote, parent 582101fb, 6 files).
