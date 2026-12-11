@@ -62,3 +62,8 @@ when it lands. Honestly labelled, not faked parity.
 - Base adoption of preloader/index; Metal world-view frame
   loop wiring (pose/aspect/fetcher/resident check/warm
   queue), Xcode compile + on-device frame-cost measure.
+
+Landed: remote `18e00a94fefec25911e0e3e54a2fb2d092d141b7`
+(parent `2fb596a0efa30f18e274ace68d54be8646b656ab`, tree
+`015f2acced6c4de1ee07186e83935f3cbe01d002` == local tree),
+verified by commit readback (7 files).
