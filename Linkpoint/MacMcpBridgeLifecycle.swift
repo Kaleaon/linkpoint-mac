@@ -70,6 +70,8 @@ protocol MacMcpBridgeTransport: AnyObject {
 /// analogue of Android's null-intent OS restart.
 struct MacMcpBridgeStartRequest {
     var enabled: Bool
+    /// Access scope (mirror cycle 445, Android 5959400e A).
+    var accessScope: MacMcpAccessScope = .loopback
     /// Policy controller + session bridge both present
     /// (Android: McpRuntime.policyController / sessionBridge).
     var hasPolicyAndBridge: Bool
@@ -87,6 +89,8 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
     @Published private(set) var status: MacMcpBridgeStatus = .stopped
     /// Menu-bar notice line (Android's notification text analogue).
     @Published private(set) var notice: String?
+    /// Live access scope of the running bridge (cycle 445).
+    @Published private(set) var accessScope: MacMcpAccessScope = .loopback
     /// Fed from LinkpointApp's login onChange — the analogue of
     /// ViewerHost wiring McpRuntime.isSessionConnected.
     var sessionConnected = false
@@ -152,6 +156,7 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
             let next = try request.makeTransport()
             try next.start()
             transport = next
+            accessScope = request.accessScope
             setEnabledPref(true)
             status = .running(endpointLabel: request.endpointLabel)
             notice = request.endpointLabel
