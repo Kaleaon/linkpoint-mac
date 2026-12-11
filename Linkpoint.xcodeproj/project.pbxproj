@@ -299,7 +299,7 @@
 		A1B2C3D40001000100000136 /* AuroraAtmosphere.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000136 /* AuroraAtmosphere.swift */; };
 		A1B2C3D40001000100000137 /* AuroraPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000137 /* AuroraPass.swift */; };
 		A1B2C3D40001000100000138 /* AuroraSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000138 /* AuroraSettings.swift */; };
-		A1B2C3D4000100010000012E /* ChatModernisationSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000012E /* ChatModernisationSessionAdapter.swift */; };
+		A1B2C3D40001000100000194 /* ChatModernisationSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000194 /* ChatModernisationSessionAdapter.swift */; };
 		A1B2C3D4000100010000012A /* MacSlerpQuat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000012A /* MacSlerpQuat.swift */; };
 		A1B2C3D4000100010000012B /* MacMemoryPressure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000012B /* MacMemoryPressure.swift */; };
 		A1B2C3D40001000100000007 /* LinkpointBase.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000008 /* LinkpointBase.xcframework */; };
@@ -613,7 +613,7 @@
 		A1B2C3D40003000300000136 /* AuroraAtmosphere.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuroraAtmosphere.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000137 /* AuroraPass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuroraPass.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000138 /* AuroraSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuroraSettings.swift; sourceTree = "<group>"; };
-		A1B2C3D4000300030000012E /* ChatModernisationSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModernisationSessionAdapter.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000194 /* ChatModernisationSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModernisationSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000012A /* MacSlerpQuat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSlerpQuat.swift; sourceTree = "<group>"; };
 		A1B2C3D4000300030000012B /* MacMemoryPressure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMemoryPressure.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000007 /* Linkpoint.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Linkpoint.entitlements; sourceTree = "<group>"; };
@@ -729,7 +729,7 @@
 				A1B2C3D40003000300000136 /* AuroraAtmosphere.swift */,
 				A1B2C3D40003000300000137 /* AuroraPass.swift */,
 				A1B2C3D40003000300000138 /* AuroraSettings.swift */,
-				A1B2C3D4000300030000012E /* ChatModernisationSessionAdapter.swift */,
+				A1B2C3D40003000300000194 /* ChatModernisationSessionAdapter.swift */,
 				A1B2C3D4000300030000012A /* MacSlerpQuat.swift */,
 				A1B2C3D4000300030000012B /* MacMemoryPressure.swift */,
 				A1B2C3D40003000300000049 /* ProjectorMaterial.swift */,
@@ -1282,7 +1282,7 @@
 				A1B2C3D40001000100000136 /* AuroraAtmosphere.swift in Sources */,
 				A1B2C3D40001000100000137 /* AuroraPass.swift in Sources */,
 				A1B2C3D40001000100000138 /* AuroraSettings.swift in Sources */,
-				A1B2C3D4000100010000012E /* ChatModernisationSessionAdapter.swift in Sources */,
+				A1B2C3D40001000100000194 /* ChatModernisationSessionAdapter.swift in Sources */,
 				A1B2C3D4000100010000012A /* MacSlerpQuat.swift in Sources */,
 				A1B2C3D4000100010000012B /* MacMemoryPressure.swift in Sources */,
 				A1B2C3D4000100010000015C /* MacAccountHub.swift in Sources */,
