@@ -270,12 +270,14 @@ enum MacMirrorTestPolicy449TestVectors {
         check(full["run_app_test_suite"] == .allow)
         check(full["rez_prim"] == .ask)
         check(full["rename_object"] == .ask)
-        // Audit redaction: password never leaks, exact marker.
+        // Audit redaction: canonical shipped-log marker is *** (cycle 451),
+        // NOT the E-test assertion <redacted>; password never leaks.
         let summary = MacMcpPolicy445.summarizeArguments(
             [("action", "login_credentials"),
              ("password", "SuperSecretPassword123")])
         check(!summary.contains("SuperSecretPassword123"))
-        check(summary.contains("password=<redacted>"))
+        check(summary == "action=login_credentials, password=***")
+        check(!summary.contains("<redacted>"))
         // Image result: text + image content blocks, exact fields.
         let imageResult = MacMcpExecutionResult(
             text: #"{"captured":true}"#, imageBase64: "AQIDBA==",

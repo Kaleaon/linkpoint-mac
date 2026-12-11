@@ -552,14 +552,16 @@ enum MacMcpPolicy445 {
         return result
     }
 
-    /// Audit summary: password/token values redacted to <redacted> (E test assertion; Android code still emits *** — flagged),
-    /// each value capped at 48 chars, whole summary at 160.
+    /// Audit summary: password/token values redacted to *** — the canonical
+    /// shipped-log form (Android McpPolicyController.summarizeArguments);
+    /// the E-test assertion "password=<redacted>" does not match shipped code
+    /// (cycle 451). Each value capped at 48 chars, whole summary at 160.
     static func summarizeArguments(_ args: [(String, String)]) -> String {
         if args.isEmpty { return "(no arguments)" }
         let joined = args.map { key, value in
             let lowered = key.lowercased()
             let shown = (lowered.contains("password") || lowered.contains("token"))
-                ? "<redacted>" : String(value.prefix(48))
+                ? "***" : String(value.prefix(48))
             return "\(key)=\(shown)"
         }.joined(separator: ", ")
         return String(joined.prefix(160))
