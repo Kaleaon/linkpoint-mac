@@ -147,9 +147,25 @@ public struct MacFrustumCuller {
     }
 
     private var planes: [Plane]
+    /// Cycle 435: flat [nx,ny,nz,d] x6 (trunk planeData).
+    private var planeData: [Float]
 
     private init(planes: [Plane]) {
         self.planes = planes
+        var data: [Float] = []
+        data.reserveCapacity(24)
+        for p in planes { data.append(contentsOf: [p.nx, p.ny, p.nz, p.d]) }
+        self.planeData = data
+    }
+
+    public func intersectsSphere(cx: Float, cy: Float, cz: Float, radius: Float) -> Bool {
+        let negR = -max(radius, 0)
+        var i = 0
+        while i < planeData.count {
+            if planeData[i] * cx + planeData[i + 1] * cy + planeData[i + 2] * cz + planeData[i + 3] < negR { return false }
+            i += 4
+        }
+        return true
     }
 
     /// True when the sphere `(center, radius)`
@@ -569,6 +585,11 @@ extension MacPredictiveScene {
     func forEachObject(_ action: (MacSceneObject) -> Void) {
         for object in snapshot() { action(object) }
     }
+    // Cycle 435 (Android PR77): indexed candidate surface.
+    // Nil = no index; planner falls back to snapshot scan.
+    func predictiveAvatars() -> [MacSceneObject]? { nil }
+    func predictiveBodyAttachments(avatarLocalId: Int64) -> [MacSceneObject]? { nil }
+    func predictiveWorldObjects(eye: MacVec3, maxDistanceMeters: Float, culler: MacFrustumCuller?) -> [MacSceneObject]? { nil }
 }
 
 // MARK: - Requests + telemetry
@@ -648,13 +669,18 @@ public final class MacPredictiveTexturePreloader {
         MacAvatarTextureSlots.skirtBaked,
     ]
 
-    public private(set) var telemetry = MacPredictivePreloadTelemetry()
-
-    /// Set to false to stop preloading; `tick()` then
-    /// returns an empty list and only refreshes the
-    /// telemetry (D-UPL-17).
-    public var enabled: Bool = true {
-        didSet { telemetry.enabled = enabled }
+    // Cycle 435 (PR77): tick now runs off the UI/main
+    // thread; all mutable state is stateLock-guarded.
+    private let stateLock = NSLock()
+    private var telemetryValue = MacPredictivePreloadTelemetry()
+    public var telemetry: MacPredictivePreloadTelemetry {
+        stateLock.lock(); defer { stateLock.unlock() }
+        return telemetryValue
+    }
+    private var enabledValue: Bool = true
+    public var enabled: Bool {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return enabledValue }
+        set { stateLock.lock(); enabledValue = newValue; telemetryValue.enabled = newValue; stateLock.unlock() }
     }
 
     private let minIntervalMs: Int64
@@ -690,20 +716,26 @@ public final class MacPredictiveTexturePreloader {
         maxRequestsPerPass: Int? = nil
     ) -> [MacPredictiveTextureRequest] {
         if !enabled {
-            telemetry.enabled = false
-            telemetry.queuedThisPass = 0
-            telemetry.totalMipsDecoded = decodedMipsCount()
-            telemetry.totalMipsUpgraded = upgradedMipsCount()
+            let decoded = decodedMipsCount()
+            let upgraded = upgradedMipsCount()
+            stateLock.lock()
+            telemetryValue.enabled = false
+            telemetryValue.queuedThisPass = 0
+            telemetryValue.totalMipsDecoded = decoded
+            telemetryValue.totalMipsUpgraded = upgraded
+            stateLock.unlock()
             return []
         }
-
-        let motion = updateCameraMotion(pose: pose, nowMs: nowMs)
+        stateLock.lock()
+        let motion = updateCameraMotionLocked(pose: pose, nowMs: nowMs)
         let significantMove = motion.speedMetersPerSec >= 1.5 || motion.angularTurnDot < 0.992
         let effectiveInterval = significantMove ? minIntervalMs / 2 : minIntervalMs
         if lastPassMs != 0 && nowMs - lastPassMs < effectiveInterval {
+            stateLock.unlock()
             return []
         }
         lastPassMs = nowMs
+        stateLock.unlock()
 
         let maxRequests = maxRequestsPerPass
             ?? (batterySaver ? Self.batterySaverMaxRequestsPerPass : Self.defaultMaxRequestsPerPass)
@@ -724,24 +756,28 @@ public final class MacPredictiveTexturePreloader {
         for req in plan {
             if requestMip(req.textureId, req.targetMaxDimension) {
                 queued.append(req)
-                totalMipsQueued += 1
             }
         }
-
-        telemetry = MacPredictivePreloadTelemetry(
+        let decoded = decodedMipsCount()
+        let upgraded = upgradedMipsCount()
+        stateLock.lock()
+        totalMipsQueued += Int64(queued.count)
+        telemetryValue = MacPredictivePreloadTelemetry(
             enabled: true,
             outerZoneObjects: outerCount,
             queuedThisPass: queued.count,
             totalMipsQueued: totalMipsQueued,
-            totalMipsDecoded: decodedMipsCount(),
-            totalMipsUpgraded: upgradedMipsCount(),
+            totalMipsDecoded: decoded,
+            totalMipsUpgraded: upgraded,
             lastPassTimestampMs: nowMs)
+        stateLock.unlock()
         return queued
     }
 
     /// Reset motion history (e.g., on region change or
     /// teleport).
     public func resetMotion() {
+        stateLock.lock(); defer { stateLock.unlock() }
         prevEye = nil
         prevForward = nil
         prevPoseMs = 0
@@ -756,7 +792,7 @@ public final class MacPredictiveTexturePreloader {
         var angularTurnDot: Float
     }
 
-    private func updateCameraMotion(pose: MacCameraPose, nowMs: Int64) -> CameraMotion {
+    private func updateCameraMotionLocked(pose: MacCameraPose, nowMs: Int64) -> CameraMotion {
         let fwd = (pose.center - pose.eye).normalized()
         let prevEyeValue = prevEye
         let prevForwardValue = prevForward
@@ -817,8 +853,8 @@ public final class MacPredictiveTexturePreloader {
         batterySaver: Bool = false,
         maxRequests: Int = defaultMaxRequestsPerPass
     ) -> (Int, [MacPredictiveTextureRequest]) {
-        let all = scene.snapshot()
-        guard !all.isEmpty, maxRequests > 0 else { return (0, []) }
+        guard maxRequests > 0 else { return (0, []) }
+        let indexedAvatars = scene.predictiveAvatars()
 
         let motionValue = motion ?? CameraMotion(
             forward: (pose.center - pose.eye).normalized(),
@@ -881,7 +917,22 @@ public final class MacPredictiveTexturePreloader {
         }
 
         var bestByTexture: [UUID: MacPredictiveTextureRequest] = [:]
+        bestByTexture.reserveCapacity(maxRequests * 4)
         var outerZoneObjects = 0
+        // Cycle 435 top-K cutoff: once maxRequests distinct
+        // textures are held, distant MIN-dim candidates
+        // scoring worse than the current K-th best are
+        // dropped without HashMap/sort work (trunk PR77).
+        var topScores: [Float] = []
+        var cutoffScore: Float = .infinity
+        func noteScore(_ score: Float) {
+            if topScores.count < maxRequests {
+                topScores.append(score)
+            } else if let worst = topScores.max(), score < worst, let idx = topScores.firstIndex(of: worst) {
+                topScores[idx] = score
+            }
+            if topScores.count >= maxRequests { cutoffScore = topScores.max() ?? .infinity }
+        }
 
         func considerTexture(
             _ texId: UUID?,
@@ -896,6 +947,8 @@ public final class MacPredictiveTexturePreloader {
                   texId != MacAvatarTextureSlots.imgInvisible,
                   texId != MacAvatarTextureSlots.imgDefaultAvatar else { return }
             guard !isTextureAlreadyReadyOrQueued(texId) else { return }
+            if bestByTexture[texId] == nil, topScores.count >= maxRequests,
+               score > cutoffScore, targetDim == MacProgressiveTextureStore.minPreloadMipDim { return }
             if let existing = bestByTexture[texId] {
                 bestByTexture[texId] = MacPredictiveTextureRequest(
                     textureId: texId,
@@ -903,6 +956,7 @@ public final class MacPredictiveTexturePreloader {
                     priorityScore: min(existing.priorityScore, score),
                     isAvatarAsset: existing.isAvatarAsset || isAvatar,
                     inOuterFrustumZone: existing.inOuterFrustumZone || inOuterZone)
+                noteScore(min(existing.priorityScore, score))
             } else {
                 bestByTexture[texId] = MacPredictiveTextureRequest(
                     textureId: texId,
@@ -910,6 +964,7 @@ public final class MacPredictiveTexturePreloader {
                     priorityScore: score,
                     isAvatarAsset: isAvatar,
                     inOuterFrustumZone: inOuterZone)
+                noteScore(score)
             }
         }
 
@@ -919,18 +974,40 @@ public final class MacPredictiveTexturePreloader {
         var bodyAttachmentsByOwner: [Int64: [MacSceneObject]] = [:]
         var avatars: [MacSceneObject] = []
         var worldObjects: [MacSceneObject] = []
-        for object in all {
-            if object.isAvatar {
-                avatars.append(object)
-            } else if let root = scene.attachmentRoot(for: object) {
-                if root.attachmentPointIsHud { continue }
-                guard let owner = root.parentId.flatMap({ scene.object(localId: $0) }),
-                      owner.isAvatar else { continue }
-                bodyAttachmentsByOwner[owner.localId, default: []].append(object)
-            } else {
-                worldObjects.append(object)
+        if let indexedAvatars,
+           let near = scene.predictiveWorldObjects(eye: pose.eye, maxDistanceMeters: nearHaloRadius, culler: nil),
+           let outer = scene.predictiveWorldObjects(eye: pose.eye, maxDistanceMeters: outerFar, culler: outerFrustum) {
+            // Spatially indexed path (PR77): avatars bucket +
+            // octree near-halo/outer/look-ahead union, deduped.
+            avatars = indexedAvatars
+            var seen = Set<Int64>()
+            seen.reserveCapacity(near.count + outer.count)
+            for o in near where seen.insert(o.localId).inserted { worldObjects.append(o) }
+            for o in outer where seen.insert(o.localId).inserted { worldObjects.append(o) }
+            if let lookAheadFrustum,
+               let ahead = scene.predictiveWorldObjects(eye: pose.eye, maxDistanceMeters: outerFar, culler: lookAheadFrustum) {
+                for o in ahead where seen.insert(o.localId).inserted { worldObjects.append(o) }
+            }
+            for avatar in avatars {
+                if let atts = scene.predictiveBodyAttachments(avatarLocalId: avatar.localId) {
+                    bodyAttachmentsByOwner[avatar.localId] = atts
+                }
+            }
+        } else {
+            for object in scene.snapshot() {
+                if object.isAvatar {
+                    avatars.append(object)
+                } else if let root = scene.attachmentRoot(for: object) {
+                    if root.attachmentPointIsHud { continue }
+                    guard let owner = root.parentId.flatMap({ scene.object(localId: $0) }),
+                          owner.isAvatar else { continue }
+                    bodyAttachmentsByOwner[owner.localId, default: []].append(object)
+                } else {
+                    worldObjects.append(object)
+                }
             }
         }
+        if avatars.isEmpty && worldObjects.isEmpty { return (0, []) }
 
         func approachBonus(dirX: Float, dirY: Float, dirZ: Float, invDist: Float) -> Float {
             let nx = dirX * invDist, ny = dirY * invDist, nz = dirZ * invDist

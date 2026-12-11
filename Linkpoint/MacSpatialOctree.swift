@@ -236,10 +236,10 @@ final class MacSpatialOctree {
         let maxDistSq = maxDistanceMeters * maxDistanceMeters
         lock.lock(); defer { lock.unlock() }
         for e in overflow {
-            testAndEmit(e, cam: cam, maxDistSq: maxDistSq, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
+            testAndEmit(e, cam: cam, maxDistSq: maxDistSq, maxDistanceMeters: maxDistanceMeters, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
         }
         if root.totalCount > 0 {
-            queryNodeLocked(root, cam: cam, maxDistSq: maxDistSq, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
+            queryNodeLocked(root, cam: cam, maxDistSq: maxDistSq, maxDistanceMeters: maxDistanceMeters, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
         }
     }
 
@@ -247,6 +247,7 @@ final class MacSpatialOctree {
         _ node: Node,
         cam: simd_float3,
         maxDistSq: Float,
+        maxDistanceMeters: Float,
         culler: MacFrustumCuller?,
         nearGuardDistSq: Float,
         outIds: inout [Int64],
@@ -259,12 +260,12 @@ final class MacSpatialOctree {
             return
         }
         for e in node.entries {
-            testAndEmit(e, cam: cam, maxDistSq: maxDistSq, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
+            testAndEmit(e, cam: cam, maxDistSq: maxDistSq, maxDistanceMeters: maxDistanceMeters, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
         }
         guard let kids = node.children else { return }
         for k in 0..<8 {
             guard let child = kids[k], child.totalCount > 0 else { continue }
-            queryNodeLocked(child, cam: cam, maxDistSq: maxDistSq, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
+            queryNodeLocked(child, cam: cam, maxDistSq: maxDistSq, maxDistanceMeters: maxDistanceMeters, culler: culler, nearGuardDistSq: nearGuardDistSq, outIds: &outIds, onCulled: onCulled)
         }
     }
 
@@ -272,6 +273,7 @@ final class MacSpatialOctree {
         _ e: Entry,
         cam: simd_float3,
         maxDistSq: Float,
+        maxDistanceMeters: Float,
         culler: MacFrustumCuller?,
         nearGuardDistSq: Float,
         outIds: inout [Int64],
@@ -284,7 +286,7 @@ final class MacSpatialOctree {
         // Allow large meshes/prims whose center is slightly
         // beyond draw distance if their radius reaches inside.
         if d2 > maxDistSq {
-            let maxReach = maxDistSq.squareRoot() + e.radius
+            let maxReach = maxDistanceMeters + e.radius // cycle 435: no per-entry sqrt
             if d2 > maxReach * maxReach { return }
         }
         if let culler, d2 > nearGuardDistSq, !culler.intersectsSphere(simd_float3(e.cx, e.cy, e.cz), radius: e.radius) {

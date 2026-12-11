@@ -266,6 +266,18 @@ final class GpuTextureCache: ObservableObject {
     /// read. Updated on every mutation.
     @Published private(set) var diagnostics = TextureEvictionDiagnostics()
 
+    // Cycle 435 (PR77): thread-safe resident-full set,
+    // readable from the background preload worker.
+    private let residentLock = NSLock()
+    private var residentFullIds: Set<UUID> = []
+    nonisolated func isResidentFull(_ id: UUID) -> Bool {
+        residentLock.lock(); defer { residentLock.unlock() }
+        return residentFullIds.contains(id)
+    }
+    nonisolated func markResidentFull(_ id: UUID, isPreviewMip: Bool) {
+        residentLock.lock(); defer { residentLock.unlock() }
+        if isPreviewMip { residentFullIds.remove(id) } else { residentFullIds.insert(id) }
+    }
     private var bytesById: [UUID: Int64] = [:]
     private var lastUsedById: [UUID: Int64] = [:]
     private var usedThisFrame: Set<UUID> = []
@@ -369,9 +381,10 @@ final class GpuTextureCache: ObservableObject {
     /// remembered width for this id is DROPPED — a re-admit
     /// without a width must not keep serving a stale one.
     @discardableResult
-    func admit(id: UUID, bytes: Int64, width: Int? = nil) -> [UUID] {
+    func admit(id: UUID, bytes: Int64, width: Int? = nil, isPreviewMip: Bool = false) -> [UUID] {
         let evicted = evictFor(incomingBytes: bytes)
         bytesById[id] = bytes
+        markResidentFull(id, isPreviewMip: isPreviewMip)
         lastUsedById[id] = frame
         usedThisFrame.insert(id)
         if let width {
@@ -433,6 +446,7 @@ final class GpuTextureCache: ObservableObject {
     /// never outlive its texture.
     func remove(_ id: UUID) {
         guard bytesById.removeValue(forKey: id) != nil else { return }
+        markResidentFull(id, isPreviewMip: true)
         lastUsedById.removeValue(forKey: id)
         usedThisFrame.remove(id)
         widthsById.removeValue(forKey: id)
@@ -447,6 +461,7 @@ final class GpuTextureCache: ObservableObject {
     func reset() {
         let ids = Array(bytesById.keys)
         bytesById.removeAll()
+        residentLock.lock(); residentFullIds.removeAll(); residentLock.unlock()
         lastUsedById.removeAll()
         usedThisFrame.removeAll()
         widthsById.removeAll()
@@ -458,6 +473,7 @@ final class GpuTextureCache: ObservableObject {
         guard !victims.isEmpty else { return }
         for victim in victims {
             bytesById.removeValue(forKey: victim)
+            markResidentFull(victim, isPreviewMip: true)
             lastUsedById.removeValue(forKey: victim)
             widthsById.removeValue(forKey: victim)
             onEvict?(victim)

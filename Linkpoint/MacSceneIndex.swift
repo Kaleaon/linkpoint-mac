@@ -284,16 +284,17 @@ final class MacSceneIndex {
         var frontier = [root.localId]
         var depth = 0
         while !frontier.isEmpty && depth <= 8 {
-            var next: [Int64] = []
+            var next: [Int64]? = nil
             for pid in frontier {
                 guard let children = childrenByParent[pid] else { continue }
                 for cid in children {
                     guard let child = objects[cid] else { continue }
                     out.append(child)
-                    next.append(child.localId)
+                    if next == nil { next = [] }
+                    next?.append(child.localId)
                 }
             }
-            frontier = next
+            frontier = next ?? []
             depth += 1
         }
     }
@@ -405,5 +406,30 @@ final class MacSceneIndex {
             if depth > 8 { return nil }
         }
         return (pos, rot)
+    }
+}
+
+
+// Cycle 435 (PR77): indexed predictive scene conformance.
+extension MacSceneIndex: MacPredictiveScene {
+    func attachmentRoot(for object: MacSceneObject) -> MacSceneObject? { attachmentRoot(object) }
+    func object(localId: Int64) -> MacSceneObject? { get(localId) }
+    func worldTransform(for object: MacSceneObject) -> MacVec3? {
+        guard let wt = worldTransform(object) else { return nil }
+        return MacVec3(wt.position.x, wt.position.y, wt.position.z)
+    }
+    func avatarAppearance(for avatarId: UUID) -> MacAvatarAppearanceSnapshot? {
+        findByFullId(avatarId)?.appearance
+    }
+    func predictiveAvatars() -> [MacSceneObject]? { avatars() }
+    func predictiveBodyAttachments(avatarLocalId: Int64) -> [MacSceneObject]? {
+        bodyAttachmentsOf(avatarLocalId)
+    }
+    func predictiveWorldObjects(eye: MacVec3, maxDistanceMeters: Float, culler: MacFrustumCuller?) -> [MacSceneObject]? {
+        var out: [MacSceneObject] = []
+        queryVisibleWorldObjects(
+            cam: simd_float3(eye.x, eye.y, eye.z),
+            maxDistanceMeters: maxDistanceMeters, culler: culler, outObjects: &out)
+        return out
     }
 }

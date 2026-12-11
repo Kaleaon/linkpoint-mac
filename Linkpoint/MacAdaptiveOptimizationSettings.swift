@@ -131,6 +131,10 @@ final class MacAdaptiveOptimizationSessionAdapter: ObservableObject {
     /// The background prep worker (trunk
     /// `BackgroundFramePrepWorker`).
     let prepWorker: MacBackgroundFramePrepWorker
+    /// Cycle 435: predictive preloader, scheduled off the
+    /// main thread via prepWorker at most every 100 ms.
+    let predictivePreloader = MacPredictiveTexturePreloader()
+    private var lastPredictiveScheduleNs: Int64 = 0
 
     /// The most recent budget snapshot the frame loop
     /// produced, or the FULL default before the first
@@ -184,6 +188,39 @@ final class MacAdaptiveOptimizationSessionAdapter: ObservableObject {
     /// The user toggled the pipeline off by hand: the
     /// governor resets to FULL and the prep worker drops
     /// its pending snapshot, so re-enabling starts clean.
+    /// Schedule an off-thread predictive preload pass if
+    /// budget allows and 100 ms elapsed (PR77 shell rule).
+    /// Returns newly queued ids drained from prior passes.
+    @discardableResult
+    func schedulePredictivePreloadIfDue(
+        nowNanos: Int64, pose: MacCameraPose, aspect: Float,
+        viewportFovDegrees: Float, drawDistanceMeters: Float,
+        scene: any MacPredictiveScene, selfId: UUID?,
+        textureFetcher: (any MacTextureFetcher)? = nil,
+        isTextureAlreadyReadyOrQueued: @escaping (UUID) -> Bool = { _ in false }
+    ) -> [UUID] {
+        let drained = prepWorker.drainQueuedPreloadIds()
+        guard isEnabled, lastSnapshot.predictivePreloadsAllowed,
+              predictivePreloader.enabled,
+              nowNanos - lastPredictiveScheduleNs >= MacBackgroundFramePrepWorker.predictivePreloadScheduleIntervalNs
+        else { return drained }
+        lastPredictiveScheduleNs = nowNanos
+        prepWorker.schedulePredictivePreload(
+            preloader: predictivePreloader, pose: pose,
+            aspect: max(aspect, 0.2), viewportFovDegrees: viewportFovDegrees,
+            drawDistanceMeters: drawDistanceMeters, scene: scene,
+            selfId: selfId, nowMs: nowNanos / 1_000_000,
+            sharedPool: sharedPool, textureFetcher: textureFetcher,
+            isTextureAlreadyReadyOrQueued: isTextureAlreadyReadyOrQueued,
+            batterySaver: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        return drained
+    }
+
+    func setPredictivePreloadingEnabled(_ value: Bool) {
+        predictivePreloader.enabled = value
+        if !value { prepWorker.clearQueuedPreloadIds() }
+    }
+
     func onDisabled() {
         governor.reset()
         prepWorker.invalidate()
