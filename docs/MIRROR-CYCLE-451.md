@@ -98,3 +98,10 @@ aligns macOS to the form consistent with shipped audit logs.
 Remote: 441f514af6c6912b3f208568688dbdc92397cfa3, tree
 094a88b23b8e4831879181c1f5871b69ab9515fc (verified equal
 local/remote, parent 18e1310639c5d6c69fd8707316c913735217dd1a).
+
+Realignment remote: ee629c714bbdfee80088a0a350b299fa302ee049,
+tree 5b22843986dcf97a1b02a719738f54d6bc55baf5 (verified equal
+local/remote, parent 01d9fcf88875fbb33dca23cb3e895c2ed125667e;
+Android source ffc5db73fb9de2f0436be61c6483b0cb0ddedc07).
+swift_balance ([],0) x3 via vectors.py import form; Python
+mirror PASS. Apple proof pending — UNVERIFIED-ON-APPLE.
