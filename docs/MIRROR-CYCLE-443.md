@@ -47,3 +47,5 @@ Base untouched (U-67).
   view keys on structuralVersion).
 - G-443-3: Xcode/device proof.
 - G-443-4: base untouched (U-67).
+
+Remote: e2c168372f9fda09bbd7b5a54e720f5a714f0563, tree 09743bd24a0bcc48bfcc5db6e2acd4d60b59850d (verified equal local/remote, parent dba0c8ab; pbxproj blob readback 8 MacSceneDirtyScans lines).
