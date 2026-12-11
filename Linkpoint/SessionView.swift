@@ -630,7 +630,7 @@ struct SessionView: View {
     /// says "not connected" instead of inventing one.
     private var diagnosticsLines: [String] {
         MacDiagnosticsSummary.lines(
-            version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
+            version: MacVersionPolicy.marketingVersion(),
             gridKey: viewModel.grid.key,
             regionName: viewModel.session.map { "(\($0.regionX), \($0.regionY))" } ?? "",
             pendingReports: MacDiagnosticsCenter.shared.pendingCount,

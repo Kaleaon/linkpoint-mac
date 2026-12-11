@@ -16,9 +16,18 @@
 	repo's control, so it is recorded as NOT claimable in
 	docs/SLURL-MACOS.md, not faked with an entitlement.
 	Build settings (both configs): GENERATE_INFOPLIST_FILE = NO,
-	INFOPLIST_FILE = Linkpoint/Info.plist; the build system
-	still fills in the bundle identifier, version, and
-	executable keys, and INFOPLIST_KEY_* entries still merge. -->
+	INFOPLIST_FILE = Linkpoint/Info.plist. With generation off,
+	Xcode stamps only keys present here, expanding build
+	settings — so the version keys below MUST stay, or the
+	bundle ships with no CFBundleShortVersionString /
+	CFBundleVersion and every version read falls back
+	(mirror cycle 452; canonical source is pbxproj
+	MARKETING_VERSION / CURRENT_PROJECT_VERSION, read in-app
+	only through MacVersionPolicy). -->
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

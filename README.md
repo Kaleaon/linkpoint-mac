@@ -8,6 +8,13 @@
 **Current release:** none published yet · [Releases](https://github.com/Kaleaon/linkpoint-mac/releases)
 <!-- LATEST-RELEASE:END -->
 
+**In-tree build version:** 1.0 (build 1) — `MARKETING_VERSION` /
+`CURRENT_PROJECT_VERSION` in `Linkpoint.xcodeproj`, stamped into
+`Linkpoint/Info.plist` (`CFBundleShortVersionString` /
+`CFBundleVersion`) and read in-app only through
+`MacVersionPolicy` (mirror cycle 452). No release is published
+yet, so the badge above has nothing to point at.
+
 A SwiftUI shell over [linkpoint-base](https://github.com/Kaleaon/linkpoint-base),
 the shared Kotlin Multiplatform core. The base compiles to native macOS
 frameworks (`macosArm64`, `macosX64`); this repo holds everything that is

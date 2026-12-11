@@ -126,12 +126,12 @@ final class MacUpdateController: ObservableObject {
 
     /// The installed version name (CFBundleShortVersionString, `"1.0"` today).
     var installedVersionName: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        MacVersionPolicy.marketingVersion()
     }
 
     /// The installed build number (CFBundleVersion, `"1"` today).
     var installedBuild: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        MacVersionPolicy.buildNumber()
     }
 
     /// The installed build's publish run (D76.3 — `1.0` / build `1` is run 0).

@@ -849,7 +849,7 @@ final class MacAutoBugReporter: ObservableObject {
         summary: String,
         notes: String
     ) -> (payload: MacGitHubIssuePayload, launched: Bool) {
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let appVersion = MacVersionPolicy.marketingVersion()
         let cleanSummary = summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "Bug report from Linkpoint \(appVersion)"
             : summary.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -919,7 +919,7 @@ final class MacAutoBugReporter: ObservableObject {
             message: message,
             stackTrace: stackTrace,
             threadName: threadName.isEmpty ? "—" : threadName,
-            appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            appVersion: MacVersionPolicy.marketingVersion(),
             filamentVersion: "1.81.0",
             macOSVersion: processInfo.operatingSystemVersionString,
             deviceModel: Host.current().localizedName ?? "",

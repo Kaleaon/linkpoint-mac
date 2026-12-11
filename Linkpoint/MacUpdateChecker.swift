@@ -244,6 +244,6 @@ private final class MacDownloadDelegate: NSObject, URLSessionDownloadDelegate {
 /// macOS form. Computed once; the bundle version is read at
 /// first use, never cached across a reinstall.
 private let macUpdateUserAgent: String = {
-    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    let version = MacVersionPolicy.marketingVersion()
     return "Linkpoint-macOS/\(version) (self-update check)"
 }()

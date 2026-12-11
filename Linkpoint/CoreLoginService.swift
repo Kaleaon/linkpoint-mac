@@ -350,14 +350,14 @@ enum MacLoginParameters {
     /// ToS / critical flags) into `LoginRequest` in
     /// `LinkpointBaseLoginService.login`, in that file only.
     static var viewerVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
+        MacVersionPolicy.loginWireVersion()
     }
 
     /// The bundle's build number (`CFBundleVersion`), beside the
     /// version on the About pane. Same source as
     /// `MacUpdateController.installedBuild`.
     static var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        MacVersionPolicy.buildNumber()
     }
 
     /// A stable per-install device id, kept in UserDefaults (it is

@@ -753,7 +753,7 @@ final class MacDiagnosticsCenter: ObservableObject {
         settings: DiagnosticsSettingsStore? = nil
     ) {
         self.settings = settings ?? DiagnosticsSettingsStore()
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let appVersion = MacVersionPolicy.marketingVersion()
         self.reporter = reporter ?? MacDiagnosticsReporter(
             endpoint: self.settings.effectiveEndpoint,
             appVersion: appVersion

@@ -8,10 +8,11 @@ import SwiftUI
 // keyboard-first like every other pane, no store of its own —
 // it reads the build version and the disclosure straight from
 // their sources. It shows:
-//   * the running build's real version (the same
-//     `MacLoginParameters.viewerVersion` the login path will send
-//     once base lands the field — see CoreLoginService.swift),
-//     with the build number beside it;
+//   * the running build's real version (`MacVersionPolicy`,
+//     cycle 452 — the bundle marketing version, NOT the
+//     login-wire fallback the login path will send once base
+//     lands the field; see CoreLoginService.swift), with the
+//     build number beside it;
 //   * the not-Linden-Lab disclosure, verbatim (the exact in-app
 //     string, `MacLindenDisclosure.text` — never the README's
 //     shorter paraphrase);
@@ -33,7 +34,7 @@ struct MacAboutSettingsView: View {
     /// stamped with, and the build number. Both come from the
     /// bundle, never a hardcoded string.
     private var versionLine: String {
-        "Version \(MacLoginParameters.viewerVersion) (build \(MacLoginParameters.buildNumber))"
+        MacVersionPolicy.displayLine()
     }
 
     /// One row per built-in grid: label + accepted state. Custom
