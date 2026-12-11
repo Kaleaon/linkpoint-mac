@@ -158,6 +158,8 @@ public func macInventoryAssetTypeLabel(_ type: Int) -> String {
     case MacInventoryAssetType.bodyPart: return "Body part"
     case 20: return "Animation"
     case MacInventoryAssetType.gesture: return "Gesture"
+    case MacInventoryAssetType.link: return "Link"
+    case MacInventoryAssetType.linkFolder: return "Folder link"
     case 49: return "Mesh"
     case 56: return "Settings"
     case MacInventoryAssetType.material: return "Material"

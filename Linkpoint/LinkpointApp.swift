@@ -2078,6 +2078,28 @@ struct LinkpointApp: App {
                     .foregroundStyle(.secondary)
                 Text("Relay: \(mcpBridge.relayState.statusText)")
                     .foregroundStyle(.secondary)
+                // Cycle 447 control center: status summary,
+                // per-scope display URL and the 4-scope picker
+                // (menu-bar translation of the Android chips;
+                // selection persists, transport dormant U-67).
+                Text(mcpBridge.statusSummary447)
+                    .foregroundStyle(.secondary)
+                Text("\(MacMcpControlCenter447.endpointHeading(scope: mcpBridge.accessScope)): \(mcpBridge.primaryDisplayUrl447)")
+                    .foregroundStyle(.secondary)
+                Menu(MacMcpControlCenter447.scopeHeading) {
+                    ForEach(MacMcpAccessScope.allCases, id: \.rawValue) { scope in
+                        Button {
+                            mcpBridge.selectAccessScope447(scope)
+                        } label: {
+                            if scope == mcpBridge.accessScope {
+                                Label(scope.label, systemImage: "checkmark")
+                            } else {
+                                Label(scope.label,
+                                      systemImage: MacMcpControlCenter447.scopeIconName(scope))
+                            }
+                        }
+                    }
+                }
                 if let notice = mcpBridge.notice {
                     Text(notice)
                         .foregroundStyle(.secondary)

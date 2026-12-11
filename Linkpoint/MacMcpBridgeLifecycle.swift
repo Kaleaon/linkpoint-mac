@@ -102,6 +102,11 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
     @Published private(set) var relayState = MacMcpRelayConnectionState()
     /// Running endpoint record (cycle 446), nil when stopped.
     @Published private(set) var runningInfo: MacMcpRunningInfo?
+    /// Control-center stored URLs (cycle 447): the menu-bar
+    /// analogue of Android's mcpPublicEndpointUrl/mcpRelayUrl
+    /// flows, persisted under the cycle-446 pref keys.
+    @Published private(set) var storedPublicEndpointUrl: String
+    @Published private(set) var storedRelayUrl: String
     /// Fed from LinkpointApp's login onChange — the analogue of
     /// ViewerHost wiring McpRuntime.isSessionConnected.
     var sessionConnected = false
@@ -123,6 +128,76 @@ final class MacMcpBridgeLifecycleController: ObservableObject {
          }) {
         self.setEnabledPref = setEnabledPref
         self.nowMs = nowMs
+        // Cycle 447: restore control-center scope/URLs.
+        let defaults = UserDefaults.standard
+        self.accessScope = MacMcpPrefs446.resolveScope(
+            savedRaw: defaults.string(forKey: MacMcpPrefs446.accessScopeKey),
+            legacyLanEnabled: defaults.bool(forKey: MacMcpPrefs446.legacyLanKey))
+        self.storedPublicEndpointUrl = MacMcpPrefs446.sanitizedUrl(
+            defaults.string(forKey: MacMcpPrefs446.publicEndpointUrlKey) ?? "")
+        self.storedRelayUrl = MacMcpPrefs446.sanitizedUrl(
+            defaults.string(forKey: MacMcpPrefs446.relayUrlKey) ?? "")
+    }
+
+    /// Control-center status (cycle 447 status summary input).
+    var status447: MacMcpRuntimeStatus447 {
+        switch status {
+        case .stopped: return .stopped
+        case .starting: return .starting
+        case .running: return .running(scope: runningInfo?.scope ?? accessScope)
+        case .failed(let message): return .failed(message: message)
+        }
+    }
+
+    var statusSummary447: String {
+        MacMcpControlCenter447.statusSummary(
+            status: status447, relayStatusText: relayState.statusText)
+    }
+
+    /// Per-scope display URL for the menu (cycle 447).
+    var primaryDisplayUrl447: String {
+        MacMcpControlCenter447.primaryDisplayUrl(
+            scope: accessScope, running: runningInfo,
+            storedPublicUrl: storedPublicEndpointUrl,
+            storedRelayUrl: storedRelayUrl,
+            port: runningInfo?.port ?? MacMcpServerPolicy445.defaultPort)
+    }
+
+    /// Scope picker selection: persists scope + legacy LAN
+    /// flag exactly as Android Prefs does. Does not start or
+    /// restart anything — transport is dormant (U-67).
+    func selectAccessScope447(_ scope: MacMcpAccessScope) {
+        accessScope = scope
+        let defaults = UserDefaults.standard
+        defaults.set(scope.rawValue, forKey: MacMcpPrefs446.accessScopeKey)
+        defaults.set(MacMcpPrefs446.legacyLanEnabled(for: scope),
+                     forKey: MacMcpPrefs446.legacyLanKey)
+    }
+
+    /// Apply Public URL: valid-only, stored sanitized.
+    @discardableResult
+    func applyPublicEndpointUrl447(_ raw: String) -> Bool {
+        guard MacMcpControlCenter447.publicFieldState(
+            input: raw, port: MacMcpServerPolicy445.defaultPort).applyEnabled
+        else { return false }
+        storedPublicEndpointUrl = MacMcpPrefs446.sanitizedUrl(raw)
+        UserDefaults.standard.set(storedPublicEndpointUrl,
+                                  forKey: MacMcpPrefs446.publicEndpointUrlKey)
+        notice = MacMcpControlCenter447.publicAppliedNotice
+        return true
+    }
+
+    /// Apply Relay URL: valid-only, stored sanitized.
+    @discardableResult
+    func applyRelayUrl447(_ raw: String) -> Bool {
+        guard MacMcpControlCenter447.relayFieldState(
+            input: raw, relayStatusText: relayState.statusText).applyEnabled
+        else { return false }
+        storedRelayUrl = MacMcpPrefs446.sanitizedUrl(raw)
+        UserDefaults.standard.set(storedRelayUrl,
+                                  forKey: MacMcpPrefs446.relayUrlKey)
+        notice = MacMcpControlCenter447.relayAppliedNotice
+        return true
     }
 
     var statusText: String {

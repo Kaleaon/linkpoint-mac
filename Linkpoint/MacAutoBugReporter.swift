@@ -540,6 +540,16 @@ final class MacAutoBugReporter: ObservableObject {
         ))
     }
 
+    /// Recent breadcrumbs (mirror cycle 447, Android
+    /// `recentBreadcrumbs`): last N under the same lock,
+    /// limit clamped 1...60, default 30.
+    func recentBreadcrumbs(limit: Int = MacAutoBug447.defaultRecentLimit)
+        -> [MacBugBreadcrumb] {
+        lock.lock()
+        defer { lock.unlock() }
+        return MacAutoBug447.recent(breadcrumbs, limit: limit)
+    }
+
     /// The Filament material-compiler hook (`AutoBugReporter.kt:119-125`):
     /// a failed `.filamat` compile captures a RENDERER_ERROR.
     /// No macOS material compiler publishes records yet — the
