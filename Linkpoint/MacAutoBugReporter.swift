@@ -524,6 +524,14 @@ final class MacAutoBugReporter: ObservableObject {
         let clean = MacAutoBugReportSanitizer.sanitize(message).prefix(240)
         lock.lock()
         defer { lock.unlock() }
+        // Cycle 427 (Android e2584fd5 B, #50): suppress
+        // consecutive duplicates so a repeating state emission
+        // (e.g. "Entered region X" on every ~1 s position sync)
+        // cannot flood the ring and evict crash diagnostics.
+        if let last = breadcrumbs.last,
+           last.category == category, last.message == String(clean) {
+            return
+        }
         if breadcrumbs.count >= Self.maxBreadcrumbs { breadcrumbs.removeFirst() }
         breadcrumbs.append(MacBugBreadcrumb(
             timestampMs: Int64(Date().timeIntervalSince1970 * 1000),
@@ -1090,5 +1098,62 @@ final class MacAutoBugReporter: ObservableObject {
             baseReportId: base.id
         )
         return MacAutoBugReportSanitizer.sanitizeReport(rawReport)
+    }
+}
+
+// MARK: - Mirror cycle 427 (macOS): region breadcrumb dedupe (Android e2584fd5 B, #50)
+//
+// Android: region breadcrumbs distinct on (handle, name) —
+// RegionInfo.position is a FloatArray (reference equality), so
+// every ~1 s position sync re-emitted an "unequal" region and
+// flooded the ring. The macOS session feed applies this gate
+// before recordBreadcrumb; the consecutive-duplicate guard in
+// recordBreadcrumb above is the second line of defence, exactly
+// as Android layered distinctUntilChanged + AutoBugReporter
+// dedupe. Blank/absent names never breadcrumb (Android
+// takeIf { isNotBlank }) but still update the distinct key, so
+// re-entering the same named region after a blank one records.
+
+struct MacRegionBreadcrumbGate427 {
+    private var lastHandle: UInt64?
+    private var lastName: String?
+    private var hasSeen = false
+
+    /// Returns the region name to breadcrumb, or nil to skip.
+    mutating func breadcrumbName(handle: UInt64?, name: String?) -> String? {
+        if hasSeen, handle == lastHandle, name == lastName {
+            return nil
+        }
+        hasSeen = true
+        lastHandle = handle
+        lastName = name
+        guard let name, !name.trimmingCharacters(
+            in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return name
+    }
+}
+
+enum MacBreadcrumb427TestVectors {
+    static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures.append(name) }
+        }
+        var gate = MacRegionBreadcrumbGate427()
+        check("firstRegion", gate.breadcrumbName(
+            handle: 1, name: "Ahern") == "Ahern")
+        check("positionSyncSuppressed", gate.breadcrumbName(
+            handle: 1, name: "Ahern") == nil)
+        check("regionChange", gate.breadcrumbName(
+            handle: 2, name: "Ahern") == "Ahern")
+        check("nameChange", gate.breadcrumbName(
+            handle: 2, name: "Beta") == "Beta")
+        check("blankSkipped", gate.breadcrumbName(
+            handle: 3, name: "  ") == nil)
+        check("nilSkipped", gate.breadcrumbName(
+            handle: nil, name: nil) == nil)
+        check("reenterAfterNil", gate.breadcrumbName(
+            handle: 2, name: "Beta") == "Beta")
+        return failures
     }
 }

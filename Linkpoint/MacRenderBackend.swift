@@ -818,3 +818,255 @@ struct MacRenderFallbackBanner: View {
         }
     }
 }
+
+// MARK: - Mirror cycle 427 (macOS): renderer crash-safety (Android e2584fd5 sub-chunk B)
+//
+// Translation, not copy: no Filament Engine/MaterialInstance or
+// world view exists in this shell yet, so these are the exact
+// Android policies as pure Swift contracts the Metal renderer
+// wires into when it lands. Apple proof pending (no Xcode here).
+
+enum MacRendererSafety427 {
+    // Issue #71: a refused material-instance destroy (still bound
+    // to a renderable the active-set scan missed) must not crash
+    // the frame. The item stays retired and is retried on the
+    // next reclaim pass; tracking purge (onRemoveRetired) runs
+    // only for items actually leaving retirement. Handle 0 =
+    // already destroyed natively: purge without double-destroy,
+    // and (as Android) not counted in the reclaimed total.
+    // Returns the count actually destroyed this pass.
+    static func reclaimUnusedRetired<T>(
+        retired: inout [T],
+        activeNativeObjects: Set<Int64>,
+        nativeObjectOf: (T) -> Int64,
+        onRemoveRetired: (T) -> Void = { _ in },
+        onDestroy: (T) -> Bool
+    ) -> Int {
+        if retired.isEmpty { return 0 }
+        var reclaimed = 0
+        var kept: [T] = []
+        kept.reserveCapacity(retired.count)
+        for item in retired {
+            let handle = nativeObjectOf(item)
+            if handle == 0 {
+                onRemoveRetired(item)
+            } else if !activeNativeObjects.contains(handle) {
+                if onDestroy(item) {
+                    onRemoveRetired(item)
+                    reclaimed += 1
+                } else {
+                    kept.append(item) // refused: retry later pass
+                }
+            } else {
+                kept.append(item) // still bound to a live primitive
+            }
+        }
+        retired = kept
+        return reclaimed
+    }
+
+    // Log-once latch for the refused-destroy warning (Android
+    // loggedRetiredDestroyRefusal): first refusal logs, later
+    // refusals stay silent so a stuck instance cannot spam.
+    struct RefusedDestroyLogLatch {
+        private(set) var logged = false
+        mutating func shouldLogRefusal() -> Bool {
+            if logged { return false }
+            logged = true
+            return true
+        }
+    }
+
+    struct Vec3: Equatable {
+        var x: Float; var y: Float; var z: Float
+        static func - (a: Vec3, b: Vec3) -> Vec3 {
+            Vec3(x: a.x - b.x, y: a.y - b.y, z: a.z - b.z)
+        }
+    }
+
+    struct Quat: Equatable {
+        var x: Float; var y: Float; var z: Float; var w: Float
+        static let identity = Quat(x: 0, y: 0, z: 0, w: 1)
+        var conjugate: Quat { Quat(x: -x, y: -y, z: -z, w: w) }
+        // Unit-quaternion rotation (Android Quat.rotate).
+        func rotate(_ v: Vec3) -> Vec3 {
+            let cx = y * v.z - z * v.y + w * v.x
+            let cy = z * v.x - x * v.z + w * v.y
+            let cz = x * v.y - y * v.x + w * v.z
+            return Vec3(
+                x: v.x + 2 * (y * cz - z * cy),
+                y: v.y + 2 * (z * cx - x * cz),
+                z: v.z + 2 * (x * cy - y * cx))
+        }
+    }
+
+    // Issue #51: an all-alpha-blend object (glass sheet) whose
+    // oriented bounds contain the camera renders as a uniform
+    // tint over the whole viewport; hide it while the camera is
+    // inside, restore on exit. Opaque rooms and
+    // avatars/attachments are never hidden. Shader paths must
+    // be non-empty, all "prim_blend"/"hidden", at least one
+    // "prim_blend". Near margin defaults to Android's 0.05 m.
+    // Per-window on macOS: each session window evaluates its
+    // own camera eye; hide state is per drawn object per window.
+    static func cameraInsideAlphaShouldHide(
+        shaderPaths: [String],
+        isAvatarOrAttachment: Bool,
+        eye: Vec3,
+        center: Vec3,
+        halfExtents: Vec3,
+        worldRot: Quat,
+        nearMargin: Float = 0.05
+    ) -> Bool {
+        if isAvatarOrAttachment { return false }
+        if shaderPaths.isEmpty { return false }
+        if !shaderPaths.allSatisfy({ $0 == "prim_blend" || $0 == "hidden" }) {
+            return false
+        }
+        if !shaderPaths.contains("prim_blend") { return false }
+        let local = worldRot.conjugate.rotate(eye - center)
+        return abs(local.x) <= halfExtents.x + nearMargin
+            && abs(local.y) <= halfExtents.y + nearMargin
+            && abs(local.z) <= halfExtents.z + nearMargin
+    }
+
+    // Hide/restore transition for one drawn object (Android
+    // hiddenByCameraInsideAlpha): act only on a change, so the
+    // scene graph is touched once per enter/exit, not per frame.
+    enum AlphaVisibilityAction: Equatable {
+        case none, hide, restore
+    }
+    static func alphaVisibilityAction(
+        currentlyHidden: Bool, shouldHide: Bool
+    ) -> AlphaVisibilityAction {
+        if shouldHide == currentlyHidden { return .none }
+        return shouldHide ? .hide : .restore
+    }
+
+    // Issues #37/#44/#50: effective VRAM budget = the user's
+    // setting clamped to 64...1024 MB and to at most 40% of the
+    // memory basis (floor 64 MB), exact Android integer math:
+    // heapCapMb = basisBytes / 1048576 * 2 / 5.
+    // macOS translation: there is no Java heap. On Apple-silicon
+    // unified memory the basis is physical memory (the pools and
+    // GPU share it); on discrete-GPU Intel Macs the caller
+    // should pass the Metal device's
+    // recommendedMaxWorkingSetSize instead, since physical RAM
+    // overstates VRAM there. The 1024 MB ceiling still binds
+    // first on any modern Mac, so this cap only bites when the
+    // basis is under ~2.5 GB — exactly Android's small-heap case.
+    static func effectiveVramBudgetMb(
+        requestedMb: Int, memoryBasisBytes: Int64
+    ) -> Int {
+        let capMb = memoryBasisBytes / (1024 * 1024) * 2 / 5
+        let clamped = min(max(requestedMb, 64), 1024)
+        return min(clamped, Int(max(capMb, 64)))
+    }
+}
+
+enum MacRendererSafety427TestVectors {
+    static func run() -> [String] {
+        typealias S = MacRendererSafety427
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures.append(name) }
+        }
+        // #71 refused destroy: kept retired, tracking intact,
+        // destroyed on the next pass once detached.
+        var retired = ["inUse", "free"]
+        var removed: [String] = []
+        let handles: [String: Int64] = ["inUse": 0xABCD_0001, "free": 0xABCD_0002]
+        let first = S.reclaimUnusedRetired(
+            retired: &retired, activeNativeObjects: [],
+            nativeObjectOf: { handles[$0] ?? 0 },
+            onRemoveRetired: { removed.append($0) },
+            onDestroy: { $0 != "inUse" })
+        check("refusedKept", first == 1 && retired == ["inUse"]
+              && removed == ["free"])
+        let second = S.reclaimUnusedRetired(
+            retired: &retired, activeNativeObjects: [],
+            nativeObjectOf: { handles[$0] ?? 0 },
+            onDestroy: { _ in true })
+        check("refusedRetry", second == 1 && retired.isEmpty)
+        // Still-active handle and handle 0 (already destroyed).
+        var mixed = ["bound", "stale", "free"]
+        var mixedRemoved: [String] = []
+        let mh: [String: Int64] = ["bound": 0x1234, "stale": 0, "free": 0x99]
+        let mixedCount = S.reclaimUnusedRetired(
+            retired: &mixed, activeNativeObjects: [0x1234],
+            nativeObjectOf: { mh[$0] ?? 0 },
+            onRemoveRetired: { mixedRemoved.append($0) },
+            onDestroy: { _ in true })
+        check("activeAndStale", mixedCount == 1 && mixed == ["bound"]
+              && mixedRemoved == ["stale", "free"])
+        var empty: [String] = []
+        check("emptyRetired", S.reclaimUnusedRetired(
+            retired: &empty, activeNativeObjects: [],
+            nativeObjectOf: { _ in 1 }, onDestroy: { _ in true }) == 0)
+        var latch = S.RefusedDestroyLogLatch()
+        check("logOnce", latch.shouldLogRefusal()
+              && !latch.shouldLogRefusal() && latch.logged)
+        // #51 camera-inside-alpha, Android test geometry.
+        let eye = S.Vec3(x: 128, y: 128, z: 30)
+        let half = S.Vec3(x: 0.05, y: 11, z: 17.5)
+        check("glassHides", S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["prim_blend", "prim_blend"],
+            isAvatarOrAttachment: false, eye: eye, center: eye,
+            halfExtents: half, worldRot: .identity))
+        check("blendHiddenMixHides", S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["prim_blend", "hidden"],
+            isAvatarOrAttachment: false, eye: eye, center: eye,
+            halfExtents: half, worldRot: .identity))
+        check("opaqueStays", !S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["prim_lit"], isAvatarOrAttachment: false,
+            eye: eye, center: eye, halfExtents: half,
+            worldRot: .identity))
+        check("mixedStays", !S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["prim_blend", "prim_lit"],
+            isAvatarOrAttachment: false, eye: eye, center: eye,
+            halfExtents: half, worldRot: .identity))
+        check("avatarStays", !S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["prim_blend"], isAvatarOrAttachment: true,
+            eye: eye, center: eye, halfExtents: half,
+            worldRot: .identity))
+        check("outsideStays", !S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["prim_blend"], isAvatarOrAttachment: false,
+            eye: S.Vec3(x: 100, y: 128, z: 30), center: eye,
+            halfExtents: half, worldRot: .identity))
+        check("emptyPathsStay", !S.cameraInsideAlphaShouldHide(
+            shaderPaths: [], isAvatarOrAttachment: false,
+            eye: eye, center: eye, halfExtents: half,
+            worldRot: .identity))
+        check("allHiddenStays", !S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["hidden", "hidden"],
+            isAvatarOrAttachment: false, eye: eye, center: eye,
+            halfExtents: half, worldRot: .identity))
+        // Rotated bounds: 90-degree Z rotation swaps x/y extent;
+        // eye offset along world Y is inside only when rotated.
+        let s = Float(0.70710678)
+        let rotZ90 = S.Quat(x: 0, y: 0, z: s, w: s)
+        check("rotatedInside", S.cameraInsideAlphaShouldHide(
+            shaderPaths: ["prim_blend"], isAvatarOrAttachment: false,
+            eye: S.Vec3(x: 128, y: 138, z: 30), center: eye,
+            halfExtents: S.Vec3(x: 11, y: 0.05, z: 17.5),
+            worldRot: rotZ90))
+        check("alphaTransitions",
+              S.alphaVisibilityAction(currentlyHidden: false, shouldHide: true) == .hide
+              && S.alphaVisibilityAction(currentlyHidden: true, shouldHide: false) == .restore
+              && S.alphaVisibilityAction(currentlyHidden: true, shouldHide: true) == .none
+              && S.alphaVisibilityAction(currentlyHidden: false, shouldHide: false) == .none)
+        // VRAM cap: Android SharedRenderResourcePoolTest pins.
+        let mb: Int64 = 1024 * 1024
+        check("vramSmallBasis", S.effectiveVramBudgetMb(
+            requestedMb: 256, memoryBasisBytes: 256 * mb) == 102)
+        check("vramRoomy", S.effectiveVramBudgetMb(
+            requestedMb: 256, memoryBasisBytes: 1024 * mb) == 256)
+        check("vramFloor", S.effectiveVramBudgetMb(
+            requestedMb: 64, memoryBasisBytes: 128 * mb) == 64)
+        check("vramCeiling", S.effectiveVramBudgetMb(
+            requestedMb: 4096, memoryBasisBytes: 8192 * mb) == 1024)
+        check("vramUnified16GB", S.effectiveVramBudgetMb(
+            requestedMb: 256, memoryBasisBytes: 16384 * mb) == 256)
+        return failures
+    }
+}

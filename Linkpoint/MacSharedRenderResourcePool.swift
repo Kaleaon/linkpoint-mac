@@ -458,8 +458,16 @@ final class MacSharedRenderResourcePool {
 
     /// Update shared texture & geometry RAM budgets
     /// proportionally to Settings -> VRAM Budget.
-    func updateVramBudgetMb(_ vramBudgetMb: Int) {
-        let clampedMb = Int64(min(max(vramBudgetMb, 64), 1024))
+    func updateVramBudgetMb(
+        _ vramBudgetMb: Int,
+        memoryBasisBytes: Int64 = Int64(ProcessInfo.processInfo.physicalMemory)
+    ) {
+        // Cycle 427 (Android e2584fd5 B, #37/#44/#50): cap at
+        // 40% of the memory basis (unified-memory physical RAM
+        // by default; discrete-GPU callers pass the Metal
+        // recommendedMaxWorkingSetSize). See MacRendererSafety427.
+        let clampedMb = Int64(MacRendererSafety427.effectiveVramBudgetMb(
+            requestedMb: vramBudgetMb, memoryBasisBytes: memoryBasisBytes))
         let nextTexCap = min(max(clampedMb / 2, 32), 256) * 1024 * 1024
         let nextGeomCap = min(max(clampedMb / 3, 32), 192) * 1024 * 1024
         maxTexturePoolBytes = nextTexCap
