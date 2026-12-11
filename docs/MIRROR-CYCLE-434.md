@@ -60,3 +60,8 @@ PAT gh.py GH_LIMIT=1000000, STATUS 200). Disk 67 GB. Base untouched
   persisted store + restore, offer/permission recording,
   mute gate, drawer UI + debit caution modal sheet, open-URL
   via NSWorkspace; then compile under Xcode.
+
+Landed: remote `5f68848d6f139c2d2987783895e3102f7b4cdc5c`
+(parent `41c7aceae4ee640235343c528000099e4b0de2c4`, tree
+`5421bd509f7f84c3bb52c0b6e1bf8c4b7eb2c468` == local tree),
+verified by commit readback (3 files).
