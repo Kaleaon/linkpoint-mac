@@ -212,3 +212,175 @@ extension MacRadarMap {
         return (destX, destY, destZ)
     }
 }
+
+// MARK: - Grid-aware world map / search teleports (mirror cycle 433, Android PR74 d7d60550)
+//
+// macOS translation: mouse-clicked map window + keyboard search
+// inspector; never a copy of iOS/Android shell. Core wire/session
+// (ParcelInfo/EventInfo/JoinGroup/MapBlock codecs, waits, terrain
+// PNG, LocalGridServer) is base-candidate under U-67 — constants
+// and pure policy pinned here, no protocol invented.
+
+enum MacWorldMap433 {
+    // Wire ids (Low): exact PR74 additions.
+    static let parcelInfoRequestLow = 54
+    static let parcelInfoReplyLow = 55
+    static let eventInfoRequestLow = 179
+    static let eventInfoReplyLow = 180
+    static let joinGroupRequestLow = 343
+    static let joinGroupReplyLow = 344
+    static let mapBlockRequestLow = 407
+
+    /// SimAccess: 13 PG, 21 Mature, 42 Adult, 254 Down, 255 Water.
+    static func ratingName(access: Int?) -> String {
+        switch access {
+        case 13: return "General"
+        case 21: return "Moderate"
+        case 42: return "Adult"
+        case 254: return "Offline"
+        case 255: return "Water"
+        default: return "Unknown"
+        }
+    }
+
+    struct Block: Equatable {
+        var x: Int; var y: Int; var name: String; var access: Int
+    }
+
+    static func isBlockOnline(_ block: Block?) -> Bool {
+        guard let block else { return false }
+        return !block.name.trimmingCharacters(in: .whitespaces).isEmpty
+            && block.access != 254 && block.access != 255
+    }
+
+    static func regionHandle(gridX: Int, gridY: Int) -> Int64 {
+        ((Int64(gridX) * 256) << 32) | ((Int64(gridY) * 256) & 0xFFFF_FFFF)
+    }
+
+    static func globalToRegionHandle(globalX: Double, globalY: Double) -> Int64 {
+        regionHandle(gridX: max(Int(floor(globalX / 256.0)), 0),
+                     gridY: max(Int(floor(globalY / 256.0)), 0))
+    }
+
+    static func globalToLocal(_ globalCoord: Double) -> Float {
+        let m = ((globalCoord.truncatingRemainder(dividingBy: 256.0)) + 256.0)
+            .truncatingRemainder(dividingBy: 256.0)
+        return min(max(Float(m), 1), 254)
+    }
+
+    /// Grid-aware tile URL from login `map-server-url`; nil (never
+    /// Second Life Agni fallback) when absent/invalid/userinfo.
+    static func tileUrl(x: Int, y: Int, mapServerUrl: String?,
+                        zoomLevel: Int = 1) -> String? {
+        if x < 0 || y < 0 { return nil }
+        guard let base = sanitizeMapServerBase(mapServerUrl) else { return nil }
+        let z = min(max(zoomLevel, 1), 8)
+        let step = 1 << (z - 1)
+        return "\(base)/map-\(z)-\((x / step) * step)-\((y / step) * step)-objects.jpg"
+    }
+
+    static func sanitizeMapServerBase(_ raw: String?) -> String? {
+        guard var trimmed = raw?.trimmingCharacters(in: .whitespaces) else { return nil }
+        while trimmed.hasSuffix("/") { trimmed.removeLast() }
+        if trimmed.isEmpty { return nil }
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return nil }
+        return trimmed
+    }
+
+    /// Directory (parcel/event) derived coordinates + maturity:
+    /// flags 0x02 Adult wins over 0x01 Moderate, else General.
+    struct DirectoryPlace: Equatable {
+        var globalX: Double; var globalY: Double; var globalZ: Double
+        var flags: Int64
+        var gridX: Int { max(Int(globalX / 256.0), 0) }
+        var gridY: Int { max(Int(globalY / 256.0), 0) }
+        var localX: Float { MacWorldMap433.globalToLocal(globalX) }
+        var localY: Float { MacWorldMap433.globalToLocal(globalY) }
+        var localZ: Float { min(max(Float(globalZ), 0), 4096) }
+        var regionHandle: Int64 {
+            (globalX > 0 || globalY > 0)
+                ? MacWorldMap433.regionHandle(gridX: gridX, gridY: gridY) : 0
+        }
+        var maturityLabel: String {
+            if flags & 0x02 != 0 { return "Adult" }
+            if flags & 0x01 != 0 { return "Moderate" }
+            return "General"
+        }
+    }
+
+    /// requestMapBlocks bounds: order-normalised, clamped 0...65535.
+    static func mapBlockBounds(minX: Int, maxX: Int, minY: Int, maxY: Int)
+        -> (loX: Int, hiX: Int, loY: Int, hiY: Int) {
+        func c(_ v: Int) -> Int { min(max(v, 0), 65535) }
+        return (c(min(minX, maxX)), c(max(minX, maxX)),
+                c(min(minY, maxY)), c(max(minY, maxY)))
+    }
+
+    // Safe slash teleport notices (exact Android strings; blank
+    // failure reason defaults, cancellation never converted).
+    static func teleportFailedNotice(regionName: String, reason: String?) -> String {
+        let r = (reason?.trimmingCharacters(in: .whitespaces).isEmpty == false)
+            ? reason! : "Region lookup failed"
+        return "Teleport to \"\(regionName)\" failed: \(r)"
+    }
+    static func teleportCouldNotStartNotice(regionName: String) -> String {
+        "Teleport to \"\(regionName)\" could not be started"
+    }
+
+    static func pinnedVectorFailures433() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) { if !ok { failures.append(name) } }
+        check("rating", ratingName(access: 13) == "General"
+            && ratingName(access: 21) == "Moderate"
+            && ratingName(access: 42) == "Adult"
+            && ratingName(access: 254) == "Offline"
+            && ratingName(access: 255) == "Water"
+            && ratingName(access: nil) == "Unknown"
+            && ratingName(access: 99) == "Unknown")
+        check("online", isBlockOnline(Block(x: 1000, y: 1000, name: "Ahern", access: 13))
+            && !isBlockOnline(Block(x: 1000, y: 1000, name: "OfflineSim", access: 254))
+            && !isBlockOnline(Block(x: 1000, y: 1000, name: "", access: 255))
+            && !isBlockOnline(nil))
+        check("handle", regionHandle(gridX: 1000, gridY: 1000)
+            == globalToRegionHandle(globalX: 256128, globalY: 256064))
+        check("local", globalToLocal(256128) == 128
+            && globalToLocal(256000) == 1 && globalToLocal(256255) == 254
+            && globalToLocal(-10) == 246)
+        check("tileNil", tileUrl(x: 1000, y: 1000, mapServerUrl: nil) == nil
+            && tileUrl(x: 1000, y: 1000, mapServerUrl: "   ") == nil
+            && tileUrl(x: 1000, y: 1000, mapServerUrl: "javascript:alert(1)") == nil
+            && tileUrl(x: 1000, y: 1000, mapServerUrl: "https://user:pass@example.com/map") == nil
+            && tileUrl(x: -1, y: 1000, mapServerUrl: "https://map.example.org") == nil)
+        check("tileUrl", tileUrl(x: 1000, y: 1001, mapServerUrl: "https://map.example.org/")
+            == "https://map.example.org/map-1-1000-1001-objects.jpg"
+            && tileUrl(x: 1001, y: 1001, mapServerUrl: "http://127.0.0.1:19000/map", zoomLevel: 2)
+            == "http://127.0.0.1:19000/map/map-2-1000-1000-objects.jpg"
+            && tileUrl(x: 1001, y: 1001, mapServerUrl: "https://m.example", zoomLevel: 99)
+            == "https://m.example/map-8-896-896-objects.jpg")
+        let place = DirectoryPlace(globalX: 256120.5, globalY: 256088.25,
+                                   globalZ: 28, flags: 0x03)
+        check("directory", place.gridX == 1000 && place.gridY == 1000
+            && place.localX == 120.5 && place.localZ == 28
+            && place.maturityLabel == "Adult"
+            && DirectoryPlace(globalX: 0, globalY: 0, globalZ: -5, flags: 0x01).regionHandle == 0
+            && DirectoryPlace(globalX: 0, globalY: 0, globalZ: -5, flags: 0x01).maturityLabel == "Moderate"
+            && DirectoryPlace(globalX: 1, globalY: 1, globalZ: 9999, flags: 0).localZ == 4096)
+        let b = mapBlockBounds(minX: 70000, maxX: -5, minY: 10, maxY: 3)
+        check("bounds", b.loX == 0 && b.hiX == 65535 && b.loY == 3 && b.hiY == 10)
+        check("notices", teleportFailedNotice(regionName: "Ahern", reason: nil)
+            == "Teleport to \"Ahern\" failed: Region lookup failed"
+            && teleportFailedNotice(regionName: "Ahern", reason: "nope")
+            == "Teleport to \"Ahern\" failed: nope"
+            && teleportCouldNotStartNotice(regionName: "Ahern")
+            == "Teleport to \"Ahern\" could not be started")
+        check("wireIds", parcelInfoRequestLow == 54 && parcelInfoReplyLow == 55
+            && eventInfoRequestLow == 179 && eventInfoReplyLow == 180
+            && joinGroupRequestLow == 343 && joinGroupReplyLow == 344
+            && mapBlockRequestLow == 407)
+        return failures
+    }
+}

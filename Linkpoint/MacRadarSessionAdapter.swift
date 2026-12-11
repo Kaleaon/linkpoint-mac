@@ -83,6 +83,8 @@ enum MacRadarFollowUp: String, CaseIterable {
 enum MacRadarOutbound: Equatable {
     /// Send a chat message (`ChatFromViewer`).
     case sendChat(message: String, chatType: Int, channel: Int)
+    /// Local system line (cycle 433: safe slash-teleport notice).
+    case systemMessage(text: String)
     /// Same-region jump (`TeleportLocationRequest`).
     case teleportLocal(x: Float, y: Float, z: Float)
     /// Cross-region teleport by region name (async lookup).
@@ -282,6 +284,14 @@ final class MacRadarSessionAdapter: ObservableObject {
         hasAsyncScope: Bool
     ) -> MacRadarOutbound? {
         if !connected { return nil }
+        // Cycle 433 (PR74): no async scope + foreign region is no
+        // longer silent — surface the exact could-not-start notice.
+        if case let .teleportDestination(regionName, _, _, _) = action,
+           !hasAsyncScope,
+           currentRegionName?.compare(regionName, options: .caseInsensitive) != .orderedSame {
+            return .systemMessage(
+                text: MacWorldMap433.teleportCouldNotStartNotice(regionName: regionName))
+        }
         guard let dispatched = MacSlashCommandParser.dispatch(
             for: action,
             currentRegionZ: currentRegionZ,
