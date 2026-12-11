@@ -1329,3 +1329,425 @@ public enum MacCapabilityGone430TestVectors {
         return failures
     }
 }
+
+// MARK: - Consumed-seed / 4xx fail-fast / UDP rebind escalation — Android PR87 d51a1c19 (cycle 431)
+//
+// Exact Android semantics (merge d51a1c1951203e99bb7db9a1a4cc79b89e9739df,
+// 9 files +737/-101, read via PAT gh.py GH_LIMIT=1000000). Supersedes the
+// cycle-424 handover enqueue (TRANSPORT_REBIND retry, CONNECTED-or-
+// RECONNECTING) and circuitTimeoutRetry.maxRetries=3 where they conflict;
+// cycle-430 capability-gone probe loop still governs a never-consumed seed.
+// macOS translation: per-session-window state, NWPathMonitor generation
+// feed, menu-bar reconnecting status, notices in that session's window,
+// no modal/alert-sound/bug-report storm. Contract/policy only — live
+// caps/circuit/voice wiring stays base-verb-gated (U-67); no live
+// re-POST, probe, or rebind is faked here. UNVERIFIED-ON-APPLE.
+
+public struct MacHttpStatusException431: Error, Equatable {
+    public let status: Int
+    public let message: String
+    public init(status: Int, message: String) { self.status = status; self.message = message }
+    /// 4xx will not succeed on blind retry, excluding 408 and 429.
+    public var isPermanentClientError: Bool {
+        (400...499).contains(status) && status != 408 && status != 429
+    }
+}
+
+public enum MacNetHandover431 {
+    public static let seedFetchTimeoutMs = 30_000
+    public static let featuresFetchTimeoutMs = 30_000
+    public static let seedContentType = "application/llsd+xml"
+    /// Caps.WANTED gains "SimulatorFeatures" (appended last in PR87).
+    public static let wantedCapsAddition = "SimulatorFeatures"
+    public static let circuitTimeoutMaxRetries = 2   // was 3 pre-PR87
+    public static let retryMaxRetriesCap = 3         // enqueueRetry min(max,3)
+    public static let autoReconnectAttempts = 10     // ViewerHost repeat(10)
+    public static let circuitRequestErrorText = "The simulator did not answer the circuit request"
+    public static let eventQueueGoneErrorText = "The event queue is gone (HTTP 404)"
+    public static let capsExpiredDisconnectText =
+        "The region's capabilities expired and could not be restored"
+    public static let handoverEscalatedCode = "HANDOVER_RECONNECT_ESCALATED"
+
+    // MARK: ErrorRecoveryManager fail-fast
+    public enum FailureKind431: Equatable {
+        case permanentFailure, httpStatus(Int), other, cancellation
+    }
+    /// isNonRetryable walks the whole cause chain.
+    public static func isNonRetryable(chain: [FailureKind431]) -> Bool {
+        chain.contains { kind in
+            switch kind {
+            case .permanentFailure: return true
+            case .httpStatus(let s):
+                return MacHttpStatusException431(status: s, message: "").isPermanentClientError
+            case .other, .cancellation: return false
+            }
+        }
+    }
+    public struct RetryTask431: Equatable {
+        public var code: String
+        public var maxRetries: Int
+        public var reportErrorOnFailure: Bool
+        public init(code: String, maxRetries: Int = 3, reportErrorOnFailure: Bool = true) {
+            self.code = code
+            self.maxRetries = min(maxRetries, MacNetHandover431.retryMaxRetriesCap)
+            self.reportErrorOnFailure = reportErrorOnFailure
+        }
+    }
+    public enum RetryOutcome431: Equatable {
+        /// Non-retryable: stop at once, "<code>_GONE" telemetry,
+        /// no activeError (hence no bug report), no _EXHAUSTED.
+        case failFastGone(telemetryCode: String)
+        /// Exhausted: "<code>_EXHAUSTED" always; activeError
+        /// only when reportErrorOnFailure is true.
+        case exhausted(telemetryCode: String, raisesActiveError: Bool)
+        case retry
+    }
+    public static func retryOutcome(task: RetryTask431, chain: [FailureKind431],
+                                    attemptsUsed: Int) -> RetryOutcome431 {
+        if isNonRetryable(chain: chain) { return .failFastGone(telemetryCode: task.code + "_GONE") }
+        if attemptsUsed >= task.maxRetries {
+            return .exhausted(telemetryCode: task.code + "_EXHAUSTED",
+                              raisesActiveError: task.reportErrorOnFailure)
+        }
+        return .retry
+    }
+    /// Silent (reportErrorOnFailure=false) retry sites in PR87.
+    public static let silentRetryCodes = ["ENV_FETCH", "EVENT_QUEUE_RECOVERY", "CIRCUIT_TIMEOUT"]
+
+    // MARK: Seed fetch (Caps.fetchWithFeatures)
+    public enum SeedFetch431: Equatable {
+        case capabilityGone(status: Int)          // 404/410 only
+        case httpStatusError(status: Int)         // any other !ok
+        case parsed(caps: [String: String], hasInlineFeatures: Bool)
+        case empty                                // unparseable map: SeedResult(empty, nil)
+    }
+    public static func seedFetch(status: Int, stringCaps: [String: String]?,
+                                 hasInlineFeatures: Bool) -> SeedFetch431 {
+        if status == 404 || status == 410 { return .capabilityGone(status: status) }
+        guard (200...299).contains(status) else { return .httpStatusError(status: status) }
+        guard let stringCaps else { return .empty }
+        return .parsed(caps: stringCaps, hasInlineFeatures: hasInlineFeatures)
+    }
+
+    // MARK: Voice SimulatorFeatures source (never re-POST a consumed seed)
+    public enum VoiceFeaturesSource431: Equatable {
+        case none            // blank seed, no prefetched, blank cap URL
+        case prefetched      // inline in the seed response
+        case capUrlGet       // GET resolved SimulatorFeatures cap (30 s)
+        case seedAlreadyFetchedNil  // consumed seed: features stay nil
+        case seedPost        // legacy path, seed not yet fetched
+    }
+    public static func voiceFeaturesSource(seedBlank: Bool, hasPrefetched: Bool,
+                                           featuresCapUrlBlank: Bool,
+                                           seedAlreadyFetched: Bool) -> VoiceFeaturesSource431 {
+        if seedBlank && !hasPrefetched && featuresCapUrlBlank { return .none }
+        if hasPrefetched { return .prefetched }
+        if !featuresCapUrlBlank { return .capUrlGet }
+        if seedAlreadyFetched { return .seedAlreadyFetchedNil }
+        return .seedPost
+    }
+    /// simulatorFeaturesFromCapUrl: !ok or unparseable -> nil;
+    /// nested "SimulatorFeatures" map wins, else the root map.
+    /// Cancellation always rethrows (never swallowed to nil).
+    public static func capUrlFeatures(ok: Bool, parseable: Bool,
+                                      hasNestedFeatures: Bool) -> String? {
+        guard ok, parseable else { return nil }
+        return hasNestedFeatures ? "SimulatorFeatures" : "root"
+    }
+
+    // MARK: Session seed/rebind state
+    public struct SessionState431: Equatable {
+        public var seedCapabilityConsumed = false
+        public var lastRebindStartedAt: Int64 = 0
+        public var handoverInProgress = false
+        public init() {}
+        /// New circuit installed: both markers reset.
+        public mutating func onNewCircuit() {
+            lastRebindStartedAt = 0; seedCapabilityConsumed = false
+        }
+        /// Teardown: both markers reset (caps cleared per cycle 430).
+        public mutating func onTeardown() { onNewCircuit() }
+        /// startCaps for a new region (!preserve && !reuse) resets
+        /// consumed; preserve/reuse paths keep it.
+        public mutating func onStartCaps(preserveEnvironment: Bool, reuseExistingCaps: Bool) {
+            if !preserveEnvironment && !reuseExistingCaps { seedCapabilityConsumed = false }
+        }
+        /// Set only after a successful seed fetchWithFeatures.
+        public mutating func onSeedFetchSucceeded() { seedCapabilityConsumed = true }
+    }
+
+    // MARK: rebindActiveTransport caps decision
+    public enum RebindCaps431: Equatable {
+        case keepExistingCaps                     // EQ supervisor still running
+        case restartEventQueueReusingCaps         // reuseExistingCaps=true
+        case fetchSeedPreservingEnvironment       // seed unconsumed, no caps job
+        case doNothing                            // consumed seed: never re-POST
+    }
+    public static func rebindCaps(existingCaps: [String: String], capsJobActive: Bool,
+                                  seedBlank: Bool, seedConsumed: Bool) -> RebindCaps431 {
+        if !existingCaps.isEmpty {
+            return (!capsJobActive && existingCaps["EventQueueGet"] != nil)
+                ? .restartEventQueueReusingCaps : .keepExistingCaps
+        }
+        if !seedBlank && !seedConsumed && !capsJobActive {
+            return .fetchSeedPreservingEnvironment
+        }
+        return .doNothing
+    }
+    /// lastRebindStartedAt stamps only after root.rebind() succeeds,
+    /// in CONNECTED or RECONNECTING with a root circuit.
+    public static func stampsRebind(state: MacConnectionState424, hasRootCircuit: Bool,
+                                    rootRebindSucceeds: Bool) -> Bool {
+        (state == .connected || state == .reconnecting) && hasRootCircuit && rootRebindSucceeds
+    }
+    /// UseCircuitCode-lost notice: suppressed while RECONNECTING,
+    /// after any rebind stamp, or during teleport retry.
+    public static func emitsCircuitRequestError(isUseCircuitCode: Bool,
+                                                teleportRetryPending: Bool,
+                                                state: MacConnectionState424,
+                                                lastRebindStartedAt: Int64) -> Bool {
+        isUseCircuitCode && !teleportRetryPending
+            && state != .reconnecting && lastRebindStartedAt == 0
+    }
+
+    // MARK: probeOrReconnectAfterHandover
+    public enum HandoverProbe431: Equatable {
+        case alreadyInProgress        // CAS guard: second caller returns
+        case notConnected             // only CONNECTED enters
+        case noCircuit
+        case rebindFailed             // first rebind false: return, stay CONNECTED
+        case recoveredOnFirstProbe    // packet newer than watermark, or state left CONNECTED
+        case recoveredOnSecondProbe   // -> CONNECTED + clearActiveError
+        case escalateDisconnect       // telemetry + Disconnected + teardown
+        case alreadyTornDown          // DISCONNECTED/LOGGING_OUT: no escalate
+    }
+    /// Two probes of reconnectProbeMs (3_000, cycle 424) polling
+    /// every 50 ms; RECONNECTING entered only between them.
+    public static func handoverProbe(alreadyInProgress: Bool,
+                                     state: MacConnectionState424, hasCircuit: Bool,
+                                     firstRebindSucceeds: Bool, firstProbeRecovered: Bool,
+                                     secondRebindSucceeds: Bool, secondProbeRecovered: Bool,
+                                     finalState: MacConnectionState424) -> HandoverProbe431 {
+        if alreadyInProgress { return .alreadyInProgress }
+        guard state == .connected else { return .notConnected }
+        guard hasCircuit else { return .noCircuit }
+        guard firstRebindSucceeds else { return .rebindFailed }
+        if firstProbeRecovered { return .recoveredOnFirstProbe }
+        if secondRebindSucceeds && secondProbeRecovered { return .recoveredOnSecondProbe }
+        if finalState == .disconnected || finalState == .loggingOut { return .alreadyTornDown }
+        return .escalateDisconnect
+    }
+
+    // MARK: startCaps reuse / EventQueue-gone / generic failure
+    /// Reused caps skip every fresh-fetch side effect (publish,
+    /// ObjectMedia dirty, gestures, voice, ExtEnvironment); only
+    /// the EventQueue supervisor restarts on the existing URL.
+    /// startCaps returns early only when seed blank AND no reuse caps.
+    public static func startCapsEarlyReturn(seedBlank: Bool, reuseCaps: [String: String]?) -> Bool {
+        seedBlank && (reuseCaps?.isEmpty ?? true)
+    }
+    public enum EventQueueGone431: Equatable {
+        case giveUpErrorNotice        // goneRefreshes >= 4, or seed blank
+        case recoverReusingCaps       // consumed + EventQueueGet present
+        case recoverFetchingSeed      // unconsumed: fetch, then reuse-restart
+        case recoverSeedGoneToSupervisor  // fetch 404/410: preserve-restart probes
+    }
+    public static func eventQueueGone(goneRefreshesAfterIncrement: Int, seedBlank: Bool,
+                                      seedConsumed: Bool, hasEventQueueGet: Bool,
+                                      seedFetchGone: Bool) -> EventQueueGone431 {
+        if goneRefreshesAfterIncrement >= MacNetworkRecovery424.maxCapRefreshes || seedBlank {
+            return .giveUpErrorNotice
+        }
+        if seedConsumed && hasEventQueueGet { return .recoverReusingCaps }
+        return seedFetchGone ? .recoverSeedGoneToSupervisor : .recoverFetchingSeed
+    }
+    public enum SeedGone431: Equatable {
+        case ignoreStaleOrDead        // seed superseded, or DISCONNECTED/LOGGING_OUT
+        case escalateExpiredDisconnect  // EQ gone before + consumed seed gone
+        case escalateExpiredErrorOnly   // same, but no recovery manager
+        case cycle430ProbeLoop          // never-consumed seed: 6 probes, 7th disconnects
+    }
+    public static func seedGone(seedStillCurrent: Bool, state: MacConnectionState424,
+                                goneRefreshes: Int, seedConsumed: Bool,
+                                hasRecoveryManager: Bool) -> SeedGone431 {
+        guard seedStillCurrent, state != .disconnected, state != .loggingOut else {
+            return .ignoreStaleOrDead
+        }
+        if goneRefreshes > 0 && seedConsumed {
+            return hasRecoveryManager ? .escalateExpiredDisconnect : .escalateExpiredErrorOnly
+        }
+        return .cycle430ProbeLoop
+    }
+    public enum SeedGenericFailure431: Equatable {
+        case failFastGoneTelemetry    // non-retryable: CAPS_FETCH_GONE, return
+        case enqueueCapsFetchRetry    // manager present, seed unconsumed, live
+        case noRetry                  // consumed seed is never re-POSTed
+    }
+    public static func seedGenericFailure(chain: [FailureKind431], hasRecoveryManager: Bool,
+                                          seedConsumed: Bool,
+                                          state: MacConnectionState424) -> SeedGenericFailure431 {
+        if isNonRetryable(chain: chain) { return .failFastGoneTelemetry }
+        let live = state != .disconnected && state != .loggingOut
+        return (hasRecoveryManager && !seedConsumed && live) ? .enqueueCapsFetchRetry : .noRetry
+    }
+
+    // MARK: ExtEnvironment permanent 4xx (extends cycle 430)
+    public enum EnvFetch431: Equatable {
+        case forgetAndKeepEnvironment  // 404/410 or permanent 4xx: ENV_FETCH_GONE
+        case enqueueSilentRetry        // transient: ENV_FETCH, reportError=false
+    }
+    public static func envFetch(chain: [FailureKind431]) -> EnvFetch431 {
+        isNonRetryable(chain: chain) ? .forgetAndKeepEnvironment : .enqueueSilentRetry
+    }
+
+    // MARK: ViewerHost (shell) decisions
+    /// Handover generation bump: probe only from CONNECTED
+    /// (RECONNECTING no longer re-enters), online, gen increased.
+    public static func hostHandover(genIncreased: Bool, isOnline: Bool,
+                                    state: MacConnectionState424) -> Bool {
+        genIncreased && isOnline && state == .connected
+    }
+    /// Exact circuit text while RECONNECTING = breadcrumb only
+    /// (no alert sound, no bug report); anything else alerts.
+    public static func suppressHandoverCircuitNoise(state: MacConnectionState424,
+                                                    noticeText: String) -> Bool {
+        state == .reconnecting && noticeText == circuitRequestErrorText
+    }
+    /// activeError is breadcrumb-only when offline or code is
+    /// CIRCUIT_TIMEOUT / TRANSPORT_REBIND; else NETWORK_ERROR capture.
+    public static func activeErrorIsBreadcrumb(isOnline: Bool, code: String) -> Bool {
+        !isOnline || code == "CIRCUIT_TIMEOUT" || code == "TRANSPORT_REBIND"
+    }
+    /// Auto-reconnect waits for connectivity (first online) before
+    /// an attempt, then re-checks wants/auto/connected.
+    public static func autoReconnectWaitsForNetwork(isOnline: Bool) -> Bool { !isOnline }
+}
+
+/// Pinned cycle-431 vectors (Android PR87 d51a1c19; not executed —
+/// no Xcode/swiftc on this VM, Apple proof pending).
+public enum MacNetHandover431TestVectors {
+    public static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) { if !ok { failures.append(name) } }
+        typealias H = MacNetHandover431
+
+        check("permanent4xx", [400, 401, 403, 404, 410, 499].allSatisfy {
+            MacHttpStatusException431(status: $0, message: "").isPermanentClientError })
+        check("transient408_429_5xx", [408, 429, 500, 503].allSatisfy {
+            !MacHttpStatusException431(status: $0, message: "").isPermanentClientError })
+        check("nonRetryableChain", H.isNonRetryable(chain: [.other, .httpStatus(404)])
+              && H.isNonRetryable(chain: [.permanentFailure])
+              && !H.isNonRetryable(chain: [.httpStatus(429), .other]))
+        let capsTask = H.RetryTask431(code: "CAPS_FETCH", maxRetries: 3)
+        check("failFast404", H.retryOutcome(task: capsTask, chain: [.httpStatus(404)],
+              attemptsUsed: 1) == .failFastGone(telemetryCode: "CAPS_FETCH_GONE"))
+        check("transientRetries", H.retryOutcome(task: capsTask, chain: [.httpStatus(503)],
+              attemptsUsed: 1) == .retry)
+        let silent = H.RetryTask431(code: "CIRCUIT_TIMEOUT", maxRetries: H.circuitTimeoutMaxRetries,
+                                    reportErrorOnFailure: false)
+        check("silentExhaustion", silent.maxRetries == 2
+              && H.retryOutcome(task: silent, chain: [.other], attemptsUsed: 2)
+                 == .exhausted(telemetryCode: "CIRCUIT_TIMEOUT_EXHAUSTED", raisesActiveError: false))
+        check("loudExhaustion", H.retryOutcome(task: capsTask, chain: [.other], attemptsUsed: 3)
+              == .exhausted(telemetryCode: "CAPS_FETCH_EXHAUSTED", raisesActiveError: true))
+        check("retryCap", H.RetryTask431(code: "X", maxRetries: 9).maxRetries == 3)
+
+        check("seedGone404", H.seedFetch(status: 404, stringCaps: nil, hasInlineFeatures: false)
+              == .capabilityGone(status: 404))
+        check("seedHttp403", H.seedFetch(status: 403, stringCaps: nil, hasInlineFeatures: false)
+              == .httpStatusError(status: 403))
+        check("seedParsedInline", H.seedFetch(status: 200, stringCaps: ["EventQueueGet": "u"],
+              hasInlineFeatures: true)
+              == .parsed(caps: ["EventQueueGet": "u"], hasInlineFeatures: true))
+        check("seedEmptyOnUnparseable", H.seedFetch(status: 200, stringCaps: nil,
+              hasInlineFeatures: false) == .empty)
+
+        check("voicePrefetchedWins", H.voiceFeaturesSource(seedBlank: false, hasPrefetched: true,
+              featuresCapUrlBlank: false, seedAlreadyFetched: true) == .prefetched)
+        check("voiceCapUrlGet", H.voiceFeaturesSource(seedBlank: true, hasPrefetched: false,
+              featuresCapUrlBlank: false, seedAlreadyFetched: true) == .capUrlGet)
+        check("voiceConsumedNil", H.voiceFeaturesSource(seedBlank: false, hasPrefetched: false,
+              featuresCapUrlBlank: true, seedAlreadyFetched: true) == .seedAlreadyFetchedNil)
+        check("voiceNone", H.voiceFeaturesSource(seedBlank: true, hasPrefetched: false,
+              featuresCapUrlBlank: true, seedAlreadyFetched: false) == .none)
+        check("capUrlFeatures", H.capUrlFeatures(ok: true, parseable: true, hasNestedFeatures: true)
+              == "SimulatorFeatures"
+              && H.capUrlFeatures(ok: false, parseable: true, hasNestedFeatures: true) == nil
+              && H.capUrlFeatures(ok: true, parseable: false, hasNestedFeatures: false) == nil)
+
+        var st = H.SessionState431()
+        st.onSeedFetchSucceeded(); st.lastRebindStartedAt = 99
+        st.onStartCaps(preserveEnvironment: true, reuseExistingCaps: false)
+        check("preserveKeepsConsumed", st.seedCapabilityConsumed)
+        st.onStartCaps(preserveEnvironment: false, reuseExistingCaps: false)
+        check("newRegionResetsConsumed", !st.seedCapabilityConsumed)
+        st.onSeedFetchSucceeded(); st.onTeardown()
+        check("teardownResets", !st.seedCapabilityConsumed && st.lastRebindStartedAt == 0)
+
+        check("rebindKeepCaps", H.rebindCaps(existingCaps: ["EventQueueGet": "u"],
+              capsJobActive: true, seedBlank: false, seedConsumed: true) == .keepExistingCaps)
+        check("rebindRestartEQReuse", H.rebindCaps(existingCaps: ["EventQueueGet": "u"],
+              capsJobActive: false, seedBlank: false, seedConsumed: true)
+              == .restartEventQueueReusingCaps)
+        check("rebindFetchUnconsumed", H.rebindCaps(existingCaps: [:], capsJobActive: false,
+              seedBlank: false, seedConsumed: false) == .fetchSeedPreservingEnvironment)
+        check("rebindNeverRepostConsumed", H.rebindCaps(existingCaps: [:], capsJobActive: false,
+              seedBlank: false, seedConsumed: true) == .doNothing)
+        check("circuitNoticeSuppressed", !H.emitsCircuitRequestError(isUseCircuitCode: true,
+              teleportRetryPending: false, state: .reconnecting, lastRebindStartedAt: 0)
+              && !H.emitsCircuitRequestError(isUseCircuitCode: true, teleportRetryPending: false,
+              state: .connected, lastRebindStartedAt: 5)
+              && H.emitsCircuitRequestError(isUseCircuitCode: true, teleportRetryPending: false,
+              state: .connected, lastRebindStartedAt: 0))
+
+        check("probeEscalates", H.handoverProbe(alreadyInProgress: false, state: .connected,
+              hasCircuit: true, firstRebindSucceeds: true, firstProbeRecovered: false,
+              secondRebindSucceeds: true, secondProbeRecovered: false,
+              finalState: .reconnecting) == .escalateDisconnect)
+        check("probeRecoversSecond", H.handoverProbe(alreadyInProgress: false, state: .connected,
+              hasCircuit: true, firstRebindSucceeds: true, firstProbeRecovered: false,
+              secondRebindSucceeds: true, secondProbeRecovered: true,
+              finalState: .reconnecting) == .recoveredOnSecondProbe)
+        check("probeGuard", H.handoverProbe(alreadyInProgress: true, state: .connected,
+              hasCircuit: true, firstRebindSucceeds: true, firstProbeRecovered: false,
+              secondRebindSucceeds: false, secondProbeRecovered: false,
+              finalState: .connected) == .alreadyInProgress)
+        check("probeOnlyConnected", H.handoverProbe(alreadyInProgress: false, state: .reconnecting,
+              hasCircuit: true, firstRebindSucceeds: true, firstProbeRecovered: false,
+              secondRebindSucceeds: false, secondProbeRecovered: false,
+              finalState: .reconnecting) == .notConnected)
+
+        check("eqGoneReuse", H.eventQueueGone(goneRefreshesAfterIncrement: 1, seedBlank: false,
+              seedConsumed: true, hasEventQueueGet: true, seedFetchGone: false)
+              == .recoverReusingCaps)
+        check("eqGoneCap", H.eventQueueGone(goneRefreshesAfterIncrement: 4, seedBlank: false,
+              seedConsumed: true, hasEventQueueGet: true, seedFetchGone: false)
+              == .giveUpErrorNotice)
+        check("eqGoneBlankSeed", H.eventQueueGone(goneRefreshesAfterIncrement: 1, seedBlank: true,
+              seedConsumed: false, hasEventQueueGet: false, seedFetchGone: false)
+              == .giveUpErrorNotice)
+        check("seedGoneExpired", H.seedGone(seedStillCurrent: true, state: .connected,
+              goneRefreshes: 1, seedConsumed: true, hasRecoveryManager: true)
+              == .escalateExpiredDisconnect)
+        check("seedGoneProbeLoop", H.seedGone(seedStillCurrent: true, state: .connected,
+              goneRefreshes: 0, seedConsumed: false, hasRecoveryManager: true)
+              == .cycle430ProbeLoop)
+        check("seedGenericNoRepost", H.seedGenericFailure(chain: [.other],
+              hasRecoveryManager: true, seedConsumed: true, state: .connected) == .noRetry)
+        check("envPermanentForget", H.envFetch(chain: [.httpStatus(404)])
+              == .forgetAndKeepEnvironment
+              && H.envFetch(chain: [.httpStatus(503)]) == .enqueueSilentRetry)
+
+        check("hostHandoverConnectedOnly", H.hostHandover(genIncreased: true, isOnline: true,
+              state: .connected)
+              && !H.hostHandover(genIncreased: true, isOnline: true, state: .reconnecting))
+        check("suppressCircuitNoise", H.suppressHandoverCircuitNoise(state: .reconnecting,
+              noticeText: H.circuitRequestErrorText)
+              && !H.suppressHandoverCircuitNoise(state: .connected,
+              noticeText: H.circuitRequestErrorText))
+        check("activeErrorBreadcrumb", H.activeErrorIsBreadcrumb(isOnline: true, code: "CIRCUIT_TIMEOUT")
+              && H.activeErrorIsBreadcrumb(isOnline: false, code: "CAPS_FETCH")
+              && !H.activeErrorIsBreadcrumb(isOnline: true, code: "CAPS_FETCH"))
+        return failures
+    }
+}
