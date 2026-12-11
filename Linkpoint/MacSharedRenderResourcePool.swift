@@ -220,6 +220,7 @@ struct MacSharedRenderPoolStats: Equatable {
     var streamingQueued: Int = 0
     var streamingActive: Int = 0
     var readyForGpuCount: Int = 0
+    var readyForGpuBytes: Int64 = 0
     var asyncStreamsCompleted: Int64 = 0
     var asyncPrefetchesCompleted: Int64 = 0
     var failedStreams: Int64 = 0
@@ -373,6 +374,33 @@ final class MacSharedRenderResourcePool {
 
     private(set) var maxTexturePoolBytes: Int64
     private(set) var maxGeometryPoolBytes: Int64
+    /// Cycle 442 (PR60): retained CPU faces for rigged
+    /// meshes needing CPU fallback skinning stay bounded
+    /// to this cap (default 24 MiB) after packed slabs go.
+    private(set) var maxRiggedGeometryPoolBytes: Int64
+    private let backendSwapPinLock = NSLock()
+    private var backendSwapPinDepth = 0
+
+    /// True while an explicit backend swap pin is active
+    /// and uploaded CPU/packed entries must stay resident
+    /// (PR60 `isBackendSwapPinned`).
+    var isBackendSwapPinned: Bool {
+        backendSwapPinLock.lock(); defer { backendSwapPinLock.unlock() }
+        return backendSwapPinDepth > 0
+    }
+
+    /// Pin decoded textures + packed geometry in RAM
+    /// across an explicit backend swap (PR60). Refcounted.
+    func beginBackendSwapPin() {
+        backendSwapPinLock.lock(); backendSwapPinDepth += 1; backendSwapPinLock.unlock()
+    }
+
+    /// Release one backend swap pin; floors at zero.
+    func endBackendSwapPin() {
+        backendSwapPinLock.lock()
+        backendSwapPinDepth = max(backendSwapPinDepth - 1, 0)
+        backendSwapPinLock.unlock()
+    }
 
     private var textureLru = OrderedMap<UUID, MacSharedTextureEntry>()
     private var texturePoolBytesValue: Int64 = 0
@@ -408,10 +436,12 @@ final class MacSharedRenderResourcePool {
 
     init(
         maxTexturePoolBytes: Int64 = Self.defaultMaxTexturePoolBytes,
-        maxGeometryPoolBytes: Int64 = Self.defaultMaxGeometryPoolBytes
+        maxGeometryPoolBytes: Int64 = Self.defaultMaxGeometryPoolBytes,
+        maxRiggedGeometryPoolBytes: Int64 = Self.defaultMaxRiggedGeometryPoolBytes
     ) {
         self.maxTexturePoolBytes = max(maxTexturePoolBytes, Self.minPoolBytes)
         self.maxGeometryPoolBytes = max(maxGeometryPoolBytes, Self.minPoolBytes)
+        self.maxRiggedGeometryPoolBytes = max(maxRiggedGeometryPoolBytes, Self.minPoolBytes)
     }
 
     var textureCount: Int {
@@ -705,6 +735,73 @@ final class MacSharedRenderResourcePool {
         _ = putGeometry(key, faces: faces, filamentPacked: packed)
     }
 
+    /// Cycle 442 (PR60 `consumeAfterGpuUpload`): evict a
+    /// decoded texture's CPU copy once uploaded to the
+    /// active GPU backend, unless a backend swap pin is
+    /// active. Also drops it from the streamer's
+    /// ready-for-GPU queue/byte accounting. Preview mips
+    /// are the caller's call (PR60 consumes full-res only).
+    @discardableResult
+    func consumeAfterGpuUpload(id: UUID) -> Bool {
+        if isBackendSwapPinned { return false }
+        textureLock.lock()
+        var removed = false
+        if let entry = textureLru[id] {
+            texturePoolBytesValue = max(texturePoolBytesValue - entry.totalBytes, 0)
+            textureLru[id] = nil
+            removed = true
+        }
+        textureLock.unlock()
+        textureStreamer.onTextureConsumed(id: id)
+        return removed
+    }
+
+    /// Cycle 442 (PR60 `evictUnpinnedTexture`): evict an
+    /// unread texture when the streamer trims its
+    /// ready-for-GPU queue over the byte cap.
+    @discardableResult
+    func evictUnpinnedTexture(id: UUID) -> Bool {
+        if isBackendSwapPinned { return false }
+        textureLock.lock(); defer { textureLock.unlock() }
+        guard let entry = textureLru[id] else { return false }
+        texturePoolBytesValue = max(texturePoolBytesValue - entry.totalBytes, 0)
+        textureLru[id] = nil
+        return true
+    }
+
+    /// Cycle 442 (PR60 `consumeGeometryAfterGpuUpload`):
+    /// evict duplicate packed slabs (and static CPU faces)
+    /// after GPU upload, unless pinned. With
+    /// `keepCpuFacesForSkinning` (rigged, CPU fallback
+    /// skinning) packed slabs still go; retained faces are
+    /// bounded to min(geometry cap, rigged cap 24 MiB) —
+    /// an entry alone over the rigged cap is dropped whole.
+    @discardableResult
+    func consumeGeometryAfterGpuUpload(key: MacSharedGeometryKey, keepCpuFacesForSkinning: Bool = false) -> Bool {
+        if isBackendSwapPinned { return false }
+        geometryLock.lock(); defer { geometryLock.unlock() }
+        guard let existing = geometryLru[key] else { return false }
+        if keepCpuFacesForSkinning {
+            let packedBytes = existing.filamentPackedBytes
+            if packedBytes > 0 {
+                existing.filamentPacked = nil
+                existing.filamentPackedBytes = 0
+                geometryPoolBytesValue = max(geometryPoolBytesValue - packedBytes, 0)
+            }
+            let riggedCap = min(maxGeometryPoolBytes, maxRiggedGeometryPoolBytes)
+            if existing.totalBytes > riggedCap {
+                geometryLru[key] = nil
+                geometryPoolBytesValue = max(geometryPoolBytesValue - existing.totalBytes, 0)
+            } else {
+                evictGeometryToBudgetLocked(riggedCap, protectKey: key)
+            }
+            return true
+        }
+        geometryLru[key] = nil
+        geometryPoolBytesValue = max(geometryPoolBytesValue - existing.totalBytes, 0)
+        return true
+    }
+
     /// Release staging/scratch slabs and trim pooled
     /// entries under OS memory pressure.
     func trimMemory(aggressive: Bool) {
@@ -792,6 +889,7 @@ final class MacSharedRenderResourcePool {
             streamingQueued: streamStats.queuedCount,
             streamingActive: streamStats.activeCount,
             readyForGpuCount: streamStats.readyForGpuCount,
+            readyForGpuBytes: streamStats.readyForGpuBytes,
             asyncStreamsCompleted: streamStats.asyncStreamsCompleted,
             asyncPrefetchesCompleted: streamStats.asyncPrefetchesCompleted,
             failedStreams: streamStats.failedStreams
@@ -825,6 +923,7 @@ final class MacSharedRenderResourcePool {
     static let minPoolBytes: Int64 = 1024
     static let defaultMaxTexturePoolBytes: Int64 = 128 * 1024 * 1024
     static let defaultMaxGeometryPoolBytes: Int64 = 96 * 1024 * 1024
+    static let defaultMaxRiggedGeometryPoolBytes: Int64 = 24 * 1024 * 1024
     private static let textureObjectOverheadBytes: Int64 = 128
 
     static func estimateTextureBytes(_ data: MacTextureData) -> Int64 {

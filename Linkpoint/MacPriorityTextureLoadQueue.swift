@@ -84,6 +84,31 @@ final class MacPriorityTextureLoadQueue {
         heapAppend(req)
     }
 
+    /// Cycle 442 (Android PR60 0cb89702): remove any queued
+    /// entry for `id`; true if an active entry was removed.
+    /// Stale heap nodes are skipped by `pollNext` as usual.
+    @discardableResult
+    func remove(id: UUID) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return latestById.removeValue(forKey: id) != nil
+    }
+
+    /// Cycle 442 (PR60): remove and return the
+    /// lowest-priority queued request — highest
+    /// `priorityTier`, farthest `distanceSq`, oldest
+    /// `generation` (the maximum under `Request.<`) —
+    /// skipping `excludeId`. Ready-queue byte-cap victim.
+    func pollLowestPriority(excludeId: UUID? = nil) -> Request? {
+        lock.lock(); defer { lock.unlock() }
+        var victim: Request? = nil
+        for req in latestById.values {
+            if req.id == excludeId { continue }
+            if victim == nil || victim! < req { victim = req }
+        }
+        if let victim { latestById.removeValue(forKey: victim.id) }
+        return victim
+    }
+
     func clear() {
         lock.lock(); defer { lock.unlock() }
         heap.removeAll()
