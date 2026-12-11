@@ -57,3 +57,8 @@ not retryable. Disk 67 GB free. Base untouched (U-67).
 - Wire Supervisor into the live caps/session path when base
   lands the caps-supervisor verb (U-67); retire shell copy
   then. Compile + run vectors under Xcode on a Mac.
+
+Landed: remote `c70f190a51b06fb184e5ac510a06bf740c474213`
+(parent `2919835c`, tree
+`e0eaf552d70bf64c3f70d2344b65e579614ae48c` == local tree),
+verified by fresh branch readback.
