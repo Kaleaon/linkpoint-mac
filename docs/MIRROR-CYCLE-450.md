@@ -73,3 +73,5 @@ pair ...194 (suffixes previously ran through ...193;
   ChatModernisationSessionAdapter.swift now compile
   into the target (needs a Mac/Xcode run).
 - Next fresh pbxproj suffix is ...195.
+
+Remote: 0f6d75db8dc0c1ad3d2e332219dfeaebc833494e, tree ae92c67a9f6444d3eb60f9a76f483e4f48b42171 (verified equal local/remote, parent 3af99df5).
