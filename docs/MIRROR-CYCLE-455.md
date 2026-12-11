@@ -76,4 +76,4 @@ mesh, sculpt 32 MiB; cacheable-entry storing gate 32 MiB.
   (`URLSession.bytes(for:)` spelling) — Apple proof
   pending.
 
-Remote: (pending push)
+Remote: 18685da43fb54420fdbbb83725d4457a17126113, tree 2702d4f095a9d31bb7636d526879287914cff7bc (verified equal local/remote, parent e0e37884, 6 files read back). Vectors 32 python-mirror PASS; swift_balance ([],0) x4. Apple proof pending — UNVERIFIED-ON-APPLE.
