@@ -82,4 +82,7 @@ untouched (U-67).
 - Wire into live caps/circuit/voice path when base lands the verbs
   (U-67); compile + run vectors under Xcode on a Mac.
 
-Landed: (record-fill after push)
+Landed: remote `66935836c8679602b08383af804e9215446f9963`
+(parent `043cc3844b92255aab039b388967905996d66016`, tree
+`2897aefe7248cb6423c3502a60a669204c7976eb` == local tree),
+verified by fresh branch readback.
