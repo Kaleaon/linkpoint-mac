@@ -419,6 +419,23 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
         return true
     }
 
+    /// Drop per-object media state for killed objects O(k)
+    /// without scanning the scene (cycle 443, Android PR66
+    /// `pruneKilledMediaImpls`).
+    func pruneKilled(_ killed: Set<UUID>) {
+        if killed.isEmpty { return }
+        for id in killed {
+            versions.removeValue(forKey: id)
+            appliedIds.removeValue(forKey: id)
+            appliedEntries.removeValue(forKey: id)
+            pending.removeValue(forKey: id)
+            lastFetched.removeValue(forKey: id)
+            cooldownUntil.removeValue(forKey: id)
+            inFlight.removeValue(forKey: id)?.cancel()
+        }
+        knownOrder.removeAll { killed.contains($0) }
+    }
+
     // MARK: - Batch selection + fetch (the ViewerSession half)
 
     /// Select the next batch to fetch (the trunk's

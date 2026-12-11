@@ -431,6 +431,13 @@ final class MacWaterPrimTracker {
 
     func isMarked(_ objectId: UUID) -> Bool { marked.contains(objectId) }
 
+    /// Drop specific departed ids O(k) without scanning the
+    /// scene (cycle 443, Android PR66 `removeAll`).
+    func removeAll(objectIds: Set<UUID>) {
+        if objectIds.isEmpty { return }
+        marked.subtract(objectIds)
+    }
+
     /// Drop tracked ids for objects that left the region.
     func prune(knownIds: Set<UUID>) {
         marked = marked.intersection(knownIds)

@@ -571,6 +571,16 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
         }
     }
 
+    /// Drop killed objects' tracker entries + plans O(k)
+    /// (cycle 443, Android PR66 killed-set prune; no scene scan).
+    func removeAll(killed: Set<UUID>) {
+        if killed.isEmpty { return }
+        tracker.removeAll(objectIds: killed)
+        let before = plans.count
+        for id in killed { plans.removeValue(forKey: id) }
+        if plans.count != before { planVersion += 1 }
+    }
+
     /// Drop tracked ids and cached plans for objects that left
     /// the region.
     func prune(knownIds: Set<UUID>) {

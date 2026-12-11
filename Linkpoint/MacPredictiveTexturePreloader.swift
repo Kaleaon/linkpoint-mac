@@ -513,6 +513,12 @@ public struct MacSceneObject: Equatable {
     /// the pipeline's Animesh bucket — the bucket holds
     /// mesh-sculpt Animesh only).
     public var isAnimesh: Bool
+    /// ObjectMedia version string (trunk `SimObject.mediaVersion`;
+    /// added mirror cycle 443 for dirty-media scans).
+    public var mediaVersion: String?
+    /// Floating text (trunk `SimObject.text`; water-prim marker
+    /// source, added mirror cycle 443 for dirty-water scans).
+    public var text: String?
 
     public init(
         localId: Int64,
@@ -531,7 +537,9 @@ public struct MacSceneObject: Equatable {
         appearance: MacAvatarAppearanceSnapshot? = nil,
         light: MacSceneLight? = nil,
         hasParticles: Bool = false,
-        isAnimesh: Bool = false
+        isAnimesh: Bool = false,
+        mediaVersion: String? = nil,
+        text: String? = nil
     ) {
         self.localId = localId
         self.fullId = fullId
@@ -550,6 +558,8 @@ public struct MacSceneObject: Equatable {
         self.light = light
         self.hasParticles = hasParticles
         self.isAnimesh = isAnimesh
+        self.mediaVersion = mediaVersion
+        self.text = text
     }
 }
 
@@ -567,6 +577,11 @@ public protocol MacPredictiveScene: AnyObject {
     func avatarAppearance(for avatarId: UUID) -> MacAvatarAppearanceSnapshot?
     /// Monotonic scene version (the prefetcher polls it).
     var version: Int64 { get }
+    /// Structural version (cycle 443, Android PR66): bumps only
+    /// on topology/appearance/media/override/texture-bearing
+    /// updates, not texture-free motion. Default = `version`
+    /// so existing conformances compile unchanged.
+    var structuralVersion: Int64 { get }
 }
 
 /// Iterate live scene objects without allocating a
@@ -582,6 +597,7 @@ public protocol MacPredictiveScene: AnyObject {
 /// that can walk its live objects without a copy
 /// overrides this and the copy disappears.
 extension MacPredictiveScene {
+    var structuralVersion: Int64 { version }
     func forEachObject(_ action: (MacSceneObject) -> Void) {
         for object in snapshot() { action(object) }
     }

@@ -98,7 +98,10 @@ final class MacBackgroundFramePrepWorker {
         }
         busy = true
         lock.unlock()
-        let versionAtStart = index.version
+        // Cycle 443 (PR66): prep freshness keys on the
+        // structural version — texture-free motion must not
+        // invalidate a prepared culling result.
+        let versionAtStart = index.structuralVersion
         let hiddenCopy = waterHiddenLocalIds.isEmpty ? Set<Int64>() : waterHiddenLocalIds
         worker.async { [weak self] in
             guard let self else { return }

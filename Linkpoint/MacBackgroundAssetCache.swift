@@ -207,7 +207,9 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
             timer.schedule(deadline: .now(), repeating: .milliseconds(Int(pollIntervalMs)))
             timer.setEventHandler {
                 guard let scene = sceneProvider() else { return }
-                let version = scene.version
+                // Cycle 443 (PR66): prefetch polls structural
+                // version only — motion alone warms nothing new.
+                let version = scene.structuralVersion
                 guard version != lastVersion else { return }
                 lastVersion = version
                 _ = self.prefetchAvatarAssets(scene: scene, selfId: selfIdProvider(), hooks: hooks)

@@ -51,6 +51,25 @@ import simd
 /// Animesh), parent/child maps, and the incremental
 /// spatial octree over world objects (trunk `SceneStore`
 /// index surface).
+/// Motion-dirty consumers (cycle 443, Android PR66
+/// `MotionConsumer`): Android's FILAMENT + GLES pair
+/// translated to macOS — the Filament-Metal frame loop and
+/// the background prep worker. Each owns an independent
+/// bounded queue; draining one never starves the other.
+enum MacMotionConsumer: CaseIterable {
+    case filament
+    case backgroundPrep
+}
+
+/// One drained motion batch: moved local ids, or
+/// `overflowed` (cap exceeded — caller must full-sync).
+struct MacMotionDirtyBatch: Equatable {
+    var localIds: [Int64]
+    var overflowed: Bool
+    static let empty = MacMotionDirtyBatch(localIds: [], overflowed: false)
+    static let overflow = MacMotionDirtyBatch(localIds: [], overflowed: true)
+}
+
 final class MacSceneIndex {
     private let lock = NSLock()
     private var objects: [Int64: MacSceneObject] = [:]
@@ -62,11 +81,177 @@ final class MacSceneIndex {
     private var childrenByParent: [Int64: Set<Int64>] = [:]
     private let worldSpatialIndex = MacSpatialOctree()
     private var versionValue: Int64 = 0
+    private var structuralVersionValue: Int64 = 0
+    private var dirtyMediaLocalIds: Set<Int64> = []
+    private var dirtyWaterLocalIds: Set<Int64> = []
+    private var killedFullIds: Set<UUID> = []
+    private var motionQueues: [MacMotionConsumer: (ids: Set<Int64>, overflowed: Bool)] =
+        Dictionary(uniqueKeysWithValues: MacMotionConsumer.allCases.map { ($0, (Set<Int64>(), false)) })
 
     /// Monotonic scene version (the prep worker polls it).
     var version: Int64 {
         lock.lock(); defer { lock.unlock() }
         return versionValue
+    }
+
+    /// Structural version (cycle 443, PR66): topology,
+    /// appearance, media, override, or texture-bearing
+    /// updates only — texture-free motion bumps `version`
+    /// alone, so structural consumers skip motion frames.
+    var structuralVersion: Int64 {
+        lock.lock(); defer { lock.unlock() }
+        return structuralVersionValue
+    }
+
+    // MARK: - Dirty scans (cycle 443, PR66)
+
+    func drainDirtyMediaObjects() -> [MacSceneObject] {
+        lock.lock(); defer { lock.unlock() }
+        return drainDirtyLocked(&dirtyMediaLocalIds)
+    }
+
+    func requeueDirtyMedia(_ localId: Int64) {
+        lock.lock(); defer { lock.unlock() }
+        if objects[localId] != nil { dirtyMediaLocalIds.insert(localId) }
+    }
+
+    /// Mark every loaded media-bearing object dirty (e.g.
+    /// when the ObjectMedia cap arrives).
+    func markAllMediaDirty() {
+        lock.lock(); defer { lock.unlock() }
+        for obj in objects.values where obj.mediaVersion != nil {
+            dirtyMediaLocalIds.insert(obj.localId)
+        }
+    }
+
+    func drainDirtyWaterObjects() -> [MacSceneObject] {
+        lock.lock(); defer { lock.unlock() }
+        return drainDirtyLocked(&dirtyWaterLocalIds)
+    }
+
+    func requeueDirtyWater(_ localId: Int64) {
+        lock.lock(); defer { lock.unlock() }
+        if objects[localId] != nil { dirtyWaterLocalIds.insert(localId) }
+    }
+
+    func drainKilledFullIds() -> Set<UUID> {
+        lock.lock(); defer { lock.unlock() }
+        let out = killedFullIds
+        killedFullIds.removeAll()
+        return out
+    }
+
+    func drainMotionDirty(_ consumer: MacMotionConsumer) -> MacMotionDirtyBatch {
+        lock.lock(); defer { lock.unlock() }
+        guard let q = motionQueues[consumer] else { return .empty }
+        motionQueues[consumer] = (Set<Int64>(), false)
+        if q.overflowed { return .overflow }
+        if q.ids.isEmpty { return .empty }
+        return MacMotionDirtyBatch(localIds: Array(q.ids), overflowed: false)
+    }
+
+    func clearMotionDirty(_ consumer: MacMotionConsumer) {
+        lock.lock(); defer { lock.unlock() }
+        motionQueues[consumer] = (Set<Int64>(), false)
+    }
+
+    /// Texture-free (or texture-bearing) motion update:
+    /// bumps `version`, queues root + descendants (depth < 8)
+    /// for both motion consumers, and bumps
+    /// `structuralVersion` only when textures rode along.
+    /// Returns false for an unknown object (caller requests
+    /// it in full, trunk `need`).
+    @discardableResult
+    func applyMotion(
+        _ localId: Int64,
+        texturesChanged: Bool,
+        transform: (MacSceneObject) -> MacSceneObject
+    ) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let prev = objects[localId] else { return false }
+        let next = transform(prev)
+        objects[localId] = next
+        onObjectReplacedLocked(prev: prev, next: next)
+        var moved: [Int64] = [localId]
+        var frontier = Array(childrenByParent[localId] ?? [])
+        var depth = 0
+        while !frontier.isEmpty && depth < MacSceneDirtyPolicy.linksetExpansionDepth {
+            var nextFrontier: [Int64] = []
+            for cid in frontier {
+                guard objects[cid] != nil else { continue }
+                moved.append(cid)
+                if let grand = childrenByParent[cid] { nextFrontier.append(contentsOf: grand) }
+            }
+            frontier = nextFrontier
+            depth += 1
+        }
+        for consumer in MacMotionConsumer.allCases {
+            guard var q = motionQueues[consumer], !q.overflowed else { continue }
+            for id in moved {
+                q.ids.insert(id)
+                if q.ids.count > MacSceneDirtyPolicy.maxDirtyMotionIds {
+                    q.ids.removeAll()
+                    q.overflowed = true
+                    break
+                }
+            }
+            motionQueues[consumer] = q
+        }
+        if texturesChanged { structuralVersionValue += 1 }
+        versionValue += 1
+        return true
+    }
+
+    private func drainDirtyLocked(_ ids: inout Set<Int64>) -> [MacSceneObject] {
+        if ids.isEmpty { return [] }
+        var out: [MacSceneObject] = []
+        for id in ids {
+            if let obj = objects[id] { out.append(obj) }
+        }
+        ids.removeAll()
+        return out
+    }
+
+    /// Record media/water dirtiness for a full/update
+    /// replacement (trunk `recordMediaAndWaterDirty`).
+    private func recordMediaAndWaterDirtyLocked(prev: MacSceneObject?, next: MacSceneObject) {
+        if let prev, prev.fullId != next.fullId {
+            killedFullIds.insert(prev.fullId)
+        }
+        let mediaChanged: Bool
+        if let prev {
+            mediaChanged = prev.mediaVersion != next.mediaVersion
+                || (prev.fullId != next.fullId && next.mediaVersion != nil)
+        } else {
+            mediaChanged = next.mediaVersion != nil
+        }
+        if mediaChanged { dirtyMediaLocalIds.insert(next.localId) }
+        let attachmentLinkChanged = prev != nil && (
+            prev!.parentId != next.parentId
+                || prev!.attachmentPointId != next.attachmentPointId
+                || prev!.isAvatar != next.isAvatar)
+        let waterChanged: Bool
+        if let prev {
+            waterChanged = prev.text != next.text || attachmentLinkChanged
+                || prev.fullId != next.fullId
+        } else {
+            waterChanged = next.text != nil
+        }
+        if waterChanged { dirtyWaterLocalIds.insert(next.localId) }
+        if attachmentLinkChanged {
+            var frontier = Array(childrenByParent[next.localId] ?? [])
+            var depth = 0
+            while !frontier.isEmpty && depth < MacSceneDirtyPolicy.linksetExpansionDepth {
+                depth += 1
+                var nextFrontier: [Int64] = []
+                for cid in frontier {
+                    guard let child = objects[cid] else { continue }
+                    if child.text != nil { dirtyWaterLocalIds.insert(cid) }
+                    if let grand = childrenByParent[cid] { nextFrontier.append(contentsOf: grand) }
+                }
+                frontier = nextFrontier
+            }
+        }
     }
 
     var size: Int {
@@ -223,6 +408,8 @@ final class MacSceneIndex {
         // `onObjectReplaced` the same way).
         objects[obj.localId] = obj
         onObjectReplacedLocked(prev: prev, next: obj)
+        recordMediaAndWaterDirtyLocked(prev: prev, next: obj)
+        structuralVersionValue += 1
         versionValue += 1
     }
 
@@ -239,6 +426,8 @@ final class MacSceneIndex {
         let next = transform(prev)
         objects[localId] = next
         onObjectReplacedLocked(prev: prev, next: next)
+        recordMediaAndWaterDirtyLocked(prev: prev, next: next)
+        structuralVersionValue += 1
         versionValue += 1
     }
 
@@ -246,6 +435,10 @@ final class MacSceneIndex {
         lock.lock(); defer { lock.unlock() }
         guard let removed = objects.removeValue(forKey: localId) else { return }
         onObjectRemovedLocked(removed)
+        dirtyMediaLocalIds.remove(removed.localId)
+        dirtyWaterLocalIds.remove(removed.localId)
+        killedFullIds.insert(removed.fullId)
+        structuralVersionValue += 1
         versionValue += 1
     }
 
@@ -258,6 +451,13 @@ final class MacSceneIndex {
         particleIds.removeAll()
         animeshIds.removeAll()
         childrenByParent.removeAll()
+        dirtyMediaLocalIds.removeAll()
+        dirtyWaterLocalIds.removeAll()
+        killedFullIds.removeAll()
+        for consumer in MacMotionConsumer.allCases {
+            motionQueues[consumer] = (Set<Int64>(), false)
+        }
+        structuralVersionValue += 1
         versionValue += 1
         // The octree has its own lock; clear it outside
         // the index lock is impossible here (we hold it),
