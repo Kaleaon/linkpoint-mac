@@ -209,7 +209,7 @@
 		A1B2C3D40001000100000162 /* MacRadarScopeStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000162 /* MacRadarScopeStyle.swift */; };
 		A1B2C3D40001000100000163 /* MacMoreHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000163 /* MacMoreHub.swift */; };
 		A1B2C3D40001000100000164 /* MacDesignPackShells.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000164 /* MacDesignPackShells.swift */; };
-		A1B2C3D40001000100000165 /* MacNotecardEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000165 /* MacNotecardEncoder.swift */; };
+		A1B2C3D40001000100000165 /* MacNotecardParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000165 /* MacNotecardParser.swift */; };
 		A1B2C3D40001000100000166 /* MacLocomotionSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000166 /* MacLocomotionSnapshot.swift */; };
 		A1B2C3D40001000100000167 /* MacRootDispatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000167 /* MacRootDispatcher.swift */; };
 		A1B2C3D40001000100000168 /* MacFilamentRenderPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000168 /* MacFilamentRenderPolicy.swift */; };
@@ -495,7 +495,7 @@
 		A1B2C3D40003000300000162 /* MacRadarScopeStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRadarScopeStyle.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000163 /* MacMoreHub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMoreHub.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000164 /* MacDesignPackShells.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDesignPackShells.swift; sourceTree = "<group>"; };
-		A1B2C3D40003000300000165 /* MacNotecardEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacNotecardEncoder.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000165 /* MacNotecardParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacNotecardParser.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000166 /* MacLocomotionSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLocomotionSnapshot.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000167 /* MacRootDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootDispatcher.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000168 /* MacFilamentRenderPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFilamentRenderPolicy.swift; sourceTree = "<group>"; };
@@ -852,7 +852,7 @@
 				A1B2C3D40003000300000162 /* MacRadarScopeStyle.swift */,
 				A1B2C3D40003000300000163 /* MacMoreHub.swift */,
 				A1B2C3D40003000300000164 /* MacDesignPackShells.swift */,
-				A1B2C3D40003000300000165 /* MacNotecardEncoder.swift */,
+				A1B2C3D40003000300000165 /* MacNotecardParser.swift */,
 				A1B2C3D40003000300000166 /* MacLocomotionSnapshot.swift */,
 				A1B2C3D40003000300000167 /* MacRootDispatcher.swift */,
 				A1B2C3D40003000300000168 /* MacFilamentRenderPolicy.swift */,
@@ -1210,7 +1210,7 @@
 				A1B2C3D40001000100000162 /* MacRadarScopeStyle.swift in Sources */,
 				A1B2C3D40001000100000163 /* MacMoreHub.swift in Sources */,
 				A1B2C3D40001000100000164 /* MacDesignPackShells.swift in Sources */,
-				A1B2C3D40001000100000165 /* MacNotecardEncoder.swift in Sources */,
+				A1B2C3D40001000100000165 /* MacNotecardParser.swift in Sources */,
 				A1B2C3D40001000100000166 /* MacLocomotionSnapshot.swift in Sources */,
 				A1B2C3D40001000100000167 /* MacRootDispatcher.swift in Sources */,
 				A1B2C3D40001000100000168 /* MacFilamentRenderPolicy.swift in Sources */,
