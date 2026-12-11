@@ -594,23 +594,17 @@ private struct MacInventoryFolderRow<Actions: View>: View {
     let actions: () -> Actions
 
     var body: some View {
-        HStack {
-            Button(action: onOpen) {
-                HStack {
-                    Image(systemName: folder.typeDefault == macTrashTypeDefault ? "trash" : "folder")
-                    VStack(alignment: .leading) {
-                        Text(folder.name)
-                        if showLocation, let parent = folder.parentId {
-                            Text(state.folderBreadcrumb(parent))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            Spacer()
+        // Cycle 428: width-safe row (Android SafeListItem, #55) —
+        // the trailing menu keeps its intrinsic width and the
+        // text column truncates in a narrow window instead of
+        // squeezing the menu out.
+        MacSafeListRow(
+            systemImage: folder.typeDefault == macTrashTypeDefault ? "trash" : "folder",
+            headline: folder.name,
+            supporting: showLocation ? folder.parentId.map { state.folderBreadcrumb($0) } : nil,
+            supportingLineLimit: 1,
+            action: onOpen
+        ) {
             Menu {
                 actions()
             } label: {
@@ -635,21 +629,15 @@ private struct MacInventoryItemRow<Actions: View>: View {
     let actions: () -> Actions
 
     var body: some View {
-        HStack {
-            Button(action: onPrimaryTap) {
-                HStack {
-                    Image(systemName: item.assetType == MacInventoryAssetType.landmark ? "mappin" : item.assetType == MacInventoryAssetType.notecard ? "doc.text" : "doc")
-                    VStack(alignment: .leading) {
-                        Text((isFavourite ? "★ " : "") + item.name)
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            Spacer()
+        // Cycle 428: width-safe row (Android SafeListItem, #55),
+        // same rule as the folder row above.
+        MacSafeListRow(
+            systemImage: item.assetType == MacInventoryAssetType.landmark ? "mappin" : item.assetType == MacInventoryAssetType.notecard ? "doc.text" : "doc",
+            headline: (isFavourite ? "★ " : "") + item.name,
+            supporting: subtitle,
+            supportingLineLimit: 2,
+            action: onPrimaryTap
+        ) {
             Menu {
                 actions()
             } label: {
@@ -858,5 +846,236 @@ private struct MacInventoryNotecardReader: View {
         }
         .padding(20)
         .frame(width: 520)
+    }
+}
+
+// MARK: - Mirror cycle 428: width-safe list rows (Android e2584fd5 C)
+//
+// Android sub-chunk C (#55, on #46): the remaining raw Material3
+// ListItem rows (InfoScreens 22, OutfitsAppearance 2, Root 1,
+// WorldAoDrawer 1) moved to SafeListItem, and the source-scan
+// test was widened from "no ListItem with a Row in
+// trailingContent" to "no raw ListItem call or import anywhere
+// in ui/". SafeListItem's measure policy clamps every slot's
+// remaining width budget to >= 0 before constructing
+// Constraints, so leading + trailing + padding wider than the
+// row can no longer pass a negative width into text layout and
+// throw IllegalArgumentException (maxWidth >= minWidth).
+//
+// macOS translation (not a copy): SwiftUI has no negative-
+// Constraints crash, but a resizable desktop window dragged
+// narrow — or large accessibility text — squeezes a raw
+// HStack { Button; Spacer; Menu } row the same way: the text
+// column and the trailing menu fight for width the row does
+// not have. MacSafeListRow is the width-safe row for this
+// shell: leading icon and trailing control keep intrinsic
+// width (fixedSize), the headline/supporting column takes the
+// clamped remainder and truncates. Multi-action rows keep
+// their actions in the trailing Menu / context menu (the
+// macOS analogue of Android's bottomContent rule: never widen
+// the trailing slot with an action row). New list rows in
+// this shell use MacSafeListRow; the raw HStack+Spacer+Menu
+// row pattern is banned in this file (source-scan analogue,
+// verified by grep each cycle — there is no XCTest target in
+// this repo yet, so the ban is a documented rule plus the
+// pinned budget vectors below, not a shipped test).
+
+/// Exact Android SafeListItem slot-budget math
+/// (SafeListItemMeasurePolicy defaults: horizontal padding
+/// 16, vertical padding 10, item spacing 12, min height 56),
+/// as a pure policy so the budgets are pinned by vectors.
+public enum MacSafeListRowPolicy428 {
+    public static let horizontalPadding: CGFloat = 16
+    public static let verticalPadding: CGFloat = 10
+    public static let itemSpacing: CGFloat = 12
+    public static let minHeight: CGFloat = 56
+
+    public struct Budgets: Equatable {
+        public let availableWidth: CGFloat
+        public let leadingMaxWidth: CGFloat
+        public let trailingMaxWidth: CGFloat
+        public let contentMaxWidth: CGFloat
+    }
+
+    /// Slot budgets in Android's measure order: leading first
+    /// (up to the available width), then trailing (up to what
+    /// leading + spacing left), then content (the clamped
+    /// remainder). A nil container width is unbounded
+    /// (Android Constraints.Infinity); nil slot widths mean
+    /// the slot is absent and occupies nothing, not even
+    /// spacing. Every budget is >= 0 — that clamp is the
+    /// whole point of SafeListItem.
+    public static func budgets(
+        containerWidth: CGFloat?,
+        leadingWidth: CGFloat?,
+        trailingWidth: CGFloat?
+    ) -> Budgets {
+        let available: CGFloat
+        if let containerWidth {
+            available = max(0, containerWidth - horizontalPadding * 2)
+        } else {
+            available = .infinity
+        }
+        var leadingOccupied: CGFloat = 0
+        if let leadingWidth {
+            leadingOccupied = min(max(0, leadingWidth), available) + itemSpacing
+        }
+        let trailingMax: CGFloat = available == .infinity
+            ? .infinity
+            : max(0, available - leadingOccupied)
+        var trailingOccupied: CGFloat = 0
+        if let trailingWidth {
+            trailingOccupied = min(max(0, trailingWidth), trailingMax) + itemSpacing
+        }
+        let contentMax: CGFloat = available == .infinity
+            ? .infinity
+            : max(0, available - leadingOccupied - trailingOccupied)
+        return Budgets(
+            availableWidth: available,
+            leadingMaxWidth: available,
+            trailingMaxWidth: trailingMax,
+            contentMaxWidth: contentMax)
+    }
+
+    /// Android layout height: max(minHeight, tallest child +
+    /// 2 * vertical padding), clamped into the container's
+    /// height constraints (max raised to at least min).
+    public static func layoutHeight(
+        tallestChild: CGFloat,
+        minConstraint: CGFloat = 0,
+        maxConstraint: CGFloat = .infinity
+    ) -> CGFloat {
+        let desired = max(minHeight, max(0, tallestChild) + verticalPadding * 2)
+        return min(max(desired, minConstraint), max(maxConstraint, minConstraint))
+    }
+
+    /// Android trailing placement: right-aligned inside the
+    /// horizontal padding, never negative.
+    public static func trailingX(layoutWidth: CGFloat, trailingWidth: CGFloat) -> CGFloat {
+        max(0, layoutWidth - horizontalPadding - max(0, trailingWidth))
+    }
+}
+
+/// The width-safe list row (Android SafeListItem in macOS
+/// parameters): leading icon + headline/supporting column as
+/// one plain button (mouse click and keyboard activation both
+/// land on the row action, as before), trailing control at
+/// intrinsic width. The text column truncates instead of
+/// squeezing the trailing control out of a narrow window.
+public struct MacSafeListRow<Trailing: View>: View {
+    let systemImage: String
+    let headline: String
+    let supporting: String?
+    let supportingLineLimit: Int
+    let action: () -> Void
+    let trailing: () -> Trailing
+
+    public init(
+        systemImage: String,
+        headline: String,
+        supporting: String?,
+        supportingLineLimit: Int,
+        action: @escaping () -> Void,
+        @ViewBuilder trailing: @escaping () -> Trailing
+    ) {
+        self.systemImage = systemImage
+        self.headline = headline
+        self.supporting = supporting
+        self.supportingLineLimit = supportingLineLimit
+        self.action = action
+        self.trailing = trailing
+    }
+
+    public var body: some View {
+        HStack(spacing: MacSafeListRowPolicy428.itemSpacing) {
+            Button(action: action) {
+                HStack(spacing: MacSafeListRowPolicy428.itemSpacing) {
+                    Image(systemName: systemImage)
+                        .fixedSize()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(headline)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        if let supporting {
+                            Text(supporting)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(supportingLineLimit)
+                                .truncationMode(.tail)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            trailing()
+                .fixedSize()
+        }
+        .padding(.horizontal, MacSafeListRowPolicy428.horizontalPadding)
+        .padding(.vertical, MacSafeListRowPolicy428.verticalPadding)
+        .frame(minHeight: MacSafeListRowPolicy428.minHeight)
+    }
+}
+
+enum MacSafeListRow428TestVectors {
+    static func run() -> [String] {
+        typealias P = MacSafeListRowPolicy428
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures.append(name) }
+        }
+        // Normal row: 400 wide, icon 24, menu 28.
+        // available 368, trailing max 368-36=332,
+        // content max 368-36-40=292.
+        let normal = P.budgets(containerWidth: 400, leadingWidth: 24, trailingWidth: 28)
+        check("normal", normal == P.Budgets(
+            availableWidth: 368, leadingMaxWidth: 368,
+            trailingMaxWidth: 332, contentMaxWidth: 292))
+        // Narrow window, wide trailing (#46/#55 crash shape):
+        // available 48, trailing clamped to 12, content 0 —
+        // never negative.
+        let narrow = P.budgets(containerWidth: 80, leadingWidth: 24, trailingWidth: 60)
+        check("narrow", narrow == P.Budgets(
+            availableWidth: 48, leadingMaxWidth: 48,
+            trailingMaxWidth: 12, contentMaxWidth: 0))
+        // Container narrower than the padding itself.
+        let tiny = P.budgets(containerWidth: 20, leadingWidth: 24, trailingWidth: 28)
+        check("tiny", tiny == P.Budgets(
+            availableWidth: 0, leadingMaxWidth: 0,
+            trailingMaxWidth: 0, contentMaxWidth: 0))
+        // Unbounded container: every budget infinite.
+        let unbounded = P.budgets(containerWidth: nil, leadingWidth: 24, trailingWidth: 28)
+        check("unbounded", unbounded.availableWidth == .infinity
+              && unbounded.leadingMaxWidth == .infinity
+              && unbounded.trailingMaxWidth == .infinity
+              && unbounded.contentMaxWidth == .infinity)
+        // No leading/trailing slots: content gets everything,
+        // absent slots occupy no spacing.
+        let bare = P.budgets(containerWidth: 400, leadingWidth: nil, trailingWidth: nil)
+        check("bare", bare == P.Budgets(
+            availableWidth: 368, leadingMaxWidth: 368,
+            trailingMaxWidth: 368, contentMaxWidth: 368))
+        // Oversized leading eats the row: trailing and content
+        // clamp to 0, spacing still counted (Android parity).
+        let fatLeading = P.budgets(containerWidth: 100, leadingWidth: 200, trailingWidth: 28)
+        check("fatLeading", fatLeading == P.Budgets(
+            availableWidth: 68, leadingMaxWidth: 68,
+            trailingMaxWidth: 0, contentMaxWidth: 0))
+        // Negative inputs clamp like Android's coerceAtLeast(0).
+        let negative = P.budgets(containerWidth: -5, leadingWidth: -10, trailingWidth: -1)
+        check("negative", negative.availableWidth == 0
+              && negative.trailingMaxWidth == 0
+              && negative.contentMaxWidth == 0)
+        // Height: min-height floor, tallest+padding, clamps.
+        check("heightFloor", P.layoutHeight(tallestChild: 10) == 56)
+        check("heightTall", P.layoutHeight(tallestChild: 60) == 80)
+        check("heightMaxClamp", P.layoutHeight(tallestChild: 60, maxConstraint: 50) == 50)
+        check("heightMinOverMax", P.layoutHeight(
+            tallestChild: 10, minConstraint: 100, maxConstraint: 50) == 100)
+        // Trailing placement: right-aligned, never negative.
+        check("trailingX", P.trailingX(layoutWidth: 400, trailingWidth: 28) == 356)
+        check("trailingXTiny", P.trailingX(layoutWidth: 30, trailingWidth: 28) == 0)
+        return failures
     }
 }
