@@ -58,7 +58,10 @@ enum MacSharedGeometryKey: Hashable {
     case prim(paramsDigest: String, mirrorMask: Int)
     case mesh(assetId: UUID, lod: String, mirrorMask: Int)
     case sculpt(assetId: UUID, type: Int, mirrorMask: Int)
-    case riggedMesh(assetId: UUID, lod: String, maxBoneIndex: Int)
+    // PR73 (cycle 429): maxBonesLimit joins the key (default
+    // 255) so geometry compacted for different bone caps
+    // never collides in the shared pool.
+    case riggedMesh(assetId: UUID, lod: String, maxBoneIndex: Int, maxBonesLimit: Int = 255)
 }
 
 /// Geometry for one face of a prim, in the prim's unit
@@ -840,5 +843,146 @@ final class MacSharedRenderResourcePool {
             sum += Int64(f.skinWeights?.count ?? 0) * 4
         }
         return sum
+    }
+}
+
+
+// MARK: - Per-face joint compaction + dynamic VB pair (mirror cycle 429, Android PR73 bc125f74)
+//
+// Core AvatarRig.compactFaceJoints/flattenCompactedPalette
+// (+109, base-candidate — U-67 in flight, base untouched;
+// this is the macOS shell copy until base lands it) and
+// Geometry.nextDynamicVertexBuffer, translated: Data slabs
+// instead of direct ByteBuffers, Metal upload instead of
+// Filament setBufferAt. GLES compaction use (56 ES3 / 24
+// ES2 caps) does not apply on macOS; the cap here is the
+// 255-bone Filament limit.
+
+struct MacCompactedRiggedFace {
+    var face: MacMeshFace
+    var activeJointIndices: [Int]
+    var boneCount: Int { activeJointIndices.count }
+}
+
+/// Compact a face's weighted joints into a contiguous
+/// 0..<N local palette. Nil if unrigged, maxBones <= 0,
+/// skinJointCount <= 0, short joint/weight arrays, or the
+/// face references more than maxBones distinct weighted
+/// joints (that face stays CPU-skinned). Weights <= 1e-6
+/// and out-of-range joints are ignored; a face with no
+/// active joint compacts to palette [0].
+func macCompactFaceJoints(
+    _ face: MacMeshFace, skinJointCount: Int, maxBones: Int
+) -> MacCompactedRiggedFace? {
+    guard let joints = face.skinJoints,
+          let weights = face.skinWeights,
+          skinJointCount > 0, maxBones > 0,
+          face.vertexCount > 0 else { return nil }
+    let n = face.vertexCount
+    guard joints.count >= n * 4, weights.count >= n * 4 else { return nil }
+    var oldToNew = [Int](repeating: -1, count: skinJointCount)
+    var active: [Int] = []
+    for v in 0..<n {
+        for k in 0..<4 {
+            if weights[v * 4 + k] <= 1e-6 { continue }
+            let orig = joints[v * 4 + k]
+            if orig < 0 || orig >= skinJointCount { continue }
+            if oldToNew[orig] < 0 {
+                if active.count >= maxBones { return nil }
+                oldToNew[orig] = active.count
+                active.append(orig)
+            }
+        }
+    }
+    if active.isEmpty {
+        oldToNew[0] = 0
+        active = [0]
+    }
+    var remapped = [Int](repeating: 0, count: joints.count)
+    for v in 0..<n {
+        for k in 0..<4 {
+            let i = v * 4 + k
+            if weights[i] > 1e-6 {
+                let orig = joints[i]
+                remapped[i] = (orig >= 0 && orig < skinJointCount
+                    && oldToNew[orig] >= 0) ? oldToNew[orig] : 0
+            }
+        }
+    }
+    var compacted = face
+    compacted.skinJoints = remapped
+    return MacCompactedRiggedFace(face: compacted, activeJointIndices: active)
+}
+
+/// Gather only the active joints from a full palette into a
+/// contiguous column-major array (count * 16 floats),
+/// reusing `out` when it is large enough.
+func macFlattenCompactedPalette(
+    fullPalette: [[Float]], activeJointIndices: [Int],
+    out: [Float]? = nil
+) -> [Float] {
+    let needed = activeJointIndices.count * 16
+    var dst = (out != nil && out!.count >= needed)
+        ? out! : [Float](repeating: 0, count: needed)
+    for (i, srcIdx) in activeJointIndices.enumerated()
+    where srcIdx >= 0 && srcIdx < fullPalette.count {
+        for j in 0..<16 { dst[i * 16 + j] = fullPalette[srcIdx][j] }
+    }
+    return dst
+}
+
+/// PR73 dynamic-VB churn elimination: two persistent slabs
+/// alternated per update so an async Metal upload never
+/// races the next frame's CPU write; steady state performs
+/// zero allocations (slabs only grow, never shrink).
+final class MacDynamicVertexBufferPair {
+    private var slabs: [Data]? = nil
+    private var nextIndex = 0
+    func next(byteCount: Int) -> Data {
+        if slabs == nil || slabs![0].count < byteCount {
+            slabs = [Data(count: byteCount), Data(count: byteCount)]
+            nextIndex = 0
+        }
+        let buf = slabs![nextIndex]
+        nextIndex ^= 1
+        return buf.prefix(byteCount)
+    }
+    func release() { slabs = nil }
+}
+
+enum MacJointCompaction429TestVectors {
+    static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures.append(name) }
+        }
+        // 2 verts in a 90-joint Bento rig, joints 80/5 weighted.
+        var face = MacMeshFace(
+            faceIndex: 0,
+            positions: [0, 0, 0, 1, 0, 0],
+            normals: [0, 0, 1, 0, 0, 1],
+            uvs: [0, 0, 1, 0], indices: [0, 1, 0])
+        face.skinJoints = [80, 5, 0, 0, 5, 80, 99, 0]
+        face.skinWeights = [0.5, 0.5, 0, 0, 0.25, 0.75, 0, 0]
+        let c = macCompactFaceJoints(face, skinJointCount: 90, maxBones: 255)
+        check("compact-active", c?.activeJointIndices == [80, 5])
+        check("compact-remap", c?.face.skinJoints == [0, 1, 0, 0, 1, 0, 0, 0])
+        check("compact-over-cap-nil",
+            macCompactFaceJoints(face, skinJointCount: 90, maxBones: 1) == nil)
+        check("compact-zero-cap-nil",
+            macCompactFaceJoints(face, skinJointCount: 90, maxBones: 0) == nil)
+        var unrigged = face; unrigged.skinJoints = nil
+        check("compact-unrigged-nil",
+            macCompactFaceJoints(unrigged, skinJointCount: 90, maxBones: 255) == nil)
+        let palette = (0..<90).map { [Float](repeating: Float($0), count: 16) }
+        let flat = macFlattenCompactedPalette(
+            fullPalette: palette, activeJointIndices: [80, 5])
+        check("flatten", flat.count == 32 && flat[0] == 80 && flat[16] == 5)
+        let pair = MacDynamicVertexBufferPair()
+        check("vb-alternates-size",
+            pair.next(byteCount: 28).count == 28
+            && pair.next(byteCount: 28).count == 28
+            && pair.next(byteCount: 56).count == 56)
+        return failures
     }
 }

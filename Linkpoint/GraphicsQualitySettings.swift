@@ -298,22 +298,72 @@ enum MacWorldRenderOptimization {
         hasPendingStreams ? streamingSyncIntervalNs : idleSyncIntervalNs
     }
 
-    /// Whether a single rigged mesh face requires CPU skinning
-    /// because `prim_lit_skinned` is opaque-only and cannot
-    /// represent fullbright, alpha-blended/cutout, or
-    /// `IMG_INVISIBLE` faces (`WorldRenderOptimization.kt:508`).
+    /// Whether a non-HUD face is completely hidden (discarded
+    /// via masked invisible appearance): `IMG_INVISIBLE` /
+    /// transparent texture always hides; alpha <= 0.01 hides
+    /// unless PBR forces opaque; a fully-transparent decoded
+    /// texture hides on non-BoM faces unless PBR forces opaque
+    /// (BoM classic alpha wearables clear alpha while RGB
+    /// carries baked skin). Mirror cycle 429, Android PR73
+    /// bc125f74 `shouldHideTransparentFace`.
+    static func shouldHideTransparentFace(
+        hud: Bool,
+        isInvisibleTexture: Bool,
+        alpha: Float,
+        isBom: Bool,
+        pbrAlphaMode: MacAlphaMode?,
+        textureFullyTransparent: Bool = false
+    ) -> Bool {
+        if hud { return false }
+        if isInvisibleTexture { return true }
+        if pbrAlphaMode == .opaque { return false }
+        if alpha <= 0.01 { return true }
+        return !isBom && textureFullyTransparent
+    }
+
+    /// Whether a rigged face requires CPU skinning (cycle 429,
+    /// PR73). With `prim_lit_skinned`, `prim_lit_skinned_mask`
+    /// and `prim_unlit_skinned`, opaque, hidden, BoM,
+    /// alpha-cutout, alpha-blended, PBR MASK/BLEND and
+    /// fullbright faces all stay GPU-skinned; CPU fallback only
+    /// when the needed skinned variant failed to compile / is
+    /// unavailable on the Metal backend. Replaces the pre-PR73
+    /// opaque-only rule (fullbright/alpha/invisible -> CPU).
     static func faceRequiresCpuSkinning(
         fullbright: Bool,
         alpha: Float,
         isInvisible: Bool,
         isBom: Bool,
         textureHasAlpha: Bool,
-        textureFullyTransparent: Bool
+        textureFullyTransparent: Bool,
+        alphaMode: MacAlphaMode? = nil,
+        glow: Float = 0,
+        hasMaskedSkinnedShader: Bool = true,
+        hasUnlitSkinnedShader: Bool = true
     ) -> Bool {
-        fullbright
-            || alpha < 0.99
-            || isInvisible
-            || (textureHasAlpha && (!isBom || !textureFullyTransparent))
+        let hidden = shouldHideTransparentFace(
+            hud: false, isInvisibleTexture: isInvisible,
+            alpha: alpha, isBom: isBom, pbrAlphaMode: alphaMode,
+            textureFullyTransparent: textureFullyTransparent)
+        if hidden { return !hasMaskedSkinnedShader }
+        if isBom {
+            let pbrOpaque = alphaMode == .opaque
+            if !pbrOpaque && alpha < 0.99 { return !hasUnlitSkinnedShader }
+            if textureHasAlpha && !textureFullyTransparent {
+                return !hasMaskedSkinnedShader
+            }
+            return false
+        }
+        if fullbright { return !hasUnlitSkinnedShader }
+        switch alphaMode ?? .opaque {
+        case .mask:
+            return glow > 0 ? !hasUnlitSkinnedShader : !hasMaskedSkinnedShader
+        case .blend:
+            return !hasUnlitSkinnedShader
+        case .opaque:
+            return (alpha < 0.99 || textureHasAlpha)
+                ? !hasUnlitSkinnedShader : false
+        }
     }
 
     /// Whether a rigged mesh is safe to draw with the opaque
@@ -1532,5 +1582,128 @@ final class MacGraphicsQualitySettingsStore: ObservableObject {
         defaults.set(
             MacSavedGraphicsPresetCodec.encode(savedPresets),
             forKey: "\(prefix).saved_graphics_presets_v1")
+    }
+}
+
+
+// MARK: - GPU skinning variants + cache keys (mirror cycle 429, Android PR73 bc125f74)
+//
+// macOS translation: Filament on Metal, no GLES leg. The two
+// new Android materials are the contract for the Metal
+// material set (not yet compiled here — no matc/Xcode on this
+// VM, Apple proof pending):
+// - prim_lit_skinned_mask: lit, blending masked,
+//   maskThreshold 0.5, doubleSided false, vertexDomain
+//   object, requires uv0/tangents/boneIndices/boneWeights;
+//   params baseColorMap/baseColorFactor/useBaseColorMap/
+//   metallicFactor/roughnessFactor/emissiveFactor/
+//   glowStrength/uvTransform/uvRotation/useNormalMap/
+//   normalMap/useMrMap/mrMap/useEmissiveMap/emissiveMap.
+//   Alpha-cutout, BoM cutout (cutoff 0.5) and hidden faces
+//   (invisible appearance, cutoff 1.0).
+// - prim_unlit_skinned: unlit, blending transparent,
+//   depthWrite false, doubleSided false, vertexDomain
+//   object, worldNrm variable, same requires; params
+//   uColor/uLightDir/uLightColor/uAmbientColor/uGlow/
+//   uUseTexture/uFullbright/uUvXform/uRotation/uTexture.
+//   Alpha-blended and fullbright rigged faces; counts as a
+//   blend face for pass ordering (Android hasBlendFace).
+// Bone cap: 1...255 (canUseOpaqueGpuSkinning, unchanged);
+// per-face compaction (MacSharedRenderResourcePool) lets a
+// Bento face under the cap GPU-skin even when the whole
+// skeleton exceeds it. No avatar draw surface consumes this
+// yet on macOS — contract/policy only, wiring is catch-up.
+
+enum MacSkinnedMaterialVariant: String {
+    case lit = "prim_lit_skinned"
+    case litMasked = "prim_lit_skinned_mask"
+    case unlit = "prim_unlit_skinned"
+    static let maskThreshold: Float = 0.5
+    static let bomCutoff: Float = 0.5
+    static let hiddenCutoff: Float = 1.0
+    var countsAsBlendFace: Bool { self == .unlit }
+}
+
+/// Android `LitSkinnedMaterialKey` + PR73 `masked`/`cutoff`
+/// (ofMasked sets masked=true; plain of() masked=false,
+/// cutoff=0). Texture handles are opaque IDs here (Metal
+/// texture identity), never pointers.
+struct MacLitSkinnedMaterialKey: Hashable {
+    var masked: Bool = false
+    var cutoff: Float = 0
+    var glow: Float
+    var colorR: Float; var colorG: Float
+    var colorB: Float; var colorA: Float
+    var textureId: UInt64
+    var repeatU: Float; var repeatV: Float
+    var offsetU: Float; var offsetV: Float
+    var rotation: Float
+    var roughness: Float; var metallic: Float
+    var baseColorR: Float; var baseColorG: Float
+    var baseColorB: Float; var baseColorA: Float
+    var emissiveR: Float; var emissiveG: Float; var emissiveB: Float
+    var normalId: UInt64; var mrId: UInt64; var emissiveId: UInt64
+    var doubleSided: Bool
+}
+
+/// Android PR73 `UnlitSkinnedMaterialKey`, field-for-field.
+struct MacUnlitSkinnedMaterialKey: Hashable {
+    var colorR: Float; var colorG: Float
+    var colorB: Float; var colorA: Float
+    var glow: Float
+    var fullbright: Bool
+    var textureId: UInt64
+    var repeatU: Float; var repeatV: Float
+    var offsetU: Float; var offsetV: Float
+    var rotation: Float
+    var doubleSided: Bool
+}
+
+enum MacGpuSkinning429TestVectors {
+    static func run() -> [String] {
+        typealias O = MacWorldRenderOptimization
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures.append(name) }
+        }
+        func cpu(
+            fullbright: Bool = false, alpha: Float = 1,
+            invisible: Bool = false, bom: Bool = false,
+            texAlpha: Bool = false, texClear: Bool = false,
+            mode: MacAlphaMode? = nil, glow: Float = 0,
+            masked: Bool = true, unlit: Bool = true
+        ) -> Bool {
+            O.faceRequiresCpuSkinning(
+                fullbright: fullbright, alpha: alpha,
+                isInvisible: invisible, isBom: bom,
+                textureHasAlpha: texAlpha,
+                textureFullyTransparent: texClear,
+                alphaMode: mode, glow: glow,
+                hasMaskedSkinnedShader: masked,
+                hasUnlitSkinnedShader: unlit)
+        }
+        check("opaque-gpu", !cpu())
+        check("fullbright-gpu", !cpu(fullbright: true))
+        check("fullbright-no-unlit-cpu", cpu(fullbright: true, unlit: false))
+        check("alpha-blend-gpu", !cpu(alpha: 0.5))
+        check("hidden-gpu", !cpu(invisible: true))
+        check("hidden-no-masked-cpu", cpu(invisible: true, masked: false))
+        check("alpha-zero-hidden", !cpu(alpha: 0))
+        check("alpha-zero-pbr-opaque-gpu", !cpu(alpha: 0, mode: .opaque, masked: false))
+        check("bom-clear-gpu", !cpu(bom: true, texAlpha: true, texClear: true, masked: false))
+        check("bom-cutout-masked", cpu(bom: true, texAlpha: true, masked: false))
+        check("bom-alpha-unlit", cpu(bom: true, alpha: 0.5, unlit: false))
+        check("mask-gpu", !cpu(mode: .mask))
+        check("mask-glow-unlit", cpu(mode: .mask, glow: 0.2, unlit: false))
+        check("blend-unlit", cpu(mode: .blend, unlit: false))
+        check("tex-alpha-unlit", cpu(texAlpha: true, unlit: false))
+        check("hide-hud-never", !O.shouldHideTransparentFace(
+            hud: true, isInvisibleTexture: true, alpha: 0,
+            isBom: false, pbrAlphaMode: nil))
+        check("variant-names",
+            MacSkinnedMaterialVariant.litMasked.rawValue == "prim_lit_skinned_mask"
+            && MacSkinnedMaterialVariant.unlit.countsAsBlendFace
+            && MacSkinnedMaterialVariant.hiddenCutoff == 1.0)
+        return failures
     }
 }
