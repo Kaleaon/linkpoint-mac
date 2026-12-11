@@ -71,4 +71,4 @@ Three `FilamentSharedCoreTest` additions pin it.
   `poserOverrides(isSelf:)`, and write poser state only into
   this coordinator (poser pane wiring is that cycle's).
 
-Remote: PENDING-RECORD-FILL
+Remote: 21ec10751d8695c54c76ffc374eb840729795c9e, tree d68966c8882133876effe39cced900b208c8b040 (verified equal local/remote, parent 4db9ff43b8047760d8b9068697f04a80792f4fcf, 4 files read back). Vectors 22 python-mirror PASS; swift_balance ([],0) x2. Apple proof pending — UNVERIFIED-ON-APPLE.
