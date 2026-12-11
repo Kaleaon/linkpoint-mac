@@ -2633,3 +2633,345 @@ public enum MacAgentWearablesFoundation423TestVectors {
         return failures
     }
 }
+
+// MARK: - ID-less inventory records skipped — Android 4c662201 (cycle 432)
+//
+// Android `4c662201f22ef8ec7eb7eeae84860309bdd7b9d6`
+// fix(inventory): skip ID-less inventory records instead of failing
+// the fetch (parent d51a1c19, 3 files +101/-17, read exactly via PAT
+// gh.py GH_LIMIT=1000000). One malformed FetchInventoryDescendents2
+// record used to throw IOException out of the whole folder load
+// (2.0.36 fatal, fingerprint 5f65089e). Now bad records are skipped
+// and counted; good folders/items still land. Only a response with
+// no usable requested folder stays an error. The same commit also
+// normalizes the active-error bug-report title to code+category.
+//
+// Wiring level (honest): the mac shell has NO live
+// FetchInventoryDescendents2 parser — that parse lives in the base
+// ViewerSession, which this cycle must not touch (U-67 in flight).
+// This is the shell-side contract + pinned vectors the base parse
+// must satisfy, expressed for macOS parameters: a skipped record
+// never blanks the desktop inventory window, never raises a modal,
+// and surfaces only as telemetry (menu-bar status stays clean).
+// Nothing live is faked; live wiring is base-gated catch-up.
+
+/// Pure contract for Android 4c662201's descendents parse.
+public enum MacInventoryRecordSkip432 {
+
+    /// Raw child-folder record as decoded from LLSD: `isMap` false =
+    /// not a map; nil id = missing or not a UUID; nil parent =
+    /// missing or not a UUID (Android defaults it to the folder id).
+    public struct RawCategory432: Equatable {
+        public var isMap: Bool
+        public var categoryId: String?
+        public var parentId: String?
+        public var name: String
+        public init(isMap: Bool = true, categoryId: String?,
+                    parentId: String?, name: String = "") {
+            self.isMap = isMap; self.categoryId = categoryId
+            self.parentId = parentId; self.name = name
+        }
+    }
+
+    /// Raw item record; same nil rules as `RawCategory432`.
+    public struct RawItem432: Equatable {
+        public var isMap: Bool
+        public var itemId: String?
+        public var parentId: String?
+        public var name: String
+        public init(isMap: Bool = true, itemId: String?,
+                    parentId: String?, name: String = "") {
+            self.isMap = isMap; self.itemId = itemId
+            self.parentId = parentId; self.name = name
+        }
+    }
+
+    /// Raw folder record. Nil `categories`/`items` = missing or not
+    /// a list: Android 4c662201 treats both as empty (`orEmpty()`),
+    /// where it previously threw "incomplete folder listing".
+    public struct RawFolder432: Equatable {
+        public var isMap: Bool
+        public var folderId: String?
+        public var categories: [RawCategory432]?
+        public var items: [RawItem432]?
+        public init(isMap: Bool = true, folderId: String?,
+                    categories: [RawCategory432]?,
+                    items: [RawItem432]?) {
+            self.isMap = isMap; self.folderId = folderId
+            self.categories = categories; self.items = items
+        }
+    }
+
+    public struct ParseResult432: Equatable {
+        /// Child-folder ids that landed, in response order.
+        public var folderUpdateIds: [String] = []
+        /// Item names per folder id, sorted by lowercased name
+        /// (Android sorts items `sortedBy { it.name.lowercase() }`).
+        public var itemNamesByFolder: [String: [String]] = [:]
+        public var skippedRecords: Int = 0
+        /// Non-nil only when skippedRecords > 0.
+        public var telemetry: (category: String, code: String,
+                               message: String)?
+        /// Non-nil only when the requested folder never landed.
+        public var error: String?
+
+        public static func == (a: ParseResult432,
+                               b: ParseResult432) -> Bool {
+            a.folderUpdateIds == b.folderUpdateIds
+                && a.itemNamesByFolder == b.itemNamesByFolder
+                && a.skippedRecords == b.skippedRecords
+                && a.telemetry?.category == b.telemetry?.category
+                && a.telemetry?.code == b.telemetry?.code
+                && a.telemetry?.message == b.telemetry?.message
+                && a.error == b.error
+        }
+    }
+
+    public static let telemetryCategory = "inventory"
+    public static let telemetryCode = "INVENTORY_RECORD_SKIPPED"
+    public static let requestedFolderMissingError =
+        "Inventory service did not return the requested folder."
+
+    public static func telemetryMessage(skipped: Int) -> String {
+        "Skipped \(skipped) malformed inventory record(s) "
+            + "without a usable ID/parent"
+    }
+
+    /// Android 4c662201 parse, exactly: skip+count a folder record
+    /// that is not a map or has no folder_id; skip+count a category
+    /// that is not a map, has no category_id, or whose parent
+    /// (defaulting to the containing folder) is not that folder;
+    /// same for items. Missing/non-list categories/items are empty.
+    /// Telemetry fires once, after the loop, iff skipped > 0. The
+    /// only remaining throw: requested folder absent from the
+    /// landed folders. Mirrored as-is (flagged, not fixed): a
+    /// duplicate folder record overwrites the earlier item list,
+    /// and a requested folder present but list-less loads empty.
+    /// Still fatal on Android (unchanged by 4c662201, base-owned):
+    /// no FetchInventoryDescendents2 cap, HTTP error, non-map
+    /// response, `folders` absent, requested folder absent from
+    /// the parsed set (throw before any store update — siblings
+    /// parsed in the same response do NOT land). Merge semantics
+    /// (base-owned, pinned here): items replace the folder list,
+    /// folder marked loaded, unreturned known children pruned —
+    /// so a skipped known child is removed, and missing/non-list
+    /// categories/items silently clear/prune (gap, mirrored).
+    /// No dedupe: duplicate category last-wins, duplicate items
+    /// both kept. Zero UUID is NOT rejected as a folder/category/
+    /// item id (gap, mirrored); a zero parent_id is a valid UUID
+    /// != enclosing folder, so it skips as wrong-parent. Partial
+    /// defaults unchanged; missing/zero asset id => null, item
+    /// kept. Telemetry: one call iff count > 0, before the
+    /// requested-folder check; no UI notice; silent if the
+    /// recovery manager is null. Android's own test
+    /// (malformedInventoryRecordsAreSkippedNotFatal) does not
+    /// assert the true skip count (4); the vectors below do.
+    public static func parse(requestedFolderId: String,
+                             records: [RawFolder432])
+        -> ParseResult432 {
+        var result = ParseResult432()
+        for record in records {
+            guard record.isMap, let fid = record.folderId else {
+                result.skippedRecords += 1
+                continue
+            }
+            for category in record.categories ?? [] {
+                guard category.isMap,
+                      let categoryId = category.categoryId else {
+                    result.skippedRecords += 1
+                    continue
+                }
+                if (category.parentId ?? fid) != fid {
+                    result.skippedRecords += 1
+                    continue
+                }
+                result.folderUpdateIds.append(categoryId)
+            }
+            var names: [String] = []
+            for item in record.items ?? [] {
+                guard item.isMap, let _ = item.itemId else {
+                    result.skippedRecords += 1
+                    continue
+                }
+                if (item.parentId ?? fid) != fid {
+                    result.skippedRecords += 1
+                    continue
+                }
+                names.append(item.name)
+            }
+            result.itemNamesByFolder[fid] =
+                names.sorted { $0.lowercased() < $1.lowercased() }
+        }
+        if result.skippedRecords > 0 {
+            result.telemetry = (telemetryCategory, telemetryCode,
+                                telemetryMessage(
+                                    skipped: result.skippedRecords))
+        }
+        if result.itemNamesByFolder[requestedFolderId] == nil {
+            result.error = requestedFolderMissingError
+        }
+        return result
+    }
+
+    /// ViewerHost half of 4c662201: active-error bug-report title is
+    /// code+category only — the old ": <message prefix>" suffix
+    /// split one failure into two fingerprints. Message itself is
+    /// still carried in the report body, unchanged.
+    public static func activeErrorBugTitle(code: String,
+                                           category: String) -> String {
+        "[\(code)] \(category)"
+    }
+
+    /// Pinned vectors, incl. Android's SessionRobustnessTest
+    /// scenario verbatim. Returns failure names; empty = pass.
+    public static func vectors432() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures.append(name) }
+        }
+        typealias F = RawFolder432
+        typealias C = RawCategory432
+        typealias I = RawItem432
+
+        // Android test: good folder+item land; no-ID category,
+        // no-ID item, wrong-parent item, ID-less folder record
+        // are skipped (4); telemetry fires; no throw.
+        let root = "00000000-0000-4000-8000-000000000001"
+        let android = parse(requestedFolderId: root, records: [
+            F(folderId: root,
+              categories: [
+                C(categoryId: "00000000-0000-4000-8000-0000000000aa",
+                  parentId: root, name: "Good Folder"),
+                C(categoryId: nil, parentId: root,
+                  name: "No ID Folder"),
+              ],
+              items: [
+                I(itemId: "10000000-0000-4000-8000-000000000001",
+                  parentId: root, name: "Good Item"),
+                I(itemId: nil, parentId: root, name: "No ID Item"),
+                I(itemId: "wrong", parentId: "elsewhere",
+                  name: "Wrong Parent Item"),
+              ]),
+            F(folderId: nil, categories: [], items: []),
+        ])
+        check("androidGoodItemLands",
+              android.itemNamesByFolder[root] == ["Good Item"])
+        check("androidGoodFolderLands",
+              android.folderUpdateIds
+                == ["00000000-0000-4000-8000-0000000000aa"])
+        check("androidSkippedCount", android.skippedRecords == 4)
+        check("androidTelemetry",
+              android.telemetry?.category == "inventory"
+                && android.telemetry?.code
+                    == "INVENTORY_RECORD_SKIPPED"
+                && android.telemetry?.message
+                    == "Skipped 4 malformed inventory record(s) "
+                        + "without a usable ID/parent")
+        check("androidNoError", android.error == nil)
+
+        // Clean response: nothing skipped, no telemetry.
+        let clean = parse(requestedFolderId: "r", records: [
+            F(folderId: "r", categories: [],
+              items: [I(itemId: "i1", parentId: "r", name: "A")]),
+        ])
+        check("cleanNoSkipNoTelemetry",
+              clean.skippedRecords == 0 && clean.telemetry == nil
+                && clean.error == nil)
+
+        // Non-map records at every level skip, never throw.
+        let nonMap = parse(requestedFolderId: "r", records: [
+            F(isMap: false, folderId: "x", categories: [], items: []),
+            F(folderId: "r",
+              categories: [C(isMap: false, categoryId: "c",
+                             parentId: "r")],
+              items: [I(isMap: false, itemId: "i", parentId: "r")]),
+        ])
+        check("nonMapSkipped",
+              nonMap.skippedRecords == 3 && nonMap.error == nil
+                && nonMap.itemNamesByFolder["r"] == [])
+
+        // Missing parent defaults to containing folder (kept);
+        // wrong-parent category skips like a wrong-parent item.
+        let parents = parse(requestedFolderId: "r", records: [
+            F(folderId: "r",
+              categories: [
+                C(categoryId: "c1", parentId: nil),
+                C(categoryId: "c2", parentId: "other"),
+              ],
+              items: [I(itemId: "i1", parentId: nil, name: "Kept")]),
+        ])
+        check("parentDefaultsAndWrongParent",
+              parents.folderUpdateIds == ["c1"]
+                && parents.itemNamesByFolder["r"] == ["Kept"]
+                && parents.skippedRecords == 1)
+
+        // Missing/non-list categories+items load empty, no error
+        // (previously "incomplete folder listing" throw).
+        let listless = parse(requestedFolderId: "r", records: [
+            F(folderId: "r", categories: nil, items: nil),
+        ])
+        check("listlessFolderLoadsEmpty",
+              listless.error == nil && listless.skippedRecords == 0
+                && listless.itemNamesByFolder["r"] == [])
+
+        // Only remaining error: requested folder absent — incl.
+        // when its sole record was ID-less and skipped.
+        let absent = parse(requestedFolderId: "r", records: [
+            F(folderId: "other", categories: [], items: []),
+        ])
+        check("requestedAbsentErrors",
+              absent.error == requestedFolderMissingError)
+        let idlessOnly = parse(requestedFolderId: "r", records: [
+            F(folderId: nil, categories: [], items: []),
+        ])
+        check("requestedIdlessOnlyErrors",
+              idlessOnly.error == requestedFolderMissingError
+                && idlessOnly.skippedRecords == 1
+                && idlessOnly.telemetry != nil)
+        let empty = parse(requestedFolderId: "r", records: [])
+        check("emptyResponseErrors",
+              empty.error == requestedFolderMissingError
+                && empty.telemetry == nil)
+
+        // Items sorted by lowercased name; duplicate folder record
+        // overwrites earlier items (Android as-is, flagged).
+        let sorted = parse(requestedFolderId: "r", records: [
+            F(folderId: "r", categories: [], items: [
+                I(itemId: "1", parentId: "r", name: "banana"),
+                I(itemId: "2", parentId: "r", name: "Apple"),
+            ]),
+        ])
+        check("itemsSortedLowercased",
+              sorted.itemNamesByFolder["r"] == ["Apple", "banana"])
+        let dup = parse(requestedFolderId: "r", records: [
+            F(folderId: "r", categories: [],
+              items: [I(itemId: "1", parentId: "r", name: "First")]),
+            F(folderId: "r", categories: [],
+              items: [I(itemId: "2", parentId: "r", name: "Second")]),
+        ])
+        check("duplicateFolderOverwrites",
+              dup.itemNamesByFolder["r"] == ["Second"])
+
+        // Zero UUID id kept (gap mirrored); zero parent_id skips;
+        // duplicate items both kept (no dedupe).
+        let zero = "00000000-0000-0000-0000-000000000000"
+        let zeros = parse(requestedFolderId: zero, records: [
+            F(folderId: zero, categories: [], items: [
+                I(itemId: zero, parentId: zero, name: "ZeroKept"),
+                I(itemId: "i2", parentId: zero, name: "ZeroKept"),
+                I(itemId: "i3", parentId: "r", name: "WrongParent"),
+            ]),
+        ])
+        check("zeroUuidKeptDupItemsKept",
+              zeros.itemNamesByFolder[zero]
+                == ["ZeroKept", "ZeroKept"]
+                && zeros.skippedRecords == 1 && zeros.error == nil)
+
+        // Bug-report title: code+category only, no message suffix.
+        check("bugTitleCodeCategoryOnly",
+              activeErrorBugTitle(code: "CAPS_FETCH",
+                                  category: "caps")
+                == "[CAPS_FETCH] caps")
+        return failures
+    }
+}
