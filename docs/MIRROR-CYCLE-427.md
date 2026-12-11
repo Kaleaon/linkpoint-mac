@@ -89,3 +89,8 @@ change (shared fileRef defect untouched):
   pass `recommendedMaxWorkingSetSize` as VRAM basis on
   discrete-GPU Macs; feed region (handle, name) through
   the breadcrumb gate from the base session.
+
+Landed: remote `aece30136bb8d7916b513e0a1febc404dae0d657`
+(parent `2f8ef8e2`, tree
+`fdce97391ce498cedc9145fe8d72946485b694f7` == local tree),
+verified by fresh branch readback.
