@@ -112,6 +112,14 @@ final class MacScriptDialogAdapter: ObservableObject {
     /// How many dialogs are in the presentation queue
     /// (capped at 25). The sheet's "2 more" line reads this.
     @Published private(set) var queuedCount: Int = 0
+    /// Cycle 434: persistent notification-center records for
+    /// script dialogs seen this session (newest first,
+    /// capped 200). The macOS drawer/menu-bar badge binds
+    /// here until base carries the shared store (U-67).
+    @Published private(set) var notifications: [MacNotification434.Record] = []
+    var unreadNotificationCount: Int {
+        MacNotification434.unreadCount(notifications)
+    }
 
     private var session: LinkpointBase.ViewerSession?
     private var baseOffers: [LinkpointBase.PendingOfferScriptDialog] = []
@@ -140,6 +148,8 @@ final class MacScriptDialogAdapter: ObservableObject {
         firstSeenMs = [:]
         current = nil
         queuedCount = 0
+        notifications = MacNotification434.expireSessionBound(
+            notifications, summary: "Expired (logged out)")
     }
 
     /// Alias the session window's Log Out path uses, matching
@@ -187,6 +197,12 @@ final class MacScriptDialogAdapter: ObservableObject {
             let key = dialog.id.description
             if firstSeenMs[key] == nil {
                 firstSeenMs[key] = nowMs
+                let mappedDialog = MacScriptDialog(
+                    base: dialog, receivedAtMs: nowMs)
+                notifications = MacNotification434.add(
+                    MacNotification434.scriptDialogRecord(
+                        id: "notif_dlg:\(key)", dialog: mappedDialog),
+                    to: notifications)
             }
         }
         let liveIds = Set(dialogs.map { $0.id.description })
@@ -213,6 +229,13 @@ final class MacScriptDialogAdapter: ObservableObject {
             return .refused(dialog.isTextBox ? "A text box is answered with typed text, not a button" : "No button at index \(buttonIndex)")
         }
         session?.respondToScriptDialog(offer: base, buttonIndex: Int32(buttonIndex))
+        notifications = MacNotification434.resolve(
+            referenceId: MacNotification434.scriptDialogRefId(
+                objectId: dialog.objectId, channel: dialog.channel,
+                receivedAtMs: dialog.receivedAtMs),
+            status: .resolved,
+            summary: "Selected: \(dialog.buttons[buttonIndex])",
+            in: notifications)
         refreshFromCore()
         return .sent
     }
@@ -244,6 +267,12 @@ final class MacScriptDialogAdapter: ObservableObject {
     func dismissDialog(_ dialog: MacScriptDialog) {
         guard let base = baseOffer(for: dialog) else { return }
         session?.declineOffer(offer: base)
+        notifications = MacNotification434.resolve(
+            referenceId: MacNotification434.scriptDialogRefId(
+                objectId: dialog.objectId, channel: dialog.channel,
+                receivedAtMs: dialog.receivedAtMs),
+            status: .dismissed, summary: "Dismissed",
+            in: notifications)
         refreshFromCore()
     }
 
