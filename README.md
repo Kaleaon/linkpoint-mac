@@ -1535,6 +1535,15 @@ build; the 7c1b7849 delta was not ported (queued separately).
 Pinned by vectors V185-1..14 in the spec. No Xcode compile
 yet — Apple proof pending.
 
+Mirror cycle 453 (Dec 11, 2026, `docs/MIRROR-CYCLE-453.md`):
+XXE-hardened XML support — Android PR #90 `XmlSupport`
+translated to `MacXmlSupport` (prolog DOCTYPE rejection +
+external entities off, direct-children traversal, canonical
+`escapeXml`); Collada parsing and the asset-upload LLSD-XML
+escaper rewired onto it, LLSD/XML-RPC/grid-info pinned as
+contract (base-owned, U-67). Pinned by 9 vectors. No Xcode
+compile yet — Apple proof pending.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).

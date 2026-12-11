@@ -393,11 +393,12 @@ public final class MacAssetUploadSessionAdapter: ObservableObject {
             targetFolderId: targetFolderId,
             typeDefaultFolder: typeDefaultFolder,
             inventoryState: inventoryState)
+        // Canonical escaping (mirror cycle 453, Android
+        // PR #90 XmlSupport): escapeQuotes keeps the prior
+        // & < > " output and adds ' -> &apos; (identical
+        // decoded value in element text).
         func esc(_ s: String) -> String {
-            s.replacingOccurrences(of: "&", with: "&amp;")
-                .replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: ">", with: "&gt;")
-                .replacingOccurrences(of: "\"", with: "&quot;")
+            MacXmlSupport.escapeXml(s, escapeQuotes: true)
         }
         // LLSD XML map shape (`<?xml version="1.0"?>` +
         // `<llsd><map>…</map></llsd>`), one `<key>` +

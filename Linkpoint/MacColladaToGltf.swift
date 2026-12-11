@@ -21,10 +21,12 @@ import Foundation
 //   (SAX) building a small DOM, not a DOM parser: the
 //   walk helpers (`firstChild`, `children`, `allNamed`)
 //   reproduce the trunk's direct-child / recursive
-//   lookups exactly. XXE hardening: the raw bytes are
-//   pre-scanned for `<!DOCTYPE` (the trunk rejects
-//   doctypes outright) and `shouldResolveExternalEntities`
-//   is false, so no external entity is ever fetched.
+//   lookups exactly. XXE hardening: since mirror cycle 453
+//   parsing delegates to `MacXmlSupport` (Android PR #90
+//   XmlSupport translation) — prolog DOCTYPE rejection +
+//   `shouldResolveExternalEntities` false, so no external
+//   entity is ever fetched. (Pre-453 this file carried its
+//   own 4096-byte DOCTYPE pre-scan; credited, now canonical.)
 // - D-UPL-13 glTF JSON is built with the ordered builder
 //   below (insertion order, like kotlinx
 //   `buildJsonObject`). Floats print shortest-round-trip
@@ -736,11 +738,11 @@ public enum MacColladaToGltfConverter {
     // MARK: - DOM walk (trunk firstChildByTag / childElementsByTag)
 
     private static func firstChild(_ parent: MacXmlElement?, _ tag: String) -> MacXmlElement? {
-        parent?.children.first { $0.name == tag }
+        MacXmlSupport.firstChildByTag(parent, tag)
     }
 
     private static func children(_ parent: MacXmlElement, _ tag: String) -> [MacXmlElement] {
-        parent.children.filter { $0.name == tag }
+        MacXmlSupport.childElementsByTag(parent, tag)
     }
 }
 
@@ -835,61 +837,17 @@ public final class MacXmlElement {
 }
 
 private enum MacColladaXmlParser {
-    /// Parse Collada XML bytes into a DOM. Rejects
-    /// `<!DOCTYPE` outright (the trunk's
-    /// `disallow-doctype-decl`) and never resolves
-    /// external entities (`shouldResolveExternalEntities =
-    /// false`).
+    /// Parse Collada XML bytes into a DOM via the canonical
+    /// XXE-hardened `MacXmlSupport` (mirror cycle 453,
+    /// Android PR #90), preserving this surface's error
+    /// wrapping: every failure surfaces as
+    /// "Invalid Collada (.dae) XML: <detail>".
     static func parse(_ bytes: Data) throws -> MacXmlElement {
-        let head = String(decoding: bytes.prefix(4096), as: UTF8.self).lowercased()
-        if head.contains("<!doctype") {
-            throw MacColladaError.message("Invalid Collada (.dae) XML: DOCTYPE declarations are not allowed")
-        }
-        let parser = XMLParser(data: bytes)
-        let delegate = Delegate()
-        parser.delegate = delegate
-        parser.shouldResolveExternalEntities = false
-        guard parser.parse() else {
-            let detail = parser.parserError?.localizedDescription ?? "parse error"
-            throw MacColladaError.message("Invalid Collada (.dae) XML: \(detail)")
-        }
-        guard let root = delegate.root else {
-            throw MacColladaError.message("Invalid Collada (.dae) XML: empty document")
-        }
-        return root
-    }
-
-    private final class Delegate: NSObject, XMLParserDelegate {
-        var root: MacXmlElement?
-        private var stack: [MacXmlElement] = []
-
-        func parser(
-            _ parser: XMLParser,
-            didStartElement elementName: String,
-            namespaceURI: String?,
-            qualifiedName qName: String?,
-            attributes attributeDict: [String: String] = [:]
-        ) {
-            let element = MacXmlElement(name: elementName, attributes: attributeDict)
-            if let parent = stack.last {
-                parent.children.append(element)
-            } else {
-                root = element
-            }
-            stack.append(element)
-        }
-
-        func parser(_ parser: XMLParser, foundCharacters string: String) {
-            stack.last?.text.append(string)
-        }
-
-        func parser(
-            _ parser: XMLParser,
-            didEndElement elementName: String,
-            namespaceURI: String?,
-            qualifiedName qName: String?
-        ) {
-            _ = stack.popLast()
+        do {
+            return try MacXmlSupport.parseDocument(bytes)
+        } catch let MacXmlError.message(detail) {
+            throw MacColladaError.message(
+                "Invalid Collada (.dae) XML: \(detail)")
         }
     }
 }

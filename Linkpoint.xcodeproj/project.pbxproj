@@ -150,7 +150,9 @@
 		A1B2C3D400010001000000E7 /* MacCacheSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E7 /* MacCacheSettings.swift */; };
 		A1B2C3D400010001000000E8 /* MacUpdateInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E8 /* MacUpdateInfo.swift */; };
 		A1B2C3D40001000100000195 /* MacVersionPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000195 /* MacVersionPolicy.swift */; };
+		A1B2C3D40001000100000197 /* MacXmlSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000197 /* MacXmlSupport.swift */; };
 		A1B2C3D40001000100000196 /* MacVersionPolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000196 /* MacVersionPolicyTestVectors.swift */; };
+		A1B2C3D40001000100000198 /* MacXmlSupportTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000198 /* MacXmlSupportTestVectors.swift */; };
 		A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */; };
 		A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EA /* MacUpdateController.swift */; };
 		A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */; };
@@ -466,7 +468,9 @@
 		A1B2C3D400030003000000E7 /* MacCacheSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCacheSettings.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E8 /* MacUpdateInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateInfo.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000195 /* MacVersionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVersionPolicy.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000197 /* MacXmlSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXmlSupport.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000196 /* MacVersionPolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVersionPolicyTestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000198 /* MacXmlSupportTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXmlSupportTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateChecker.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EA /* MacUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateController.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateInstaller.swift; sourceTree = "<group>"; };
@@ -823,7 +827,9 @@
 				A1B2C3D400030003000000E7 /* MacCacheSettings.swift */,
 				A1B2C3D400030003000000E8 /* MacUpdateInfo.swift */,
 				A1B2C3D40003000300000195 /* MacVersionPolicy.swift */,
+				A1B2C3D40003000300000197 /* MacXmlSupport.swift */,
 				A1B2C3D40003000300000196 /* MacVersionPolicyTestVectors.swift */,
+				A1B2C3D40003000300000198 /* MacXmlSupportTestVectors.swift */,
 				A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */,
 				A1B2C3D400030003000000EA /* MacUpdateController.swift */,
 				A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */,
@@ -1183,7 +1189,9 @@
 				A1B2C3D400010001000000E7 /* MacCacheSettings.swift in Sources */,
 				A1B2C3D400010001000000E8 /* MacUpdateInfo.swift in Sources */,
 				A1B2C3D40001000100000195 /* MacVersionPolicy.swift in Sources */,
+				A1B2C3D40001000100000197 /* MacXmlSupport.swift in Sources */,
 				A1B2C3D40001000100000196 /* MacVersionPolicyTestVectors.swift in Sources */,
+				A1B2C3D40001000100000198 /* MacXmlSupportTestVectors.swift in Sources */,
 				A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */,
 				A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */,
 				A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */,
