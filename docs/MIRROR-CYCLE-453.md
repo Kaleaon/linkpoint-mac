@@ -91,4 +91,10 @@ Collada error wrapping.
   `MacXmlSupport.parseDocument` and escape through
   `escapeXml`; the vectors fail first if it re-rolls its own.
 
-Remote: (record-fill below)
+Remote: 24e8e162b8a925ffa1496ab12d183944c2d487da, tree
+eda0263feb3553e8a06ec979b5ef5433f4b02ee0 (verified equal
+local/remote, parent 370db9079d2a6589134c8480e9ec7620854d41f7,
+7 files read back).
+Vectors 9/9 python mirror PASS; swift_balance ([],0) x4
+via vectors.py import form. Apple proof pending —
+UNVERIFIED-ON-APPLE.
