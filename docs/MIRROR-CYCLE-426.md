@@ -82,3 +82,8 @@ already in the Xcode project — no pbxproj change):
   from the login service once base connect/login verbs land.
 - Android 15 dataSync onTimeout has no macOS equivalent;
   app termination is the clean-stop path.
+
+Landed: remote `5a4257a2f8b51bffc88663820fd96ef417b752ac`
+(parent `7805e551`, tree
+`688bce7a3925fbad5f02eb67dabe96dfd941580e`), verified by
+fresh commit readback (2 files).
