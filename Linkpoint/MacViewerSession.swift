@@ -1100,3 +1100,219 @@ public enum MacBackgroundSession426TestVectors {
         return failures
     }
 }
+
+
+// MARK: - Capability-gone (seed / ExtEnvironment 404/410) — Android 4fb59a32 (cycle 430)
+//
+// macOS desktop translation of Android
+// 4fb59a32d6fb8802cef253ec697e024f4da0313d
+// fix(caps): seed/ExtEnvironment 404/410 = capability-gone,
+// not retryable. A 404/410 from the seed capability or from
+// ExtEnvironment means the capability itself is gone (region
+// restarted / caps reaped), not a transient failure: it is a
+// typed CapabilityGoneException, classified PermanentFailure
+// — non-retryable, exactly one attempt, one *_GONE telemetry
+// event, and NO bug report (it is expected grid behaviour,
+// not a client defect). The supervisor drops the stale cap
+// URLs, re-probes the seed with doubling backoff, and if the
+// seed is still gone after the bounded re-probes it
+// disconnects so auto-relogin (cycle 426, at last location)
+// can mint fresh caps. A gone ExtEnvironment is weaker: it
+// is reported once, forgotten, and NEVER disconnects the
+// session (environment falls back to defaults). Teardown
+// clears all cap URLs so a dead session never leaks stale
+// caps into the next login. Pure policy only: live wiring
+// stays base-verb-gated (U-67 — base has no caps-supervisor
+// verb yet), so nothing here fakes a live re-probe. macOS
+// parameters: state is per window/session (never app-wide),
+// the disconnect surfaces in that session's login window
+// with the persistent notice (cycle 424), menu-bar status
+// reflects reconnecting; no modal storm, no iOS copy.
+
+public enum MacCapabilityKind430: Equatable {
+    case seed
+    case extEnvironment
+    case other(name: String)
+
+    /// Telemetry code stem: SEED / EXT_ENVIRONMENT / CAPABILITY.
+    public var telemetryStem: String {
+        switch self {
+        case .seed: return "SEED"
+        case .extEnvironment: return "EXT_ENVIRONMENT"
+        case .other: return "CAPABILITY"
+        }
+    }
+}
+
+/// Typed capability-gone error (Android CapabilityGoneException).
+/// Only HTTP 404/410 construct one; every other status is an
+/// ordinary (possibly retryable) failure, never gone.
+public struct MacCapabilityGoneException430: Error, Equatable {
+    public let kind: MacCapabilityKind430
+    public let httpStatus: Int
+    public init?(kind: MacCapabilityKind430, httpStatus: Int) {
+        guard httpStatus == 404 || httpStatus == 410 else { return nil }
+        self.kind = kind
+        self.httpStatus = httpStatus
+    }
+}
+
+public enum MacCapabilityGone430 {
+    // Pinned policy constants (Android 4fb59a32).
+    /// PermanentFailure: never retried by the generic retry loop.
+    public static let isRetryable = false
+    /// Exactly one attempt is made against a gone capability.
+    public static let maxAttempts = 1
+    /// Expected grid behaviour — never files a bug report.
+    public static let filesBugReport = false
+    /// Seed re-probe backoff base; doubles per re-probe
+    /// (aligned with the cycle-424 EventQueue base backoff).
+    public static let seedReprobeBaseBackoffMs: Int64 = 1_000
+    /// Bounded seed re-probes before disconnect-for-relogin
+    /// (aligned with the cycle-424 MAX_CAP_REFRESHES bound).
+    public static let maxSeedReprobes = 4
+
+    public static func classify(kind: MacCapabilityKind430,
+                                httpStatus: Int) -> MacCapabilityGoneException430? {
+        MacCapabilityGoneException430(kind: kind, httpStatus: httpStatus)
+    }
+
+    /// One *_GONE telemetry event per gone capability.
+    public static func telemetryCode(_ gone: MacCapabilityGoneException430) -> String {
+        gone.kind.telemetryStem + "_GONE"
+    }
+
+    /// Doubling backoff for seed re-probe `attempt` (0-based):
+    /// 1s, 2s, 4s, 8s for the bounded re-probes.
+    public static func seedReprobeDelayMs(attempt: Int) -> Int64 {
+        seedReprobeBaseBackoffMs << Int64(max(0, attempt))
+    }
+
+    public enum SupervisorAction: Equatable {
+        /// Drop stale caps and re-probe the seed after the delay.
+        case reprobeSeed(delayMs: Int64)
+        /// Seed still gone: disconnect so auto-relogin (426)
+        /// mints fresh caps at the last location.
+        case disconnectForAutoRelogin
+        /// ExtEnvironment gone: forget it once, stay connected.
+        case forgetExtEnvironment
+        /// Already forgotten / nothing to do; stay connected.
+        case ignore
+    }
+
+    /// Per-session supervisor state (macOS: one per window).
+    public struct Supervisor: Equatable {
+        public private(set) var capURLs: [String: String] = [:]
+        public private(set) var extEnvironmentForgotten = false
+        public private(set) var seedReprobesUsed = 0
+        public init() {}
+
+        public mutating func installCaps(_ caps: [String: String]) {
+            capURLs = caps
+            extEnvironmentForgotten = false
+            seedReprobesUsed = 0
+        }
+
+        /// Handle a typed gone error. Seed: drop ALL stale cap
+        /// URLs first (they belong to the dead caps set), then
+        /// bounded doubling re-probes, then disconnect for
+        /// auto-relogin. ExtEnvironment: forget once, remove
+        /// only its URL, never disconnect; repeats are ignored
+        /// (reported once). Other caps: drop just that URL.
+        public mutating func onGone(_ gone: MacCapabilityGoneException430) -> SupervisorAction {
+            switch gone.kind {
+            case .seed:
+                capURLs.removeAll()
+                if seedReprobesUsed < MacCapabilityGone430.maxSeedReprobes {
+                    let delay = MacCapabilityGone430.seedReprobeDelayMs(attempt: seedReprobesUsed)
+                    seedReprobesUsed += 1
+                    return .reprobeSeed(delayMs: delay)
+                }
+                return .disconnectForAutoRelogin
+            case .extEnvironment:
+                if extEnvironmentForgotten { return .ignore }
+                extEnvironmentForgotten = true
+                capURLs.removeValue(forKey: "ExtEnvironment")
+                return .forgetExtEnvironment
+            case .other(let name):
+                capURLs.removeValue(forKey: name)
+                return .ignore
+            }
+        }
+
+        /// A successful seed re-probe installs fresh caps and
+        /// resets the re-probe budget.
+        public mutating func onSeedReprobeSucceeded(_ caps: [String: String]) {
+            installCaps(caps)
+        }
+
+        /// Teardown clears every cap URL (and the forgotten
+        /// flag / re-probe budget) so no stale caps survive
+        /// into the next login.
+        public mutating func teardown() {
+            capURLs.removeAll()
+            extEnvironmentForgotten = false
+            seedReprobesUsed = 0
+        }
+    }
+}
+
+/// Pinned cycle-430 vectors (Android 4fb59a32; not executed —
+/// no Xcode/swiftc on this VM, Apple proof pending).
+public enum MacCapabilityGone430TestVectors {
+    public static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) { if !ok { failures.append(name) } }
+        typealias G = MacCapabilityGone430
+
+        check("classify404", G.classify(kind: .seed, httpStatus: 404) != nil)
+        check("classify410", G.classify(kind: .extEnvironment, httpStatus: 410) != nil)
+        check("classify500NotGone", G.classify(kind: .seed, httpStatus: 500) == nil)
+        check("classify200NotGone", G.classify(kind: .seed, httpStatus: 200) == nil)
+        check("permanentFailure", !G.isRetryable && G.maxAttempts == 1 && !G.filesBugReport)
+        check("telemetrySeed", G.classify(kind: .seed, httpStatus: 404)
+              .map(G.telemetryCode) == "SEED_GONE")
+        check("telemetryExtEnv", G.classify(kind: .extEnvironment, httpStatus: 410)
+              .map(G.telemetryCode) == "EXT_ENVIRONMENT_GONE")
+        check("telemetryOther", G.classify(kind: .other(name: "ChatSessionRequest"),
+              httpStatus: 404).map(G.telemetryCode) == "CAPABILITY_GONE")
+        check("backoffDoubling", G.seedReprobeDelayMs(attempt: 0) == 1_000
+              && G.seedReprobeDelayMs(attempt: 1) == 2_000
+              && G.seedReprobeDelayMs(attempt: 2) == 4_000
+              && G.seedReprobeDelayMs(attempt: 3) == 8_000)
+
+        var sup = G.Supervisor()
+        sup.installCaps(["seed": "https://seed", "ExtEnvironment": "https://env",
+                         "ChatSessionRequest": "https://chat"])
+        let seedGone = G.classify(kind: .seed, httpStatus: 404)!
+        check("seedDropsStaleCaps", sup.onGone(seedGone) == .reprobeSeed(delayMs: 1_000)
+              && sup.capURLs.isEmpty)
+        check("seedReprobeDoubling", sup.onGone(seedGone) == .reprobeSeed(delayMs: 2_000)
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 4_000)
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 8_000))
+        check("seedStillGoneDisconnects", sup.onGone(seedGone) == .disconnectForAutoRelogin)
+        sup.onSeedReprobeSucceeded(["seed": "https://seed2"])
+        check("reprobeSuccessResets", sup.capURLs == ["seed": "https://seed2"]
+              && sup.seedReprobesUsed == 0
+              && sup.onGone(seedGone) == .reprobeSeed(delayMs: 1_000))
+
+        var env = G.Supervisor()
+        env.installCaps(["seed": "https://seed", "ExtEnvironment": "https://env"])
+        let envGone = G.classify(kind: .extEnvironment, httpStatus: 410)!
+        check("extEnvForgottenOnce", env.onGone(envGone) == .forgetExtEnvironment
+              && env.capURLs == ["seed": "https://seed"])
+        check("extEnvRepeatIgnoredNeverDisconnects", env.onGone(envGone) == .ignore
+              && env.capURLs == ["seed": "https://seed"])
+
+        var other = G.Supervisor()
+        other.installCaps(["seed": "https://seed", "ChatSessionRequest": "https://chat"])
+        check("otherDropsOnlyItself", other.onGone(
+              G.classify(kind: .other(name: "ChatSessionRequest"), httpStatus: 404)!) == .ignore
+              && other.capURLs == ["seed": "https://seed"])
+
+        env.teardown()
+        check("teardownClearsCaps", env.capURLs.isEmpty && !env.extEnvironmentForgotten
+              && env.seedReprobesUsed == 0)
+        return failures
+    }
+}
