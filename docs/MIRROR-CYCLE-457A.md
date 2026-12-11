@@ -57,4 +57,4 @@ plural/format policy, no pseudo-locale on mac before this chunk.
 - G-457A-2: first Xcode run must execute `pinnedVectors457A()` —
   Apple proof pending.
 
-Remote: (record-fill below)
+Remote: 484c9b39d541f3e40bd6299e9bf7b8fb19f4b8a2, tree f25a7164cc56b045a8b3ac8ff32d1f9ab517fff2 (verified equal local/remote, parent 9f304172, 4 files read back). Vectors 24 python-mirror PASS; swift_balance ([],0) x2. Apple proof pending — UNVERIFIED-ON-APPLE.
