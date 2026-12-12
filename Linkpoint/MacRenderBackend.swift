@@ -335,6 +335,14 @@ final class MacRenderBackendStore: ObservableObject {
     /// surface and a re-probe both read the same values.
     @Published private(set) var capability: MacMetalCapability
 
+    /// Staged optional-material attach state (cycle 471,
+    /// PR #295): the renderer host attaches prepared
+    /// optional payloads here on the main thread; a
+    /// backend switch resets staging, cancelling any
+    /// in-flight optional preparation.
+    @Published private(set) var stagedOptionalMaterials =
+        MacOptionalMaterialRegistry471()
+
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -353,6 +361,7 @@ final class MacRenderBackendStore: ObservableObject {
     /// cannot change yet; the function exists so the pane
     /// and the future second backend share one path.
     func setBackend(_ newBackend: MacRenderEngineBackend) {
+        stagedOptionalMaterials.resetForBackendSwitch()
         defaults.set(newBackend.key, forKey: Self.defaultsKey)
         backend = newBackend
         status = MacRenderBackendProbe.evaluatePreFlight(requested: newBackend, capability: capability)
@@ -374,6 +383,22 @@ final class MacRenderBackendStore: ObservableObject {
     /// `ViewerHost.kt:836`).
     func updateStatus(_ newStatus: MacRenderBackendStatus) {
         status = newStatus
+    }
+
+    /// Attach one background-prepared optional material
+    /// payload (cycle 471): main-thread Filament build
+    /// happens in the renderer host; this records the
+    /// binding under the Android guard order.
+    @discardableResult
+    func attachStagedOptionalMaterial(
+        _ payload: MacPreparedMaterialPayload471
+    ) -> Bool {
+        stagedOptionalMaterials.attach(payload)
+    }
+
+    /// Engine teardown: no further optional attaches.
+    func destroyStagedOptionalMaterials() {
+        stagedOptionalMaterials.destroy()
     }
 
     /// Dismiss the degraded-mode banner
