@@ -307,6 +307,7 @@ A1B2C3D40001000100000247 /* MacInventoryParentBatchPolicy483TestVectors.swift in
 		A1B2C3D40001000100000259 /* MacConfirmUndoPolicy490TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000259 /* MacConfirmUndoPolicy490TestVectors.swift */; };
 		A1B2C3D40001000100000261 /* MacParcelAdminGate491TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000261 /* MacParcelAdminGate491TestVectors.swift */; };
 		A1B2C3D40001000100000263 /* MacSnapshotPreview492TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000263 /* MacSnapshotPreview492TestVectors.swift */; };
+		A1B2C3D40001000100000265 /* MacOutfitAction493TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000265 /* MacOutfitAction493TestVectors.swift */; };
 		A1B2C3D40001000100000236 /* MacDesignTokenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */; };
 		A1B2C3D40001000100000238 /* MacShapeSaveBakePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */; };
 		A1B2C3D40001000100000240 /* MacAisCofBatchPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000240 /* MacAisCofBatchPolicy.swift */; };
@@ -321,6 +322,7 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000258 /* MacConfirmUndoPolicy490.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000258 /* MacConfirmUndoPolicy490.swift */; };
 		A1B2C3D40001000100000260 /* MacParcelAdminGate491.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000260 /* MacParcelAdminGate491.swift */; };
 		A1B2C3D40001000100000262 /* MacSnapshotPreview492.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000262 /* MacSnapshotPreview492.swift */; };
+		A1B2C3D40001000100000264 /* MacOutfitAction493.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000264 /* MacOutfitAction493.swift */; };
 		A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */; };
 		A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */; };
 		A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000103 /* MacReflectionsManager.swift */; };
@@ -690,6 +692,7 @@ A1B2C3D40003000300000247 /* MacInventoryParentBatchPolicy483TestVectors.swift */
 		A1B2C3D40003000300000259 /* MacConfirmUndoPolicy490TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacConfirmUndoPolicy490TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000261 /* MacParcelAdminGate491TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacParcelAdminGate491TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000263 /* MacSnapshotPreview492TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSnapshotPreview492TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000265 /* MacOutfitAction493TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOutfitAction493TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDesignTokenPolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShapeSaveBakePolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000240 /* MacAisCofBatchPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAisCofBatchPolicy.swift; sourceTree = "<group>"; };
@@ -704,6 +707,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000258 /* MacConfirmUndoPolicy490.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacConfirmUndoPolicy490.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000260 /* MacParcelAdminGate491.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacParcelAdminGate491.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000262 /* MacSnapshotPreview492.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSnapshotPreview492.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000264 /* MacOutfitAction493.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOutfitAction493.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEnvironmentMapBind.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDynamicCubemap.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000103 /* MacReflectionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflectionsManager.swift; sourceTree = "<group>"; };
@@ -1070,6 +1074,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000259 /* MacConfirmUndoPolicy490TestVectors.swift */,
 				A1B2C3D40003000300000261 /* MacParcelAdminGate491TestVectors.swift */,
 				A1B2C3D40003000300000263 /* MacSnapshotPreview492TestVectors.swift */,
+				A1B2C3D40003000300000265 /* MacOutfitAction493TestVectors.swift */,
 				A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */,
 				A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */,
 				A1B2C3D40003000300000240 /* MacAisCofBatchPolicy.swift */,
@@ -1084,6 +1089,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000258 /* MacConfirmUndoPolicy490.swift */,
 				A1B2C3D40003000300000260 /* MacParcelAdminGate491.swift */,
 				A1B2C3D40003000300000262 /* MacSnapshotPreview492.swift */,
+				A1B2C3D40003000300000264 /* MacOutfitAction493.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
 				A1B2C3D40003000300000103 /* MacReflectionsManager.swift */,
@@ -1497,6 +1503,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000259 /* MacConfirmUndoPolicy490TestVectors.swift in Sources */,
 				A1B2C3D40001000100000261 /* MacParcelAdminGate491TestVectors.swift in Sources */,
 				A1B2C3D40001000100000263 /* MacSnapshotPreview492TestVectors.swift in Sources */,
+				A1B2C3D40001000100000265 /* MacOutfitAction493TestVectors.swift in Sources */,
 				A1B2C3D40001000100000236 /* MacDesignTokenPolicy.swift in Sources */,
 				A1B2C3D40001000100000238 /* MacShapeSaveBakePolicy.swift in Sources */,
 				A1B2C3D40001000100000240 /* MacAisCofBatchPolicy.swift in Sources */,
@@ -1511,6 +1518,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000258 /* MacConfirmUndoPolicy490.swift in Sources */,
 				A1B2C3D40001000100000260 /* MacParcelAdminGate491.swift in Sources */,
 				A1B2C3D40001000100000262 /* MacSnapshotPreview492.swift in Sources */,
+				A1B2C3D40001000100000264 /* MacOutfitAction493.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,
 				A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */,

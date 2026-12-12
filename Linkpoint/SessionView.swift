@@ -626,6 +626,12 @@ struct SessionView: View {
             // base quote verbs yet (U-61/U-66/U-67), so
             // Retake/Save/Upload render disabled.
             return AnyView(MacSnapshotPreviewView492())
+        case "outfits":
+            // Mirror cycle 493 (PR #149): link-aware outfit
+            // actions gate state; base typed wear/attach
+            // verbs do not exist yet (U-67), so Wear/Add
+            // render disabled with NotConnected copy.
+            return AnyView(MacOutfitActionView493())
         default:
             return nil
         }

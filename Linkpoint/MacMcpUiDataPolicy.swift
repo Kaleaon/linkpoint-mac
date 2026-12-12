@@ -800,13 +800,15 @@ enum MacInventoryAction447 {
     }
 
     /// Wearable/attachable via effective type: clothing (5),
-    /// body part (13) or object (6).
+    /// body part (13), object (6) or mesh (49 — PR #149,
+    /// cycle 493; mesh was missing here).
     static func isWearableOrAttachable(state: MacInventoryState,
                                        item: MacInventoryItem) -> Bool {
         let eff = state.effectiveAssetType(item)
         return eff == MacInventoryAssetType.clothing
             || eff == MacInventoryAssetType.bodyPart
             || eff == MacInventoryAssetType.object
+            || eff == MacInventoryAssetType.mesh
     }
 
     /// Primary tap follows the resolved link target.
