@@ -270,13 +270,15 @@ private extension Double {
 public enum MacAvatarTextureSlots {
     // Classic layer slots (fallbacks when a simulator
     // sends unbaked textures).
+    // s1126: canonical LLAvatarAppearanceDefines order —
+    // shirt/pants are 1/2, bodypaint 5/6 (was swapped).
     public static let headBodypaint: Int = 0
-    public static let upperBodypaint: Int = 1
-    public static let lowerBodypaint: Int = 2
+    public static let upperShirt: Int = 1
+    public static let lowerPants: Int = 2
     public static let eyesIris: Int = 3
     public static let hair: Int = 4
-    public static let upperShirt: Int = 5
-    public static let lowerPants: Int = 6
+    public static let upperBodypaint: Int = 5
+    public static let lowerBodypaint: Int = 6
     public static let skirt: Int = 18
 
     // Server-side baked / Bakes on Mesh slots.
