@@ -459,6 +459,10 @@ public struct MacParcelInspectorSheet464: View {
                         onOwnerProfile(info.ownerId, ownerName)
                     }
                     .frame(minHeight: MacAccessibleControls.minControlRowHeight)
+                    .accessibilityLabel(MacAccessibleControls.formatEntityActionLabel(
+                        action: "Owner Profile", entity: ownerName))
+                    .help(MacAccessibleControls.formatEntityActionLabel(
+                        action: "Owner Profile", entity: ownerName))
                     .accessibilityIdentifier("grid_search_place_owner_profile")
                 }
                 Button("Teleport") {
@@ -472,6 +476,12 @@ public struct MacParcelInspectorSheet464: View {
                     regionHandle: info.regionHandle,
                     simName: info.simName))
                 .frame(minHeight: MacAccessibleControls.minControlRowHeight)
+                .accessibilityLabel(MacAccessibleControls.formatEntityActionLabel(
+                    action: "Teleport", entity: info.name,
+                    fallbackEntity: info.simName))
+                .help(MacAccessibleControls.formatEntityActionLabel(
+                    action: "Teleport", entity: info.name,
+                    fallbackEntity: info.simName))
                 .accessibilityIdentifier("grid_search_place_teleport")
             }
         }
@@ -522,6 +532,10 @@ public struct MacEventInspectorSheet464: View {
                         onHostProfile(ownerId, hostName)
                     }
                     .frame(minHeight: MacAccessibleControls.minControlRowHeight)
+                    .accessibilityLabel(MacAccessibleControls.formatEntityActionLabel(
+                        action: "Host Profile", entity: hostName))
+                    .help(MacAccessibleControls.formatEntityActionLabel(
+                        action: "Host Profile", entity: hostName))
                     .accessibilityIdentifier("grid_search_event_host_profile")
                 }
                 Button("Teleport") {
@@ -535,6 +549,12 @@ public struct MacEventInspectorSheet464: View {
                     regionHandle: info.regionHandle,
                     simName: info.simName))
                 .frame(minHeight: MacAccessibleControls.minControlRowHeight)
+                .accessibilityLabel(MacAccessibleControls.formatEntityActionLabel(
+                    action: "Teleport", entity: info.name,
+                    fallbackEntity: info.simName))
+                .help(MacAccessibleControls.formatEntityActionLabel(
+                    action: "Teleport", entity: info.name,
+                    fallbackEntity: info.simName))
                 .accessibilityIdentifier("grid_search_event_teleport")
             }
         }

@@ -62,3 +62,8 @@ Base untouched (U-67). Disk 65 GB. UNVERIFIED-ON-APPLE.
 swift_balance ([], 0) via fixed Apple vectors.py import;
 git diff --check clean. No Xcode/swift on this VM:
 UNVERIFIED-ON-APPLE, vectors pinned not executed.
+
+Landed: linkpoint-mac main `e05533236fed98b83203afb49ddb02356c548f72`
+(parent 33a2c737, tree 2b2567be == local, PATCH 200, readback
+verified, tmp ref deleted 404-confirmed; includes cycle-475
+record-fill lines).

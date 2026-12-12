@@ -695,3 +695,491 @@ struct MacTeleportMilestoneRow: View {
         }
     }
 }
+
+// MARK: - Entity-qualified controls + non-color status badges (mirror cycle 477, PR #182)
+//
+// Android delta e8b0e834..d92d55df, PR #182 merge 97ce9b90
+// (feat 87e497d6): inline entity-qualified controls, non-color
+// status badges, geometric radar markers. This leg mirrors the
+// first two as macOS policy + SwiftUI views; radar markers are
+// queued (MacRadarAccessibility already carries the summary
+// half from earlier cycles). Credited prior macOS work: cycle
+// 90 accessible controls/live regions (this file), cycle 35
+// MacColorContrast/MacTheme, radar summary in
+// MacMapRadarLogoAccessibility.
+//
+// macOS translation, never a Compose/iOS copy: native Buttons
+// (Tab focus, Space/Return activate, mouse click), VoiceOver
+// label starts with the exact visible action (WCAG 2.2 SC
+// 2.5.3 Label in Name) then the entity, so repeated row
+// actions in multi-window lists are distinguishable (SC
+// 2.4.6); `.help` carries the same qualified name as the
+// desktop tooltip. Status is never color alone (SC 1.4.1):
+// badge = text + border + optional decorative SF Symbol +
+// VoiceOver label/value (SC 4.1.2). The 48 pt row floor from
+// cycle 90 stands (desktop rows have the room).
+//
+// Defects in the Android delta, recorded not copied:
+//  * formatEntityActionLabel dedupes on a bare case-insensitive
+//    suffix, so action "Remove Alice" + entity "ice" would
+//    wrongly collapse. Here dedupe requires a word boundary
+//    (start, space, or comma before the entity).
+//  * A fallbackEntity of "—" is not filtered on Android (only
+//    the primary entity is); here both are.
+//  * The new statusBadgeColors test still asserts the stale
+//    56 palettes x 17 layouts while sibling tests in the same
+//    delta moved to 62 x 21; the macOS vectors below assert
+//    contrast ratios only, over whatever catalogue is compiled
+//    in, and pin no catalogue counts.
+// UNVERIFIED-ON-APPLE: no Xcode/swiftc on this VM; vectors are
+// pinned, not executed.
+
+/// Semantic tone for `MacStatusBadge` — Android
+/// `StatusBadgeTone`, transliterated.
+enum MacStatusBadgeTone: CaseIterable {
+    case neutral
+    case primary
+    case positive
+    case warning
+    case error
+}
+
+/// Contrast-verified colors (>= 4.5:1 text, >= 3.0:1 icon and
+/// border) for `MacStatusBadge` — Android `StatusBadgeColors`
+/// over opaque `MacRGB`: Android's translucent container
+/// (accent/surfaceVariant at 0.16/0.35 alpha) is composited
+/// over the surface here, so `containerColor` equals
+/// `effectiveBackground` (the cycle-90 D-R90-1 precedent).
+struct MacStatusBadgeColors: Equatable {
+    let effectiveBackground: MacRGB
+    let containerColor: MacRGB
+    let borderColor: MacRGB
+    let iconTint: MacRGB
+    let textTint: MacRGB
+}
+
+/// Visual variant for `MacEntityActionButton` — Android
+/// `EntityActionButtonStyle`, mapped to native macOS button
+/// styles (filled = borderedProminent, tonal/outlined =
+/// bordered, text = plain) rather than Material variants.
+enum MacEntityActionButtonStyle {
+    case filled
+    case tonal
+    case outlined
+    case text
+}
+
+extension MacAccessibleControls {
+    /// Entity-qualified accessible name that ALWAYS begins with
+    /// the exact visible `action` label (WCAG 2.2 SC 2.5.3)
+    /// while distinguishing repeated row actions (SC 2.4.6) —
+    /// Android `formatEntityActionLabel`, with the word-boundary
+    /// and fallback em-dash corrections noted above. Blank or
+    /// em-dash entity falls back to `fallbackEntity`; both
+    /// blank returns the action alone; blank action returns the
+    /// entity alone.
+    static func formatEntityActionLabel(
+        action: String,
+        entity: String?,
+        fallbackEntity: String = ""
+    ) -> String {
+        let cleanAction = action.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawEntity = (entity ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanFallback = fallbackEntity.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedEntity: String
+        if !rawEntity.isEmpty && rawEntity != "—" {
+            resolvedEntity = rawEntity
+        } else if !cleanFallback.isEmpty && cleanFallback != "—" {
+            resolvedEntity = cleanFallback
+        } else {
+            resolvedEntity = ""
+        }
+        if resolvedEntity.isEmpty { return cleanAction }
+        if cleanAction.isEmpty { return resolvedEntity }
+        // Dedupe only at a word boundary: the action already
+        // ends with the whole entity as its own word/phrase.
+        let loweredAction = cleanAction.lowercased()
+        let loweredEntity = resolvedEntity.lowercased()
+        if loweredAction == loweredEntity
+            || loweredAction.hasSuffix(" " + loweredEntity)
+            || loweredAction.hasSuffix(", " + loweredEntity) {
+            return cleanAction
+        }
+        return "\(cleanAction), \(resolvedEntity)"
+    }
+
+    /// Programmatic name + state for a non-color status
+    /// indicator (WCAG 2.2 SC 4.1.2) — Android
+    /// `buildStatusSemantics`: label is nil when blank (no
+    /// contentDescription set), state is always present
+    /// (trimmed, possibly empty) as the VoiceOver value.
+    static func statusSemantics(label: String, state: String)
+        -> (label: String?, value: String) {
+        let cleanLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (cleanLabel.isEmpty ? nil : cleanLabel,
+                state.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Contrast-safe badge colors (>= 4.5:1 text, >= 3.0:1 icon
+    /// and border) — Android `resolveStatusBadgeColors`,
+    /// transliterated: neutral blends surfaceVariant at 0.35,
+    /// other tones blend their accent at 0.16; border is
+    /// ensured against both surface and effective background.
+    static func resolveStatusBadgeColors(
+        tone: MacStatusBadgeTone,
+        surface: MacRGB,
+        surfaceVariant: MacRGB,
+        onSurface: MacRGB,
+        onSurfaceVariant: MacRGB,
+        primary: MacRGB,
+        error: MacRGB,
+        ok: MacRGB,
+        warn: MacRGB,
+        outlineVariant: MacRGB
+    ) -> MacStatusBadgeColors {
+        let accent: MacRGB
+        switch tone {
+        case .neutral: accent = onSurfaceVariant
+        case .primary: accent = primary
+        case .positive: accent = ok
+        case .warning: accent = warn
+        case .error: accent = error
+        }
+        let blendFraction = tone == .neutral ? 0.35 : 0.16
+        let tintSource = tone == .neutral ? surfaceVariant : accent
+        let effectiveBackground = MacColorContrast.blend(surface, tintSource, blendFraction)
+        let rawBorder = tone == .neutral ? outlineVariant : accent
+        let rawText = tone == .neutral ? onSurface : accent
+        let safeBorder = MacColorContrast.ensureMinContrastAgainstBoth(
+            rawBorder, surface, effectiveBackground,
+            minRatio: MacColorContrast.wcagAAChrome)
+        let safeIcon = MacColorContrast.ensureMinContrast(
+            accent, effectiveBackground,
+            minRatio: MacColorContrast.wcagAAChrome)
+        let safeText = MacColorContrast.ensureMinContrast(
+            rawText, effectiveBackground,
+            minRatio: MacColorContrast.wcagAAText)
+        return MacStatusBadgeColors(
+            effectiveBackground: effectiveBackground,
+            containerColor: effectiveBackground,
+            borderColor: safeBorder,
+            iconTint: safeIcon,
+            textTint: safeText)
+    }
+
+    /// Badge colors from a resolved macOS theme (surface2 is
+    /// the surfaceVariant slot, ink/ink2 the onSurface pair —
+    /// the cycle-90 milestone mapping).
+    static func resolveStatusBadgeColors(
+        tone: MacStatusBadgeTone, theme: MacResolvedTheme
+    ) -> MacStatusBadgeColors {
+        resolveStatusBadgeColors(
+            tone: tone,
+            surface: theme.surface,
+            surfaceVariant: theme.surface2,
+            onSurface: theme.ink,
+            onSurfaceVariant: theme.ink2,
+            primary: theme.primary,
+            error: theme.error,
+            ok: theme.ok,
+            warn: theme.warn,
+            outlineVariant: theme.outlineVariant)
+    }
+}
+
+/// Accessible >= 48 pt text/action button whose VoiceOver name
+/// and tooltip start with the exact visible `actionLabel`
+/// followed by `entityName` — Android
+/// `ThemedEntityActionButton`, as a native macOS Button
+/// (keyboard focusable; the visible text is hidden from
+/// VoiceOver so the qualified label is spoken once).
+public struct MacEntityActionButton: View {
+    public let actionLabel: String
+    public let entityName: String?
+    public let style: MacEntityActionButtonStyle
+    public let systemImage: String?
+    public let fallbackEntity: String
+    public let action: () -> Void
+
+    public init(actionLabel: String, entityName: String?,
+                style: MacEntityActionButtonStyle = .outlined,
+                systemImage: String? = nil,
+                fallbackEntity: String = "",
+                action: @escaping () -> Void) {
+        self.actionLabel = actionLabel
+        self.entityName = entityName
+        self.style = style
+        self.systemImage = systemImage
+        self.fallbackEntity = fallbackEntity
+        self.action = action
+    }
+
+    private var spokenLabel: String {
+        MacAccessibleControls.formatEntityActionLabel(
+            action: actionLabel, entity: entityName,
+            fallbackEntity: fallbackEntity)
+    }
+
+    public var body: some View {
+        let button = Button(action: action) {
+            HStack(spacing: 4) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .accessibilityHidden(true)
+                }
+                Text(actionLabel)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: MacAccessibleControls.minControlRowHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenLabel)
+        .help(spokenLabel)
+        Group {
+            if style == .filled {
+                button.buttonStyle(.borderedProminent)
+            } else if style == .text {
+                button.buttonStyle(.plain)
+            } else {
+                button.buttonStyle(.bordered)
+            }
+        }
+    }
+}
+
+/// Accessible >= 48 pt icon button whose VoiceOver name and
+/// tooltip start with `actionLabel` followed by `entityName`
+/// — Android `ThemedEntityIconButton`, with an SF Symbol in
+/// place of the Material icon (decorative; the label speaks).
+public struct MacEntityIconButton: View {
+    public let systemImage: String
+    public let actionLabel: String
+    public let entityName: String?
+    public let fallbackEntity: String
+    public let action: () -> Void
+
+    public init(systemImage: String, actionLabel: String,
+                entityName: String?, fallbackEntity: String = "",
+                action: @escaping () -> Void) {
+        self.systemImage = systemImage
+        self.actionLabel = actionLabel
+        self.entityName = entityName
+        self.fallbackEntity = fallbackEntity
+        self.action = action
+    }
+
+    private var spokenLabel: String {
+        MacAccessibleControls.formatEntityActionLabel(
+            action: actionLabel, entity: entityName,
+            fallbackEntity: fallbackEntity)
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(.borderless)
+        .frame(minWidth: MacAccessibleControls.minControlRowHeight,
+               minHeight: MacAccessibleControls.minControlRowHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenLabel)
+        .help(spokenLabel)
+    }
+}
+
+/// Accessible >= 48 pt entity-qualified filter chip with a
+/// non-color checkmark when selected and a VoiceOver name
+/// starting with `label` followed by `entityName` — Android
+/// `ThemedEntityFilterChip`. Selected state is also the
+/// `.isSelected` trait + "Selected"/"Not selected" value, so
+/// it never rests on color or the checkmark alone.
+public struct MacEntityFilterChip: View {
+    public let label: String
+    public let entityName: String?
+    public let selected: Bool
+    public let showSelectedCheck: Bool
+    public let fallbackEntity: String
+    public let action: () -> Void
+
+    public init(label: String, entityName: String?, selected: Bool,
+                showSelectedCheck: Bool = true,
+                fallbackEntity: String = "",
+                action: @escaping () -> Void) {
+        self.label = label
+        self.entityName = entityName
+        self.selected = selected
+        self.showSelectedCheck = showSelectedCheck
+        self.fallbackEntity = fallbackEntity
+        self.action = action
+    }
+
+    private var spokenLabel: String {
+        MacAccessibleControls.formatEntityActionLabel(
+            action: label, entity: entityName,
+            fallbackEntity: fallbackEntity)
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if selected && showSelectedCheck {
+                    Image(systemName: "checkmark")
+                        .accessibilityHidden(true)
+                }
+                Text(label)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(selected
+                ? Color.accentColor.opacity(0.25)
+                : Color.secondary.opacity(0.15)))
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.4), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .frame(minHeight: MacAccessibleControls.minControlRowHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenLabel)
+        .accessibilityValue(selected ? "Selected" : "Not selected")
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .help(spokenLabel)
+    }
+}
+
+/// Non-color status pill: contrast-verified border, optional
+/// decorative SF Symbol, text label, and VoiceOver label/value
+/// semantics — Android `ThemedStatusBadge` (WCAG 2.2 SC 1.4.1,
+/// 4.1.2). `stateDescription` defaults to the label itself.
+public struct MacStatusBadge: View {
+    public let label: String
+    public let systemImage: String?
+    public let tone: MacStatusBadgeTone
+    public let stateDescription: String?
+    public let resolvedTheme: MacResolvedTheme
+
+    public init(label: String, systemImage: String? = nil,
+                tone: MacStatusBadgeTone = .neutral,
+                stateDescription: String? = nil,
+                resolvedTheme: MacResolvedTheme) {
+        self.label = label
+        self.systemImage = systemImage
+        self.tone = tone
+        self.stateDescription = stateDescription
+        self.resolvedTheme = resolvedTheme
+    }
+
+    public var body: some View {
+        let colors = MacAccessibleControls.resolveStatusBadgeColors(
+            tone: tone, theme: resolvedTheme)
+        let semantics = MacAccessibleControls.statusSemantics(
+            label: label, state: stateDescription ?? label)
+        HStack(spacing: 4) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.caption)
+                    .foregroundStyle(Color(macRGB: colors.iconTint))
+                    .accessibilityHidden(true)
+            }
+            Text(label)
+                .font(.caption)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(Color(macRGB: colors.containerColor)))
+        .overlay(Capsule().strokeBorder(Color(macRGB: colors.borderColor), lineWidth: 1))
+        .foregroundStyle(Color(macRGB: colors.textTint))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(semantics.label ?? "")
+        .accessibilityValue(semantics.value)
+    }
+}
+
+/// Pinned vectors for cycle 477 (pure; a future XCTest target
+/// asserts these on a Mac). UNVERIFIED-ON-APPLE.
+enum MacEntityControls477TestVectors {
+    static func pinnedVectors477() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures.append(name) }
+        }
+        typealias A = MacAccessibleControls
+
+        // Android's pinned label cases, verbatim.
+        check("label-teleport",
+              A.formatEntityActionLabel(action: "Teleport", entity: "Maya Vance")
+                == "Teleport, Maya Vance")
+        check("label-trim",
+              A.formatEntityActionLabel(action: "  Offer TP ", entity: "  Alex Resident ")
+                == "Offer TP, Alex Resident")
+        check("label-emdash-fallback",
+              A.formatEntityActionLabel(action: "Pay L$", entity: "—",
+                                        fallbackEntity: "resident")
+                == "Pay L$, resident")
+        check("label-blank-entity",
+              A.formatEntityActionLabel(action: "Copy UUID", entity: "   ")
+                == "Copy UUID")
+        check("label-dedupe",
+              A.formatEntityActionLabel(action: "Remove Alice", entity: "Alice")
+                == "Remove Alice")
+        // macOS corrections to Android defects (see header).
+        check("label-no-suffix-collapse",
+              A.formatEntityActionLabel(action: "Remove Alice", entity: "ice")
+                == "Remove Alice, ice")
+        check("label-emdash-fallback-filtered",
+              A.formatEntityActionLabel(action: "Pay L$", entity: nil,
+                                        fallbackEntity: "—")
+                == "Pay L$")
+        check("label-nil-entity",
+              A.formatEntityActionLabel(action: "Teleport", entity: nil)
+                == "Teleport")
+        check("label-blank-action",
+              A.formatEntityActionLabel(action: "  ", entity: "Maya Vance")
+                == "Maya Vance")
+        check("label-dedupe-case",
+              A.formatEntityActionLabel(action: "remove alice", entity: "Alice")
+                == "remove alice")
+
+        // Status semantics: name + state, blank label -> nil.
+        let sem = A.statusSemantics(label: "Mesh health", state: "Flagged")
+        check("semantics-label", sem.label == "Mesh health")
+        check("semantics-value", sem.value == "Flagged")
+        check("semantics-blank-label",
+              A.statusSemantics(label: "  ", state: " Flagged ").label == nil)
+        check("semantics-trim-state",
+              A.statusSemantics(label: "Mesh health", state: " Flagged ").value == "Flagged")
+
+        // Badge contrast over the whole compiled-in catalogue:
+        // text >= 4.45, icon/border >= 2.95 (Android's slack
+        // under the 4.5/3.0 floors), every tone. No catalogue
+        // counts pinned (Android's stale 56x17 not copied).
+        for palette in MacPalettes.all {
+            for layout in MacLayoutPacks.all {
+                let theme = MacThemeBuilder.build(palette: palette, layout: layout)
+                for tone in MacStatusBadgeTone.allCases {
+                    let colors = A.resolveStatusBadgeColors(tone: tone, theme: theme)
+                    let tag = "\(palette.key)x\(layout.key)-\(tone)"
+                    check("badge-text-\(tag)",
+                          MacColorContrast.contrastRatio(
+                            colors.textTint, colors.effectiveBackground) >= 4.45)
+                    check("badge-icon-\(tag)",
+                          MacColorContrast.contrastRatio(
+                            colors.iconTint, colors.effectiveBackground) >= 2.95)
+                    check("badge-border-surface-\(tag)",
+                          MacColorContrast.contrastRatio(
+                            colors.borderColor, theme.surface) >= 2.95)
+                    check("badge-border-inner-\(tag)",
+                          MacColorContrast.contrastRatio(
+                            colors.borderColor, colors.effectiveBackground) >= 2.95)
+                }
+            }
+        }
+        return failures
+    }
+}
