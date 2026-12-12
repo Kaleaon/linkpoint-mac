@@ -182,7 +182,9 @@
 		A1B2C3D40001000100000226 /* MacSystemDialogPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000226 /* MacSystemDialogPolicy.swift */; };
 		A1B2C3D40001000100000227 /* MacSystemDialogPolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000227 /* MacSystemDialogPolicyTestVectors.swift */; };
 		A1B2C3D40001000100000228 /* MacStagedMaterialPreload.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000228 /* MacStagedMaterialPreload.swift */; };
+		A1B2C3D40001000100000230 /* MacHudSlotCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000230 /* MacHudSlotCoordinator.swift */; };
 		A1B2C3D40001000100000229 /* MacStagedMaterialPreloadTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000229 /* MacStagedMaterialPreloadTestVectors.swift */; };
+		A1B2C3D40001000100000231 /* MacHudSlotCoordinatorTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000231 /* MacHudSlotCoordinatorTestVectors.swift */; };
 		A1B2C3D40001000100000224 /* MacTransportSecurityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000224 /* MacTransportSecurityPolicy.swift */; };
 		A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */; };
 		A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EA /* MacUpdateController.swift */; };
@@ -531,7 +533,9 @@
 		A1B2C3D40003000300000226 /* MacSystemDialogPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSystemDialogPolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000227 /* MacSystemDialogPolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSystemDialogPolicyTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000228 /* MacStagedMaterialPreload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacStagedMaterialPreload.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000230 /* MacHudSlotCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHudSlotCoordinator.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000229 /* MacStagedMaterialPreloadTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacStagedMaterialPreloadTestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000231 /* MacHudSlotCoordinatorTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHudSlotCoordinatorTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000224 /* MacTransportSecurityPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTransportSecurityPolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateChecker.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EA /* MacUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateController.swift; sourceTree = "<group>"; };
@@ -921,7 +925,9 @@
 				A1B2C3D40003000300000226 /* MacSystemDialogPolicy.swift */,
 				A1B2C3D40003000300000227 /* MacSystemDialogPolicyTestVectors.swift */,
 				A1B2C3D40003000300000228 /* MacStagedMaterialPreload.swift */,
+				A1B2C3D40003000300000230 /* MacHudSlotCoordinator.swift */,
 				A1B2C3D40003000300000229 /* MacStagedMaterialPreloadTestVectors.swift */,
+				A1B2C3D40003000300000231 /* MacHudSlotCoordinatorTestVectors.swift */,
 				A1B2C3D40003000300000224 /* MacTransportSecurityPolicy.swift */,
 				A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */,
 				A1B2C3D400030003000000EA /* MacUpdateController.swift */,
@@ -1314,7 +1320,9 @@
 				A1B2C3D40001000100000226 /* MacSystemDialogPolicy.swift in Sources */,
 				A1B2C3D40001000100000227 /* MacSystemDialogPolicyTestVectors.swift in Sources */,
 				A1B2C3D40001000100000228 /* MacStagedMaterialPreload.swift in Sources */,
+				A1B2C3D40001000100000230 /* MacHudSlotCoordinator.swift in Sources */,
 				A1B2C3D40001000100000229 /* MacStagedMaterialPreloadTestVectors.swift in Sources */,
+				A1B2C3D40001000100000231 /* MacHudSlotCoordinatorTestVectors.swift in Sources */,
 				A1B2C3D40001000100000224 /* MacTransportSecurityPolicy.swift in Sources */,
 				A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */,
 				A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */,
