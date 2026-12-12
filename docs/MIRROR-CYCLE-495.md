@@ -46,3 +46,5 @@ shared-core shaped; no claim this cycle).
 
 UNVERIFIED-ON-APPLE (no Xcode); swift_balance clean on both
 Swift files (vectors.py import form). Disk 65 GB free.
+
+Remote: 4099cc2c, tree b253fcb9 verified equal to local 10616d8 tree, PATCH main 200, parent eba53c6a.
