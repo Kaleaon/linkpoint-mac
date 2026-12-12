@@ -81,6 +81,8 @@ parse/serialize/plan table PASS; pbxproj duplicate-ID scan clean.
 No Xcode on this VM — UNVERIFIED-ON-APPLE, vectors pinned not
 executed.
 
+Landed: remote 2c1d1bacf6309efdbc60c74edd4e711f9840c31b (parent 8c9399f2, tree 6ebfc779 == local, PATCH 200, readback 5 files incl. cycle-478 record-fill, tmp ref deleted 404).
+
 ## Catch-up
 
 - G-479-1: base session verbs (saveAndSyncShape, caps, COF,
