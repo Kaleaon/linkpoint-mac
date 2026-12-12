@@ -74,4 +74,7 @@ UNVERIFIED-ON-APPLE (no Xcode); swift_balance ([],0)
 x2 via vectors.py import; python mirrors PASS.
 Disk 65 GB.
 
-Remote: pending.
+Remote: 5e87ae99cc375a4c55b2063e289509d10ca1171b, tree
+997137cf5e2da0b6eb2101ef3fea107fe9b4d35e verified equal
+to local 054fa27b tree, PATCH main 200, parent b52c160e,
+tmp ref deleted 404.
