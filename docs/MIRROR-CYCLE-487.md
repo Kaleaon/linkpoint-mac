@@ -71,4 +71,4 @@ Host wiring: Appearance window/inspector adopts the policy
 sheet); base slider table + session verbs (U-67); Xcode vector
 run. Windows/iOS #192 legs remain.
 
-Remote: (record-fill follow-up)
+Remote: a58b0f2f4fe90c12e35ea449a871356bfe703220, tree df6a86b6e93bbfbf5a2e781295ce90d7c4077705 (verified equal local/remote, parent e6b194e5, 4 files, tmp ref deleted 404).
