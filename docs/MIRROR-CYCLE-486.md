@@ -100,3 +100,5 @@ concatenated messages adopt the dot keys via String(localized:);
 fr/ja translations for the 29 new keys; measured ratchet
 count/ceiling from a whole-tree host scan; Xcode vector run.
 Base: restored key set is a shared-core candidate (U-67).
+
+Remote: e7050df1e9dbc13b736ccb6bddbba3ca8502c83d, tree fb0cc6c373123b352bb8d16e4020d63563d41bcb (verified equal local/remote, parent 0e83cfac, 5 files).
