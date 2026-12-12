@@ -21,10 +21,15 @@ enum MacHttpByteCapsTestVectors {
         check("error64KiB", C.maxErrorResponseBytes == 64 * 1024)
         check("header64KiB", C.maxHeaderBytes == 64 * 1024)
         check("sound4MiB", C.soundBytes == 4 * mib)
+        // Cycle 503 (Android ce10de8b) raised login to
+        // 16 MiB and seed/EventQueueGet to 8 MiB.
+        check("loginSeedCaps503",
+              C.loginXmlRpcBytes == 16 * mib && C.seedBytes == 8 * mib
+              && C.eventQueueBytes == 8 * mib)
         check("oneMiBDomains",
-              C.loginXmlRpcBytes == mib && C.gridInfoBytes == mib
+              C.gridInfoBytes == mib
               && C.gridSplashBytes == mib && C.capabilityBytes == mib
-              && C.eventQueueBytes == mib && C.voiceSignalingBytes == mib
+              && C.voiceSignalingBytes == mib
               && C.materialWriterBytes == mib && C.sessionRpcBytes == mib)
         check("asset32MiB",
               C.textureBytes == 32 * mib && C.meshBytes == 32 * mib

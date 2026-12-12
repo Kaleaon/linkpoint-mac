@@ -66,11 +66,16 @@ enum MacHttpByteCaps {
 
     // Domain caps pinned by PR #113 call sites.
     static let soundBytes = 4 * 1024 * 1024          // SoundFetcher.maxBytesPerSound
-    static let loginXmlRpcBytes = 1 * 1024 * 1024    // Login.MAX_XMLRPC_RESPONSE_BYTES
+    // Cycle 503 (Android ce10de8b): account-scaled login
+    // reply 16 MiB, seed/EventQueueGet 8 MiB; grid-info
+    // and small capability replies stay 1 MiB. See
+    // MacLoginSeedCaps503 for the per-surface policy.
+    static let loginXmlRpcBytes = 16 * 1024 * 1024   // Login.MAX_XMLRPC_RESPONSE_BYTES
     static let gridInfoBytes = 1 * 1024 * 1024       // Login.MAX_GRID_INFO_RESPONSE_BYTES
     static let gridSplashBytes = 1 * 1024 * 1024     // GridSplashInfo.MAX_GRID_METADATA_BYTES
     static let capabilityBytes = 1 * 1024 * 1024     // Caps.MAX_CAPABILITY_RESPONSE_BYTES
-    static let eventQueueBytes = 1 * 1024 * 1024     // ViewerSession event-queue poll
+    static let seedBytes = 8 * 1024 * 1024           // Caps.MAX_SEED_RESPONSE_BYTES
+    static let eventQueueBytes = 8 * 1024 * 1024     // Caps.MAX_EVENT_QUEUE_RESPONSE_BYTES
     static let voiceSignalingBytes = 1 * 1024 * 1024 // VoiceSignaling.MAX_SIGNALING_RESPONSE_BYTES
     static let materialWriterBytes = 1 * 1024 * 1024 // MaterialWriter upload response
     static let sessionRpcBytes = 1 * 1024 * 1024     // ViewerSession session RPC
