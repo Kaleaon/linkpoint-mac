@@ -52,4 +52,4 @@ Host/base wiring: circuit zerocoded send, session latch +
 handshake verbs (U-67), Appearance window status; Xcode
 vector run.
 
-Remote: pending.
+Remote: 424cf1603e45721c37c7b3f240d89a1a616a4eb2, tree 2bbfaee63d5152d5188d55791d8664fbb98f77e7 (verified equal local/remote, parent 650d549a, 4 files, tmp ref deleted 404).
