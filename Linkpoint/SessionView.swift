@@ -625,7 +625,14 @@ struct SessionView: View {
             // preview gate state; no capture seam or
             // base quote verbs yet (U-61/U-66/U-67), so
             // Retake/Save/Upload render disabled.
-            return AnyView(MacSnapshotPreviewView492())
+            return AnyView(VStack(alignment: .leading, spacing: 10) {
+                MacSnapshotPreviewView492()
+                Divider()
+                // Mirror cycle 494 (PR #264): unified
+                // camera_bookmarks_v1 store; live rig
+                // capture/apply waits on U-66.
+                MacCameraBookmarksView494()
+            })
         case "outfits":
             // Mirror cycle 493 (PR #149): link-aware outfit
             // actions gate state; base typed wear/attach
