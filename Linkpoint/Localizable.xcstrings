@@ -2401,6 +2401,17 @@
         }
       }
     },
+    "Close purchase preview": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close purchase preview"
+          }
+        }
+      }
+    },
     "Close the World Tools menu.": {
       "localizations": {
         "en": {
@@ -3777,6 +3788,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Downloading Linkpoint %@ — %@%%."
+          }
+        }
+      }
+    },
+    "Downloading update": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading update"
           }
         }
       }
@@ -6197,6 +6219,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Load the picked preset onto the self avatar."
+          }
+        }
+      }
+    },
+    "Loading object contents…": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading object contents…"
           }
         }
       }
@@ -9801,6 +9834,17 @@
         }
       }
     },
+    "Remaining: ": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining: "
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "en": {
@@ -10867,6 +10911,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "STOP"
+          }
+        }
+      }
+    },
+    "Sale type: %@ · ": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sale type: %@ · "
           }
         }
       }
@@ -14081,6 +14136,39 @@
         }
       }
     },
+    "Update available": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update available"
+          }
+        }
+      }
+    },
+    "Update downloaded": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update downloaded"
+          }
+        }
+      }
+    },
+    "Update failed": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update failed"
+          }
+        }
+      }
+    },
     "Update now": {
       "localizations": {
         "en": {
@@ -14617,6 +14705,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your Local Region"
+          }
+        }
+      }
+    },
+    "Your balance: ": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your balance: "
           }
         }
       }
@@ -15761,6 +15860,183 @@
           "stringUnit": {
             "state": "translated",
             "value": "表示フィルター"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.confirm": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm Buy %1$s"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.contents_count": {
+      "comment": "Mirror 486: Android PR #223 contents-count plural; fr/ja owed",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Contents (%lld item)"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Contents (%lld items)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "commerce.object_buy.contents_loading": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contents (loading…)"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.contents_unavailable": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contents (unavailable)"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.delivery_contents": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delivers live to \"%1$s\" folder"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.delivery_original": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfers original object in-world"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.delivery_received_items": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delivers live to Received Items folder"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.disconnected": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected to simulator."
+          }
+        }
+      }
+    },
+    "commerce.object_buy.failed": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchase failed."
+          }
+        }
+      }
+    },
+    "commerce.object_buy.insufficient_balance_short": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insufficient balance (have L$%1$d, need L$%2$d)."
+          }
+        }
+      }
+    },
+    "commerce.object_buy.no_contained_items": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contained items reported for this object."
+          }
+        }
+      }
+    },
+    "commerce.object_buy.no_extra_items": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No extra items inside; purchases the object itself."
+          }
+        }
+      }
+    },
+    "commerce.object_buy.processing": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing…"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.purchased": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchased %1$s (%2$s)"
+          }
+        }
+      }
+    },
+    "commerce.object_buy.purchased_contents_folder": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchased Contents"
           }
         }
       }
@@ -21575,6 +21851,50 @@
         }
       }
     },
+    "shell.update.available_body": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linkpoint %1$s is ready to install. You're on v%2$s. The new build downloads from the project's GitHub releases — open the installer when it arrives; your settings are kept."
+          }
+        }
+      }
+    },
+    "shell.update.downloaded_body": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linkpoint %1$s is downloaded and verified. Open the installer to install it — your settings are kept."
+          }
+        }
+      }
+    },
+    "shell.update.downloading_progress": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d%% of Linkpoint %2$s downloaded…"
+          }
+        }
+      }
+    },
+    "shell.update.settings_explanation": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linkpoint checks GitHub for a newer release at launch, at most once every six hours. A newer release downloads its disk image or installer package with size and SHA-256 verification, then waits for you to open the installer — nothing installs on its own."
+          }
+        }
+      }
+    },
     "social.chat.group_notice_count": {
       "comment": "Mirror 458 (457B): PR #115 plural, macOS wording; fr/ja owed",
       "localizations": {
@@ -21617,6 +21937,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "social.info.teleport": {
+      "comment": "Mirror 486: Android PR #223 localization restore, macOS wording; fr/ja owed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teleport"
           }
         }
       }
