@@ -2202,6 +2202,19 @@ struct LinkpointApp: App {
                 .disabled(loginViewModel.session == nil)
                 .help("Open the voice-moderation window (U-62) — Nearby-voice participant list with the \"Moderation options\" menu, the self-mute banner, and the status line.")
             }
+            CommandMenu("Land") {
+                // Mirror cycle 491 (#177b): parcel-admin
+                // items are present-but-disabled until the
+                // gate allows (owner / group officer /
+                // estate owner); base parcel state is U-67,
+                // so they ship disabled, never hidden.
+                Button(MacParcelAdminGate491.returnOthersLabel + "…") {}
+                    .disabled(!MacParcelAdminGate491.landMenuItemsEnabled(parcel: nil, selfId: nil, groups: []))
+                    .help("Return non-owner objects on this parcel. Requires parcel-admin permission.")
+                Button(MacParcelAdminGate491.returnGroupLabel + "…") {}
+                    .disabled(!MacParcelAdminGate491.landMenuItemsEnabled(parcel: nil, selfId: nil, groups: []))
+                    .help("Return group objects on this parcel. Requires parcel-admin permission.")
+            }
             CommandMenu("Camera") {
                 Text(modelStatusLine(cameraModel))
                     .foregroundStyle(.secondary)

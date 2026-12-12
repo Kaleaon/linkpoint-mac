@@ -614,6 +614,12 @@ struct SessionView: View {
         case "teleport":
             guard let session = viewModel.session else { return nil }
             return AnyView(TeleportProgressView(adapter: teleportAdapter, account: session.fullName, resolvedTheme: appearance.resolved, submitOnReturn: false))
+        case "parcel":
+            // Mirror cycle 491 (#177b): Land & Parcel opens
+            // read-only for everyone; base exposes no parcel
+            // state yet (U-67), so the gate renders waiting
+            // + readonly with mutations disabled.
+            return AnyView(MacParcelAdminGateView491(parcel: nil, selfId: nil))
         default:
             return nil
         }
