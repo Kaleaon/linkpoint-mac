@@ -58,3 +58,9 @@ HudPlacement (worn-HUD geometry, different HUD).
   proof pending; no live world viewport exists in this
   shell yet, so measurement feed / Escape routing /
   surface rendering is host-owed.
+
+## Landing
+
+- Remote feature commit `b457c5aa4bcda97076b5830c5d3dae4853418bb0`,
+  tree `d1796799dc29de6baabd66660f5791e87c3aefcd` (verified
+  equal local/remote), main PATCHed, read back.
