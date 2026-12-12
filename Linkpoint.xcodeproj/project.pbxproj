@@ -311,6 +311,7 @@ A1B2C3D40001000100000247 /* MacInventoryParentBatchPolicy483TestVectors.swift in
 		A1B2C3D40001000100000267 /* MacCameraBookmark494TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000267 /* MacCameraBookmark494TestVectors.swift */; };
 		A1B2C3D40001000100000269 /* MacInventoryFetchFallback495TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000269 /* MacInventoryFetchFallback495TestVectors.swift */; };
 		A1B2C3D40001000100000271 /* MacHoverAgentPreferences496TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000271 /* MacHoverAgentPreferences496TestVectors.swift */; };
+		A1B2C3D40001000100000273 /* MacLiveRegionFocus497TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000273 /* MacLiveRegionFocus497TestVectors.swift */; };
 		A1B2C3D40001000100000236 /* MacDesignTokenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */; };
 		A1B2C3D40001000100000238 /* MacShapeSaveBakePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */; };
 		A1B2C3D40001000100000240 /* MacAisCofBatchPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000240 /* MacAisCofBatchPolicy.swift */; };
@@ -329,6 +330,7 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000266 /* MacCameraBookmark494.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000266 /* MacCameraBookmark494.swift */; };
 		A1B2C3D40001000100000268 /* MacInventoryFetchFallback495.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000268 /* MacInventoryFetchFallback495.swift */; };
 		A1B2C3D40001000100000270 /* MacHoverAgentPreferences496.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000270 /* MacHoverAgentPreferences496.swift */; };
+		A1B2C3D40001000100000272 /* MacLiveRegionFocus497.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000272 /* MacLiveRegionFocus497.swift */; };
 		A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */; };
 		A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */; };
 		A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000103 /* MacReflectionsManager.swift */; };
@@ -702,6 +704,7 @@ A1B2C3D40003000300000247 /* MacInventoryParentBatchPolicy483TestVectors.swift */
 		A1B2C3D40003000300000267 /* MacCameraBookmark494TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCameraBookmark494TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000269 /* MacInventoryFetchFallback495TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryFetchFallback495TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000271 /* MacHoverAgentPreferences496TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHoverAgentPreferences496TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000273 /* MacLiveRegionFocus497TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLiveRegionFocus497TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDesignTokenPolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShapeSaveBakePolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000240 /* MacAisCofBatchPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAisCofBatchPolicy.swift; sourceTree = "<group>"; };
@@ -720,6 +723,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000266 /* MacCameraBookmark494.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCameraBookmark494.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000268 /* MacInventoryFetchFallback495.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryFetchFallback495.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000270 /* MacHoverAgentPreferences496.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHoverAgentPreferences496.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000272 /* MacLiveRegionFocus497.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLiveRegionFocus497.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEnvironmentMapBind.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDynamicCubemap.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000103 /* MacReflectionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflectionsManager.swift; sourceTree = "<group>"; };
@@ -1090,6 +1094,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000267 /* MacCameraBookmark494TestVectors.swift */,
 				A1B2C3D40003000300000269 /* MacInventoryFetchFallback495TestVectors.swift */,
 				A1B2C3D40003000300000271 /* MacHoverAgentPreferences496TestVectors.swift */,
+				A1B2C3D40003000300000273 /* MacLiveRegionFocus497TestVectors.swift */,
 				A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */,
 				A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */,
 				A1B2C3D40003000300000240 /* MacAisCofBatchPolicy.swift */,
@@ -1108,6 +1113,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000266 /* MacCameraBookmark494.swift */,
 				A1B2C3D40003000300000268 /* MacInventoryFetchFallback495.swift */,
 				A1B2C3D40003000300000270 /* MacHoverAgentPreferences496.swift */,
+				A1B2C3D40003000300000272 /* MacLiveRegionFocus497.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
 				A1B2C3D40003000300000103 /* MacReflectionsManager.swift */,
@@ -1525,6 +1531,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000267 /* MacCameraBookmark494TestVectors.swift in Sources */,
 				A1B2C3D40001000100000269 /* MacInventoryFetchFallback495TestVectors.swift in Sources */,
 				A1B2C3D40001000100000271 /* MacHoverAgentPreferences496TestVectors.swift in Sources */,
+				A1B2C3D40001000100000273 /* MacLiveRegionFocus497TestVectors.swift in Sources */,
 				A1B2C3D40001000100000236 /* MacDesignTokenPolicy.swift in Sources */,
 				A1B2C3D40001000100000238 /* MacShapeSaveBakePolicy.swift in Sources */,
 				A1B2C3D40001000100000240 /* MacAisCofBatchPolicy.swift in Sources */,
@@ -1543,6 +1550,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000266 /* MacCameraBookmark494.swift in Sources */,
 				A1B2C3D40001000100000268 /* MacInventoryFetchFallback495.swift in Sources */,
 				A1B2C3D40001000100000270 /* MacHoverAgentPreferences496.swift in Sources */,
+				A1B2C3D40001000100000272 /* MacLiveRegionFocus497.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,
 				A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */,
