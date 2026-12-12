@@ -74,4 +74,6 @@ import form; python mirror of Android close-size sets PASS
 (2 beveled / 7 icon-18 / 8 default = 17); vectors pinned
 not executed, no Xcode. Disk 66 GB.
 
-Remote: pending push (record-fill follows).
+Remote: 916ec479846930d85ab8ec88773907ff9c809ace, tree
+329051206f197b58a8e6dadee9a5b7b6301e6437 (verified equal
+local/remote, parent eacb38c9, 4 files +932).
