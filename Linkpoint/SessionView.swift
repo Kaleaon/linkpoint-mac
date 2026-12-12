@@ -620,6 +620,12 @@ struct SessionView: View {
             // state yet (U-67), so the gate renders waiting
             // + readonly with mutations disabled.
             return AnyView(MacParcelAdminGateView491(parcel: nil, selfId: nil))
+        case "photo_tools":
+            // Mirror cycle 492 (PR #301): snapshot
+            // preview gate state; no capture seam or
+            // base quote verbs yet (U-61/U-66/U-67), so
+            // Retake/Save/Upload render disabled.
+            return AnyView(MacSnapshotPreviewView492())
         default:
             return nil
         }

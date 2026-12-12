@@ -2224,6 +2224,13 @@ struct LinkpointApp: App {
                 .keyboardShortcut("c", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the camera window (U-61 floater) — zoom + FoV sliders, preset picker, live camera read-out, LEAP getCamera reply.")
+                // Mirror cycle 492 (PR #301): snapshot
+                // preview is present-but-disabled until
+                // the viewport readback seam lands; the
+                // PHOTO TOOLS panel hosts the gate state.
+                Button("Snapshot Preview…") {}
+                    .disabled(!MacSnapshotPreview492.menuItemEnabled(hasFrozenFrame: false))
+                    .help("Freeze the viewport, frame the shot, save locally or upload to the Photo Album after a fee quote. Needs the capture seam.")
             }
             CommandMenu("Director") {
                 Text(directorStatusLine(directorModel))
