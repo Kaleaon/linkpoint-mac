@@ -70,3 +70,7 @@ Verification: swift_balance ([],0) x2 via fixed vectors.py
 import form; python mirrors of blurHappy sizes, KHR UV,
 sRGB threshold and PCF bias PASS; vectors pinned not
 executed, no Xcode. Disk 66 GB.
+
+Remote: fab814ceb163b8e2c9310bf501c71e95641ee518, tree
+7637317d4dafc94c13e1429b8e31d1038a00cfc3 (verified equal
+local/remote, parent 7aed3452, 4 files).
