@@ -47,3 +47,7 @@ wiring + base camera seam (U-66/U-67).
 
 Verification: swift_balance via vectors.py import;
 python mirror PASS. UNVERIFIED-ON-APPLE.
+
+Remote: 25e2903f00317969380e187793d48a13b998c343
+(parent bc10d127 fresh-read, tree 6617d1f2 verified,
+PATCH 200, readback 6 files).
