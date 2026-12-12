@@ -101,10 +101,15 @@ struct ScriptDialogSheetView: View {
                     .keyboardShortcut(.cancelAction)
                     .help("Close without answering — nothing is sent")
                 }
-                if adapter.queuedCount > 1 {
-                    Text("\(adapter.queuedCount - 1) more dialog\(adapter.queuedCount - 1 == 1 ? "" : "s") waiting")
+                // Cycle 470: unified-queue counter ("1 OF N",
+                // shown only past one queued moment).
+                if let counter = MacSystemDialog470.queueCounterLabel(
+                    queueSize: adapter.queuedCount) {
+                    Text(counter)
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel(
+                            "Dialog 1 of \(adapter.queuedCount) waiting")
                 }
             }
             .padding(20)
@@ -126,6 +131,43 @@ struct ScriptDialogSheetView: View {
             notice = reason
         case .blockedOnBase(let reason):
             notice = reason
+        }
+    }
+}
+
+// MARK: - CSUB segmented sub-view bar (mirror cycle 470)
+//
+// macOS translation of Android ThemedSegmentedSubViewBar:
+// a native segmented Picker (arrow keys move, mouse clicks)
+// bound to the shared CSUB registry selection, instead of
+// 17 phone layout-pack shapes. Hidden on LCARS, where the
+// spine renders indented sub-segments (policy-pinned);
+// scrolls horizontally past three entries. Host screens
+// bind `selectedId` to MacSubViewRegistry470 state.
+struct MacSubViewSegmentedBar: View {
+    var entries: [MacSubViewEntry470]
+    @Binding var selectedId: String
+    var isLcars: Bool = false
+    var hideOnLcars: Bool = true
+
+    var body: some View {
+        if MacSystemDialog470.subViewBarVisible(
+            entryCount: entries.count, isLcars: isLcars,
+            hideOnLcars: hideOnLcars) {
+            let picker = Picker("", selection: $selectedId) {
+                ForEach(entries, id: \.id) { entry in
+                    Text(entry.label).tag(entry.id)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityIdentifier("themed_segmented_subview_bar")
+            if MacSystemDialog470.subViewBarScrollable(
+                entryCount: entries.count) {
+                ScrollView(.horizontal, showsIndicators: false) { picker }
+            } else {
+                picker
+            }
         }
     }
 }

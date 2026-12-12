@@ -179,6 +179,8 @@
 		A1B2C3D40001000100000221 /* MacGltfPbrShadowPolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000221 /* MacGltfPbrShadowPolicyTestVectors.swift */; };
 		A1B2C3D40001000100000223 /* MacShellChromePolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000223 /* MacShellChromePolicyTestVectors.swift */; };
 		A1B2C3D40001000100000225 /* MacTransportSecurityPolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000225 /* MacTransportSecurityPolicyTestVectors.swift */; };
+		A1B2C3D40001000100000226 /* MacSystemDialogPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000226 /* MacSystemDialogPolicy.swift */; };
+		A1B2C3D40001000100000227 /* MacSystemDialogPolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000227 /* MacSystemDialogPolicyTestVectors.swift */; };
 		A1B2C3D40001000100000224 /* MacTransportSecurityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000224 /* MacTransportSecurityPolicy.swift */; };
 		A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */; };
 		A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EA /* MacUpdateController.swift */; };
@@ -524,6 +526,8 @@
 		A1B2C3D40003000300000221 /* MacGltfPbrShadowPolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGltfPbrShadowPolicyTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000223 /* MacShellChromePolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShellChromePolicyTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000225 /* MacTransportSecurityPolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTransportSecurityPolicyTestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000226 /* MacSystemDialogPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSystemDialogPolicy.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000227 /* MacSystemDialogPolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSystemDialogPolicyTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000224 /* MacTransportSecurityPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTransportSecurityPolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateChecker.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EA /* MacUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateController.swift; sourceTree = "<group>"; };
@@ -910,6 +914,8 @@
 				A1B2C3D40003000300000221 /* MacGltfPbrShadowPolicyTestVectors.swift */,
 				A1B2C3D40003000300000223 /* MacShellChromePolicyTestVectors.swift */,
 				A1B2C3D40003000300000225 /* MacTransportSecurityPolicyTestVectors.swift */,
+				A1B2C3D40003000300000226 /* MacSystemDialogPolicy.swift */,
+				A1B2C3D40003000300000227 /* MacSystemDialogPolicyTestVectors.swift */,
 				A1B2C3D40003000300000224 /* MacTransportSecurityPolicy.swift */,
 				A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */,
 				A1B2C3D400030003000000EA /* MacUpdateController.swift */,
@@ -1299,6 +1305,8 @@
 				A1B2C3D40001000100000221 /* MacGltfPbrShadowPolicyTestVectors.swift in Sources */,
 				A1B2C3D40001000100000223 /* MacShellChromePolicyTestVectors.swift in Sources */,
 				A1B2C3D40001000100000225 /* MacTransportSecurityPolicyTestVectors.swift in Sources */,
+				A1B2C3D40001000100000226 /* MacSystemDialogPolicy.swift in Sources */,
+				A1B2C3D40001000100000227 /* MacSystemDialogPolicyTestVectors.swift in Sources */,
 				A1B2C3D40001000100000224 /* MacTransportSecurityPolicy.swift in Sources */,
 				A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */,
 				A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */,

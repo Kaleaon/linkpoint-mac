@@ -732,14 +732,9 @@ struct MacRadarScreenView: View {
     }
 
     private var autoPilotText: String {
-        switch radarAdapter.autoPilot {
-        case .idle:
-            return ""
-        case .walkingTo(let label, _, _, _, _):
-            return "Auto-Pilot: walking to \(label)"
-        case .following(_, let name, _):
-            return "Auto-Pilot: following \(name)"
-        }
+        // Cycle 470: shared Auto-Pilot chip label (exact
+        // Android wording, with distance); idle hides the line.
+        MacSystemDialog470.autoPilotChipLabel(radarAdapter.autoPilot) ?? ""
     }
 
     /// Shown while no outbound sink is wired: taps select,
