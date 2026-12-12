@@ -44,4 +44,4 @@ Those legs own their repos — not touched here.
 UNVERIFIED-ON-APPLE (no Xcode); swift_balance + python
 mirror vectors only. Base untouched (U-67).
 
-Remote: (pending)
+Remote: a455a44b4d3d1a9845465b814d6981fd145165ce, tree 27088fd850b8059d8d2b1ee7207db50e06082b74 (verified equal local/remote, parent 63b85559, 4 files, tmp ref deleted 404).
