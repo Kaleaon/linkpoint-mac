@@ -55,3 +55,5 @@ wiring (base U-67), Xcode build/vector run.
 
 UNVERIFIED-ON-APPLE (no Xcode); swift_balance ([],0) x2
 (vectors.py import form). Disk 65 GB free. Base untouched.
+
+Remote: 2d00acd537559814b10c0d4fbe105279c52aeceb, tree cdc339205576e6d755087048d9669a6c3d9c79b5 verified equal to local c6ffeca tree, PATCH main 200, parent ff465310, tmp ref deleted 404.
