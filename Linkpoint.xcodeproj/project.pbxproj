@@ -170,6 +170,8 @@
 		A1B2C3D40001000100000212 /* MacObjectBuySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000212 /* MacObjectBuySheet.swift */; };
 		A1B2C3D40001000100000214 /* MacGridSearchActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000214 /* MacGridSearchActions.swift */; };
 		A1B2C3D40001000100000215 /* MacGridSearchActionsTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000215 /* MacGridSearchActionsTestVectors.swift */; };
+		A1B2C3D40001000100000216 /* MacAgentPosition.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000216 /* MacAgentPosition.swift */; };
+		A1B2C3D40001000100000217 /* MacAgentPositionTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000217 /* MacAgentPositionTestVectors.swift */; };
 		A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */; };
 		A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EA /* MacUpdateController.swift */; };
 		A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */; };
@@ -505,6 +507,8 @@
 		A1B2C3D40003000300000212 /* MacObjectBuySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObjectBuySheet.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000214 /* MacGridSearchActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGridSearchActions.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000215 /* MacGridSearchActionsTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGridSearchActionsTestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000216 /* MacAgentPosition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAgentPosition.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000217 /* MacAgentPositionTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAgentPositionTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateChecker.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EA /* MacUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateController.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdateInstaller.swift; sourceTree = "<group>"; };
@@ -881,6 +885,8 @@
 				A1B2C3D40003000300000212 /* MacObjectBuySheet.swift */,
 				A1B2C3D40003000300000214 /* MacGridSearchActions.swift */,
 				A1B2C3D40003000300000215 /* MacGridSearchActionsTestVectors.swift */,
+				A1B2C3D40003000300000216 /* MacAgentPosition.swift */,
+				A1B2C3D40003000300000217 /* MacAgentPositionTestVectors.swift */,
 				A1B2C3D400030003000000E9 /* MacUpdateChecker.swift */,
 				A1B2C3D400030003000000EA /* MacUpdateController.swift */,
 				A1B2C3D400030003000000EB /* MacUpdateInstaller.swift */,
@@ -1260,6 +1266,8 @@
 				A1B2C3D40001000100000212 /* MacObjectBuySheet.swift in Sources */,
 				A1B2C3D40001000100000214 /* MacGridSearchActions.swift in Sources */,
 				A1B2C3D40001000100000215 /* MacGridSearchActionsTestVectors.swift in Sources */,
+				A1B2C3D40001000100000216 /* MacAgentPosition.swift in Sources */,
+				A1B2C3D40001000100000217 /* MacAgentPositionTestVectors.swift in Sources */,
 				A1B2C3D400010001000000E9 /* MacUpdateChecker.swift in Sources */,
 				A1B2C3D400010001000000EA /* MacUpdateController.swift in Sources */,
 				A1B2C3D400010001000000EB /* MacUpdateInstaller.swift in Sources */,

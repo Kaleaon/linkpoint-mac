@@ -19,8 +19,10 @@ import SwiftUI
 // Feeds (all seams until the session cycle attaches the live
 // `ViewerSession` — the shell has no live session yet, and no
 // `ViewerSession.connect` in the shell):
-// - Self position + region: `RegionInfo.position` / `.name` /
-//   `.handle` (`lp_region_json`). Null position → the self
+// - Self position + region: position on the decoupled
+//   agentPosition channel (mirror cycle 465, Android
+//   PR #119 — RegionInfo is static metadata only, name /
+//   handle via `lp_region_json`). Null position → the self
 //   marker is omitted, never `128, 128, 26` by default (map
 //   spec §3 rule).
 // - Nearby avatars: `_nearby` via `lp_nearby_json`
@@ -230,6 +232,13 @@ final class MacMinimapSessionAdapter: ObservableObject {
 
     private var lastFeed: MacMinimapFeed?
 
+    /// Decoupled position channel (mirror cycle 465):
+    /// walking updates position only, never region
+    /// metadata; the minimap/autopilot HUD is a scoped
+    /// position reader, metadata readers key on
+    /// (handle, name) only.
+    let agentPositionChannel = MacAgentPositionChannel465()
+
     var waypoint: MacWaypoint? { waypointStore.waypoint }
     var hasWaypoint: Bool { waypointStore.hasWaypoint }
 
@@ -317,6 +326,7 @@ final class MacMinimapSessionAdapter: ObservableObject {
         self.account = account
         markers = []
         selfPosition = nil
+        agentPositionChannel.resetForTeardown()
         lastFeed = nil
         isConnected = false
         partyElsewhereNames = []
@@ -335,6 +345,7 @@ final class MacMinimapSessionAdapter: ObservableObject {
         lastFeed = nil
         isConnected = false
         selfPosition = nil
+        agentPositionChannel.resetForTeardown()
         markers = []
         partyElsewhereNames = []
         waypointRegionBearing = nil
@@ -350,7 +361,28 @@ final class MacMinimapSessionAdapter: ObservableObject {
     func refresh(feed: MacMinimapFeed) {
         lastFeed = feed
         isConnected = feed.selfPosition != nil
-        selfPosition = feed.selfPosition
+        // Cycle 465: route through the decoupled channel —
+        // metadata applies only on change, position follows
+        // with the 0.01 m suppression, so a walk never
+        // re-emits region metadata to other windows.
+        agentPositionChannel.applyRegionMetadata(
+            MacRegionMetadata465(
+                name: feed.regionName, access: nil,
+                handle: feed.regionHandle ?? 0,
+                waterHeight: nil, hasTerrain: false))
+        if let p = feed.selfPosition {
+            agentPositionChannel.apply(
+                source: .followOwnAvatar,
+                position: MacVec3_465(
+                    x: Float(p.x), y: Float(p.y),
+                    z: Float(p.z)))
+        } else {
+            agentPositionChannel.resetForTeardown()
+        }
+        selfPosition = agentPositionChannel.position.map {
+            (x: Double($0.x), y: Double($0.y),
+             z: Double($0.z))
+        } ?? feed.selfPosition
         partyElsewhereNames = feed.partyElsewhereNames
         deriveMarkers(now: Date())
         checkArrival()
