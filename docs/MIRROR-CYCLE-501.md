@@ -20,3 +20,5 @@ frame by design (recorded, kept).
 
 Verification: swift_balance ([],0) x2 via vectors.py
 import; python mirror PASS. UNVERIFIED-ON-APPLE.
+
+Remote: 66cfa48cb1f0c628ab984fe80734d1a6e9a2cd8e (parent d53e0adb fresh-read, tree 09936944 verified, PATCH 200, readback).
