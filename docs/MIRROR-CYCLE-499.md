@@ -68,4 +68,7 @@ vector run, directory-search debounce wiring.
 UNVERIFIED-ON-APPLE (no Xcode); swift_balance via
 vectors.py import; python mirrors in heads.py. Disk 65 GB.
 
-Remote: pending.
+Remote: e6292bca2dfba09bd2fd581129734811a6cc5161, tree
+a9d7b7d10a24a4ca8882410786612481a9180e96 verified equal
+to local 3df5e4d9 tree, PATCH main 200, parent e5562fe7,
+tmp ref deleted 404.
