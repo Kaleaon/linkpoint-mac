@@ -918,13 +918,39 @@ struct MacCameraRigState: Equatable {
     static let defaultDistance: Float = 7.5
     static let defaultPitch: Float = 0.32
 
-    var mode: MacCameraRigMode = .follow
+    /// Cycle 504 (PR #324): crossing the mouselook
+    /// boundary negates+clamps pitch centrally here;
+    /// helpers only assign mode (no double-negation),
+    /// same-mode assignment is idempotent, and any
+    /// actual change resets the zoom-out accumulator.
+    var mode: MacCameraRigMode = .follow {
+        didSet {
+            if oldValue != mode {
+                pitch = MacMouselookPitch504.transitionPitch(
+                    from: oldValue, to: mode, pitch: pitch)
+                mouselookZoomOutAccum = 0
+            }
+        }
+    }
     var yaw: Float = 0
     var pitch: Float = MacCameraRigState.defaultPitch
     var distance: Float = MacCameraRigState.defaultDistance
     var freeOffset: MacVec3 = .zero
     /// 0 = directly behind the avatar's head (coupled modes).
     var lockedYawOffset: Float = 0
+    /// Cumulative mouselook zoom-out (cycle 504).
+    var mouselookZoomOutAccum: Float = 0
+
+    /// Raw mode+pitch restore (Android copyFrom /
+    /// applyBookmark bypass): pitch is assigned after
+    /// mode, so the stored sign convention survives.
+    mutating func restoreRaw(mode newMode: MacCameraRigMode,
+                             pitch rawPitch: Float) {
+        mode = newMode
+        pitch = MacMouselookPitch504.rawRestorePitch(
+            pitch: rawPitch)
+        mouselookZoomOutAccum = 0
+    }
 
     /// Wrap into (-pi, pi]; non-finite becomes 0 (trunk verbatim).
     static func wrapAngle(_ radians: Float) -> Float {
@@ -935,15 +961,19 @@ struct MacCameraRigState: Equatable {
         return a - Float.pi
     }
 
+    /// Cycle 504: positive deltaPitch tilts up in
+    /// every mode (sign lives here, not at drag sites).
     mutating func orbit(deltaYaw: Float, deltaPitch: Float) {
         yaw = Self.wrapAngle(yaw + deltaYaw)
-        let minPitch: Float = mode == .mouselook ? -1.42 : -0.45
-        pitch = min(max(pitch + deltaPitch, minPitch), 1.42)
+        pitch = MacMouselookPitch504.orbitPitch(
+            mouselook: mode == .mouselook, pitch: pitch,
+            deltaPitch: deltaPitch)
     }
 
     /// Mouse-drag translation of trunk `handleTouchDrag`:
-    /// cameraPan pans (yaw untouched); every other mode orbits
-    /// at -0.006 rad/pt yaw, +0.004 rad/pt pitch.
+    /// cameraPan pans (yaw untouched); every other mode
+    /// orbits at -0.006 rad/pt yaw and a unified
+    /// -0.004 rad/pt pitch delta (cycle 504).
     mutating func handleMouseDrag(deltaXPoints: Float, deltaYPoints: Float) {
         if deltaXPoints == 0 && deltaYPoints == 0 { return }
         if mode == .cameraPan {
@@ -951,8 +981,12 @@ struct MacCameraRigState: Equatable {
             pan(deltaRight: -deltaXPoints * panScale,
                 deltaUp: deltaYPoints * panScale)
         } else {
-            orbit(deltaYaw: -deltaXPoints * 0.006,
-                  deltaPitch: deltaYPoints * 0.004)
+            orbit(
+                deltaYaw: MacMouselookPitch504
+                    .mouseDragYawDelta(deltaXPoints: deltaXPoints),
+                deltaPitch: MacMouselookPitch504
+                    .mouseDragPitchDelta(
+                        deltaYPoints: deltaYPoints))
         }
     }
 
@@ -967,12 +1001,25 @@ struct MacCameraRigState: Equatable {
             z: freeOffset.z + deltaUp)
     }
 
+    /// Cycle 504: cumulative zoom-out past 0.2 m exits
+    /// mouselook (zoom-in resets the accumulator);
+    /// mode assignment flips pitch via didSet. RLVa
+    /// distance limits are not modelled on this rig.
     mutating func zoom(deltaMeters: Float) {
+        guard deltaMeters.isFinite else { return }
         if mode == .mouselook {
-            if deltaMeters > 0.2 {
-                mode = .follow
-                lockedYawOffset = 0
-                distance = 2.5
+            if deltaMeters > 0 {
+                mouselookZoomOutAccum += deltaMeters
+                if mouselookZoomOutAccum
+                    > MacMouselookPitch504.zoomOutExitMeters {
+                    mouselookZoomOutAccum = 0
+                    mode = .follow
+                    lockedYawOffset = 0
+                    distance = min(max(2.5, Self.minDistance),
+                                   Self.maxDistance)
+                }
+            } else if deltaMeters < 0 {
+                mouselookZoomOutAccum = 0
             }
             return
         }
@@ -980,6 +1027,7 @@ struct MacCameraRigState: Equatable {
                        Self.maxDistance)
         if distance <= Self.minDistance + 0.05 && deltaMeters < 0
             && mode == .follow {
+            mouselookZoomOutAccum = 0
             mode = .mouselook
             lockedYawOffset = 0
         }
@@ -1005,17 +1053,18 @@ struct MacCameraRigState: Equatable {
     }
 
     mutating func toggleMouselook() {
+        // Pitch negation+clamp is the mode didSet's
+        // job (cycle 504) — no flip here.
+        mouselookZoomOutAccum = 0
         if mode == .mouselook {
             mode = .follow
             lockedYawOffset = 0
             freeOffset = .zero
             distance = max(distance, 4.5)
-            pitch = min(max(pitch, -0.45), 1.42)
         } else {
             mode = .mouselook
             lockedYawOffset = 0
             freeOffset = .zero
-            pitch = min(max(pitch, -1.2), 1.2)
         }
     }
 
@@ -1036,7 +1085,6 @@ struct MacCameraRigState: Equatable {
         case .mouselook:
             lockedYawOffset = 0
             if let avatarYaw { yaw = Self.wrapAngle(avatarYaw) }
-            pitch = min(max(pitch, -1.2), 1.2)
         case .freeOrbit, .cameraPan:
             break
         }
@@ -1077,7 +1125,8 @@ struct MacCameraRigState: Equatable {
     func captureCustomAngle(avatarYaw: Float) -> MacCameraSnapAngle {
         MacCameraSnapAngle(
             yawOffsetRad: Self.wrapAngle(yaw - avatarYaw),
-            pitchRad: min(max(pitch, -0.45), 1.42),
+            pitchRad: MacMouselookPitch504.capturePitch(
+                mouselook: mode == .mouselook, pitch: pitch),
             distanceMeters: min(max(distance, Self.minDistance),
                                  Self.maxDistance),
             decouplesAvatar: !mode.couplesAvatarHeading)

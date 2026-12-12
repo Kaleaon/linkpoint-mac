@@ -321,18 +321,21 @@ struct MacQuickCameraRig: Equatable {
         if let avatarYaw { yaw = avatarYaw }
     }
 
-    /// `toggleMouselook` (`CameraRig.kt:110-119`):
-    /// MOUSELOOK → ORBIT clamps distance ≥ 4.5 and
-    /// pitch to −0.45..1.42; ORBIT → MOUSELOOK
-    /// clamps pitch to −1.2..1.2.
+    /// `toggleMouselook` (PR #324, cycle 504):
+    /// crossing the mouselook boundary negates pitch
+    /// (orbit 0.32 and mouselook -0.32 both look down)
+    /// with the asymmetric clamps — MOUSELOOK → ORBIT
+    /// clamp(-pitch, −0.45, 1.42) and distance ≥ 4.5;
+    /// entering clamp(-pitch, −1.2, 1.2).
     mutating func toggleMouselook() {
+        pitch = MacMouselookPitch504.transitionPitch(
+            fromMouselook: mode == .mouselook,
+            toMouselook: mode != .mouselook, pitch: pitch)
         if mode == .mouselook {
             mode = .orbit
             distance = max(distance, 4.5)
-            pitch = min(max(pitch, -0.45), 1.42)
         } else {
             mode = .mouselook
-            pitch = min(max(pitch, -1.2), 1.2)
         }
     }
 
