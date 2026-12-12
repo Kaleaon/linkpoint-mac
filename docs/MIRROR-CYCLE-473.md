@@ -61,4 +61,7 @@ capabilities, worn/COF resolution (420).
 
 ## Landing
 
-- Pending push record below.
+- Remote feature commit `ba287b5d7db81878452b03e038e9eef0155faa9d`,
+  tree `4f97d55004bfd00f6699ff35010cc225baaa36d5` (verified
+  equal local/remote), parent `c5ae765b`, main PATCHed 200,
+  read back.
