@@ -56,7 +56,10 @@ final class MacUpdateChecker {
 
     /// The latest published release, or nil when unreachable / unparsable.
     func fetchLatest() async -> MacReleaseInfo? {
-        guard let url = URL(string: MacUpdateInstaller.latestReleaseURL) else { return nil }
+        // Cycle 469: update metadata is https-only, no loopback.
+        guard MacTransportSecurity469.requireHttpsOrLoopback(
+                MacUpdateInstaller.latestReleaseURL, allowLoopback: false) == nil,
+              let url = URL(string: MacUpdateInstaller.latestReleaseURL) else { return nil }
         var request = URLRequest(url: url)
         request.setValue(macUpdateUserAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -91,7 +94,11 @@ final class MacUpdateChecker {
         to destFile: URL,
         onProgress: @escaping (Int64, Int64) -> Void
     ) async throws -> URL {
-        guard let url = URL(string: asset.downloadUrl) else {
+        // Cycle 469: a release asset URL from API JSON must
+        // be https and non-loopback before any download.
+        guard MacTransportSecurity469.requireHttpsOrLoopback(
+                asset.downloadUrl, allowLoopback: false) == nil,
+              let url = URL(string: asset.downloadUrl) else {
             throw MacUpdateDownloadError.badAssetURL
         }
         let tempFile = try await downloadToTempFile(

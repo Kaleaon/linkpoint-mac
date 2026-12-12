@@ -154,8 +154,8 @@ enum LinkpointGrid: Hashable, Identifiable {
         switch self {
         case .agni: return "https://login.agni.lindenlab.com/cgi-bin/login.cgi"
         case .aditi: return "https://login.aditi.lindenlab.com/cgi-bin/login.cgi"
-        case .osgrid: return "http://login.osgrid.org/"
-        case .kitely: return "http://login.kitely.com/"
+        case .osgrid: return "https://login.osgrid.org/"
+        case .kitely: return "https://login.kitely.com/"
         case .localOpenSim: return "http://127.0.0.1:9000/"
         case .localRegion: return LocalRegion.loginURL
         case .custom(_, let loginUrl): return loginUrl
