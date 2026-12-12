@@ -284,13 +284,18 @@ public enum MacAvatarTextureSlots {
     public static let upperBaked: Int = 9
     public static let lowerBaked: Int = 10
     public static let eyesBaked: Int = 11
-    public static let skirtBaked: Int = 12
-    public static let hairBaked: Int = 19
-    public static let leftArmBaked: Int = 20
-    public static let leftLegBaked: Int = 21
-    public static let aux1Baked: Int = 22
-    public static let aux2Baked: Int = 23
-    public static let aux3Baked: Int = 24
+    // Cycle 489: canonical LLAvatarAppearanceDefines
+    // ETextureIndex values (Android f9413493
+    // AvatarTextureSlots) — skirt/hair baked sit after the
+    // classic clothing slots (18 skirt), BoM left-arm/leg
+    // and aux slots were appended at 40...44.
+    public static let skirtBaked: Int = 19
+    public static let hairBaked: Int = 20
+    public static let leftArmBaked: Int = 40
+    public static let leftLegBaked: Int = 41
+    public static let aux1Baked: Int = 42
+    public static let aux2Baked: Int = 43
+    public static let aux3Baked: Int = 44
 
     /// The zero UUID (trunk `FaceAppearance.NULL_ID`).
     public static let nullId = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))

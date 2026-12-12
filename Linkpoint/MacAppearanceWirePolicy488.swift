@@ -13,7 +13,8 @@
 //    carries WearableData (cacheId UUID + textureIndex u8,
 //    capped 255) before the TextureEntry bin2 + visual params
 //    (capped 255); non-finite / <=0.01 size falls back.
-//  - estimateAvatarSize: IDX_HEIGHT 33, byte/255 -> 1.10..2.40 m,
+//  - estimateAvatarSize: IDX_HEIGHT wire index 25 (avatar_lad
+//    param id 33; cycle 489 correction), byte/255 -> 1.10..2.40 m,
 //    default (0.45, 0.60, 1.75) when the param is absent.
 //  - EBakedTextureIndex 0..10 -> TextureEntry slot map.
 //  - Client NEVER sends AgentWearablesUpdate (Low 382,
@@ -67,7 +68,11 @@ public enum MacAppearanceWirePolicy488 {
     public static let msgAgentCachedTextureLow = 384
     public static let msgAgentCachedTextureResponseLow = 385
 
-    public static let idxHeight = 33
+    /// Wire byte index in the ID-sorted group="0" visual-param
+    /// array (249 params); the avatar_lad param *id* is 33.
+    /// Android f9413493 VisualParams.IDX_HEIGHT = 25 // id=33.
+    public static let idxHeight = 25
+    public static let heightParamId = 33
     public static let defaultAvatarSize: (x: Float, y: Float, z: Float) = (0.45, 0.6, 1.75)
     public static let nullUUID = "00000000-0000-0000-0000-000000000000"
 

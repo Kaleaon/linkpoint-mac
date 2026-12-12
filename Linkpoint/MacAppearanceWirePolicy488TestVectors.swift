@@ -18,14 +18,26 @@ public enum MacAppearanceWirePolicy488TestVectors {
             && P.msgAgentIsNowWearingLow == 383
             && P.msgAgentCachedTextureLow == 384
             && P.msgAgentCachedTextureResponseLow == 385)
+        // Cycle 489 canonical pin: EBakedTextureIndex 0...10 ->
+        // ETextureIndex [8,9,10,11,19,20,40,41,42,43,44], and
+        // MacAvatarTextureSlots must agree slot for slot.
         check("bakedSlots", P.bakedIndexToSlotTable == [8, 9, 10, 11, 19, 20, 40, 41, 42, 43, 44]
-            && P.bakedIndexToSlot(0) == 8 && P.bakedIndexToSlot(10) == 44
+            && P.bakedIndexToSlotTable == [MacAvatarTextureSlots.headBaked,
+                MacAvatarTextureSlots.upperBaked, MacAvatarTextureSlots.lowerBaked,
+                MacAvatarTextureSlots.eyesBaked, MacAvatarTextureSlots.skirtBaked,
+                MacAvatarTextureSlots.hairBaked, MacAvatarTextureSlots.leftArmBaked,
+                MacAvatarTextureSlots.leftLegBaked, MacAvatarTextureSlots.aux1Baked,
+                MacAvatarTextureSlots.aux2Baked, MacAvatarTextureSlots.aux3Baked]
+            && P.bakedIndexToSlot(0) == 8 && P.bakedIndexToSlot(4) == 19
+            && P.bakedIndexToSlot(10) == 44
             && P.bakedIndexToSlot(11) == nil && P.bakedIndexToSlot(-1) == nil)
+        check("idxHeight", P.idxHeight == 25 && P.heightParamId == 33)
         check("sizeDefault", P.estimateAvatarSize(visualParams: []).z == 1.75)
         var params = [UInt8](repeating: 0, count: 34)
-        params[33] = 0
+        params[25] = 0
+        params[33] = 255 // param id, not wire index: must not drive size
         check("sizeMin", abs(P.estimateAvatarSize(visualParams: params).z - 1.10) < 0.001)
-        params[33] = 255
+        params[25] = 255
         check("sizeMax", abs(P.estimateAvatarSize(visualParams: params).z - 2.40) < 0.001)
         check("sizeResolvedFallback",
               P.resolvedSize((0, 0.6, 1.75), visualParams: []).z == 1.75
