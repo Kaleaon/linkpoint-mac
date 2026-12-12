@@ -62,6 +62,8 @@ PTT / moderator mute, MacVoiceTypes session states, cycle-426
 background-session notification policy. No incoming-call
 lifecycle, notification categories, or mic entitlement existed.
 
+Remote: linkpoint-mac main `548cb41429b90c9f40c11e501ee3f2287081fc9f` (parent `e9a3c94d`, tree `b43d716f` == local, PATCH 200, head readback, tmp branch deleted 404).
+
 ## Verification
 
 - `swift_balance` via import form from the Apple goal's
