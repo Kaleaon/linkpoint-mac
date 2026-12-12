@@ -70,3 +70,7 @@ untouched.
 Verification: swift_balance ([],0) x4 via vectors.py
 import; Python mirror of the range tables PASS. Vectors
 pinned, not executed.
+
+Landed: remote 11628f3714afba81ba2bd81817e3d0892ebc39ab
+(parent 2477b391, tree dd50e4dc3d205146d68abd46e29c2bd115c2b85d
+== local, PATCH 200, head/commit readback verified).
