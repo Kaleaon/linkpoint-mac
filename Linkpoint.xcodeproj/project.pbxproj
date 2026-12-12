@@ -294,7 +294,9 @@
 		A1B2C3D400010001000000FE /* MacWaterPrimSessionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000000FE /* MacWaterPrimSessionAdapter.swift */; };
 		A1B2C3D40001000100000100 /* MacAccessibleControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000100 /* MacAccessibleControls.swift */; };
 		A1B2C3D40001000100000237 /* MacDesignTokenPolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000237 /* MacDesignTokenPolicyTestVectors.swift */; };
+		A1B2C3D40001000100000239 /* MacShapeSaveBakePolicyTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000239 /* MacShapeSaveBakePolicyTestVectors.swift */; };
 		A1B2C3D40001000100000236 /* MacDesignTokenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */; };
+		A1B2C3D40001000100000238 /* MacShapeSaveBakePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */; };
 		A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */; };
 		A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */; };
 		A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000103 /* MacReflectionsManager.swift */; };
@@ -651,7 +653,9 @@
 		A1B2C3D400030003000000FE /* MacWaterPrimSessionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWaterPrimSessionAdapter.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000100 /* MacAccessibleControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAccessibleControls.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000237 /* MacDesignTokenPolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDesignTokenPolicyTestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000239 /* MacShapeSaveBakePolicyTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShapeSaveBakePolicyTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDesignTokenPolicy.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShapeSaveBakePolicy.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEnvironmentMapBind.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDynamicCubemap.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000103 /* MacReflectionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflectionsManager.swift; sourceTree = "<group>"; };
@@ -1005,7 +1009,9 @@
 				A1B2C3D400030003000000FE /* MacWaterPrimSessionAdapter.swift */,
 				A1B2C3D40003000300000100 /* MacAccessibleControls.swift */,
 				A1B2C3D40003000300000237 /* MacDesignTokenPolicyTestVectors.swift */,
+				A1B2C3D40003000300000239 /* MacShapeSaveBakePolicyTestVectors.swift */,
 				A1B2C3D40003000300000236 /* MacDesignTokenPolicy.swift */,
+				A1B2C3D40003000300000238 /* MacShapeSaveBakePolicy.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
 				A1B2C3D40003000300000103 /* MacReflectionsManager.swift */,
@@ -1406,7 +1412,9 @@
 				A1B2C3D400010001000000FE /* MacWaterPrimSessionAdapter.swift in Sources */,
 				A1B2C3D40001000100000100 /* MacAccessibleControls.swift in Sources */,
 				A1B2C3D40001000100000237 /* MacDesignTokenPolicyTestVectors.swift in Sources */,
+				A1B2C3D40001000100000239 /* MacShapeSaveBakePolicyTestVectors.swift in Sources */,
 				A1B2C3D40001000100000236 /* MacDesignTokenPolicy.swift in Sources */,
+				A1B2C3D40001000100000238 /* MacShapeSaveBakePolicy.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,
 				A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */,

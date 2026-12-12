@@ -59,4 +59,7 @@ precedence, sRGB tint); pbxproj duplicate-def scan clean;
 git diff --check clean. No Xcode/swiftc: UNVERIFIED-ON-APPLE,
 vectors pinned not executed.
 
-Landed: (pending push)
+Landed: linkpoint-mac main `8c9399f2d417d1ecb467ab9ec346db62bfb09858`
+(parent 9c15d00e, tree 0fe6ebdf == local, PATCH 200, readback
+verified, tmp ref deleted 404-confirmed; includes cycle-477
+record-fill lines).
