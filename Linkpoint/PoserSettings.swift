@@ -180,6 +180,8 @@ struct PoserSettingsView: View {
     @State private var targetBone: String = "mPelvis"
     /// The pose-file name being saved, and the preset name.
     @State private var saveName: String = ""
+    // Mirror cycle 490: deleting a pose file confirms.
+    @State private var pendingPoseDelete: String?
     @State private var presetName: String = ""
     /// The legacy pose animation id being typed.
     @State private var legacyIdField: String = ""
@@ -355,16 +357,34 @@ struct PoserSettingsView: View {
                     }
                     .help("Load the picked pose file onto the self avatar (a record without a version loads as a legacy absolute pose). A loaded pose's captured motion states are restored — start them with the button below.")
                     .disabled(!adapter.isConnected || store.settings.selectedPoseName == nil)
-                    Button("Delete pose") {
-                        if let name = store.settings.selectedPoseName {
-                            adapter.deletePoseFile(named: name)
-                            var next = store.settings
-                            next.selectedPoseName = nil
-                            store.update(next)
-                        }
+                    Button("Delete pose\u2026") {
+                        pendingPoseDelete = store.settings.selectedPoseName
                     }
                     .help("Delete the picked pose file. A missing file is not an error.")
                     .disabled(!adapter.isConnected || store.settings.selectedPoseName == nil)
+                    .alert(
+                        pendingPoseDelete.map {
+                            MacConfirmUndoPolicy490.deletePoseFileTitle(name: $0)
+                        } ?? "Delete pose?",
+                        isPresented: Binding(
+                            get: { pendingPoseDelete != nil },
+                            set: { if !$0 { pendingPoseDelete = nil } })
+                    ) {
+                        Button("Delete", role: .destructive) {
+                            if let name = pendingPoseDelete {
+                                adapter.deletePoseFile(named: name)
+                                var next = store.settings
+                                next.selectedPoseName = nil
+                                store.update(next)
+                            }
+                            pendingPoseDelete = nil
+                        }
+                        Button(MacConfirmUndoPolicy490.cancelLabel, role: .cancel) {
+                            pendingPoseDelete = nil
+                        }
+                    } message: {
+                        Text(MacConfirmUndoPolicy490.deletePoseFileMessage)
+                    }
                 }
                 HStack {
                     Button("Capture motion states") {

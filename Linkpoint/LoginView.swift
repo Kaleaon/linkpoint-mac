@@ -241,6 +241,10 @@ struct LoginView: View {
     @EnvironmentObject private var bugReporter: MacAutoBugReporter
     @FocusState private var focusedField: LoginField?
     @State private var showAddGrid = false
+    // Mirror cycle 490 (Android PR #177(a)): removing a
+    // saved account is confirmed first, naming the
+    // account and grid; Cancel is the cancel-role button.
+    @State private var pendingRemoval: SavedAccount?
     @State private var customGridName = ""
     @State private var customGridUrl = ""
 
@@ -374,8 +378,8 @@ struct LoginView: View {
                                 viewModel.switchToSavedAccount(account)
                             }
                             .disabled(viewModel.isLoggingIn)
-                            Button("Remove account", role: .destructive) {
-                                viewModel.removeSavedAccount(account)
+                            Button("Remove account\u2026", role: .destructive) {
+                                pendingRemoval = account
                             }
                         }
                     }
@@ -398,10 +402,8 @@ struct LoginView: View {
                     || viewModel.lastName.trimmingCharacters(in: .whitespaces).isEmpty
                     || viewModel.isLoggingIn)
                 .help("Save the form's current name, grid and start location as a profile — no login needed, no password stored.")
-                Button("Remove selected profile", role: .destructive) {
-                    if let selected = viewModel.selectedSavedAccount {
-                        viewModel.removeSavedAccount(selected)
-                    }
+                Button("Remove selected profile\u2026", role: .destructive) {
+                    pendingRemoval = viewModel.selectedSavedAccount
                 }
                 .disabled(viewModel.selectedSavedAccount == nil || viewModel.isLoggingIn)
                 .help("Remove the selected saved profile (and its Keychain hash, if any).")
@@ -419,6 +421,29 @@ struct LoginView: View {
             }
         }
         .listStyle(.sidebar)
+        .alert(
+            pendingRemoval.map {
+                MacConfirmUndoPolicy490.removeSavedAccountTitle(name: $0.fullName)
+            } ?? "Remove account?",
+            isPresented: Binding(
+                get: { pendingRemoval != nil },
+                set: { if !$0 { pendingRemoval = nil } })
+        ) {
+            Button("Remove", role: .destructive) {
+                if let account = pendingRemoval {
+                    viewModel.removeSavedAccount(account)
+                }
+                pendingRemoval = nil
+            }
+            Button(MacConfirmUndoPolicy490.cancelLabel, role: .cancel) {
+                pendingRemoval = nil
+            }
+        } message: {
+            if let account = pendingRemoval {
+                Text(MacConfirmUndoPolicy490.removeSavedAccountMessage(
+                    gridLabel: viewModel.gridLabel(for: account)))
+            }
+        }
         .navigationTitle("Linkpoint")
         .onChange(of: viewModel.selectedSavedAccount) { _, account in
             if let account {

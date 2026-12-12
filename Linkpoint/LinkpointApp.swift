@@ -30,6 +30,9 @@ import AppKit
 @main
 struct LinkpointApp: App {
     @StateObject private var loginViewModel = LoginViewModel(service: LinkpointBaseLoginService())
+    // Mirror cycle 490 (Android PR #177(a)): menu Log Out
+    // confirms on the main window before disconnecting.
+    @State private var confirmLogOut490 = false
     // The macro console's model lives at the app level so the console
     // window and the session screen share it — and so the session
     // cycle can attach the live ViewerSession's adapter to it once
@@ -779,6 +782,16 @@ struct LinkpointApp: App {
             // originals for a later pick).
             .onAppear {
                 _ = MacUiFontScale.applyToAllWindows(scale: accessibilityStore.settings.textScale)
+            }
+            .alert(MacConfirmUndoPolicy490.logOutTitle,
+                   isPresented: $confirmLogOut490) {
+                Button(MacConfirmUndoPolicy490.logOutConfirmLabel,
+                       role: .destructive) {
+                    loginViewModel.logOut()
+                }
+                Button(MacConfirmUndoPolicy490.cancelLabel, role: .cancel) {}
+            } message: {
+                Text(MacConfirmUndoPolicy490.logOutMessage)
             }
             // The appearance store's account follows the login: a
             // new login reloads that account's appearance file (or
@@ -1989,8 +2002,8 @@ struct LinkpointApp: App {
                 .disabled(loginViewModel.session != nil
                     || !macIsSecondLifeLoginServer(loginViewModel.grid.loginUrl))
                 .help("Open Second Life's password-recovery page in your web browser.")
-                Button("Log Out") {
-                    loginViewModel.logOut()
+                Button("Log Out\u2026") {
+                    confirmLogOut490 = true
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(loginViewModel.session == nil)

@@ -68,6 +68,10 @@ struct MacAccountHubView: View {
     var onLogOut: () -> Void
 
     @Environment(\.openWindow) private var openWindow
+    // Mirror cycle 490 (Android PR #177(a)): Log Out
+    // confirms first and is never the default action,
+    // so Return cannot log the user out.
+    @State private var confirmLogOut = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -174,8 +178,7 @@ struct MacAccountHubView: View {
             // a bordered destructive button. Closes the hub
             // first, then runs the session's Log Out cascade.
             Button(role: .destructive) {
-                onClose()
-                onLogOut()
+                confirmLogOut = true
             } label: {
                 HStack {
                     Spacer()
@@ -186,8 +189,18 @@ struct MacAccountHubView: View {
                 }
             }
             .buttonStyle(.bordered)
-            .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("mac_account_hub_logout_button")
+            .alert(MacConfirmUndoPolicy490.logOutTitle,
+                   isPresented: $confirmLogOut) {
+                Button(MacConfirmUndoPolicy490.logOutConfirmLabel,
+                       role: .destructive) {
+                    onClose()
+                    onLogOut()
+                }
+                Button(MacConfirmUndoPolicy490.cancelLabel, role: .cancel) {}
+            } message: {
+                Text(MacConfirmUndoPolicy490.logOutMessage)
+            }
             .help("Log out — tears down local session state and returns to the login screen.")
         }
         .padding(16)

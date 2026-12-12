@@ -205,6 +205,9 @@ struct CacheSettingsView: View {
     @State private var sliderPosition: Double = MacCacheSettings.mbToSliderPosition(MacAssetCacheManager.defaultTotalCacheMb)
     @State private var confirmClearAll = false
     @State private var confirmClearPasswords = false
+    // Mirror cycle 490: per-bucket Clear confirms too
+    // (clear-all and passwords already did).
+    @State private var pendingBucketClear: MacCacheBucket?
     @State private var savedCount: Int = 0
 
     private var sliderMb: Int {
@@ -269,15 +272,8 @@ struct CacheSettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         HStack {
-                            Button("Clear") {
-                                manager.clearBucket(bucket)
-                                if bucket == .streaming {
-                                    controller.clearStreamingCache()
-                                }
-                                if bucket == .downloads {
-                                    controller.clearDownloadsExtraCache()
-                                }
-                                refresh()
+                            Button("Clear\u2026") {
+                                pendingBucketClear = bucket
                             }
                             .help("Delete this bucket's cached entries.")
                         }
@@ -323,6 +319,36 @@ struct CacheSettingsView: View {
                 Text("This deletes cached local sounds, streaming segments, textures, meshes, animations, and downloads (\(MacAssetCacheManager.formatBytes(overview.totalBytesUsed))).")
             } else {
                 Text("This deletes cached local sounds, streaming segments, textures, meshes, animations, and downloads.")
+            }
+        }
+        .alert(
+            pendingBucketClear.map {
+                MacConfirmUndoPolicy490.clearCacheBucketTitle(label: $0.label)
+            } ?? "Clear cache?",
+            isPresented: Binding(
+                get: { pendingBucketClear != nil },
+                set: { if !$0 { pendingBucketClear = nil } })
+        ) {
+            Button("Clear", role: .destructive) {
+                if let bucket = pendingBucketClear {
+                    manager.clearBucket(bucket)
+                    if bucket == .streaming {
+                        controller.clearStreamingCache()
+                    }
+                    if bucket == .downloads {
+                        controller.clearDownloadsExtraCache()
+                    }
+                    refresh()
+                }
+                pendingBucketClear = nil
+            }
+            Button(MacConfirmUndoPolicy490.cancelLabel, role: .cancel) {
+                pendingBucketClear = nil
+            }
+        } message: {
+            if let bucket = pendingBucketClear {
+                Text(MacConfirmUndoPolicy490.clearCacheBucketMessage(
+                    label: bucket.label))
             }
         }
         .alert("Clear saved passwords?", isPresented: $confirmClearPasswords) {

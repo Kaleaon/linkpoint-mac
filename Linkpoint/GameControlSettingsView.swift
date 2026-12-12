@@ -27,6 +27,13 @@ struct GameControlSettingsView: View {
     /// settings still persist locally without one.
     var onChange: ((MacGameControlSettings) -> Void)? = nil
 
+    // Mirror cycle 490 (Android PR #177(a) Undo): reset
+    // snapshots first, then offers 5s Undo in this
+    // window's bottom-trailing banner (Command-Z while
+    // live here; never another window's offer).
+    @State private var undoState490 = MacUndoOfferState490()
+    @State private var undoSnapshot490: MacGameControlSettings?
+
     var body: some View {
         Form {
             Section("Game controller") {
@@ -157,8 +164,13 @@ struct GameControlSettingsView: View {
 
             Section {
                 Button("Reset to viewer defaults") {
+                    undoSnapshot490 = store.settings
                     store.resetToViewerDefaults()
                     onChange?(.viewerDefaults)
+                    _ = undoState490.begin(
+                        message: MacConfirmUndoPolicy490
+                            .resetControlDefaultsUndoMessage,
+                        now: ProcessInfo.processInfo.systemUptime)
                 }
                 .help("Restore the viewer defaults: controller on, Avatar mode, sensitivity 1.0, dead zones 2048, no inversion, send-to-server on, all rumble on, no sit target.")
             } footer: {
@@ -169,6 +181,41 @@ struct GameControlSettingsView: View {
         }
         .formStyle(.grouped)
         .frame(minWidth: 480, minHeight: 560)
+        .overlay(alignment: .bottomTrailing) {
+            if let offer = undoState490.offer {
+                HStack(spacing: 12) {
+                    Text(offer.message)
+                    Button(MacConfirmUndoPolicy490.undoLabel) {
+                        if undoState490.undo(
+                            now: ProcessInfo.processInfo.systemUptime),
+                           let snapshot = undoSnapshot490 {
+                            store.update(snapshot)
+                            onChange?(snapshot)
+                        }
+                        undoSnapshot490 = nil
+                    }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .frame(minHeight: CGFloat(
+                        MacConfirmUndoPolicy490
+                            .undoBannerMinButtonHeightPt))
+                    .accessibilityIdentifier("mac_undo_banner_action")
+                }
+                .padding(12)
+                .background(.regularMaterial,
+                            in: RoundedRectangle(cornerRadius: 10))
+                .padding(16)
+                .task(id: offer.generation) {
+                    try? await Task.sleep(nanoseconds: UInt64(
+                        MacConfirmUndoPolicy490.undoWindowSeconds
+                            * 1_000_000_000))
+                    if undoState490.expire(
+                        generation: offer.generation,
+                        now: ProcessInfo.processInfo.systemUptime) {
+                        undoSnapshot490 = nil
+                    }
+                }
+            }
+        }
     }
 
     /// One line of the live axis readout: the six normalised axes
