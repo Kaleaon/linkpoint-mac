@@ -334,7 +334,9 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000272 /* MacLiveRegionFocus497.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000272 /* MacLiveRegionFocus497.swift */; };
 		A1B2C3D40001000100000274 /* MacReflow498.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000274 /* MacReflow498.swift */; };
 		A1B2C3D40001000100000276 /* MacInventoryRecentGive499.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000276 /* MacInventoryRecentGive499.swift */; };
+		A1B2C3D40001000100000278 /* MacInventoryBatchFetch500.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000278 /* MacInventoryBatchFetch500.swift */; };
 		A1B2C3D40001000100000277 /* MacInventoryRecentGive499TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000277 /* MacInventoryRecentGive499TestVectors.swift */; };
+		A1B2C3D40001000100000279 /* MacInventoryBatchFetch500TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000279 /* MacInventoryBatchFetch500TestVectors.swift */; };
 		A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */; };
 		A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */; };
 		A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000103 /* MacReflectionsManager.swift */; };
@@ -731,7 +733,9 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000272 /* MacLiveRegionFocus497.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLiveRegionFocus497.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000274 /* MacReflow498.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflow498.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000276 /* MacInventoryRecentGive499.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryRecentGive499.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000278 /* MacInventoryBatchFetch500.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryBatchFetch500.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000277 /* MacInventoryRecentGive499TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryRecentGive499TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000279 /* MacInventoryBatchFetch500TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacInventoryBatchFetch500TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEnvironmentMapBind.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDynamicCubemap.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000103 /* MacReflectionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflectionsManager.swift; sourceTree = "<group>"; };
@@ -1125,7 +1129,9 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000272 /* MacLiveRegionFocus497.swift */,
 				A1B2C3D40003000300000274 /* MacReflow498.swift */,
 				A1B2C3D40003000300000276 /* MacInventoryRecentGive499.swift */,
+				A1B2C3D40003000300000278 /* MacInventoryBatchFetch500.swift */,
 				A1B2C3D40003000300000277 /* MacInventoryRecentGive499TestVectors.swift */,
+				A1B2C3D40003000300000279 /* MacInventoryBatchFetch500TestVectors.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
 				A1B2C3D40003000300000103 /* MacReflectionsManager.swift */,
@@ -1566,7 +1572,9 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000272 /* MacLiveRegionFocus497.swift in Sources */,
 				A1B2C3D40001000100000274 /* MacReflow498.swift in Sources */,
 				A1B2C3D40001000100000276 /* MacInventoryRecentGive499.swift in Sources */,
+				A1B2C3D40001000100000278 /* MacInventoryBatchFetch500.swift in Sources */,
 				A1B2C3D40001000100000277 /* MacInventoryRecentGive499TestVectors.swift in Sources */,
+				A1B2C3D40001000100000279 /* MacInventoryBatchFetch500TestVectors.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,
 				A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */,
