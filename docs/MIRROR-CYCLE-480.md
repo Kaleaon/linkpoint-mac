@@ -79,7 +79,7 @@ mirror of chunking/matching/round-trips PASS; pbxproj IDs
 240/241 unique. No Xcode on this VM — UNVERIFIED-ON-APPLE,
 vectors pinned not executed.
 
-Landed: (filled after push)
+Landed: remote e6e051b58f931e92514a640a42117ad15cd64fc9 (parent 2c1d1bac, tree 182b8921 == local, PATCH 200, readback 5 files incl. cycle-479 record-fill, tmp ref deleted 404).
 
 ## Catch-up
 
