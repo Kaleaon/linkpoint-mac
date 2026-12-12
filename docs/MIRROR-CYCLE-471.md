@@ -86,3 +86,7 @@ canonical catalog + Metal `.filamat` bytes.
   view lands; base staged-init contract is U-67.
 - G-471-2: first Xcode run must execute
   pinnedVectors471().
+
+Landed: remote c849a271c57fb45c4e2a2c98b5fb5b2aff2dab0f
+(parent ef662e23, tree c032bd3ee4eefda0432843bcfcb8de0e097247ca
+== local, PATCH 200, head readback verified).
