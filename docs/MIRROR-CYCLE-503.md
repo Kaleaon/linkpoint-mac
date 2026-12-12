@@ -40,3 +40,7 @@ remains; other bca61a0a..8707335d commits (PRs
 
 Verification: swift_balance ([],0) x4 via vectors.py
 import; python mirror PASS. UNVERIFIED-ON-APPLE.
+
+Remote: ca5e86fb0be7b1374d6656d792b76b28e5e3c747
+(parent c5eaeabf fresh-read, tree 93206f8e verified,
+PATCH 200, readback 6 files).
