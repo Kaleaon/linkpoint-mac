@@ -82,4 +82,6 @@ matc 81 desktop/Metal compile of all 20 canonical sources
 PASS in scratch (determinism spot-checked); vectors pinned
 not executed, no Xcode. Disk 66 GB.
 
-Remote: (record-fill pending)
+Remote: aeb8033427700122fde4c762f848a0935a7305cb, tree
+77568a9f7eea9324b9506bcbe45c4e5991470c41 (verified equal
+local/remote, parent 99aa73c9, 4 files).
