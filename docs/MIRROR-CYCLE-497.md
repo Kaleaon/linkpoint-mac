@@ -63,4 +63,4 @@ UNVERIFIED-ON-APPLE (no Xcode); swift_balance ([],0) x2
 (vectors.py import form); python mirrors PASS. Disk 65 GB
 free. Base untouched.
 
-Remote: PENDING-RECORD-FILL
+Remote: db2b32b431949d8651692c294b70381c08a752ae, tree 55e67272cc9e92cbd9c6ac543b15fecacdbbe8fb verified equal to local 03d2254 tree, PATCH main 200, parent c2f34c90, tmp ref deleted 404.
