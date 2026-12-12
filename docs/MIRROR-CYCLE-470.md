@@ -67,3 +67,7 @@ multi-window.
 Verification: swift_balance via vectors.py import;
 Python mirror of queue/CSUB/detector. Vectors pinned,
 not executed.
+
+Landed: remote 970079c10bf5d3d621e949d3c2a4ec277906b7c9
+(parent 1700c2b1, tree a78a166a346e21ccdf92f560229b42e1af31409b
+== local, PATCH 200, commit readback verified).
