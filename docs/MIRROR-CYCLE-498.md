@@ -69,3 +69,5 @@ views (base U-67), Xcode build/vector run.
 
 UNVERIFIED-ON-APPLE (no Xcode); swift_balance via
 vectors.py import; python mirrors in heads.py. Disk 65 GB.
+
+Remote: d2f3e15b317f8c2d0f14052a2e237e20e62e14bb, tree 6e789f2dde7a8829018983efce6d168de9cf9dc1 verified equal to local 6c3a4704 tree, PATCH main 200, parent c91bc319, tmp ref deleted 404.
