@@ -74,4 +74,6 @@ Verification: swift_balance ([],0) x3 via fixed vectors.py
 import form; python mirror of walk/threshold PASS; vectors
 pinned not executed, no Xcode. Disk 66 GB.
 
-Remote: pending.
+Remote: 08dc0e57a51789b17be93417e148cd4cbffa7306, tree
+3168cccdc94695c1f1c3a1df5e0573cca9e21484 (verified equal
+local/remote, parent ec8362ed, 5 files).
