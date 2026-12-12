@@ -68,4 +68,7 @@ swift_balance ([], 0) on both edited files via fixed Apple
 vectors.py import; git diff --check clean. No Xcode/swiftc
 on this VM: UNVERIFIED-ON-APPLE, vectors pinned not executed.
 
-Landed: (record-fill after push)
+Landed: linkpoint-mac main `9c15d00eda3b8c4add8ae72e460476342c7a054c`
+(parent e0553323, tree 680176e3 == local, PATCH 200, readback
+verified, tmp ref deleted 404-confirmed; includes cycle-476
+record-fill lines).
