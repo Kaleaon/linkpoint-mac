@@ -17,6 +17,12 @@
 	<true/>
 	<!-- User-selected files only (e.g. exporting a texture or a log):
 	     no blanket file access. -->
+	<!-- Microphone capture for WebRTC voice (mirror cycle 482,
+	     Android PR #217 RECORD_AUDIO/FGS translation). Without
+	     this a sandboxed app cannot capture at all; TCC denial
+	     still degrades to listen-only (MacVoiceCallNotificationPolicy). -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
 	<key>com.apple.security.files.user-selected.read-only</key>
 	<true/>
 </dict>

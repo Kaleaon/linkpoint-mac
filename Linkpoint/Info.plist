@@ -28,6 +28,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- Microphone TCC prompt text (mirror cycle 482). Required
+	     with the audio-input entitlement or capture is denied. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Linkpoint uses your microphone for voice chat with other residents. You can mute or join listen-only at any time.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

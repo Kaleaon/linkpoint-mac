@@ -44,6 +44,8 @@ for defaults): `ViewerSession.kt`, `Circuit.kt`, `Wire.kt`,
   38 pinned vectors (`pinnedVectors481()`).
 - `project.pbxproj` IDs 242/243.
 
+Remote: linkpoint-mac main `e9a3c94d9f66b62c09f8376d4f1b2d0f71198123` (parent `e6e051b5`, tree `45145dae` == local, PATCH 200, head readback, tmp branch deleted 404).
+
 ## Verification
 
 - `swift_balance` via import form from the Apple goal's
