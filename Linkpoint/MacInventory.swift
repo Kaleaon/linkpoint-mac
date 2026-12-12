@@ -1408,8 +1408,8 @@ extension MacInventoryState {
 
     /// Effective asset type: resolved type, or for an unresolved
     /// link the invType fallback table (Android verbatim).
-    /// Note invType 18: body-part slot with code != 0 -> 13,
-    /// else 5 (so SHAPE code 0 via unresolved link reads 5).
+    /// invType 18: body-part slot (incl. SHAPE code 0, cycle
+    /// 476 / Android PR #144) -> 13, else 5.
     public func effectiveAssetType(_ item: MacInventoryItem) -> Int {
         let resolved = resolveItem(item)
         if resolved.assetType != 24 { return resolved.assetType }
@@ -1424,7 +1424,7 @@ extension MacInventoryState {
         case 18:
             let code = resolved.flags & 0xFF
             let wt = MacWearableType.fromCode(code)
-            return (wt?.isBodyPart == true && code != 0) ? 13 : 5
+            return wt?.isBodyPart == true ? 13 : 5
         case 19: return 20
         case 20: return 21
         case 22: return 49
@@ -1434,27 +1434,13 @@ extension MacInventoryState {
         }
     }
 
-    /// State-level slot: resolved item's slot, else unresolved
-    /// wearable link (invType 18) with code in 1...16 (code 0
-    /// excluded — SHAPE never inferred from an unresolved link).
+    /// State-level slot (cycle 476, Android PR #144
+    /// `InventoryState.resolveWearableType`): resolved body
+    /// part (13) takes a body-part code else SHAPE; clothing
+    /// (5) takes a non-body-part code else SHIRT (flags 0
+    /// never overwrites SHAPE); unresolved wearable link
+    /// (24, invType 18) takes code 0...16 — code 0 IS Shape.
     public func resolveWearableType(_ item: MacInventoryItem) -> MacWearableType? {
-        let resolved = resolveItem(item)
-        if let wt = resolved.wearableType { return wt }
-        if resolved.assetType == 24 && resolved.invType == 18 {
-            let code = resolved.flags & 0xFF
-            if (1...16).contains(code) { return MacWearableType.fromCode(code) }
-        }
-        return nil
-    }
-
-    /// Session resolver (Android `ViewerSession.resolveWearableType`,
-    /// d5c1e82b form): full-chain `resolveItem`, then guarded —
-    /// 13: body-part code else SHAPE; 5: non-body-part code else
-    /// SHIRT (flags 0 never overwrites SHAPE); still-unresolved
-    /// AT_LINK (24): state `resolveWearableType` (code 1...16),
-    /// else first worn entry matching the LINK TARGET id only
-    /// (not the link's own id); else nil.
-    public func resolveWearableTypeSession(_ item: MacInventoryItem, worn: [MacWornWearable]) -> MacWearableType? {
         let resolved = resolveItem(item)
         switch resolved.assetType {
         case 13:
@@ -1464,39 +1450,31 @@ extension MacInventoryState {
             if let wt = MacWearableType.fromCode(resolved.flags & 0xFF), !wt.isBodyPart { return wt }
             return .shirt
         case 24:
-            if let wt = resolveWearableType(item) { return wt }
-            let targetId = linkTargetId(item)
-            return worn.first(where: { $0.itemId == targetId })?.wearableType
+            guard resolved.invType == 18 else { return nil }
+            let code = resolved.flags & 0xFF
+            return (0...16).contains(code) ? MacWearableType.fromCode(code) : nil
         default:
             return nil
         }
     }
 
-    /// Session slot resolution (d9639795 `resolveWearableSlot`),
-    /// order: (1) live worn list matching item.id OR link
-    /// target id, (2) state resolveWearableType, (3) resolved
-    /// assetType fallback — 13: body-part code else SHAPE;
-    /// 5: non-body-part code else SHIRT; AT_LINK invType 18:
-    /// any code (incl. 0) else nil; else nil.
+    /// Session resolver (cycle 476: Android
+    /// `ViewerSession.resolveWearableType` now delegates to
+    /// `resolveWearableSlot` — live worn match on item id OR
+    /// link target first, then the state resolver above).
+    public func resolveWearableTypeSession(_ item: MacInventoryItem, worn: [MacWornWearable]) -> MacWearableType? {
+        resolveWearableSlot(item, worn: worn)
+    }
+
+    /// Session slot resolution (cycle 476 form): (1) live
+    /// worn list matching item.id OR link target id, (2)
+    /// state `resolveWearableType`.
     public func resolveWearableSlot(_ item: MacInventoryItem, worn: [MacWornWearable]) -> MacWearableType? {
         let targetId = linkTargetId(item)
         if let hit = worn.first(where: { $0.itemId == item.id || $0.itemId == targetId }) {
             return hit.wearableType
         }
-        if let wt = resolveWearableType(item) { return wt }
-        let resolved = resolveItem(item)
-        switch resolved.assetType {
-        case 13:
-            if let wt = MacWearableType.fromCode(resolved.flags & 0xFF), wt.isBodyPart { return wt }
-            return .shape
-        case 5:
-            if let wt = MacWearableType.fromCode(resolved.flags & 0xFF), !wt.isBodyPart { return wt }
-            return .shirt
-        case 24:
-            return resolved.invType == 18 ? MacWearableType.fromCode(resolved.flags & 0xFF) : nil
-        default:
-            return nil
-        }
+        return resolveWearableType(item)
     }
 
     /// d9639795 `isWearableItem`: effective 5/13, else worn match.
@@ -1507,12 +1485,11 @@ extension MacInventoryState {
         return worn.contains { $0.itemId == item.id || $0.itemId == targetId }
     }
 
-    /// `isBodyPartItem` (d5c1e82b): effective 13 OR state-resolved
-    /// slot is a body part, else worn body-part match. The state
-    /// clause is unguarded, so clothing with flags 0 resolves
-    /// SHAPE and IS a body-part item (take-off pre-refused), as
-    /// is clothing carrying a body-part code — Android quirk,
-    /// mirrored exactly, not silently fixed.
+    /// `isBodyPartItem`: effective 13 OR state-resolved slot
+    /// is a body part, else worn body-part match. Cycle 476:
+    /// clothing with flags 0 / a body-part code resolves
+    /// SHIRT (guarded), so it is NOT a body-part item; an
+    /// unloaded Shape link (code 0) IS.
     public func isBodyPartItem(_ item: MacInventoryItem, worn: [MacWornWearable]) -> Bool {
         if effectiveAssetType(item) == 13 || resolveWearableType(item)?.isBodyPart == true { return true }
         let targetId = linkTargetId(item)
@@ -1681,7 +1658,7 @@ public enum MacWearableResolution420TestVectors {
         check("slotBadBodyFallsShape", state.resolveWearableSlot(badBody, worn: []) == .shape)
         check("slotLinkLoaded", state.resolveWearableSlot(linkShirt, worn: []) == .shirt && state.linkTargetId(linkShirt) == "shirt")
         check("slotLinkGoneSkin", state.resolveWearableSlot(linkGoneSkin, worn: []) == .skin && state.effectiveAssetType(linkGoneSkin) == 13)
-        check("slotLinkGoneShapeQuirk", state.resolveWearableType(linkGoneShape) == nil && state.effectiveAssetType(linkGoneShape) == 5 && state.resolveWearableSlot(linkGoneShape, worn: []) == .shape)
+        check("slotLinkGoneShape476", state.resolveWearableType(linkGoneShape) == .shape && state.effectiveAssetType(linkGoneShape) == 13 && state.resolveWearableSlot(linkGoneShape, worn: []) == .shape)
         check("effLinkObj", state.effectiveAssetType(linkObj) == 6)
         let worn = [MacWornWearable(wearableType: .skin, itemId: "shirt", name: "Worn")]
         check("wornWins", state.resolveWearableSlot(linkShirt, worn: worn) == .skin)
@@ -1721,18 +1698,18 @@ public enum MacWearableResolution421TestVectors {
         let state = MacInventoryState(items: ["f": [cloth0, clothSkin, shirt, bodyBad, linkShirt, linkCloth0, linkBodyBad]])
         // Session resolver AT_LINK branch (d5c).
         check("sessLinkGoneSkin", state.resolveWearableTypeSession(linkGoneSkin, worn: []) == .skin)
-        check("sessLinkGoneShapeNil", state.resolveWearableTypeSession(linkGoneShape, worn: []) == nil)
+        check("sessLinkGoneShape476", state.resolveWearableTypeSession(linkGoneShape, worn: []) == .shape)
         check("sessLinkGoneWornByTarget", state.resolveWearableTypeSession(linkGoneObj, worn: [MacWornWearable(wearableType: .pants, itemId: "gone3")]) == .pants)
-        check("sessLinkGoneWornByLinkIdOnlyNil", state.resolveWearableTypeSession(linkGoneObj, worn: [MacWornWearable(wearableType: .pants, itemId: "linkobj")]) == nil)
+        check("sessLinkGoneWornByLinkId476", state.resolveWearableTypeSession(linkGoneObj, worn: [MacWornWearable(wearableType: .pants, itemId: "linkobj")]) == .pants)
         check("sessLoadedCloth0Shirt", state.resolveWearableTypeSession(linkCloth0, worn: []) == .shirt)
         check("sessLoadedBodyBadShape", state.resolveWearableTypeSession(linkBodyBad, worn: []) == .shape)
         check("sessDirectClothSkinShirt", state.resolveWearableTypeSession(clothSkin, worn: []) == .shirt)
         // isBodyPartItem state clause (d5c quirk).
-        check("bodyCloth0", state.isBodyPartItem(cloth0, worn: []))
-        check("bodyClothSkinCode", state.isBodyPartItem(clothSkin, worn: []))
+        check("bodyCloth0_476", !state.isBodyPartItem(cloth0, worn: []))
+        check("bodyClothSkinCode476", !state.isBodyPartItem(clothSkin, worn: []))
         check("bodyShirtNo", !state.isBodyPartItem(shirt, worn: []))
         // takeOff pre-refusal + no double attempt (d5c).
-        check("takeOffPreRefuseCloth0", MacWearableResolution.takeOffOrDetachDecision(state: state, item: cloth0, worn: []) == .refuseBodyPart(message: "Cannot remove required body part (Shape) without a replacement"))
+        check("takeOffCloth0_476", MacWearableResolution.takeOffOrDetachDecision(state: state, item: cloth0, worn: []) == .takeOff(attemptIds: ["cloth0"]))
         check("takeOffDirectSingle", MacWearableResolution.takeOffOrDetachDecision(state: state, item: shirt, worn: []) == .takeOff(attemptIds: ["shirt"]))
         check("takeOffLinkTargetThenItem", MacWearableResolution.takeOffOrDetachDecision(state: state, item: linkShirt, worn: []) == .takeOff(attemptIds: ["shirt", "linkshirt"]))
         check("detachObj", MacWearableResolution.takeOffOrDetachDecision(state: state, item: linkGoneObj, worn: []) == .detach(targetId: "gone3"))
@@ -1743,7 +1720,7 @@ public enum MacWearableResolution421TestVectors {
         check("appliedLoadedAsset", recLoaded.itemId == "shirt" && recLoaded.assetId == "asset-shirt" && recLoaded.name == "x")
         // COF sweep against one snapshot.
         let sweep = MacWearableResolution.cofReplaceSweep(state: state, cofItems: [cloth0, shirt, linkGoneObj], worn: [], incomingTargetIds: [])
-        check("cofSweepSnapshot", sweep.count == 3 && sweep[0].decision == .keepBodyPart && sweep[1].decision == .staleLink && sweep[2].decision == .detachAndStale(targetId: "gone3"))
+        check("cofSweepSnapshot476", sweep.count == 3 && sweep[0].decision == .staleLink && sweep[1].decision == .staleLink && sweep[2].decision == .detachAndStale(targetId: "gone3"))
         return failures
     }
 }
@@ -3109,6 +3086,157 @@ public enum MacInventoryRecordSkip432 {
               activeErrorBugTitle(code: "CAPS_FETCH",
                                   category: "caps")
                 == "[CAPS_FETCH] caps")
+        return failures
+    }
+}
+
+// MARK: - Shape code zero + unloaded link-target fetch — cycle 476
+//
+// Android PR #144 merge 51d0368108122e6f014a9bba17e584c373c2b446
+// (core 1ffb9fe2 "resolve shape code zero and fetch unloaded
+// link targets via FetchInventory2"), read via PAT gh.py
+// GH_LIMIT=10000000 compare b1aaaf5a...e8b0e834 (ahead 123,
+// 118 files: PRs #144/#174/#212/#245/#131/#261/#292 — ONE
+// bounded sub-chunk here, rest queued in the cycle doc).
+// Classification half is in MacInventoryState above; this is
+// the pure fetch-gate half for the desktop outfit window /
+// menu Wear action (mouse+keyboard, multi-window): the live
+// FetchInventory2 POST + async re-wear stay session/base-owed
+// (U-67), never faked here.
+public enum MacWearableLinkFetch476 {
+    /// Android `hasItemFetchCapability`: FetchInventory2 or
+    /// InventoryAPIv3 present and non-blank.
+    public static func hasItemFetchCapability(capabilities: [String: String]) -> Bool {
+        func present(_ key: String) -> Bool {
+            guard let v = capabilities[key] else { return false }
+            return !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        return present("FetchInventory2") || present("InventoryAPIv3")
+    }
+
+    /// Android `needsLinkTargetFetch`: an AT_LINK whose target
+    /// is non-null, not loaded, not an object link (invType
+    /// 6/17), and not already worn with a real asset id.
+    public static func needsLinkTargetFetch(
+        state: MacInventoryState, item: MacInventoryItem, worn: [MacWornWearable]
+    ) -> Bool {
+        guard item.assetType == 24, let targetId = item.assetId,
+              targetId != macNullUuid else { return false }
+        if state.findItem(targetId) != nil { return false }
+        if item.invType == 6 || item.invType == 17 { return false }
+        return !worn.contains { $0.itemId == targetId && $0.assetId != macNullUuid }
+    }
+
+    public enum WearGate: Equatable {
+        /// No fetch needed; wear the resolved item now.
+        case wearNow
+        /// Fetch the target, then re-resolve and wear; on
+        /// still-unresolved, error + AgentWearablesRequest.
+        case fetchThenWear(targetId: String)
+        /// No fetch capability: exact Android notice, then
+        /// AgentWearablesRequest, wear refused.
+        case couldNotLoad(message: String)
+        /// Blanket RLVa @addoutfit blocks before any fetch.
+        case refuseRlva(message: String)
+    }
+
+    /// Android `wearItem` fetch gate, in order: fetch-needed
+    /// check, blanket RLVa, capability, else could-not-load.
+    public static func wearGate(
+        state: MacInventoryState, item: MacInventoryItem,
+        worn: [MacWornWearable], capabilities: [String: String],
+        restrictions: Set<String>
+    ) -> WearGate {
+        guard needsLinkTargetFetch(state: state, item: item, worn: worn) else {
+            return .wearNow
+        }
+        if restrictions.contains("addoutfit") {
+            return .refuseRlva(message: "Outfit changes are restricted by RLVa")
+        }
+        if hasItemFetchCapability(capabilities: capabilities), let targetId = item.assetId {
+            return .fetchThenWear(targetId: targetId)
+        }
+        return .couldNotLoad(message: "Could not load linked item \"\(item.name)\"")
+    }
+
+    /// One FetchInventory2 request batch (Android
+    /// `ensureLinkTargetsLoaded`: batches of 50, top-level
+    /// `agent_id`, each item `item_id` + `owner_id`=agent).
+    public struct FetchRequest: Equatable {
+        public let agentId: String
+        public let itemIds: [String]
+        public var ownerIds: [String] { itemIds.map { _ in agentId } }
+    }
+
+    public static func fetchRequests(agentId: String, targetIds: [String]) -> [FetchRequest] {
+        stride(from: 0, to: targetIds.count, by: 50).map { start in
+            FetchRequest(agentId: agentId,
+                         itemIds: Array(targetIds[start..<min(start + 50, targetIds.count)]))
+        }
+    }
+}
+
+/// Pinned cycle-476 vectors (not executed — no Xcode;
+/// UNVERIFIED-ON-APPLE).
+public enum MacWearableLinkFetch476TestVectors {
+    public static func run() -> [String] {
+        var failures: [String] = []
+        func check(_ name: String, _ ok: Bool) { if !ok { failures.append(name) } }
+        func item(_ id: String, _ asset: Int, inv: Int = 18, flags: Int = 0,
+                  assetId: String? = nil, name: String = "x") -> MacInventoryItem {
+            MacInventoryItem(id: id, parentId: "f", name: name, assetType: asset,
+                             invType: inv, description: "", assetId: assetId, flags: flags)
+        }
+        let shapeLink = item("linkshape", 24, flags: 0, assetId: "gone-shape", name: "Classic Shape")
+        let shirt0 = item("shirt0", 5, flags: 0)
+        let shape = item("shape", 13, flags: 0)
+        let objLink = item("linkobj", 24, inv: 17, assetId: "gone-obj")
+        let loaded = item("shirt", 5, flags: 4, assetId: "asset-shirt")
+        let loadedLink = item("linkshirt", 24, flags: 4, assetId: "shirt")
+        let state = MacInventoryState(items: ["f": [loaded]])
+        // Shape code zero consistency (Android test trio).
+        check("shapeLinkEff13", state.effectiveAssetType(shapeLink) == 13)
+        check("shapeLinkSlot", state.resolveWearableType(shapeLink) == .shape
+              && state.resolveWearableSlot(shapeLink, worn: []) == .shape
+              && state.isBodyPartItem(shapeLink, worn: []))
+        check("shirt0Shirt", state.effectiveAssetType(shirt0) == 5
+              && state.resolveWearableType(shirt0) == .shirt
+              && !state.isBodyPartItem(shirt0, worn: []))
+        check("directShape", state.resolveWearableType(shape) == .shape)
+        check("code17Nil", state.resolveWearableType(item("l17", 24, flags: 17, assetId: "g")) == nil)
+        // Fetch gate.
+        check("needsFetch", MacWearableLinkFetch476.needsLinkTargetFetch(state: state, item: shapeLink, worn: []))
+        check("noFetchLoaded", !MacWearableLinkFetch476.needsLinkTargetFetch(state: state, item: loadedLink, worn: []))
+        check("noFetchObjLink", !MacWearableLinkFetch476.needsLinkTargetFetch(state: state, item: objLink, worn: []))
+        check("noFetchWornRealAsset", !MacWearableLinkFetch476.needsLinkTargetFetch(
+            state: state, item: shapeLink,
+            worn: [MacWornWearable(wearableType: .shape, itemId: "gone-shape", assetId: "a1")]))
+        check("fetchWornNullAsset", MacWearableLinkFetch476.needsLinkTargetFetch(
+            state: state, item: shapeLink,
+            worn: [MacWornWearable(wearableType: .shape, itemId: "gone-shape", assetId: macNullUuid)]))
+        check("capability", MacWearableLinkFetch476.hasItemFetchCapability(capabilities: ["FetchInventory2": "https://x"])
+              && MacWearableLinkFetch476.hasItemFetchCapability(capabilities: ["InventoryAPIv3": "https://x"])
+              && !MacWearableLinkFetch476.hasItemFetchCapability(capabilities: ["FetchInventory2": "  "])
+              && !MacWearableLinkFetch476.hasItemFetchCapability(capabilities: [:]))
+        check("gateFetch", MacWearableLinkFetch476.wearGate(
+            state: state, item: shapeLink, worn: [],
+            capabilities: ["FetchInventory2": "https://x"], restrictions: [])
+              == .fetchThenWear(targetId: "gone-shape"))
+        check("gateNoCap", MacWearableLinkFetch476.wearGate(
+            state: state, item: shapeLink, worn: [], capabilities: [], restrictions: [])
+              == .couldNotLoad(message: "Could not load linked item \"Classic Shape\""))
+        check("gateRlvaFirst", MacWearableLinkFetch476.wearGate(
+            state: state, item: shapeLink, worn: [],
+            capabilities: ["FetchInventory2": "https://x"], restrictions: ["addoutfit"])
+              == .refuseRlva(message: "Outfit changes are restricted by RLVa"))
+        check("gateWearNow", MacWearableLinkFetch476.wearGate(
+            state: state, item: loadedLink, worn: [], capabilities: [], restrictions: [])
+              == .wearNow)
+        let batches = MacWearableLinkFetch476.fetchRequests(
+            agentId: "me", targetIds: (0..<51).map { "t\($0)" })
+        check("batches50", batches.count == 2 && batches[0].itemIds.count == 50
+              && batches[1].itemIds == ["t50"] && batches[1].ownerIds == ["me"]
+              && MacWearableLinkFetch476.fetchRequests(agentId: "me", targetIds: []).isEmpty)
         return failures
     }
 }

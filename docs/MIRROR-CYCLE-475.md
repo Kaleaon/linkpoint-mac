@@ -65,3 +65,5 @@ Disk 65 GB free. UNVERIFIED-ON-APPLE (no Xcode on this VM).
   auto-open/auto-fetch of unloaded folders, session
   ModifyMaterialParams batch send, prim-volume face-count
   host input, strings/localization. Xcode compile verdict.
+
+Remote: main 33a2c737, tree fdbe958e (read back).
