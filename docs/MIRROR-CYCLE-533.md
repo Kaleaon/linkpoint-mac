@@ -67,4 +67,4 @@ cycle 511) is not on the remote line — remote carried
 520-532 without 511; this leg landed API-only on the
 remote tree, mac-seed/staged queue untouched.
 
-Remote: (pending)
+Remote: 95527486, tree 0d14eef9 (record-fill follows).
