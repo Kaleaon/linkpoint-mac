@@ -68,4 +68,4 @@ link into window/tab + auto-reconnect); stray
 VoiceController detach slice; first Xcode run
 executes pinnedVectors532().
 
-Remote: (pending)
+Remote: aa78db8b (tree 74b657a7), parent 4e630cb0 verified.
