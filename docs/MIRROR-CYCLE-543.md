@@ -70,3 +70,5 @@ policy into LoginView/LoginViewModel + LocalRegion
 store (base hosting F180-B1 still gates the actual
 server start); G-543-2 Xcode/Appetize verdict.
 Policy only.
+
+Landed remote: 03741230f9d8d31b513786b1d7cdebd3dbd9ab1f (tree 4c87a87e275fdefed50c70284efb3116bb8ab873).
