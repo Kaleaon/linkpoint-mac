@@ -32,3 +32,9 @@ Remainder owed: ViewerSession seed-retry/offline/permanent-4xx
 escalation and watchdog EventQueue liveness restart (#378
 second half); live poll wiring into MacViewerSession step.
 Cycle-511 staged re-chain untouched.
+
+Landed: commit 008e36f8e4fc9afa40d7043d80c1d324ad684172,
+tree 3f94dfca66cc22f86c49620d33e41b4d65eea927, parent
+68423678ebe864f70d4c251cc9f27b0e0f065f85 (API-only landing;
+fresh clone execution-risk flagged, untouched). 27 vectors,
+balance clean, replica PASS. UNVERIFIED-ON-APPLE.
