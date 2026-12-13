@@ -42,3 +42,5 @@ MacDisconnectOrdering507.
 Catch-up: G-545-1 live wiring (NWPathMonitor, RTCPeerConnection
 iceRestart offer, reoffer POST, menu/status), G-545-2 Xcode/
 Appetize. Base untouched (U-67). Staged c511+c519 untouched.
+
+Record: code commit e617dd9b2ef26c948b3c33f6a2e627507ef21d5f, tree 67ace26c9bfd6e8899a1d3178498182bda0b5b03, parent b321a4bd7695e04245e63d44785f36c3da3c4087; PATCH 200, readback verified.
