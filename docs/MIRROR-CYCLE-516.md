@@ -123,4 +123,7 @@ python mirror of resolve tables + toggle gating PASS.
 Vectors pinned, not executed. No Xcode —
 UNVERIFIED-ON-APPLE.
 
-Remote: (record-fill)
+Remote: `1686ce5adae1390ee1d76204238c8513342b3521`
+(tree `2580a03e894496fb67bf0a76e5fb7558fe5b3e77` verified,
+parent `9cf720438571022316c2927fd2ae5816068d57a9`,
+4 files +626, PATCH 200, commit readback verified).
