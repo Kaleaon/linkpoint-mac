@@ -65,4 +65,7 @@ seams (U-67); live shell wiring when a disconnect
 seam lands; first Xcode run executes
 pinnedVectors507().
 
-Remote: (record-fill follows)
+Remote: a976572ed2985ba72a6b9a52c62f694eae2fff4a
+(parent 4a2bb0e5 fresh-read, tree e4560e6c
+verified equal local/remote, PATCH 200, compare
+readback ahead 1, 4 files +523/-0).
