@@ -46,4 +46,6 @@ Policy only — SwiftUI wiring (accessibilityElement(children:
 cards) is catch-up G-539-1. UNVERIFIED-ON-APPLE (no Xcode);
 G-539-2 Xcode/Appetize verdict owed.
 
-Landed: (record-fill after push)
+Landed: 575edc7b410369c34c4fef6b2011de2ce1717798 (parent 439a0a87,
+tree 2d9e5621, 4 files +475/-0, PATCH 200, readback verified);
+record-fill docs + pbxproj line-order/trailing-blank tidy only.
