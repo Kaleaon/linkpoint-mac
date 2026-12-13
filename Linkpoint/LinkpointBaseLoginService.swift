@@ -234,6 +234,11 @@ final class LinkpointBaseLoginService: CoreLoginService {
         case "update_required": return .updateRequired
         case "critical_message": return .criticalMessage(failure.gridMessage ?? "")
         case "account_disabled": return .accountDisabled
+        // Cycle 506 (Android PR #376): oversized login
+        // reply, structured in base; keep its message
+        // (it names the limit), never an MFA state.
+        case MacLoginReplyCap506.responseTooLargeCode:
+            return .responseTooLarge(failure.message)
         default: return .unknown(failure.message)
         }
     }

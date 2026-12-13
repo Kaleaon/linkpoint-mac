@@ -203,6 +203,11 @@ enum LoginError: LocalizedError, Equatable {
     case criticalMessage(String)
     case accountDisabled
     case mfaFailed
+    /// Cycle 506 (Android PR #376): the login reply
+    /// exceeded its byte cap — base LoginFailure code
+    /// "response_too_large", never an MFA state. The
+    /// payload is base's message naming the limit.
+    case responseTooLarge(String)
     case transport(String)
     case unknown(String)
 
@@ -224,6 +229,9 @@ enum LoginError: LocalizedError, Equatable {
             return "This account has been disabled."
         case .mfaFailed:
             return "The multi-factor code was not accepted. Try the next code."
+        case .responseTooLarge(let text):
+            return text.isEmpty
+                ? MacLoginReplyCap506.defaultLoginMessage : text
         case .transport(let text):
             return text
         case .unknown(let text):
