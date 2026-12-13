@@ -363,6 +363,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D4000100010000029F /* MacSsao514TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000300030000029F /* MacSsao514TestVectors.swift */; };
 		A1B2C3D400010001000002A0 /* MacAntiAliasing515.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A0 /* MacAntiAliasing515.swift */; };
 		A1B2C3D400010001000002A1 /* MacAntiAliasing515TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A1 /* MacAntiAliasing515TestVectors.swift */; };
+		A1B2C3D400010001000002A2 /* MacScreenSpaceReflections516.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A2 /* MacScreenSpaceReflections516.swift */; };
+		A1B2C3D400010001000002A3 /* MacScreenSpaceReflections516TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A3 /* MacScreenSpaceReflections516TestVectors.swift */; };
 		A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */; };
 		A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */; };
 		A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000103 /* MacReflectionsManager.swift */; };
@@ -788,6 +790,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D4000300030000029F /* MacSsao514TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSsao514TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002A0 /* MacAntiAliasing515.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAntiAliasing515.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002A1 /* MacAntiAliasing515TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAntiAliasing515TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000002A2 /* MacScreenSpaceReflections516.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacScreenSpaceReflections516.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000002A3 /* MacScreenSpaceReflections516TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacScreenSpaceReflections516TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEnvironmentMapBind.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDynamicCubemap.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000103 /* MacReflectionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflectionsManager.swift; sourceTree = "<group>"; };
@@ -1210,6 +1214,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D4000300030000029F /* MacSsao514TestVectors.swift */,
 				A1B2C3D400030003000002A0 /* MacAntiAliasing515.swift */,
 				A1B2C3D400030003000002A1 /* MacAntiAliasing515TestVectors.swift */,
+				A1B2C3D400030003000002A2 /* MacScreenSpaceReflections516.swift */,
+				A1B2C3D400030003000002A3 /* MacScreenSpaceReflections516TestVectors.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
 				A1B2C3D40003000300000103 /* MacReflectionsManager.swift */,
@@ -1679,6 +1685,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D4000100010000029F /* MacSsao514TestVectors.swift in Sources */,
 				A1B2C3D400010001000002A0 /* MacAntiAliasing515.swift in Sources */,
 				A1B2C3D400010001000002A1 /* MacAntiAliasing515TestVectors.swift in Sources */,
+				A1B2C3D400010001000002A2 /* MacScreenSpaceReflections516.swift in Sources */,
+				A1B2C3D400010001000002A3 /* MacScreenSpaceReflections516TestVectors.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,
 				A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */,
