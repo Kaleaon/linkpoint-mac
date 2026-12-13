@@ -107,4 +107,7 @@ python mirror of resolve tables + menu gating PASS.
 Vectors pinned, not executed. No Xcode —
 UNVERIFIED-ON-APPLE.
 
-Remote: (pending)
+Remote: `052daa8543c69278a401d410cc51bf5b49ee7d04`
+(tree `e9a3f9c42fa82d6002920b2054c9414881d83d85` verified,
+parent `72c87d7506760e780e13d7eb8792b8db68466999`,
+4 files +533, PATCH 200, commit readback verified).
