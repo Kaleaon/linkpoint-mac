@@ -59,4 +59,7 @@ notification, resolution/post-FX application in the
 Metal loop, ledger feed); first Xcode run executes
 pinnedVectors509().
 
-Remote: (record-fill below)
+Remote: 13335673f4b92e09a7a5b088dfdd4b5a94be193d
+(parent 0f40923b fresh-read, tree 506f0969 verified
+equal local/remote, PATCH 200, readback 4 files
++537/-0, tmp ref deleted).
