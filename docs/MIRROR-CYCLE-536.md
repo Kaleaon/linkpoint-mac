@@ -69,4 +69,4 @@ closes that slice on macOS. Spec derived from the PR diff
   vectors only. mac-seed and staged queues untouched;
   API-only landing on remote head `4e4d0545`.
 
-Remote commit: (filled at close)
+Remote commit `941ff59e98860fd4ad8f4a82da93b394e507d52a`, tree `adfd1f25ecbf7d63a0147e63cdc58fe5b89acad0`, parent `4e4d0545a9aecaab2ceab4fa90a252264e747e66` (record-fill follows).
