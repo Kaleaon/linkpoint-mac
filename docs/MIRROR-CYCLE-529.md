@@ -44,6 +44,10 @@ entry/snapshot/codec + chain check belong in linkpoint-base
 commonMain once U-67 lands; this shell policy is the macOS contract
 until then.
 
+Landed head: fb0dac4d48312ce0301d3459adceaeaa0c6a9d83
+(record-filled s1185; Xcode/Appetize verdict still owed,
+G-529-2 open on macOS).
+
 Catch-up: G-529-1 live wiring (observable store wrapper, context-menu
 actions in the world window, manager window, culling/picking/particle
 consumers, Application Support persistence replacing/extending the
