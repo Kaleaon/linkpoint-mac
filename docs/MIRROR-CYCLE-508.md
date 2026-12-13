@@ -66,4 +66,7 @@ texture path gains a compressed-upload seam
 disk-cache read/write in the app container);
 first Xcode run executes pinnedVectors508().
 
-Remote: (record-fill after push)
+Remote: fb0e1fab71717fd8b18cff546d48de5479782de2
+(parent 2a538d27 fresh-read, tree 1baae35c
+verified equal local/remote, PATCH 200,
+readback 4 files +582/-0).
