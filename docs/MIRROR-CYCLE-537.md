@@ -76,4 +76,4 @@ lifecycle), which is credited, not duplicated.
   queue untouched; API-only landing on remote head
   `e8dba12a`.
 
-Landed: (filled at close)
+Remote commit `8d3837a7cb142f064463017f810a8f7ab5c39856`, tree `8eb41d23423dc7a03dc533f104f965b2b59163ba`, parent `e8dba12a3388ab849f237a6916135220c9373715` (record-fill follows).
