@@ -58,3 +58,5 @@ UNVERIFIED-ON-APPLE (no Xcode here).
 Catch-up: G-542-1 live SwiftUI/menu wiring of the
 gate into Build/LSL/Estate/Balance windows;
 G-542-2 Xcode/Appetize verdict. Policy only.
+
+Landed remote: 67b9b8d588175baa705bca715c05acfb4cecd7bd (tree 123a2d7d03c6e4a381aab3236a500d6be09a5743).
