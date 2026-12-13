@@ -37,4 +37,8 @@ Policy-only, UNVERIFIED-ON-APPLE. Catch-up: MenuBarExtra
 entitlement, live session publish wiring, first Xcode
 vectors run.
 
-Landed: PENDING-RECORD-FILL
+Landed: commit 19c05eab20781abeb32fe71b0e90cf1726e7eddc, tree ac20499b459466f67e228eda57c2fa7bb8d2d5d6,
+parent d5cda4e204266fe4911d6fe2a9400ec6a9c642da (API-only landing on fresh
+remote head; local mac-seed lagged). swift_balance
+([],0) x2 via vectors.py import, python replica PASS,
+pbxproj 837 defs unique. UNVERIFIED-ON-APPLE.
