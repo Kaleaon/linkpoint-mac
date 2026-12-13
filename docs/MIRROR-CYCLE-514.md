@@ -95,4 +95,7 @@ python mirror of resolve tables + float distance PASS.
 Vectors pinned, not executed. No Xcode —
 UNVERIFIED-ON-APPLE.
 
-Remote: (pending)
+Remote: `4fa384ea878241c4ca4735a1fc19b75935ba8f76`
+(tree `f4adeb6b65c6b00e14f6a817ae0725a22bed7586` verified
+equal, parent `c90ff6fa96082ce30a894a81f84b1b5c993a139c`,
+4 files +475, PATCH 200, commit readback verified).
