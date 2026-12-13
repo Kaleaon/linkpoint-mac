@@ -50,4 +50,5 @@ Catch-up: wire budget into the Metal upload queue and
 forward the coordinator clock (Android clockNs parity);
 first Xcode run executes pinnedVectors522()/523()/524().
 
-Remote: (record-fill follows)
+Remote: 6dd5c237 (tree cd9b9f9d), parent bc981405,
+readback verified (landed cycle 526 with 522+523+524).

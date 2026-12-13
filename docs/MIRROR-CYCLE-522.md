@@ -56,4 +56,5 @@ Catch-up: Buy Land sheet UI wiring this policy to base
 covenant/purchase verbs when they exist; first Xcode run
 executes pinnedVectors522().
 
-Remote: (record-fill follows)
+Remote: 6dd5c237 (tree cd9b9f9d), parent bc981405,
+readback verified (landed cycle 526 with 522+523+524).
