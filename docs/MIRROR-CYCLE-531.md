@@ -63,4 +63,4 @@ publishers from scene/material caches, BoM card +
 per-item take-off in outfit window, menu-bar items);
 first Xcode run executes pinnedVectors531().
 
-Remote: (pending)
+Remote: cd735f42 (tree 1672ae17), parent bebfa1fe verified.
