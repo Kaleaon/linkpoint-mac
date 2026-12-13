@@ -60,3 +60,6 @@ UNVERIFIED-ON-APPLE (no Xcode here).
 Catch-up: G-546-mac-1 live SwiftUI/menu wiring of
 the split panes + drawer gear; G-546-mac-2
 Xcode/Appetize verdict. Policy only.
+
+Landed on main as `a57a46888f016d50ad8d64893ccc13351c7d630b`
+(tree `6a4494c3e3c790ebe10786650d3d0a7a4750e233`, parent `4a590b17`).
