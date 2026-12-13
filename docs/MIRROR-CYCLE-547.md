@@ -67,3 +67,6 @@ UNVERIFIED-ON-APPLE (no Xcode here).
 Catch-up: G-547-mac-1 live SwiftUI/menu wiring +
 base bulk verbs; G-547-mac-2 Xcode/Appetize
 verdict. Policy only.
+
+Landed on main as `663c522b730ca6b4374eddc9cd49aad74c688feb`
+(tree `1e2905a7922b129ff4853e9b1ff77dbe88b9bcf7`, parent `cbf50890`).
