@@ -14,6 +14,11 @@ does not preempt this cycle.
 
 ## Landed (policy + vectors, API-only)
 
+Code commit 90f14891f653db8a14a16cc62afea8a2bd60c513
+(parent bbfc4b3347fcecc2a9855eef97deb03165e52685,
+tree fe92972556004d23ff181f0994b4129e7ef0c87c verified,
+PATCH 200).
+
 - `Linkpoint/MacSitCameraClear549.swift`
 - `Linkpoint/MacSitCameraClear549TestVectors.swift`
 - pbxproj IDs 2DE/2DF (unique; verified absent before insert)
