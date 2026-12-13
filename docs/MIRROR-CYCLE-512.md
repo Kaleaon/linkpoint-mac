@@ -74,4 +74,5 @@ not claimed.
 UNVERIFIED-ON-APPLE (no Xcode on this VM):
 `swift_balance` clean on both new files, Python replica
 of the tracker/gate/router rules PASS, pbxproj ids
-unique. Record-fill after landing.
+unique. Landed on linkpoint-mac main as `681ae68b`
+(parent `56dcfab8`, tree `59618de0`, readback verified).
