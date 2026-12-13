@@ -47,4 +47,4 @@ MacGamepadRebindSheet using decide(.gamepadButton),
 first Xcode run executes pinnedVectors521() and
 confirms firstResponder NSButton/NSTextView checks.
 
-Remote: (pending)
+Remote: 79d775ec (tree 0a1d2b6e), parent dffe755b, readback verified.
