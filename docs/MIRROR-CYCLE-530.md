@@ -49,8 +49,9 @@ Shared-core candidate (base untouched, U-67): the canonical codec
 + slider table belong in linkpoint-base commonMain once U-67
 lands; this shell policy is the macOS contract until then.
 
-Landed head: pending record-fill (Xcode/Appetize verdict still
-owed, G-530-2 open on macOS).
+Landed head: e1394af47620407eb085bda1302414c5ec048d73
+(record-filled; Xcode/Appetize verdict still owed,
+G-530-2 open on macOS).
 
 Catch-up: G-530-1 live wiring (retire the cycle-479 codec call
 sites onto this contract, Appearance inspector save/save-as,
