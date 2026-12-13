@@ -95,6 +95,6 @@ UNVERIFIED-ON-APPLE (no Xcode on this VM):
 `vectors.py` import), Python replica of the
 fit/cap/tracker rules PASS, pbxproj def ids unique
 (802, no duplicates), 401 Swift files. Landed on
-linkpoint-mac main as recorded in the record-fill
-commit following this one (parent `a88a135c`,
-readback verified).
+linkpoint-mac main as `d8fff79d` (parent `a88a135c`,
+tree `3f541714` verified equal, PATCH 200, 4-file
+readback verified, tmp ref deleted/404).
