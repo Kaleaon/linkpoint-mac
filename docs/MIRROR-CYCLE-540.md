@@ -76,4 +76,7 @@ UNVERIFIED-ON-APPLE (no Xcode); G-540-3 Xcode/Appetize
 verdict owed. mac-seed and staged queues untouched;
 API-only landing on remote head 4e072512.
 
-Landed: PENDING (record-fill follows).
+Landed: 6bf76cc109ec0bfa8c597d2192190bf01abbc224 (parent
+4e072512, tree abf3338f, 4 files +794/-0, PATCH 200,
+compare ahead 1/0 readback verified); record-fill docs
+Landed line + pbxproj trailing-blank tidy only.
