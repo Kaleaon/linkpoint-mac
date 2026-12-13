@@ -75,3 +75,5 @@ No Xcode on this VM — UNVERIFIED-ON-APPLE.
 
 mac-seed flag-held c511+c519 material untouched; landing was
 API-only against the fresh-read remote head.
+
+Record-fill: code commit c484a71f7143ddf2ff46b9360cce3efacec11007 (parent 68982dd03e3397bfa6747a29c6502cadfcb46c78), tree 8bdad97f44eefd6a7c21296621d93f3727d6ad45 verified by head readback + compare ahead 1/behind 0.
