@@ -99,4 +99,7 @@ resolver); G-541-2 Xcode/Appetize verdict. Base
 untouched (U-67; predicate + resolver are shared-core
 candidates).
 
-Landed: pending.
+Landed: code b6cf41d92c299f48effc08a32a144f266fc1b949 (tree c12d60d870c2da287491968a2de66bfec59b8398) on parent
+098faee40b025a01d42ef4c9237ef1bf6444dbc3, 4 files
++1016/-0, PATCH 200, readback verified; this
+record-fill commit on top.
