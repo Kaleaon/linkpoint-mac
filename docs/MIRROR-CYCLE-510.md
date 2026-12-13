@@ -68,4 +68,7 @@ MacPalettes surfaces, SwiftUI ring modifier on themed
 sliders/canvases/headers, key-window focus tracking);
 first Xcode run executes pinnedVectors510().
 
-Remote: (pending push)
+Remote: 058742a08326cfda0866bd46a7b8662a625a0dc0
+(parent ab6a3d4b fresh-read, tree 301ebb12 verified
+equal local/remote, PATCH 200, readback 4 files
++506/-0, tmp ref deleted).
