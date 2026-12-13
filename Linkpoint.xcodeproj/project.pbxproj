@@ -369,6 +369,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D400010001000002A5 /* MacEventQueueBackoff517TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A5 /* MacEventQueueBackoff517TestVectors.swift */; };
 		A1B2C3D400010001000002A6 /* MacPresenceSurfaces518.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A6 /* MacPresenceSurfaces518.swift */; };
 		A1B2C3D400010001000002A7 /* MacPresenceSurfaces518TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A7 /* MacPresenceSurfaces518TestVectors.swift */; };
+		A1B2C3D400010001000002A8 /* MacLitBlend519.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A8 /* MacLitBlend519.swift */; };
+		A1B2C3D400010001000002A9 /* MacLitBlend519TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A9 /* MacLitBlend519TestVectors.swift */; };
 		A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */; };
 		A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */; };
 		A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000103 /* MacReflectionsManager.swift */; };
@@ -800,6 +802,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D400030003000002A5 /* MacEventQueueBackoff517TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEventQueueBackoff517TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002A6 /* MacPresenceSurfaces518.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPresenceSurfaces518.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002A7 /* MacPresenceSurfaces518TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPresenceSurfaces518TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000002A8 /* MacLitBlend519.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLitBlend519.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000002A9 /* MacLitBlend519TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLitBlend519TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEnvironmentMapBind.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDynamicCubemap.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000103 /* MacReflectionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflectionsManager.swift; sourceTree = "<group>"; };
@@ -1228,6 +1232,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D400030003000002A5 /* MacEventQueueBackoff517TestVectors.swift */,
 				A1B2C3D400030003000002A6 /* MacPresenceSurfaces518.swift */,
 				A1B2C3D400030003000002A7 /* MacPresenceSurfaces518TestVectors.swift */,
+				A1B2C3D400030003000002A8 /* MacLitBlend519.swift */,
+				A1B2C3D400030003000002A9 /* MacLitBlend519TestVectors.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
 				A1B2C3D40003000300000103 /* MacReflectionsManager.swift */,
@@ -1703,6 +1709,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D400010001000002A5 /* MacEventQueueBackoff517TestVectors.swift in Sources */,
 				A1B2C3D400010001000002A6 /* MacPresenceSurfaces518.swift in Sources */,
 				A1B2C3D400010001000002A7 /* MacPresenceSurfaces518TestVectors.swift in Sources */,
+				A1B2C3D400010001000002A8 /* MacLitBlend519.swift in Sources */,
+				A1B2C3D400010001000002A9 /* MacLitBlend519TestVectors.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,
 				A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */,
@@ -1994,5 +2002,6 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 	};
 	rootObject = A1B2C3D40007000700000001 /* Project object */;
 }
+
 
 
