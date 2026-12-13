@@ -59,4 +59,4 @@ from the PR diff itself via gh.py.
   vectors only. mac-seed and staged queues untouched; API-only
   landing.
 
-Remote sha/tree: filled by the record commit.
+Remote commit `82e780a04ef84e29fa41e332fdacb5c9ede4dea2`, tree `9867b4b86752058c2eea2c7be3dc650734c1ccc8`, parent `d2574bca92f38004f36eb96ae50a37779365462d`.
