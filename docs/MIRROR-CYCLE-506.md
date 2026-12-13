@@ -57,3 +57,8 @@ UNVERIFIED-ON-APPLE (no Xcode).
 Catch-up: base actual must throw the typed error /
 pass these caps (U-67); first Xcode run executes
 pinnedVectors506().
+
+Remote: 036257830670e2f6192a0ffd04082b08de1511d2
+(parent 36cfe730 fresh-read x2, tree bd930b79
+verified equal local/remote, PATCH 200, compare
+readback ahead 1, 6 files +570/-0).
