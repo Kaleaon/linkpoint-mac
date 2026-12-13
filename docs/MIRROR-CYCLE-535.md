@@ -61,4 +61,4 @@ landing (`SitLatchPauseHandoverPolicy`, `e839597e`).
   vectors only. mac-seed and staged queues untouched; API-only
   landing on remote head `aae61b38`.
 
-Remote: PENDING (record-fill follows).
+Remote commit `f5e783aab96912e7834f1a7e62f0d52ba5ed8721`, tree `159b4919abbdf6c17bd03e7e1b6eca89db21de22`, parent `aae61b384395afb30c8ce0999b91f8ebcc8ad82a` (record-fill follows).
