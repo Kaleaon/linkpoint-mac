@@ -60,3 +60,7 @@ live pinned transport + base U-66/U-67.
 
 Verification: swift_balance via vectors.py import;
 python mirror PASS. UNVERIFIED-ON-APPLE.
+
+Remote: 09be5e163d0d8c6afa6413c094597477327b04de
+(parent b2b9043f fresh-read x2, tree d23d2b6a
+verified, PATCH 200, readback 4 files).
