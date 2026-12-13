@@ -66,3 +66,5 @@ Catch-up: G-544-1 live SwiftUI wiring (card/
 column/segmented/chip-strip adoption in hub
 windows + View menu, MacLayoutPacks look fields);
 G-544-2 Xcode/Appetize verdict. Policy only.
+
+Landed remote: 7b6834d813e33fb65936d5b37dea4f7ad9bd5882 (tree 5564e2dd1c70d74a6a9196ab1badd49966dc6e55).
