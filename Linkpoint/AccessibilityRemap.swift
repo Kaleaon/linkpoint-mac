@@ -391,6 +391,12 @@ struct MacRemapEditorView: View {
     /// view disappears — a monitor left installed would keep
     /// swallowing keys).
     @State private var captureMonitor: Any?
+    /// The window capture started in (cycle 521): the
+    /// app-wide local monitor forwards only that window's
+    /// (and its sheet's) keys into capture — another
+    /// window's keys are never stolen. Cleared with the
+    /// monitor.
+    @State private var captureWindow: NSWindow?
 
     var body: some View {
         Group {
@@ -499,29 +505,65 @@ struct MacRemapEditorView: View {
         stopCapture()
         capturing = action
         conflict = nil
+        captureWindow = NSApp.keyWindow
         // The monitor is held in a local so the handler can
-        // remove itself on the first key-down; it is also kept in
-        // @State so cancel / disappear can remove it.
+        // remove itself on the first captured key-down; it
+        // is also kept in @State so cancel / disappear can
+        // remove it. Forwarding is scoped by
+        // MacRebindForward521 (cycle 521, Android PR #346):
+        // only the capture window / its sheet feeds
+        // capture, Command chords reach the menu bar, Tab
+        // traverses, Return/Space activate a focused
+        // button, Escape cancels — everything else
+        // delegates unconsumed.
         var monitor: Any?
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [self] event in
             guard let capturing else { return event }
-            // Escape cancels capture; the row keeps its old binding.
-            if event.keyCode == 53 {
+            guard let key = MacKeyName.name(for: event) else { return event }
+            let relation: MacRebindForward521.WindowRelation
+            if let eventWindow = event.window, let captureWindow {
+                if eventWindow === captureWindow {
+                    relation = .captureWindow
+                } else if eventWindow.sheetParent === captureWindow
+                    || captureWindow.sheetParent === eventWindow {
+                    relation = .attachedSheetOrParent
+                } else {
+                    relation = .otherWindow
+                }
+            } else {
+                relation = .noWindow
+            }
+            var context = MacRebindForward521.Context()
+            context.relation = relation
+            context.dialogButtonFocused =
+                event.window?.firstResponder is NSButton
+            context.textFieldFocused =
+                event.window?.firstResponder is NSTextView
+            switch MacRebindForward521.decide(
+                context,
+                .key(name: key,
+                     command: event.modifierFlags.contains(.command),
+                     isRepeat: event.isARepeat)) {
+            case .passThrough:
+                return event
+            case .cancelCapture:
                 if let monitor { NSEvent.removeMonitor(monitor) }
                 self.captureMonitor = nil
+                self.captureWindow = nil
                 self.capturing = nil
                 return nil
+            case .capture:
+                if let other = store.mappings.conflictingAction(for: key, excluding: capturing) {
+                    conflict = (action: capturing, key: key, other: other)
+                } else {
+                    store.update(store.mappings.withBinding(capturing, key: key, resolution: .replace))
+                    self.capturing = nil
+                }
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                self.captureMonitor = nil
+                self.captureWindow = nil
+                return nil
             }
-            guard let key = MacKeyName.name(for: event) else { return event }
-            if let other = store.mappings.conflictingAction(for: key, excluding: capturing) {
-                conflict = (action: capturing, key: key, other: other)
-            } else {
-                store.update(store.mappings.withBinding(capturing, key: key, resolution: .replace))
-                self.capturing = nil
-            }
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            self.captureMonitor = nil
-            return nil
         }
         captureMonitor = monitor
     }
@@ -532,5 +574,6 @@ struct MacRemapEditorView: View {
             NSEvent.removeMonitor(monitor)
             captureMonitor = nil
         }
+        captureWindow = nil
     }
 }

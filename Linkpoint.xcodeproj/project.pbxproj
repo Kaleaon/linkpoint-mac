@@ -373,6 +373,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D400010001000002A9 /* MacLitBlend519TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002A9 /* MacLitBlend519TestVectors.swift */; };
 		A1B2C3D400010001000002AA /* MacAudioFocus520.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002AA /* MacAudioFocus520.swift */; };
 		A1B2C3D400010001000002AB /* MacAudioFocus520TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002AB /* MacAudioFocus520TestVectors.swift */; };
+		A1B2C3D400010001000002AC /* MacRebindForward521.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002AC /* MacRebindForward521.swift */; };
+		A1B2C3D400010001000002AD /* MacRebindForward521TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002AD /* MacRebindForward521TestVectors.swift */; };
 		A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */; };
 		A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */; };
 		A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000103 /* MacReflectionsManager.swift */; };
@@ -808,6 +810,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D400030003000002A9 /* MacLitBlend519TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLitBlend519TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002AA /* MacAudioFocus520.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAudioFocus520.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002AB /* MacAudioFocus520TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAudioFocus520TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000002AC /* MacRebindForward521.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRebindForward521.swift; sourceTree = "<group>"; };
+		A1B2C3D400030003000002AD /* MacRebindForward521TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRebindForward521TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEnvironmentMapBind.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDynamicCubemap.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000103 /* MacReflectionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacReflectionsManager.swift; sourceTree = "<group>"; };
@@ -1240,6 +1244,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D400030003000002A9 /* MacLitBlend519TestVectors.swift */,
 				A1B2C3D400030003000002AA /* MacAudioFocus520.swift */,
 				A1B2C3D400030003000002AB /* MacAudioFocus520TestVectors.swift */,
+				A1B2C3D400030003000002AC /* MacRebindForward521.swift */,
+				A1B2C3D400030003000002AD /* MacRebindForward521TestVectors.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
 				A1B2C3D40003000300000103 /* MacReflectionsManager.swift */,
@@ -1719,6 +1725,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D400010001000002A9 /* MacLitBlend519TestVectors.swift in Sources */,
 				A1B2C3D400010001000002AA /* MacAudioFocus520.swift in Sources */,
 				A1B2C3D400010001000002AB /* MacAudioFocus520TestVectors.swift in Sources */,
+				A1B2C3D400010001000002AC /* MacRebindForward521.swift in Sources */,
+				A1B2C3D400010001000002AD /* MacRebindForward521TestVectors.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,
 				A1B2C3D40001000100000103 /* MacReflectionsManager.swift in Sources */,
