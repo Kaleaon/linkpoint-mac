@@ -21895,6 +21895,50 @@
         }
       }
     },
+    "shell_xr_return_to_window": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return to Window"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retour à la fenêtre"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウに戻る"
+          }
+        }
+      }
+    },
+    "shell_xr_spatial_world": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linkpoint Spatial World"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monde spatial Linkpoint"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linkpoint 空間ワールド"
+          }
+        }
+      }
+    },
     "social.chat.group_notice_count": {
       "comment": "Mirror 458 (457B): PR #115 plural, macOS wording; fr/ja owed",
       "localizations": {
