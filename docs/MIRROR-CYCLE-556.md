@@ -46,3 +46,9 @@ CoreAudio crossfade execution; folds into G-553-mac-1),
 G-556-mac-2 Xcode/Appetize proof. mac-seed checkout
 untouched (API landing); shared Apple STATE not edited
 (iOS leg in flight).
+
+Landed: defdff137798b9cd49b37754f491296c480ac720 (parent
+e1029a2841773cd8b909efda1315af1f1b53816d fresh-asserted
+and re-read before PATCH, tree
+96c3c15767ac635932b341e26f26547f436a9ec0 verified,
+4 files +496/-0, compare ahead 1/behind 0).
