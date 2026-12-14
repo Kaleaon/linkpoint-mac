@@ -67,4 +67,7 @@ headphone check, remaining PR #542 slices (SoundScene
 pose dispatch, backend channel lifecycle) in macOS
 parameters. Base untouched (U-67).
 
-Landed: (record commit fills code sha/tree)
+Landed: code commit c0126c3f2d0871587a6dea11d162ef13efac6b8e
+(parent 54d88b267099a0ae597fc1b6719efaf0383a4f3b, tree
+7036fd7853566a54370cfa33d1459ad1f154aea1, verified via
+API commit readback: 4 files, additions only).
