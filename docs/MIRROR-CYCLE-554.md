@@ -7,7 +7,7 @@ Android source: PR #546, merge
 6 recompiled `.filamat`, `GlowFaceMaterialTest` edit, new
 `LitShaderContractTest`). First item in the cycle-554 Stitch
 queue (#546/#549/#554/#542/#541/#520/#519/#517); no skips.
-Landed: (pending record-fill).
+Landed: code `af37621d542c855322db4f4312e52c2787425893` (parent `8d9f104e`, tree `66fbc161258d7a984874c1ea7d11e1f4febaa423`, PATCH 200, compare ahead 1/0, 4f +599) + this record-fill.
 
 ## What Android changed
 
