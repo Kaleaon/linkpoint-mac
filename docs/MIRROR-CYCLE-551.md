@@ -53,3 +53,5 @@ candidate: seam plan + taper/shear math belong in
 linkpoint-base commonMain eventually (not claimed
 this cycle, U-67 in flight). c511 + c519 flagged
 items untouched.
+
+Landed: 5b6c5f03afa4bdc90433cd7e585515b61fc9e211 (parent f9a6364737f36272a708c220b5afc01b71142fde, tree 6e806ecd18570fb00da897b9a0d0ae646775f23d verified, compare ahead 1/behind 0, 4 files).
