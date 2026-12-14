@@ -55,3 +55,8 @@ recovery, per-view camera, sky single-tonemap +
 horizon mask, state hygiene) in macOS parameters.
 Shared Apple STATE not edited (iOS leg in flight);
 base untouched (U-67).
+
+Landed: code commit 6a974553fbd92f009dc2f97b14c7d033bd175438
+(parent 4a9d9085bceaf6ee085bcb597c3fc9378c1090d7, tree
+57b4ea2ea1721993998c04c0b2adb41fbe51cc30, verified via
+API commit readback: 4 files, additions only).
