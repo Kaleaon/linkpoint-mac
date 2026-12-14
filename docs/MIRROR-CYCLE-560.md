@@ -56,3 +56,8 @@ callback, .ogg decode via AVFoundation + PCM cache bounds,
 SoundScene pose dispatch, backend channel lifecycle,
 head-tracker device input), G-559-mac-2 Xcode/Appetize +
 on-device headphone check. Base untouched (U-67).
+
+Landed: code commit 18e919254e21e2dc6382414a34e1b8725ef1500f
+(parent 305a20bf372b1c44ea7b89a14643c5ab3554abbc, tree
+1cabd3c04dfe48ecc69339806d242aa1445424cb, verified via API
+compare: ahead 1/0, 4 files, additions only).
