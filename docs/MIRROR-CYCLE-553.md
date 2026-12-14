@@ -49,4 +49,4 @@ belong in linkpoint-base commonMain eventually (not claimed,
 U-67 in flight; base untouched). c511 + c519 flagged items
 untouched; mac-seed checkout untouched (API landing).
 
-Landed: (record-fill follows)
+Landed: fb13b96d5c02b9e27e53b5a276a4bd26d84e6f18 (parent c796b00bd67c4d36044d2cd235682a57d2ba81ce, tree 0106512f0c7842055e7597a78d60bfd758321663 verified, 4 files +558/-0, compare ahead 1/behind 0).
