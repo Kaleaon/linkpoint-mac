@@ -50,3 +50,5 @@ state machine belongs in linkpoint-base commonMain
 eventually (not claimed, U-67 in flight). c511 + c519
 flagged items untouched; mac-seed checkout untouched
 (API landing).
+
+Landed: db43149ece8a8f876e23f9e5f925b3e278a999cf (parent ecb7555a0c3468ad3357758f56c8017d99625f21, tree 298b4da50fa90d1bdf943c78a31569d15987e57b verified, 4 files).
