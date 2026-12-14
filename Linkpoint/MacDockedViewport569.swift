@@ -10,8 +10,11 @@
 // detent dots and TalkBack descriptions, header chevrons kept
 // in sync with the peek detent across live-preview panels,
 // viewport-proportional action-sheet height cap, non-visual
-// tools (tools menu, AO, voice mixer, RLVA audit, Lovense)
-// staying modal sheets. Not already on macOS: DockedSessionWindow
+// tools (tools menu, voice mixer, RLVA audit, Lovense)
+// staying modal sheets. AO docks too (cycle 573 alignment:
+// Android head classifies AO as DOCKED_VIEWPORT in
+// WorldScreen — the #531 PR body's modal claim was stale,
+// reconciled cycle 570; iOS/Linux moved cycle 572). Not already on macOS: DockedSessionWindow
 // is the panel-home/layout store and DockedLocalChatView the
 // chat dock; neither carries a detent/snap host contract, and
 // the remote tree has no MacDockedViewport569. #540
@@ -67,13 +70,14 @@ public enum MacDockTool569: String, CaseIterable, Equatable {
     case places, actionSheet
 
     /// Live-preview tools dock non-modally over the live
-    /// viewport (PR #531 promotion of QuickPrefs + Camera).
+    /// viewport (PR #531 promotion of QuickPrefs + Camera;
+    /// AO added cycle 573 — see MacAoDocked573).
     public var isDockedLivePreview: Bool {
         switch self {
         case .quickPrefs, .cameraControls, .phototools,
-             .eepEditor, .poser, .bodyShape, .buildStudio:
+             .eepEditor, .poser, .bodyShape, .buildStudio, .ao:
             return true
-        case .toolsMenu, .ao, .voiceMixer, .rlvaAudit,
+        case .toolsMenu, .voiceMixer, .rlvaAudit,
              .lovenseControl, .places, .actionSheet:
             return false
         }
