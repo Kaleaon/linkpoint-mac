@@ -62,3 +62,8 @@ VoiceOver status region, menu-bar LEAVE/FLY/JUMP),
 G-555-mac-2 Xcode/Appetize proof. Base untouched (U-67).
 c511 + c519 parked chains untouched; mac-seed checkout
 untouched (API landing).
+
+Landed: ff6f96a7daf74846108fae24fb2a6574388442ef (parent
+89b07e6d61d397b110dea702151e1bdfb702040f, tree
+7421aa6da7bb55629e06ca0c5fa33fd218eb3a86 verified,
+compare ahead 1/0, 4 files +574/-0).
