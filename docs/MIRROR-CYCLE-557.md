@@ -45,3 +45,8 @@ execution in MacReflectionsManager/MacRefractionPass/
 MacWaterPrimRenderer + resize projection), G-557-mac-2
 Xcode proof. mac-seed checkout untouched (API landing);
 shared Apple STATE not edited (iOS leg in flight).
+
+Landed: 00f57f0f01e0c58e777cd9b94792e5b81043536e
+(parent 82da3d62252f216f79a04ed7cd4065dbf2abbb7d
+fresh-asserted and re-read before PATCH, tree
+4f6f62e506ee23c3eb8a68a34152db38c10741c6).
