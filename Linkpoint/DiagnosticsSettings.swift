@@ -88,7 +88,7 @@ final class DiagnosticsSettingsStore {
 // MARK: - Settings UI (menu-bar Settings window pane, keyboard-first)
 
 struct DiagnosticsSettingsView: View {
-    @ObservedObject var center: MacDiagnosticsCenter
+    var center: MacDiagnosticsCenter
     var store: DiagnosticsSettingsStore
     // The auto bug reporter (mirror cycle 84, PR #20): the
     // "Send via GitHub" manual button opens a pre-filled

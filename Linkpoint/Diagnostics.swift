@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import os
 import SwiftUI
 
@@ -738,19 +739,21 @@ final class MacBugReportStore {
 // @MainActor center would make that a compile-time isolation
 // error. The reporter + store are already lock-guarded /
 // synchronous, so the center is thread-safe as written; the two
-// @Published properties are the only main-thread state, and
+// tracked properties are the only main-thread state, and
 // every write to them goes through the main-queue helpers
-// below (publishing from a background thread is not allowed).
+// below (tracked writes from a background thread are not
+// allowed; c639 @Observable batch 20).
 
-final class MacDiagnosticsCenter: ObservableObject {
+@Observable
+final class MacDiagnosticsCenter {
     static let shared = MacDiagnosticsCenter()
 
-    let reporter: MacDiagnosticsReporter
-    let store: MacBugReportStore
-    let settings: DiagnosticsSettingsStore
+    @ObservationIgnored let reporter: MacDiagnosticsReporter
+    @ObservationIgnored let store: MacBugReportStore
+    @ObservationIgnored let settings: DiagnosticsSettingsStore
 
-    @Published private(set) var pendingCount: Int = 0
-    @Published private(set) var lastFlushStatus: String = "Not flushed yet — reports queue on-device until the endpoint deploys."
+    private(set) var pendingCount: Int = 0
+    private(set) var lastFlushStatus: String = "Not flushed yet — reports queue on-device until the endpoint deploys."
 
     init(
         reporter: MacDiagnosticsReporter? = nil,
@@ -925,22 +928,34 @@ final class MacDiagnosticsCenter: ObservableObject {
     }
 
     private func refreshPendingCount() {
+        // c639: equal-value writes suppressed (every capture
+        // and flush refreshes, changed or not).
         let count = reporter.pendingCount
         if Thread.isMainThread {
-            pendingCount = count
+            if pendingCount != count { pendingCount = count }
         } else {
-            DispatchQueue.main.async { self.pendingCount = count }
+            DispatchQueue.main.async {
+                if self.pendingCount != count {
+                    self.pendingCount = count
+                }
+            }
         }
     }
 
-    /// Every @Published status write goes through here so a
+    /// Every tracked status write goes through here so a
     /// flush running on a background task never publishes
     /// from a background thread.
     private func setStatus(_ text: String) {
         if Thread.isMainThread {
-            lastFlushStatus = text
+            if lastFlushStatus != text {
+                lastFlushStatus = text
+            }
         } else {
-            DispatchQueue.main.async { self.lastFlushStatus = text }
+            DispatchQueue.main.async {
+                if self.lastFlushStatus != text {
+                    self.lastFlushStatus = text
+                }
+            }
         }
     }
 }

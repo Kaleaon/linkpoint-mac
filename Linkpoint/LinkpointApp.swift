@@ -65,7 +65,7 @@ struct LinkpointApp: App {
     // (mirror cycle 8, design §6). Until then it holds nothing:
     // no Filament scene exists yet, so the diagnostics honestly
     // read zero.
-    @StateObject private var textureCache = GpuTextureCache()
+    @State private var textureCache = GpuTextureCache()
     // The macOS memory-pressure source (mirror cycle 136,
     // Android `a3349b9a` — `LinkpointApp.onTrimMemory` +
     // `ViewerHost.trimMemory`): one DispatchSource
@@ -344,7 +344,7 @@ struct LinkpointApp: App {
     // crash handler needs a stable reference before any SwiftUI
     // view exists, so it is installed on that singleton in
     // `init` below, not on a view's lifetime.
-    @StateObject private var diagnosticsCenter = MacDiagnosticsCenter.shared
+    @State private var diagnosticsCenter = MacDiagnosticsCenter.shared
     // The auto bug reporter (mirror cycle 84, PR #20): the
     // Android-schema surface over the center — breadcrumbs,
     // fingerprint dedup, the pending-crash prompt, and the

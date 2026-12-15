@@ -22,7 +22,7 @@ struct SessionView: View {
     @Environment(MacAppearanceStore.self) private var appearance
     var voiceAdapter: VoiceSessionAdapter
     @ObservedObject var textModeModel: TextModeViewModel
-    @ObservedObject var textureCache: GpuTextureCache
+    var textureCache: GpuTextureCache
     @ObservedObject var cameraModel: CameraViewModel
     var lodAdapter: MacMeshLodAdapter
     var streamingAdapter: MacAssetStreamingAdapter

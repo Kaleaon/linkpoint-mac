@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 import AppKit
 
@@ -250,26 +251,27 @@ struct TextureEvictionDiagnostics: Equatable {
 /// `beginFrame()` / `noteUsed(_:)` / `admit(id:bytes:)` from the
 /// world view's frame callback on the main actor. See the
 /// first-Xcode-build items at the top of this file.
+@Observable
 @MainActor
-final class GpuTextureCache: ObservableObject {
+final class GpuTextureCache {
     /// The byte budget this cache enforces. The trunk default
     /// (256 MiB); a `Prefs` key replaces it later, not this
     /// chunk.
-    let budgetBytes: Int64
+    @ObservationIgnored let budgetBytes: Int64
 
     /// Called for every evicted texture id, in victim order —
     /// the world view's hook to destroy the Filament texture.
     /// Nil until the Filament scene lands.
-    var onEvict: ((UUID) -> Void)?
+    @ObservationIgnored var onEvict: ((UUID) -> Void)?
 
     /// The live diagnostics the session window and GPU menu
     /// read. Updated on every mutation.
-    @Published private(set) var diagnostics = TextureEvictionDiagnostics()
+    private(set) var diagnostics = TextureEvictionDiagnostics()
 
     // Cycle 435 (PR77): thread-safe resident-full set,
     // readable from the background preload worker.
-    private let residentLock = NSLock()
-    private var residentFullIds: Set<UUID> = []
+    @ObservationIgnored private let residentLock = NSLock()
+    @ObservationIgnored private var residentFullIds: Set<UUID> = []
     nonisolated func isResidentFull(_ id: UUID) -> Bool {
         residentLock.lock(); defer { residentLock.unlock() }
         return residentFullIds.contains(id)
@@ -278,9 +280,9 @@ final class GpuTextureCache: ObservableObject {
         residentLock.lock(); defer { residentLock.unlock() }
         if isPreviewMip { residentFullIds.remove(id) } else { residentFullIds.insert(id) }
     }
-    private var bytesById: [UUID: Int64] = [:]
-    private var lastUsedById: [UUID: Int64] = [:]
-    private var usedThisFrame: Set<UUID> = []
+    @ObservationIgnored private var bytesById: [UUID: Int64] = [:]
+    @ObservationIgnored private var lastUsedById: [UUID: Int64] = [:]
+    @ObservationIgnored private var usedThisFrame: Set<UUID> = []
     /// Decoded width per held texture id (pixels) — the
     /// spot-projector `PROJECTOR_LOD` = log2(width). Remembered
     /// at admit time (the fetcher releases decoded pixels after
@@ -290,13 +292,13 @@ final class GpuTextureCache: ObservableObject {
     /// `projectionTextureWidth(for:)`). Dropped with the
     /// texture on every removal path (`remove` / `evict` /
     /// `reset`) so a stale width can never outlive its texture.
-    private var widthsById: [UUID: Int] = [:]
-    private var frame: Int64 = 0
-    private var evictionsTotal = 0
-    private var pressureEvictionsTotal = 0
-    private var lastEvictionCount = 0
-    private var lastEvictionFrame: Int64 = 0
-    private var memoryPressureObserver: NSObjectProtocol?
+    @ObservationIgnored private var widthsById: [UUID: Int] = [:]
+    @ObservationIgnored private var frame: Int64 = 0
+    @ObservationIgnored private var evictionsTotal = 0
+    @ObservationIgnored private var pressureEvictionsTotal = 0
+    @ObservationIgnored private var lastEvictionCount = 0
+    @ObservationIgnored private var lastEvictionFrame: Int64 = 0
+    @ObservationIgnored private var memoryPressureObserver: NSObjectProtocol?
 
     init(budgetBytes: Int64 = TextureEviction.defaultBudgetBytes) {
         self.budgetBytes = budgetBytes
@@ -485,7 +487,9 @@ final class GpuTextureCache: ObservableObject {
     }
 
     private func refreshDiagnostics() {
-        diagnostics = TextureEvictionDiagnostics(
+        // c639: called every frame; an equal assignment still
+        // invalidates the GPU menu / session readout.
+        let next = TextureEvictionDiagnostics(
             textureCount: bytesById.count,
             textureBytesUsed: bytesById.values.reduce(0, +),
             budgetBytes: budgetBytes,
@@ -493,6 +497,7 @@ final class GpuTextureCache: ObservableObject {
             lastEvictionCount: lastEvictionCount,
             lastEvictionFrame: lastEvictionFrame,
             pressureEvictionsTotal: pressureEvictionsTotal)
+        if next != diagnostics { diagnostics = next }
     }
 }
 
@@ -503,7 +508,7 @@ final class GpuTextureCache: ObservableObject {
 /// the Filament world view is unwired: with no uploads yet it
 /// says so instead of showing a live-looking zero.
 struct TextureEvictionDiagnosticsView: View {
-    @ObservedObject var cache: GpuTextureCache
+    var cache: GpuTextureCache
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

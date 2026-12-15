@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Observation
 
 // MARK: - Background asset cache (mirror cycle 120)
 //
@@ -101,7 +102,8 @@ public struct MacAvatarPrefetchHooks {
 /// meshes, animations, textures, and general assets (trunk
 /// `BackgroundAssetCacheEngine`, translated to Dispatch —
 /// see D-UPL-14).
-public final class MacBackgroundAssetCacheEngine: ObservableObject {
+@Observable
+public final class MacBackgroundAssetCacheEngine {
     public static let defaultSweepIntervalMs: Int64 = 45_000
     public static let defaultPrefetchPollMs: Int64 = 1_500
     public static let defaultWritePurgeThresholdBytes: Int64 = 8 * 1024 * 1024
@@ -139,26 +141,26 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
-    @Published public private(set) var telemetry = MacBackgroundCacheTelemetry()
+    public private(set) var telemetry = MacBackgroundCacheTelemetry()
 
-    private let cacheManager: MacAssetCacheManager
-    private let sweepIntervalMs: Int64
-    private let writePurgeThresholdBytes: Int64
-    private let onOverviewChanged: ((MacCacheOverview) -> Void)?
+    @ObservationIgnored private let cacheManager: MacAssetCacheManager
+    @ObservationIgnored private let sweepIntervalMs: Int64
+    @ObservationIgnored private let writePurgeThresholdBytes: Int64
+    @ObservationIgnored private let onOverviewChanged: ((MacCacheOverview) -> Void)?
 
-    private let queue = DispatchQueue(label: "linkpoint.background-asset-cache")
-    private var pendingWrites: [String: Data] = [:]
-    private var writeQueue: [(bucket: MacCacheBucket, cache: MacDiskCache, key: String, data: Data, timestampMs: Int64)] = []
-    private var bytesSinceLastSweep: Int64 = 0
-    private var completedWrites: Int64 = 0
-    private var bytesWrittenTotal: Int64 = 0
-    private var avatarPrefetchedTotal: Int64 = 0
-    private var gltfCachedTotal: Int64 = 0
+    @ObservationIgnored private let queue = DispatchQueue(label: "linkpoint.background-asset-cache")
+    @ObservationIgnored private var pendingWrites: [String: Data] = [:]
+    @ObservationIgnored private var writeQueue: [(bucket: MacCacheBucket, cache: MacDiskCache, key: String, data: Data, timestampMs: Int64)] = []
+    @ObservationIgnored private var bytesSinceLastSweep: Int64 = 0
+    @ObservationIgnored private var completedWrites: Int64 = 0
+    @ObservationIgnored private var bytesWrittenTotal: Int64 = 0
+    @ObservationIgnored private var avatarPrefetchedTotal: Int64 = 0
+    @ObservationIgnored private var gltfCachedTotal: Int64 = 0
 
-    private var writerRunning = false
-    private var monitorTimer: DispatchSourceTimer?
-    private var prefetchTimer: DispatchSourceTimer?
-    private var sweepSignalled = false
+    @ObservationIgnored private var writerRunning = false
+    @ObservationIgnored private var monitorTimer: DispatchSourceTimer?
+    @ObservationIgnored private var prefetchTimer: DispatchSourceTimer?
+    @ObservationIgnored private var sweepSignalled = false
 
     public init(
         cacheManager: MacAssetCacheManager,
@@ -416,7 +418,9 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
             self.writerRunning = false
             self.pendingWrites.removeAll()
             self.writeQueue.removeAll()
-            self.telemetry = MacBackgroundCacheTelemetry(
+            // c639: tracked write lands on main (was written
+            // on the engine queue, bypassing the publish hop).
+            let snapshot = MacBackgroundCacheTelemetry(
                 running: false, pendingWrites: 0,
                 completedWrites: self.completedWrites,
                 bytesWrittenInBackground: self.bytesWrittenTotal,
@@ -424,6 +428,11 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
                 gltfAssetsCached: self.gltfCachedTotal,
                 lastSweepMs: self.telemetry.lastSweepMs,
                 lastPurge: self.telemetry.lastPurge)
+            DispatchQueue.main.async {
+                if self.telemetry != snapshot {
+                    self.telemetry = snapshot
+                }
+            }
         }
     }
 
@@ -536,7 +545,12 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
             if summary.filesRemoved > 0 || summary.diskPressureActive != telemetry.lastPurge.diskPressureActive {
                 telemetry.lastPurge = summary
             }
-            self.telemetry = telemetry
+            // c639: tracked write lands on main (see stop()).
+            DispatchQueue.main.async {
+                if self.telemetry != telemetry {
+                    self.telemetry = telemetry
+                }
+            }
             self.onOverviewChanged?(self.cacheManager.overview())
         }
         return summary
@@ -544,7 +558,8 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
 
     private func publishTelemetryLocked() {
         // Called on the engine queue; hops to the main
-        // queue for the @Published write.
+        // queue for the tracked write (c639: suppressed
+        // when equal).
         let snapshot = MacBackgroundCacheTelemetry(
             running: writerRunning,
             pendingWrites: pendingWrites.count,
@@ -554,6 +569,10 @@ public final class MacBackgroundAssetCacheEngine: ObservableObject {
             gltfAssetsCached: gltfCachedTotal,
             lastSweepMs: telemetry.lastSweepMs,
             lastPurge: telemetry.lastPurge)
-        DispatchQueue.main.async { self.telemetry = snapshot }
+        DispatchQueue.main.async {
+            if self.telemetry != snapshot {
+                self.telemetry = snapshot
+            }
+        }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import AppKit
 
 // MARK: - Viewport-scoped key handling + pointer split (mirror cycle 78) — macOS shell side
@@ -27,7 +28,7 @@ import AppKit
 // — the remap editor in `AccessibilityRemap.swift` is live
 // as an editor while its effect waits for that handler).
 // Nothing here touches the framework or the session; the
-// controller is a plain `@MainActor ObservableObject` the
+// controller is a plain `@Observable @MainActor` store the
 // world view will own, in the adapter pattern's shape but
 // without a session to attach to yet.
 //
@@ -369,14 +370,15 @@ final class MacPointerCapture {
 /// `anyOverlayOpen` / `viewportHoldsFocus`), and asks it
 /// for every key-down before resolving the key to an
 /// action.
+@Observable
 @MainActor
-final class MacWorldInputFocusController: ObservableObject {
+final class MacWorldInputFocusController {
     /// The held world keys (macOS key names, D-A11Y-13):
     /// keys currently down that resolved to world actions.
     /// Cleared whenever focus or overlay state takes the
     /// world out of scope (D-WF-4) — a key held across a
     /// focus change must never keep the avatar moving.
-    @Published private(set) var heldKeys: Set<String> = []
+    private(set) var heldKeys: Set<String> = []
 
     /// True while the 3D world screen is active and
     /// eligible for hardware input.
@@ -418,12 +420,12 @@ final class MacWorldInputFocusController: ObservableObject {
     /// Optional live listener set by the Controls pane while
     /// waiting for the user to press a key (the trunk's
     /// `captureListener`, WorldInput.kt:394).
-    var captureListener: ((MacWorldKeyDecision) -> Void)?
+    @ObservationIgnored var captureListener: ((MacWorldKeyDecision) -> Void)?
 
     /// Optional callback invoked when Escape cancels
     /// key-rebind capture without overwriting the binding
     /// (WorldInput.kt:397, `captureCancelListener`).
-    var captureCancelListener: (() -> Void)?
+    @ObservationIgnored var captureCancelListener: (() -> Void)?
 
     /// True while keyboard focus sits on a button inside
     /// the rebind dialog (WorldInput.kt:400).
@@ -433,7 +435,7 @@ final class MacWorldInputFocusController: ObservableObject {
     /// (D-WF-6). The world view begins it on a world-owned
     /// mouse-down and releases it on mouse-up / Escape /
     /// window resigning key.
-    let pointerCapture = MacPointerCapture()
+    @ObservationIgnored let pointerCapture = MacPointerCapture()
 
     /// The focus state the pure router reads — the four
     /// gates plus the capture state, as one value.
@@ -474,7 +476,11 @@ final class MacWorldInputFocusController: ObservableObject {
             modifiers: modifiers,
             isRepeat: event.isARepeat) {
         case .consume:
-            heldKeys.insert(keyName)
+            // c639: repeat key-down (auto-repeat) must not
+            // invalidate held-key readers again.
+            if !heldKeys.contains(keyName) {
+                heldKeys.insert(keyName)
+            }
             return true
         case .passThrough:
             return false
@@ -516,7 +522,7 @@ final class MacWorldInputFocusController: ObservableObject {
     /// Clear every held key (D-WF-4). Called by the
     /// `didSet` gates and by the world view on teardown.
     func clearHeld() {
-        heldKeys.removeAll()
+        if !heldKeys.isEmpty { heldKeys.removeAll() }
     }
 
     /// Stop capture mode without invoking the cancel
