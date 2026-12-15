@@ -241,9 +241,13 @@ private final class MacDownloadDelegate: NSObject, URLSessionDownloadDelegate {
         if maxBytes > 0 && totalBytesWritten > maxBytes {
             if !finished {
                 finished = true
-                downloadTask.cancel()
+                // Mirror 629 (iOS s1322 a1a0b974): finish
+                // with the cap verdict before cancelling,
+                // so didCompleteWithError(.cancelled) can
+                // never race it for the continuation.
                 onError(MacUpdateDownloadError.sizeMismatch(
                     expected: maxBytes, actual: totalBytesWritten))
+                downloadTask.cancel()
             }
             return
         }
