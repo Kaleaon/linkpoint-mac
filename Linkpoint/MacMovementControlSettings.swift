@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Movement control settings (mirror cycle 338) — macOS shell side
@@ -52,16 +53,17 @@ import SwiftUI
 /// `joystick_horizontal_mode_<account>` (the trunk's
 /// base keys + the sanitized account, D-JOY-7).
 @MainActor
-final class MacMovementControlStore: ObservableObject {
-    @Published private(set) var movementControlStyle: MacMovementControlStyle
-    @Published private(set) var joystickHorizontalMode: MacJoystickHorizontalMode
+@Observable
+final class MacMovementControlStore {
+    private(set) var movementControlStyle: MacMovementControlStyle
+    private(set) var joystickHorizontalMode: MacJoystickHorizontalMode
 
     /// The account these prefs belong to (full name) —
     /// the key suffix, so two accounts on one Mac keep
     /// separate movement prefs.
     private(set) var account: String?
 
-    private var defaults: UserDefaults
+    @ObservationIgnored private var defaults: UserDefaults
 
     init(account: String? = nil, defaults: UserDefaults = .standard) {
         self.account = account
@@ -87,6 +89,7 @@ final class MacMovementControlStore: ObservableObject {
     /// value still updates in memory but is not written
     /// anywhere — there is no account to file it under.
     func updateStyle(_ style: MacMovementControlStyle) {
+        guard style != movementControlStyle else { return }
         movementControlStyle = style
         save()
     }
@@ -95,6 +98,7 @@ final class MacMovementControlStore: ObservableObject {
     /// immediately (same signed-out rule as
     /// `updateStyle`).
     func updateMode(_ mode: MacJoystickHorizontalMode) {
+        guard mode != joystickHorizontalMode else { return }
         joystickHorizontalMode = mode
         save()
     }
@@ -149,7 +153,7 @@ final class MacMovementControlStore: ObservableObject {
 /// — no world view exists yet to feed, and no session
 /// is attached here (D-JOY-6).
 struct MacMovementControlSettingsView: View {
-    @ObservedObject var store: MacMovementControlStore
+    var store: MacMovementControlStore
     /// The resolved palette tokens for the preview.
     var theme: MacResolvedTheme
 

@@ -291,7 +291,7 @@ struct LinkpointApp: App {
     // session cycle applies on connect. Its account follows the
     // login (see the onChange below); signed out it holds the
     // viewer defaults and writes nothing.
-    @StateObject private var voiceProcessingStore = MacVoiceProcessingSettingsStore()
+    @State private var voiceProcessingStore = MacVoiceProcessingSettingsStore()
     // The recording-consent store lives at the app level so
     // the Settings window's PRIVACY pane reads the same object
     // the session cycle pushes on login. Its account follows
@@ -532,7 +532,7 @@ struct LinkpointApp: App {
     // `MacGameControlSessionAdapter.attach`); until then the
     // pane's values persist only — the LOD precedent — and
     // `applySettings` pushes them on attach.
-    @StateObject private var gameControlStore = MacGameControlSettingsStore()
+    @State private var gameControlStore = MacGameControlSettingsStore()
     @StateObject private var gameControlAdapter = MacGameControlSessionAdapter()
     // The world-input settings (mirror cycle 78, PR #17
     // a11y + input focus): the store at the app level for
@@ -559,7 +559,7 @@ struct LinkpointApp: App {
     // world view lands. The store's account follows the
     // login (see the onChange below); signed out it holds
     // the viewer defaults and writes nothing.
-    @StateObject private var movementControlStore = MacMovementControlStore()
+    @State private var movementControlStore = MacMovementControlStore()
     // The gamepad mapping (mirror cycle 123, the Android
     // gamepad controller mapping visualizer): the store at
     // the app level for the same reason as the world-input
@@ -615,7 +615,7 @@ struct LinkpointApp: App {
     // entries start impls. Until then it tracks nothing — impls
     // exist only for faces with media, which need the producer
     // half first.
-    @StateObject private var mediaPlaybackStore = MacMediaPlaybackSettingsStore()
+    @State private var mediaPlaybackStore = MacMediaPlaybackSettingsStore()
     @StateObject private var mediaPlaybackAdapter = MacMediaPlaybackSessionAdapter()
     // The on-device local region (Android PR #23, mirror cycle
     // 180): the store lives at the app level so the Settings

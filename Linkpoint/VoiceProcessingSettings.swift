@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Voice-processing settings (U-62, design §14) — macOS shell side
@@ -167,8 +168,9 @@ struct MacVoiceProcessingSettings: Equatable {
 /// Support container (see the header note) — no entitlement,
 /// no bookmark, no user-selected-file dance.
 @MainActor
-final class MacVoiceProcessingSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacVoiceProcessingSettings
+@Observable
+final class MacVoiceProcessingSettingsStore {
+    private(set) var settings: MacVoiceProcessingSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two
@@ -180,9 +182,9 @@ final class MacVoiceProcessingSettingsStore: ObservableObject {
     /// init can read it before `settings` is assigned (Swift
     /// forbids touching a computed property on self until every
     /// stored property is initialised).
-    private var directory: URL?
+    @ObservationIgnored private var directory: URL?
 
-    private var settingsURL: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -222,6 +224,7 @@ final class MacVoiceProcessingSettingsStore: ObservableObject {
     /// out) the value still updates in memory but is not
     /// written anywhere — there is no account to file it under.
     func update(_ newValue: MacVoiceProcessingSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -287,7 +290,7 @@ final class MacVoiceProcessingSettingsStore: ObservableObject {
 // settings.
 
 struct VoiceProcessingSettingsView: View {
-    @ObservedObject var store: MacVoiceProcessingSettingsStore
+    var store: MacVoiceProcessingSettingsStore
 
     /// Called after every change so the session cycle can push
     /// the new settings into the connected session

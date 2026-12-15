@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Game-controller settings (U-55, design §14) — macOS shell side
@@ -204,8 +205,9 @@ struct MacGameControlSettings: Codable, Equatable {
 /// account follows the login (see `setAccount`); signed out it
 /// holds the viewer defaults and writes nothing.
 @MainActor
-final class MacGameControlSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacGameControlSettings
+@Observable
+final class MacGameControlSettingsStore {
+    private(set) var settings: MacGameControlSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
@@ -217,9 +219,9 @@ final class MacGameControlSettingsStore: ObservableObject {
     /// init can read it before `settings` is assigned (Swift
     /// forbids touching a computed property on self until every
     /// stored property is initialised).
-    private var directory: URL?
+    @ObservationIgnored private var directory: URL?
 
-    private var settingsURL: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -258,6 +260,7 @@ final class MacGameControlSettingsStore: ObservableObject {
     /// (signed out) the value still updates in memory but is not
     /// written anywhere — there is no account to file it under.
     func update(_ newValue: MacGameControlSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Object-media auto-play settings (design §6, Phase 5
@@ -67,10 +68,11 @@ struct MacMediaPlaybackSettings: Equatable {
 /// stored), persists every change under the trunk's key names
 /// (`media_auto_play_enable` / `media_tentative_auto_play`).
 @MainActor
-final class MacMediaPlaybackSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacMediaPlaybackSettings
+@Observable
+final class MacMediaPlaybackSettingsStore {
+    private(set) var settings: MacMediaPlaybackSettings
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private static let autoPlayKey = "media_auto_play_enable"
     private static let tentativeKey = "media_tentative_auto_play"
 
@@ -84,6 +86,7 @@ final class MacMediaPlaybackSettingsStore: ObservableObject {
     /// the playback adapter (`applySettings`) so a live session
     /// picks it up at once.
     func update(_ newValue: MacMediaPlaybackSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -113,7 +116,7 @@ final class MacMediaPlaybackSettingsStore: ObservableObject {
 /// adapter at once; the settings still persist locally without a
 /// session.
 struct MediaPlaybackSettingsView: View {
-    @ObservedObject var store: MacMediaPlaybackSettingsStore
+    var store: MacMediaPlaybackSettingsStore
 
     var onChange: ((MacMediaPlaybackSettings) -> Void)? = nil
 

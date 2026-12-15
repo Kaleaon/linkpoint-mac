@@ -18,7 +18,7 @@ import SwiftUI
 // `applySettings` pushes them on attach.
 
 struct GameControlSettingsView: View {
-    @ObservedObject var store: MacGameControlSettingsStore
+    var store: MacGameControlSettingsStore
     @ObservedObject var adapter: MacGameControlSessionAdapter
 
     /// Called after every change so the session cycle can push the
