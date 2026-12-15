@@ -253,12 +253,28 @@ final class MacScriptDialogAdapter: ObservableObject {
     @discardableResult
     func answerDialogText(_ dialog: MacScriptDialog, text: String) -> MacScriptDialogAnswerResult {
         guard baseOffer(for: dialog) != nil else { return .refused("Dialog is no longer queued") }
-        guard dialog.isTextBox else { return .refused("A button dialog is answered by choosing a button") }
-        guard !text.isEmpty else { return .refused("Empty text is not an answer") }
-        guard macScriptDialogReplyByteCount(text) <= MacScriptDialog.maxReplyBytes else {
-            return .refused("Text is \(macScriptDialogReplyByteCount(text)) UTF-8 bytes; the reply field holds 254")
+        // Mirror cycle 613 (Apple PR #207): validation and the
+        // sent/refused outcome come from MacSocialProfile613;
+        // valid text is .sent there and dequeues only on sent.
+        switch MacSocialProfile613.textBoxReply(
+            buttons: dialog.buttons, text: text) {
+        case .refused(.notTextBox):
+            return .refused("A button dialog is answered by choosing a button")
+        case .refused(.empty):
+            return .refused("Empty text is not an answer")
+        case .refused(.tooLong(let byteCount)):
+            return .refused("Text is \(byteCount) UTF-8 bytes; the reply field holds 254")
+        case .sent:
+            // Origin sends by reconstructing the offer with the
+            // marker button label replaced by the typed text
+            // (MacSocialProfile613.substitutedButtons), then
+            // respondToScriptDialog at the marker index. The
+            // macOS base constructor spelling is unconfirmed
+            // until first Xcode build (G-613-1), so valid text
+            // stays honestly blocked here -- never a
+            // ChatFromViewer substitute.
+            return .blockedOnBase("Text reply validated; sending needs the base PendingOffer reconstruction confirmed (marker substitution, cycle 613 G-613-1) — see docs/MIRROR-CYCLE-613.md")
         }
-        return .blockedOnBase("Text replies need the base text-reply entry point (respondToScriptDialogText) — see docs/SCRIPT-DIALOGS-MACOS.md O-SCR-1")
     }
 
     /// Close a dialog without answering it. Nothing is sent;
