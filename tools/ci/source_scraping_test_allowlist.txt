@@ -1,0 +1,22 @@
+# Allowlist of legacy Swift files that read production .swift
+# source from disk (String/Data contentsOf, FileHandle,
+# FileManager contents(atPath:)) and assert on its text.
+# Mirror cycle 602 (Android PR #776 translated to macOS).
+#
+# Do NOT add new files or raise ceilings here, and never
+# regenerate this file from the tree -- there is no
+# --write-allowlist mode, by design. Write pure policy +
+# TestVectors behavioural checks instead. Ceilings must equal
+# the actual scraping-check count exactly: when a file's count
+# drops, lower its ceiling in the same change; when it reaches
+# zero, remove the entry. Enforced by
+# tools/ci/check_source_scraping_tests.py (pass
+# --previous-allowlist <merge-base copy> in CI to also reject
+# new entries and raised ceilings as upward re-baselines).
+#
+# Baseline at cycle 602: no .swift file in this repo reads
+# production .swift source from disk, so there are no entries.
+# In-memory seam policies that receive source strings as
+# parameters are not scrapers and never belong here.
+#
+# Format: <repo-relative-path> <max_scraping_checks>
