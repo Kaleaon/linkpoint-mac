@@ -38,7 +38,7 @@ struct SessionView: View {
     // onboarding sheet and shows the mode's draw distance — it
     // never invents a mode of its own.
     var viewerModeStore: MacViewerModeStore
-    @ObservedObject var viewerModeAdapter: MacViewerModeSessionAdapter
+    @Bindable var viewerModeAdapter: MacViewerModeSessionAdapter
     // The render-others-as settings (U-57, mirror cycle 62): the
     // store is the persistence owner (the Settings pane writes
     // it) and the adapter is the session surface (the session

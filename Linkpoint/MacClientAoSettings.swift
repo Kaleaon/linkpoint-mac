@@ -43,7 +43,7 @@ import SwiftUI
 
 struct MacClientAoSettingsView: View {
     var store: MacClientAoStore
-    @ObservedObject var adapter: MacClientAoSessionAdapter
+    var adapter: MacClientAoSessionAdapter
 
     @State private var selectedSlot: MacClientAoSlot = .stand
     @State private var newSetName: String = ""

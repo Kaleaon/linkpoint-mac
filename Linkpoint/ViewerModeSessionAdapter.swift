@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
 //
@@ -84,7 +85,8 @@ import Foundation
 /// the adapter mirrors that: `detach()` clears the login flag
 /// read-out and leaves the mode alone.
 @MainActor
-final class MacViewerModeSessionAdapter: ObservableObject {
+@Observable
+final class MacViewerModeSessionAdapter {
 
     /// The mode the session currently holds, as the core reports
     /// it — or nil while no session is attached. The Settings
@@ -92,7 +94,7 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// the session actually has, not what the store last wrote
     /// — the two can disagree until the session cycle applies
     /// the stored value.
-    @Published private(set) var currentMode: MacViewerMode?
+    private(set) var currentMode: MacViewerMode?
 
     /// True while the install first-run flag is still set in the
     /// core — the onboarding sheet's trigger. Set by
@@ -100,31 +102,31 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// cleared by `refreshAfterLogin()` once the core has
     /// cleared it on login. Dismissing the sheet (below) never
     /// clears this: only a successful login does (D56.3).
-    @Published private(set) var firstRun: Bool = false
+    private(set) var firstRun: Bool = false
 
     /// True while the onboarding sheet is presented. Set when
     /// the loaded state has firstRun; cleared by dismissing the
     /// sheet. The sheet's dismissal is presentation only — the
     /// flag itself clears on login, never on dismiss.
-    @Published var showOnboarding: Bool = false
+    var showOnboarding: Bool = false
 
     /// The grid's `first_login` flag for this login, or nil when
     /// the grid did not send it (the local OpenSim does not) or
     /// no session is attached. Per-login: `detach()` clears it.
     /// Never conflated with `firstRun` — the two flags are
     /// different things (D56.3).
-    @Published private(set) var loginFirstLogin: Bool?
+    private(set) var loginFirstLogin: Bool?
 
     /// True while a live session is attached. The pane reads
     /// "Not connected" until the session cycle attaches one.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
 
     /// The last load / apply failure, in plain words, or nil
     /// when the last action succeeded. The pane shows this; it
     /// never shows a stack trace.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     // MARK: - Session cycle
 
@@ -136,7 +138,7 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// adapter holds no read-out and the pane never applies.
     func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isConnected = true
+        if !isConnected { isConnected = true }
         refreshReadout()
     }
 
@@ -148,12 +150,12 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// session must never linger.
     func detach() {
         session = nil
-        isConnected = false
-        currentMode = nil
-        loginFirstLogin = nil
-        firstRun = false
-        showOnboarding = false
-        lastError = nil
+        if isConnected { isConnected = false }
+        if currentMode != nil { currentMode = nil }
+        if loginFirstLogin != nil { loginFirstLogin = nil }
+        if firstRun { firstRun = false }
+        if showOnboarding { showOnboarding = false }
+        if lastError != nil { lastError = nil }
     }
 
     /// Alias the session window's Log Out path uses, matching
@@ -177,13 +179,14 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// not once per login.
     func loadStored(_ text: String?) {
         guard let session else {
-            lastError = "No session connected — the stored mode cannot be loaded yet."
+            let line = "No session connected — the stored mode cannot be loaded yet."
+            if lastError != line { lastError = line }
             return
         }
         session.loadViewerMode(text: text)
-        lastError = nil
+        if lastError != nil { lastError = nil }
         refreshReadout()
-        if firstRun {
+        if firstRun, !showOnboarding {
             showOnboarding = true
         }
     }
@@ -203,12 +206,13 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// a value the core already holds.
     func setMode(_ mode: MacViewerMode) {
         guard let session else {
-            lastError = "No session connected — the mode change is stored locally and applies on the next login."
+            let line = "No session connected — the mode change is stored locally and applies on the next login."
+            if lastError != line { lastError = line }
             return
         }
         guard mode != currentMode else { return }
         session.setViewerMode(mode: Self.coreMode(mode))
-        lastError = nil
+        if lastError != nil { lastError = nil }
         refreshReadout()
     }
 
@@ -234,8 +238,8 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     func refreshAfterLogin() -> String? {
         guard session != nil else { return nil }
         refreshReadout()
-        firstRun = false
-        showOnboarding = false
+        if firstRun { firstRun = false }
+        if showOnboarding { showOnboarding = false }
         return viewerModeText()
     }
 
@@ -245,7 +249,7 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// skips onboarding forever: the sheet presents again on
     /// the next attach while firstRun is still set.
     func dismissOnboarding() {
-        showOnboarding = false
+        if showOnboarding { showOnboarding = false }
     }
 
     // MARK: - Read-out
@@ -257,15 +261,19 @@ final class MacViewerModeSessionAdapter: ObservableObject {
     /// adapter never caches it across a login.
     func refreshReadout() {
         guard let session else {
-            currentMode = nil
-            loginFirstLogin = nil
-            firstRun = false
+            if currentMode != nil { currentMode = nil }
+            if loginFirstLogin != nil { loginFirstLogin = nil }
+            if firstRun { firstRun = false }
             return
         }
         let state = session.viewerMode.value
-        currentMode = macMode(from: state.mode)
-        firstRun = state.firstRun
-        loginFirstLogin = session.loginFirstLogin.value as? Bool
+        let mode = macMode(from: state.mode)
+        if currentMode != mode { currentMode = mode }
+        if firstRun != state.firstRun {
+            firstRun = state.firstRun
+        }
+        let flag = session.loginFirstLogin.value as? Bool
+        if loginFirstLogin != flag { loginFirstLogin = flag }
     }
 
     // MARK: - Bridging helpers (FIRST XCODE BUILD pins — see the banner)

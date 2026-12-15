@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Adaptive quality session adapter (mirror cycle 142, pc be19cf5b slice 5: DeltaFPS)
@@ -23,11 +24,12 @@ import SwiftUI
 // two features cannot fight: Battery Saver on still reads as
 // "holding", never as "sustained low fps" (F142.6).
 
-final class MacAdaptiveQualitySessionAdapter: ObservableObject {
+@Observable
+final class MacAdaptiveQualitySessionAdapter {
     /// The FPS sampling seam the future world view feeds.
     /// Wired to `feed(fps:)` at init; unwired at the source
     /// until the view exists (O142-1).
-    let fpsSource = MacFpsSampleSource()
+    @ObservationIgnored let fpsSource = MacFpsSampleSource()
 
     /// Whether adaptive quality is on (live read of the
     /// persisted settings flag — the store is the source of
@@ -35,18 +37,18 @@ final class MacAdaptiveQualitySessionAdapter: ObservableObject {
     var isEnabled: Bool { store.settings.adaptiveQualityEnabled }
 
     /// The level currently applied (starts at the ceiling).
-    @Published private(set) var currentLevel: Int
+    private(set) var currentLevel: Int
     /// The user's chosen preset level: adaptive quality never exceeds it.
-    @Published private(set) var ceilingLevel: Int
+    private(set) var ceilingLevel: Int
     /// Why the last sample decided what it did ("holding",
     /// "cooldown", "sustained low fps (…)", "sustained
     /// headroom (…)", "manual preset", "no sample").
-    @Published private(set) var lastReason: String = "holding"
+    private(set) var lastReason: String = "holding"
     /// The most recent real FPS sample, or nil before the first one.
-    @Published private(set) var lastFps: Int?
+    private(set) var lastFps: Int?
 
-    private let controller: MacAdaptiveQualityController
-    private let store: MacGraphicsQualitySettingsStore
+    @ObservationIgnored private let controller: MacAdaptiveQualityController
+    @ObservationIgnored private let store: MacGraphicsQualitySettingsStore
 
     init(store: MacGraphicsQualitySettingsStore) {
         self.store = store
@@ -62,11 +64,13 @@ final class MacAdaptiveQualitySessionAdapter: ObservableObject {
     /// through the store; anything else only updates the status.
     func feed(fps: Int) {
         guard isEnabled else { return }
-        lastFps = fps
+        if lastFps != fps { lastFps = fps }
         let decision = controller.evaluate(fps: fps)
-        lastReason = decision.reason
+        if lastReason != decision.reason {
+            lastReason = decision.reason
+        }
         guard let target = decision.targetLevel else { return }
-        currentLevel = target
+        if currentLevel != target { currentLevel = target }
         store.applyPreset(MacGraphicsPreset.byLevel(target))
     }
 
@@ -74,9 +78,10 @@ final class MacAdaptiveQualitySessionAdapter: ObservableObject {
     /// and the applied level (the pc's `onUserPreset`).
     func onUserPreset(level: Int) {
         controller.onUserPreset(level: level)
-        ceilingLevel = level
-        currentLevel = level
-        lastReason = "manual preset (\(MacGraphicsPreset.byLevel(level).label))"
+        if ceilingLevel != level { ceilingLevel = level }
+        if currentLevel != level { currentLevel = level }
+        let reason = "manual preset (\(MacGraphicsPreset.byLevel(level).label))"
+        if lastReason != reason { lastReason = reason }
     }
 
     /// One-line status for the GRAPHICS tab: ceiling, applied

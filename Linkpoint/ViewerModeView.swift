@@ -38,7 +38,7 @@ import SwiftUI
 /// the core knows.
 struct ViewerModeOnboardingView: View {
     var store: MacViewerModeStore
-    @ObservedObject var adapter: MacViewerModeSessionAdapter
+    var adapter: MacViewerModeSessionAdapter
 
     /// The grid's `first_login` flag for this login, or nil when
     /// the grid did not send it. Shown as one honest line — the

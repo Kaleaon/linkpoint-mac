@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -120,21 +121,22 @@ import LinkpointBase
 /// reads `runtime` for the "Playing now" feedback; the
 /// world view calls `evaluate` on its locomotion tick.
 @MainActor
-final class MacClientAoSessionAdapter: ObservableObject {
+@Observable
+final class MacClientAoSessionAdapter {
     /// Live UI telemetry for the pane: enabled, active
     /// set, detected slot, what is playing now. Empty
     /// (defaults) while no session is attached.
-    @Published private(set) var runtime: MacClientAoRuntimeState = MacClientAoRuntimeState()
+    private(set) var runtime: MacClientAoRuntimeState = MacClientAoRuntimeState()
 
     /// True while a live session is attached. The pane
     /// reads "Not connected" until the session cycle
     /// attaches one.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
 
     /// The last apply failure, in plain words, or nil
     /// when the last action succeeded. The pane shows
     /// this; it never shows a stack trace.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The last locomotion snapshot, for the pane's Next
     /// Stand button and profile-change re-evaluation.
@@ -149,10 +151,10 @@ final class MacClientAoSessionAdapter: ObservableObject {
     /// via `noteSitRequested` / `noteStandRequested`.
     /// No scene exists yet, so it sits neutral until
     /// the world view lands — never fed from a guess.
-    private var seatedTracker = MacSeatedStateTracker()
+    @ObservationIgnored private var seatedTracker = MacSeatedStateTracker()
 
-    private var session: LinkpointBase.ViewerSession?
-    private let controller = MacClientAoController()
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private let controller = MacClientAoController()
 
     // MARK: - Session cycle
 
@@ -164,11 +166,13 @@ final class MacClientAoSessionAdapter: ObservableObject {
     /// first start (the controller only sends diffs).
     func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isConnected = true
+        if !isConnected { isConnected = true }
         _ = controller.reset()
         seatedTracker.reset()
-        runtime = MacClientAoRuntimeState()
-        lastError = nil
+        if runtime != MacClientAoRuntimeState() {
+            runtime = MacClientAoRuntimeState()
+        }
+        if lastError != nil { lastError = nil }
     }
 
     /// Detach on logout / teardown. The read-out clears
@@ -180,12 +184,16 @@ final class MacClientAoSessionAdapter: ObservableObject {
     /// faked traffic.
     func detach() {
         session = nil
-        isConnected = false
+        if isConnected { isConnected = false }
         _ = controller.reset()
         seatedTracker.reset()
-        runtime = MacClientAoRuntimeState()
-        lastLocomotion = MacClientAoLocomotionState()
-        lastError = nil
+        if runtime != MacClientAoRuntimeState() {
+            runtime = MacClientAoRuntimeState()
+        }
+        if lastLocomotion != MacClientAoLocomotionState() {
+            lastLocomotion = MacClientAoLocomotionState()
+        }
+        if lastError != nil { lastError = nil }
     }
 
     /// Alias the session window's Log Out path uses,
@@ -211,10 +219,12 @@ final class MacClientAoSessionAdapter: ObservableObject {
         nowMs: Int64,
         forceNextStand: Bool = false
     ) -> [(UUID, Bool)] {
-        lastLocomotion = locomotion
+        if lastLocomotion != locomotion {
+            lastLocomotion = locomotion
+        }
         let (updates, newRuntime) = controller.evaluate(
             profile: profile, locomotion: locomotion, nowMs: nowMs, forceNextStand: forceNextStand)
-        runtime = newRuntime
+        if runtime != newRuntime { runtime = newRuntime }
         guard isConnected, let session else { return updates }
         apply(updates, via: session)
         return updates
@@ -281,7 +291,9 @@ final class MacClientAoSessionAdapter: ObservableObject {
     /// adapter itself.
     func noteSitRequested(nowMs: Int64) {
         seatedTracker.noteSitRequested(nowMs: nowMs)
-        lastLocomotion.isSeated = true
+        if !lastLocomotion.isSeated {
+            lastLocomotion.isSeated = true
+        }
     }
 
     /// Note a stand request issued (the trunk's
@@ -290,7 +302,9 @@ final class MacClientAoSessionAdapter: ObservableObject {
     /// stand-up latch in the tracker.
     func noteStandRequested(nowMs: Int64) {
         seatedTracker.noteStandRequested(nowMs: nowMs)
-        lastLocomotion.isSeated = false
+        if lastLocomotion.isSeated {
+            lastLocomotion.isSeated = false
+        }
     }
 
     /// Re-evaluate after a profile change (master toggle,
@@ -322,7 +336,8 @@ final class MacClientAoSessionAdapter: ObservableObject {
     private func apply(_ updates: [(UUID, Bool)], via session: LinkpointBase.ViewerSession) {
         for (assetId, start) in updates {
             guard let uuid = LinkpointBase.Uuid.fromString(assetId.uuidString.lowercased()) else {
-                lastError = "Could not send an AO animation (bad asset id \(assetId.uuidString))."
+                let line = "Could not send an AO animation (bad asset id \(assetId.uuidString))."
+                if lastError != line { lastError = line }
                 continue
             }
             if start {

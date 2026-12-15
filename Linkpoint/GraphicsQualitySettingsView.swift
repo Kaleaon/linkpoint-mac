@@ -71,12 +71,12 @@ struct GraphicsQualitySettingsSections: View {
     /// DeltaFPS controller and the FPS sampling seam (cycle 142).
     /// Held here so the pane's toggle, status line and manual
     /// preset picks all share one controller.
-    @StateObject private var adaptiveQuality: MacAdaptiveQualitySessionAdapter
+    @State private var adaptiveQuality: MacAdaptiveQualitySessionAdapter
 
     init(store: MacGraphicsQualitySettingsStore, onChange: ((MacGraphicsQualitySettings) -> Void)? = nil) {
         self.store = store
         self.onChange = onChange
-        _adaptiveQuality = StateObject(wrappedValue: MacAdaptiveQualitySessionAdapter(store: store))
+        _adaptiveQuality = State(initialValue: MacAdaptiveQualitySessionAdapter(store: store))
         _monitor = StateObject(wrappedValue: MacDisplayPowerMonitor())
         _newPresetName = State(initialValue: "")
         _saveError = State(initialValue: nil)

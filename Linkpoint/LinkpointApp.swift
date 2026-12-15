@@ -457,7 +457,7 @@ struct LinkpointApp: App {
     // LOD precedent — and `reevaluate` pushes them on
     // attach / on change.
     @State private var clientAoStore = MacClientAoStore()
-    @StateObject private var clientAoAdapter = MacClientAoSessionAdapter()
+    @State private var clientAoAdapter = MacClientAoSessionAdapter()
     // The chat-log adapter lives at the app level so the
     // Chat Log window reads the same object the session
     // cycle attaches the live ViewerSession's chat flow
@@ -503,7 +503,7 @@ struct LinkpointApp: App {
     // rows; it is attached by the session cycle when
     // a session exists (see
     // `MacQuickPrefsSessionAdapter.attach`).
-    @StateObject private var quickPrefsAdapter = MacQuickPrefsSessionAdapter()
+    @State private var quickPrefsAdapter = MacQuickPrefsSessionAdapter()
     // The photo studio (U-53, mirror cycle 53): the poser store +
     // adapter and the photo-tools store, at the app level for the
     // same reason as the AO ones — so the Settings window's POSER
@@ -587,7 +587,7 @@ struct LinkpointApp: App {
     // The adapter also owns the first-run onboarding sheet the
     // session screen presents after login.
     @State private var viewerModeStore = MacViewerModeStore()
-    @StateObject private var viewerModeAdapter = MacViewerModeSessionAdapter()
+    @State private var viewerModeAdapter = MacViewerModeSessionAdapter()
     // The render-others-as settings (U-57, mirror cycle 62): the
     // store is the persistence owner (the Settings pane writes
     // it) and the adapter is the session surface (the session

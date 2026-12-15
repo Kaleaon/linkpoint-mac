@@ -1,5 +1,6 @@
 import Foundation
 import LinkpointBase
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the base export spellings
 //
@@ -63,44 +64,45 @@ import LinkpointBase
 /// Run false, Region sky, Rear camera, default rig),
 /// exactly as a fresh trunk login does.
 @MainActor
-final class MacQuickPrefsSessionAdapter: ObservableObject {
+@Observable
+final class MacQuickPrefsSessionAdapter {
     /// Always Run — the trunk's `session.alwaysRun`
     /// (default false per login). Session state only:
     /// no persisted key, on either platform (D344-5).
-    @Published private(set) var alwaysRun: Bool = false
+    private(set) var alwaysRun: Bool = false
     /// Local hover height in metres (±0.50, default 0).
     /// Seeded from `MacQuickPrefsStore` on
     /// `setAccount`; persisted on every change.
-    @Published private(set) var hoverHeight: Float = 0
+    private(set) var hoverHeight: Float = 0
     /// The active sky preset (in-memory only, like
     /// Android's `remember` — D344-11).
-    @Published private(set) var activeSkyPreset: MacQuickSkyPreset = .region
+    private(set) var activeSkyPreset: MacQuickSkyPreset = .region
     /// The active camera preset (in-memory only).
-    @Published private(set) var activeCameraPreset: MacQuickCameraPreset = .rear
+    private(set) var activeCameraPreset: MacQuickCameraPreset = .rear
     /// The orbit rig request (D344-8): the values a
     /// preset applied, shown in the window and driven
     /// into the live camera once the 3D view lands.
-    @Published private(set) var rig: MacQuickCameraRig = .viewerDefault
+    private(set) var rig: MacQuickCameraRig = .viewerDefault
     /// True while a live session is attached. The
     /// views read "Not connected" until the session
     /// cycle attaches one; the persisted prefs still
     /// work without a session (the LOD precedent).
-    @Published private(set) var isAttached: Bool = false
+    private(set) var isAttached: Bool = false
     /// One-line status for the window subtitle: what
     /// the last action did, and what is still staged
     /// on a missing base verb. Plain words, never a
     /// stack trace.
-    @Published private(set) var statusLine: String = "Not connected — Quick Prefs save on this Mac and apply on connect."
+    private(set) var statusLine: String = "Not connected — Quick Prefs save on this Mac and apply on connect."
     /// The last apply failure, in plain words, or nil
     /// when the last action succeeded.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The account these prefs belong to (full name,
     /// e.g. "Linkpoint Tester").
     private(set) var account: String?
 
-    private var defaults: UserDefaults
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var defaults: UserDefaults
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     init(account: String? = nil, defaults: UserDefaults = .standard) {
         self.account = account
@@ -118,12 +120,17 @@ final class MacQuickPrefsSessionAdapter: ObservableObject {
     func setAccount(_ account: String?) {
         guard account != self.account else { return }
         self.account = account
-        hoverHeight = MacQuickPrefsStore.loadHoverHeight(account: account, defaults: defaults)
-        alwaysRun = false
-        activeSkyPreset = .region
-        activeCameraPreset = .rear
-        rig = .viewerDefault
-        lastError = nil
+        let hover = MacQuickPrefsStore.loadHoverHeight(account: account, defaults: defaults)
+        if hoverHeight != hover { hoverHeight = hover }
+        if alwaysRun { alwaysRun = false }
+        if activeSkyPreset != .region {
+            activeSkyPreset = .region
+        }
+        if activeCameraPreset != .rear {
+            activeCameraPreset = .rear
+        }
+        if rig != .viewerDefault { rig = .viewerDefault }
+        if lastError != nil { lastError = nil }
         refreshStatusLine()
     }
 
@@ -139,8 +146,8 @@ final class MacQuickPrefsSessionAdapter: ObservableObject {
     /// Always Run / hover / sky apply calls go.
     func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isAttached = true
-        lastError = nil
+        if !isAttached { isAttached = true }
+        if lastError != nil { lastError = nil }
         refreshStatusLine()
     }
 
@@ -150,12 +157,16 @@ final class MacQuickPrefsSessionAdapter: ObservableObject {
     /// defaults, as a fresh trunk login would show.
     func detach() {
         session = nil
-        isAttached = false
-        alwaysRun = false
-        activeSkyPreset = .region
-        activeCameraPreset = .rear
-        rig = .viewerDefault
-        lastError = nil
+        if isAttached { isAttached = false }
+        if alwaysRun { alwaysRun = false }
+        if activeSkyPreset != .region {
+            activeSkyPreset = .region
+        }
+        if activeCameraPreset != .rear {
+            activeCameraPreset = .rear
+        }
+        if rig != .viewerDefault { rig = .viewerDefault }
+        if lastError != nil { lastError = nil }
         refreshStatusLine()
     }
 
@@ -178,10 +189,11 @@ final class MacQuickPrefsSessionAdapter: ObservableObject {
     func setAlwaysRun(_ enabled: Bool) {
         guard enabled != alwaysRun else { return }
         alwaysRun = enabled
-        lastError = nil
-        statusLine = enabled
+        if lastError != nil { lastError = nil }
+        let line = enabled
             ? "Always Run on — the SetAlwaysRun send waits on the base verb (B344-1)."
             : "Always Run off — the SetAlwaysRun send waits on the base verb (B344-1)."
+        if statusLine != line { statusLine = line }
     }
 
     // MARK: Hover height (B344-2)
@@ -198,14 +210,16 @@ final class MacQuickPrefsSessionAdapter: ObservableObject {
         guard next != hoverHeight else { return }
         hoverHeight = next
         MacQuickPrefsStore.saveHoverHeight(next, account: account, defaults: defaults)
-        lastError = nil
+        if lastError != nil { lastError = nil }
+        let line: String
         if next == 0 {
-            statusLine = "Hover height reset to 0.00 m — the grid sync waits on the base verb (B344-2)."
+            line = "Hover height reset to 0.00 m — the grid sync waits on the base verb (B344-2)."
         } else if syncImmediately {
-            statusLine = "Hover height \(MacQuickPrefsStore.formatHoverHeight(next)) — the grid sync waits on the base verb (B344-2)."
+            line = "Hover height \(MacQuickPrefsStore.formatHoverHeight(next)) — the grid sync waits on the base verb (B344-2)."
         } else {
-            statusLine = "Hover height \(MacQuickPrefsStore.formatHoverHeight(next)) saved."
+            line = "Hover height \(MacQuickPrefsStore.formatHoverHeight(next)) saved."
         }
+        if statusLine != line { statusLine = line }
     }
 
     /// The drawer's Reset button: back to 0.00 m with
@@ -224,12 +238,14 @@ final class MacQuickPrefsSessionAdapter: ObservableObject {
     func applySkyPreset(_ preset: MacQuickSkyPreset) {
         guard preset != activeSkyPreset else { return }
         activeSkyPreset = preset
-        lastError = nil
+        if lastError != nil { lastError = nil }
+        let line: String
         if preset == .region {
-            statusLine = "Sky: Region — the fixed sky clears on connect (base verb B344-3)."
+            line = "Sky: Region — the fixed sky clears on connect (base verb B344-3)."
         } else {
-            statusLine = "Sky: \(preset.label) — applies on connect (base verb B344-3)."
+            line = "Sky: \(preset.label) — applies on connect (base verb B344-3)."
         }
+        if statusLine != line { statusLine = line }
     }
 
     // MARK: Camera presets (M3)
@@ -242,31 +258,43 @@ final class MacQuickPrefsSessionAdapter: ObservableObject {
     /// world view (M3), which alone can resolve an
     /// orbit rig against the avatar position.
     func applyCameraPreset(_ preset: MacQuickCameraPreset) {
-        rig.applyPreset(preset)
-        activeCameraPreset = preset
-        lastError = nil
-        statusLine = "Camera: \(preset.label) (\(rig.summary)) — drives the live camera once the 3D view lands (M3)."
+        var nextRig = rig
+        nextRig.applyPreset(preset)
+        if rig != nextRig { rig = nextRig }
+        if activeCameraPreset != preset {
+            activeCameraPreset = preset
+        }
+        if lastError != nil { lastError = nil }
+        let line = "Camera: \(preset.label) (\(rig.summary)) — drives the live camera once the 3D view lands (M3)."
+        if statusLine != line { statusLine = line }
     }
 
     /// The drawer's Reset chip: the rig back to the
     /// trunk defaults and the active preset back to
     /// Rear (the drawer resets both together).
     func resetCamera() {
-        rig.resetToDefault()
-        activeCameraPreset = .rear
-        lastError = nil
-        statusLine = "Camera reset — \(rig.summary)."
+        var nextRig = rig
+        nextRig.resetToDefault()
+        if rig != nextRig { rig = nextRig }
+        if activeCameraPreset != .rear {
+            activeCameraPreset = .rear
+        }
+        if lastError != nil { lastError = nil }
+        let line = "Camera reset — \(rig.summary)."
+        if statusLine != line { statusLine = line }
     }
 
     // MARK: Status
 
     private func refreshStatusLine() {
+        let line: String
         if !isAttached {
-            statusLine = "Not connected — Quick Prefs save on this Mac and apply on connect."
+            line = "Not connected — Quick Prefs save on this Mac and apply on connect."
         } else if activeSkyPreset != .region {
-            statusLine = "Sky: \(activeSkyPreset.label) — applies on connect (base verb B344-3)."
+            line = "Sky: \(activeSkyPreset.label) — applies on connect (base verb B344-3)."
         } else {
-            statusLine = "Connected — Quick Prefs live."
+            line = "Connected — Quick Prefs live."
         }
+        if statusLine != line { statusLine = line }
     }
 }
