@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // MARK: - Render-others-as / avatar-complexity management (U-57, design §14) — macOS shell side
 //
@@ -571,18 +572,19 @@ struct MacRenderExceptions: Equatable {
 /// the session holds them in flows and they are NOT cleared on
 /// connect/disconnect (ViewerSession.kt:494-506).
 @MainActor
-final class MacRenderSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacRenderSettings
-    @Published private(set) var exceptions: MacRenderExceptions
+@Observable
+final class MacRenderSettingsStore {
+    private(set) var settings: MacRenderSettings
+    private(set) var exceptions: MacRenderExceptions
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
     /// on one Mac keep separate render settings.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var settingsURL: URL?
-    private var exceptionsURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var settingsURL: URL?
+    @ObservationIgnored private var exceptionsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -635,6 +637,7 @@ final class MacRenderSettingsStore: ObservableObject {
     /// value up on the next apply (or the caller applies it right
     /// away — see `RenderModeSettingsView`).
     func updateSettings(_ newValue: MacRenderSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         saveSettings()
     }
@@ -642,6 +645,7 @@ final class MacRenderSettingsStore: ObservableObject {
     /// Replace the exceptions and persist them immediately in the
     /// core's text format.
     func updateExceptions(_ newValue: MacRenderExceptions) {
+        guard newValue != exceptions else { return }
         exceptions = newValue
         saveExceptions()
     }

@@ -34,7 +34,7 @@ import SwiftUI
 /// come from the Controls pane's store — the view takes
 /// them as values, it owns no second store (D123-2).
 struct MacGamepadMappingView: View {
-    @ObservedObject var store: MacGamepadMappingStore
+    var store: MacGamepadMappingStore
     var invertLookX: Bool = false
     var invertLookY: Bool = false
 
@@ -239,7 +239,7 @@ struct MacGamepadMappingView: View {
 /// held it; choosing Unbound clears the button. Return
 /// activates the focused row, Escape cancels.
 struct MacGamepadRebindSheet: View {
-    @ObservedObject var store: MacGamepadMappingStore
+    var store: MacGamepadMappingStore
     var button: MacGamepadButton
     @Environment(\.dismiss) private var dismiss
 

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Macro settings (U-59, design §14) — macOS shell side
@@ -162,8 +163,9 @@ struct MacMacroSettings: Codable, Equatable {
 /// Support container (see the header note) — no entitlement, no
 /// bookmark, no user-selected-file dance for these two files.
 @MainActor
-final class MacroSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacMacroSettings
+@Observable
+final class MacroSettingsStore {
+    private(set) var settings: MacMacroSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
@@ -172,9 +174,9 @@ final class MacroSettingsStore: ObservableObject {
 
     /// The account's Macros directory. Created on first save, not
     /// on init — merely opening the console must not write files.
-    let directory: URL
+    @ObservationIgnored let directory: URL
 
-    private let settingsURL: URL
+    @ObservationIgnored private let settingsURL: URL
 
     /// The automation script file: the settings' script name
     /// resolved inside the account's Macros directory. Renaming
@@ -203,6 +205,7 @@ final class MacroSettingsStore: ObservableObject {
     /// value up on the next apply (or the caller applies it right
     /// away — see `MacroSettingsView`).
     func update(_ newValue: MacMacroSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -302,7 +305,7 @@ final class MacroSettingsStore: ObservableObject {
 // waiting for it.
 
 struct MacroSettingsView: View {
-    @ObservedObject var store: MacroSettingsStore
+    var store: MacroSettingsStore
 
     /// Called after every change so the session cycle can push the
     /// new settings into the connected session

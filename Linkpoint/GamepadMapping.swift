@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Gamepad controller mapping visualizer (mirror cycle 123) — macOS shell side
@@ -791,16 +792,17 @@ struct MacGamepadLiveState: Equatable {
 /// either — GCController is a framework call, not a
 /// sandbox capability).
 @MainActor
-final class MacGamepadMappingStore: ObservableObject {
-    @Published private(set) var mapping: MacGamepadMapping
+@Observable
+final class MacGamepadMappingStore {
+    private(set) var mapping: MacGamepadMapping
 
     /// The account these settings belong to (full name,
     /// e.g. "Linkpoint Tester") — the directory name, so
     /// two accounts on one Mac keep separate mappings.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var mappingURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var mappingURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -839,6 +841,7 @@ final class MacGamepadMappingStore: ObservableObject {
     /// still updates in memory but is not written anywhere
     /// — there is no account to file it under.
     func update(_ newValue: MacGamepadMapping) {
+        guard newValue != mapping else { return }
         mapping = newValue
         save()
     }

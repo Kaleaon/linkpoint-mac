@@ -59,7 +59,7 @@ struct AccessibilitySettingsView: View {
     /// select writes the active preset's `fovRadians`). Nil when
     /// the pane is shown without a session model — the row then
     /// shows Standard with the editor disabled.
-    @ObservedObject var cameraStore: CameraPresetStore
+    var cameraStore: CameraPresetStore
 
     /// Called after every change so the session cycle can push
     /// the new settings into the connected session when the

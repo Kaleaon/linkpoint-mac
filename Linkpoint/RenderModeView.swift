@@ -20,7 +20,7 @@ import SwiftUI
 // pane's (see `MacRenderDrawAction.drawnByRendererYet`).
 
 struct RenderModeSettingsView: View {
-    @ObservedObject var store: MacRenderSettingsStore
+    var store: MacRenderSettingsStore
     @ObservedObject var adapter: MacRenderModeSessionAdapter
 
     /// Called after every change so the session cycle can push

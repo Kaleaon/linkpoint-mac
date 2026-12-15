@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Camera presets + LEAP-style camera API (U-61, design §14) — macOS shell side
@@ -542,8 +543,9 @@ struct MacLeapCameraReply: Equatable {
 /// container (see the header note) — no entitlement, no
 /// bookmark, no user-selected-file dance for this one file.
 @MainActor
-final class CameraPresetStore: ObservableObject {
-    @Published private(set) var settings: MacCameraPresetSettings
+@Observable
+final class CameraPresetStore {
+    private(set) var settings: MacCameraPresetSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
@@ -555,9 +557,9 @@ final class CameraPresetStore: ObservableObject {
     /// init can read it before `settings` is assigned (Swift
     /// forbids touching a computed property on self until every
     /// stored property is initialised).
-    private var directory: URL?
+    @ObservationIgnored private var directory: URL?
 
-    private var settingsURL: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -597,6 +599,7 @@ final class CameraPresetStore: ObservableObject {
     /// memory but is not written anywhere — there is no account
     /// to file it under.
     func update(_ newValue: MacCameraPresetSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -664,7 +667,7 @@ final class CameraPresetStore: ObservableObject {
 // (cycle 11, `CameraFloater.swift`).
 
 struct CameraSettingsView: View {
-    @ObservedObject var store: CameraPresetStore
+    var store: CameraPresetStore
 
     /// Called after every change so the session cycle can push the
     /// new settings into the connected session

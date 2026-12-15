@@ -46,7 +46,7 @@ struct SessionView: View {
     // stored files). The session screen shows the active mode
     // and the over-limit count — it never invents a decision of
     // its own.
-    @ObservedObject var renderModeStore: MacRenderSettingsStore
+    var renderModeStore: MacRenderSettingsStore
     @ObservedObject var renderModeAdapter: MacRenderModeSessionAdapter
     // The per-face media producer (design §6, Phase 5, mirror
     // cycle 63): the adapter is the session surface (the session

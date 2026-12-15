@@ -572,7 +572,7 @@ struct LinkpointApp: App {
     // store's account follows the login (see the onChange
     // below); signed out it holds the viewer defaults and
     // writes nothing.
-    @StateObject private var gamepadMappingStore = MacGamepadMappingStore()
+    @State private var gamepadMappingStore = MacGamepadMappingStore()
     // The viewer mode (U-56, mirror cycle 61): the mode store +
     // adapter, at the app level for the same reason as the AO
     // ones — so the Settings window's VIEWER MODE pane reads the
@@ -595,7 +595,7 @@ struct LinkpointApp: App {
     // stored files). Until then the pane's controls persist
     // only — the U-56 precedent — and `loadStoredExceptions` +
     // `applySettings` push the stored values on attach.
-    @StateObject private var renderModeStore = MacRenderSettingsStore()
+    @State private var renderModeStore = MacRenderSettingsStore()
     @StateObject private var renderModeAdapter = MacRenderModeSessionAdapter()
     // The per-face media (MoaP) producer (design §6, Phase 5,
     // mirror cycle 63): the adapter is the session surface (the
