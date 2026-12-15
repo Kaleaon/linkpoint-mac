@@ -265,6 +265,16 @@ struct LinkpointApp: App {
     // login (see the onChange below); signed out it holds an
     // empty blacklist and writes nothing.
     @StateObject private var areaSearchAdapter = MacAreaSearchSessionAdapter()
+    // The world-tools adapter (mirror cycle 611, live
+    // wiring of the cycle-609 #167 contract + cycle-608
+    // #187 localization contract): app-level so the
+    // auxiliary World Tools window and the menu bar read
+    // the same capability snapshot. No base probe is
+    // attached yet, so it holds no capabilities and the
+    // menu verbs stay present-but-disabled; its account
+    // follows the login (see the onChange below), and a
+    // new login starts a new session generation.
+    @StateObject private var worldTools611 = MacWorldTools611Adapter()
     // The L$ payment adapter lives at the app level so the
     // session screen, the Area Search window, and the balance
     // window share one draft and one notices list — and so the
@@ -826,6 +836,7 @@ struct LinkpointApp: App {
                 voiceProcessingStore.setAccount(newValue)
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
+                worldTools611.setAccount(newValue)
                 omnifilterStore.setAccount(newValue)
                 cmdLineStore.setAccount(newValue)
                 aoStore.setAccount(newValue)
@@ -1128,6 +1139,27 @@ struct LinkpointApp: App {
             AreaSearchView(adapter: areaSearchAdapter, paymentAdapter: paymentAdapter, account: loginViewModel.session?.fullName)
         }
         .defaultSize(width: 640, height: 720)
+        // The World Tools window (mirror cycle 611): the
+        // auxiliary window for the cycle-609 capability-
+        // gated world tools, opened from the World Tools
+        // menu. Resizable desktop window beside the world
+        // window; while it is key, its capability snapshot
+        // drives the menu bar. No base probe attached yet,
+        // so it honestly reads pending / not-connected.
+        // Copy is localized (cycle-608 contract): the
+        // account locale is resolved through
+        // MacLanguageResolver, nil pre-auth.
+        WindowGroup(id: "world-tools") {
+            MacWorldTools611View(
+                adapter: worldTools611,
+                accountLocale: loginViewModel.session == nil
+                    ? nil
+                    : MacLanguageResolver.resolve(
+                        preference: languagePreferenceStore
+                            .preference.language,
+                        systemLanguage: macSystemLanguage()))
+        }
+        .defaultSize(width: 560, height: 640)
         // The voice-moderation window (U-62, mirror cycle 18):
         // its own resizable desktop window — the Nearby-voice
         // participant list with the "Moderation options" menu
@@ -2201,6 +2233,35 @@ struct LinkpointApp: App {
                 .keyboardShortcut("m", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the voice-moderation window (U-62) — Nearby-voice participant list with the \"Moderation options\" menu, the self-mute banner, and the status line.")
+            }
+            // The World Tools menu (mirror cycle 611, live
+            // wiring of cycles 609/608): the menu-bar half
+            // of the auxiliary World Tools window. Title is
+            // a dotted catalog key (LocalizedStringKey
+            // lookup, en/fr/ja); destructive verbs are
+            // present-but-disabled unless the tools window
+            // is key and its snapshot holds the capability
+            // — never hidden, never a fake success. The
+            // verbs themselves attach with the base probe
+            // (session cycle); opening the window works
+            // signed out and shows the honest state.
+            CommandMenu("macos.world_tools.menu") {
+                Button(macLocalizedString(
+                    "macos.world_tools.open")) {
+                    openWindow(id: "world-tools")
+                }
+                .help(macLocalizedString(
+                    "macos.world_tools.destructive_note"))
+                Button(macLocalizedString(
+                    "macos.world_tools.capability.deleteObject")
+                    + "…") {}
+                    .disabled(!worldTools611
+                        .menuEnabled(.deleteObject))
+                Button(macLocalizedString(
+                    "macos.world_tools.capability"
+                        + ".returnParcelObjects") + "…") {}
+                    .disabled(!worldTools611
+                        .menuEnabled(.returnParcelObjects))
             }
             CommandMenu("Land") {
                 // Mirror cycle 491 (#177b): parcel-admin

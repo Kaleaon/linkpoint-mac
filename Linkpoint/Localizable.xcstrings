@@ -17875,6 +17875,489 @@
         }
       }
     },
+    "macos.world_tools.capability.buyObject": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buy object"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acheter l'objet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オブジェクトを購入"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.deleteObject": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete object"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer l'objet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オブジェクトを削除"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.groupPowers": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group powers"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pouvoirs de groupe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループ権限"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.localAssetDerender": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local asset derender"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquage local des assets"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルアセット非表示"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.muteListSync": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute list sync"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisation de la liste de sourdine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミュートリスト同期"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.notecardWrite": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write notecard"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire une notecard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ノートカードを書く"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.objectProperties": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Object properties"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propriétés de l'objet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オブジェクトのプロパティ"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.parcelAdminMeta": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parcel admin info"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Infos d'administration de parcelle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "区画管理情報"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.returnParcelObjects": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return parcel objects"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renvoyer les objets de la parcelle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "区画オブジェクトを返却"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.taskInventory": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task inventory"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inventaire de tâche"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タスクインベントリ"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.updateParcelAccessList": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update parcel access list"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour la liste d'accès de la parcelle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "区画アクセスリストを更新"
+          }
+        }
+      }
+    },
+    "macos.world_tools.capability.updateParcelProperties": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update parcel properties"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour les propriétés de la parcelle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "区画プロパティを更新"
+          }
+        }
+      }
+    },
+    "macos.world_tools.destructive_note": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destructive actions need the capability and a confirmation sheet; Return never confirms."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les actions destructrices exigent la capacité et une feuille de confirmation ; Entrée ne confirme jamais."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破壊的な操作には機能と確認シートが必要です。Returnキーでは確定しません。"
+          }
+        }
+      }
+    },
+    "macos.world_tools.locale_line": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locale: {locale}"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue : {locale}"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロケール: {locale}"
+          }
+        }
+      }
+    },
+    "macos.world_tools.menu": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "World Tools"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outils du monde"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワールドツール"
+          }
+        }
+      }
+    },
+    "macos.world_tools.not_connected": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected — log in to probe world-tool capabilities."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non connecté — connectez-vous pour sonder les capacités des outils du monde."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未接続 — ログインするとワールドツールの機能を確認できます。"
+          }
+        }
+      }
+    },
+    "macos.world_tools.open": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open World Tools Window"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir la fenêtre des outils du monde"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワールドツールウィンドウを開く"
+          }
+        }
+      }
+    },
+    "macos.world_tools.pending": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probing base…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sondage de la base…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ベースを確認中…"
+          }
+        }
+      }
+    },
+    "macos.world_tools.read_only": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only — base capability {capability} unavailable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture seule — capacité de base {capability} indisponible"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取り専用 — ベース機能 {capability} は利用できません"
+          }
+        }
+      }
+    },
+    "macos.world_tools.ready": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prêt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備完了"
+          }
+        }
+      }
+    },
+    "macos.world_tools.title": {
+      "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "World Tools"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outils du monde"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワールドツール"
+          }
+        }
+      }
+    },
     "map.bookmark_location": {
       "localizations": {
         "en": {
