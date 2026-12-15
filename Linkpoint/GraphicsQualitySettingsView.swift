@@ -63,7 +63,7 @@ struct GraphicsQualitySettingsSections: View {
     /// persist locally without one (the LOD precedent).
     var onChange: ((MacGraphicsQualitySettings) -> Void)? = nil
 
-    @StateObject private var monitor = MacDisplayPowerMonitor()
+    @State private var monitor = MacDisplayPowerMonitor()
     @State private var newPresetName = ""
     @State private var saveError: String?
 
@@ -77,7 +77,7 @@ struct GraphicsQualitySettingsSections: View {
         self.store = store
         self.onChange = onChange
         _adaptiveQuality = State(initialValue: MacAdaptiveQualitySessionAdapter(store: store))
-        _monitor = StateObject(wrappedValue: MacDisplayPowerMonitor())
+        _monitor = State(initialValue: MacDisplayPowerMonitor())
         _newPresetName = State(initialValue: "")
         _saveError = State(initialValue: nil)
     }

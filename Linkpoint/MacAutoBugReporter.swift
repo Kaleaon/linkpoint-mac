@@ -44,6 +44,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import Observation
 
 // MARK: - The Android report schema, translated (BugReportModels.kt:33-76)
 
@@ -450,20 +451,21 @@ struct MacAutoBugSessionContext {
 //   crash itself; inspecting `~/Library/Logs/DiagnosticReports/`
 //   `.ips` files is SPEC ONLY (no parser this leg).
 //
-// ObservableObject with a version clock: the locked `reports` /
+// @Observable with a version clock (batch 19, c637): the locked `reports` /
 // `pendingCrashPrompt` storage stays the single source of
 // truth (the crash path must never wait on the main thread),
 // and every mutation bumps `stateVersion` on the main queue
 // so SwiftUI re-reads the plain properties. Views observe the
 // object and read `reports` / `pendingCrashPrompt` fresh on
 // each render — there is no second copy of the state.
-final class MacAutoBugReporter: ObservableObject {
+@Observable
+final class MacAutoBugReporter {
     static let maxBreadcrumbs = 60
     static let maxStoredReports = 50
 
     /// Bumped (on the main queue) after every mutation, so
     /// SwiftUI views observing this reporter re-render.
-    @Published private(set) var stateVersion = 0
+    private(set) var stateVersion = 0
 
     private func bump() {
         if Thread.isMainThread {
@@ -489,16 +491,16 @@ final class MacAutoBugReporter: ObservableObject {
     /// The `.ips` inspection is spec-only — see the file header.
     static let previousRunInspectionAvailable: Bool = false
 
-    private let center: MacDiagnosticsCenter
-    private let lock = NSLock()
-    private var breadcrumbs: [MacBugBreadcrumb] = []
-    private var materialRecords: [MacMaterialCompileRecord] = []
-    private var reports: [MacAutoBugReport] = []
+    @ObservationIgnored private let center: MacDiagnosticsCenter
+    @ObservationIgnored private let lock = NSLock()
+    @ObservationIgnored private var breadcrumbs: [MacBugBreadcrumb] = []
+    @ObservationIgnored private var materialRecords: [MacMaterialCompileRecord] = []
+    private(set) var reports: [MacAutoBugReport] = []
     private(set) var pendingCrashPrompt: MacAutoBugReport?
 
     /// Set once the session exists; supplies the live context
     /// each capture attaches.
-    var contextProvider: (() -> MacAutoBugSessionContext)?
+    @ObservationIgnored var contextProvider: (() -> MacAutoBugSessionContext)?
 
     /// Capture on/off + auto-upload, from the existing diagnostics
     /// settings (the center already owns the toggles; this

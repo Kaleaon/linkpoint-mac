@@ -510,12 +510,13 @@ enum MacLanguagePushState: Equatable {
 /// "skip if default" cleverness); logout clears the session flag
 /// with the session (the store key persists; the next login
 /// re-pushes it).
-final class MacLanguageAdapter: ObservableObject {
+@Observable
+final class MacLanguageAdapter {
     /// The push state for the current login.
-    @Published private(set) var pushState: MacLanguagePushState = .notPushed
+    private(set) var pushState: MacLanguagePushState = .notPushed
 
     /// The one-line status the Settings pane shows.
-    @Published private(set) var statusLine: String =
+    private(set) var statusLine: String =
         "Language: stored locally — the session push arrives when a live session is attached."
 
     /// The session cycle's push seam: the core's
@@ -523,12 +524,12 @@ final class MacLanguageAdapter: ObservableObject {
     /// `LinkpointBaseLanguageAdapter`. Nil until a live session
     /// exists — the adapter never calls a push it has not been
     /// given.
-    var languagePushHandler: ((MacLanguagePreference) -> Void)?
+    @ObservationIgnored var languagePushHandler: ((MacLanguagePreference) -> Void)?
 
     /// The login this push state belongs to (the session cycle's
     /// token — e.g. the login timestamp). A repeat `pushOnLogin`
     /// with the same token is a no-op: exactly one push per login.
-    private var pushedLoginToken: String?
+    @ObservationIgnored private var pushedLoginToken: String?
 
     /// Push the stored preference once for this login. Call after
     /// the session exists (and after attaching the handler). With
@@ -539,11 +540,11 @@ final class MacLanguageAdapter: ObservableObject {
         pushedLoginToken = loginToken
         if let handler = languagePushHandler {
             handler(preference)
-            pushState = .pushed
-            statusLine = "Language: pushed to the session for this login."
+            if pushState != .pushed { pushState = .pushed }
+            if statusLine != "Language: pushed to the session for this login." { statusLine = "Language: pushed to the session for this login." }
         } else {
-            pushState = .staged
-            statusLine = "Language: stored locally — the session push arrives when a live session is attached."
+            if pushState != .staged { pushState = .staged }
+            if statusLine != "Language: stored locally — the session push arrives when a live session is attached." { statusLine = "Language: stored locally — the session push arrives when a live session is attached." }
         }
     }
 
@@ -554,11 +555,11 @@ final class MacLanguageAdapter: ObservableObject {
     func pushNow(preference: MacLanguagePreference) {
         if let handler = languagePushHandler {
             handler(preference)
-            pushState = .pushed
-            statusLine = "Language: pushed to the live session."
+            if pushState != .pushed { pushState = .pushed }
+            if statusLine != "Language: pushed to the live session." { statusLine = "Language: pushed to the live session." }
         } else {
-            pushState = .staged
-            statusLine = "Language: stored locally — the session push arrives when a live session is attached."
+            if pushState != .staged { pushState = .staged }
+            if statusLine != "Language: stored locally — the session push arrives when a live session is attached." { statusLine = "Language: stored locally — the session push arrives when a live session is attached." }
         }
     }
 
@@ -567,8 +568,8 @@ final class MacLanguageAdapter: ObservableObject {
     /// (the session flag was cleared with the old session).
     func noteLoggedOut() {
         pushedLoginToken = nil
-        pushState = .notPushed
-        statusLine = "Language: stored locally — the session push arrives when a live session is attached."
+        if pushState != .notPushed { pushState = .notPushed }
+        if statusLine != "Language: stored locally — the session push arrives when a live session is attached." { statusLine = "Language: stored locally — the session push arrives when a live session is attached." }
     }
 
     /// Compose the spec's Apply status line (language-section spec
@@ -587,9 +588,9 @@ final class MacLanguageAdapter: ObservableObject {
             let gridLine = pushState == .pushed
                 ? "The grid is told now."
                 : "The grid is told when you connect."
-            statusLine = "Interface language saved for this account — \(name). \(gridLine)"
+            if statusLine != "Interface language saved for this account — \(name). \(gridLine)" { statusLine = "Interface language saved for this account — \(name). \(gridLine)" }
         } else {
-            statusLine = "Interface language set for this launch — \(name). Sign in to keep it per account."
+            if statusLine != "Interface language set for this launch — \(name). Sign in to keep it per account." { statusLine = "Interface language set for this launch — \(name). Sign in to keep it per account." }
         }
     }
 }
@@ -638,7 +639,7 @@ final class MacLanguageAdapter: ObservableObject {
 
 struct LanguageSettingsView: View {
     var store: MacLanguagePreferenceStore
-    @ObservedObject var adapter: MacLanguageAdapter
+    var adapter: MacLanguageAdapter
 
     /// Called on Apply (and on Reset) so the session cycle can
     /// push the new preference into a live session (the adapter's

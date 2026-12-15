@@ -96,7 +96,7 @@ struct DiagnosticsSettingsView: View {
     // "Send bug report now" button above still goes through
     // the center to Tinker (the Vercel ingest) — the two
     // sends are different destinations and both stay.
-    @ObservedObject var reporter: MacAutoBugReporter
+    var reporter: MacAutoBugReporter
 
     /// The MANUAL report's optional user note. Local state —
     /// it is never persisted (a note belongs to the one report

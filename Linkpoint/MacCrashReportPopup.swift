@@ -72,7 +72,7 @@ enum MacLoginCrashPromptLogic {
 /// shares, uploads, or copies.
 struct MacCrashDetectedView: View {
     let report: MacAutoBugReport
-    @ObservedObject var reporter: MacAutoBugReporter
+    var reporter: MacAutoBugReporter
 
     @State private var notes: String
     @State private var showTrace = false

@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 import AppKit
 
 // MARK: - Linkpoint for macOS — app entry
@@ -300,7 +301,7 @@ struct LinkpointApp: App {
     // at the app level beside it so the pane and the session
     // cycle share one push state (U-67, mirror cycle 22).
     @State private var recordingConsentStore = MacRecordingConsentStore()
-    @StateObject private var recordingConsentAdapter = MacRecordingConsentAdapter()
+    @State private var recordingConsentAdapter = MacRecordingConsentAdapter()
     // The language preference store lives at the app level so the
     // Settings window's pane reads the same object the session
     // cycle applies on connect. Its account follows the login
@@ -309,7 +310,7 @@ struct LinkpointApp: App {
     // level beside it so the pane and the session cycle share one
     // push state (U-63, mirror cycle 24).
     @State private var languagePreferenceStore = MacLanguagePreferenceStore()
-    @StateObject private var languageAdapter = MacLanguageAdapter()
+    @State private var languageAdapter = MacLanguageAdapter()
     // The shadow-detail settings store lives at the app level so
     // the Settings window's SHADOWS pane reads the same object
     // the session cycle applies on connect (design §6, E-3 spot
@@ -354,7 +355,7 @@ struct LinkpointApp: App {
     // prompt can be restored from disk before any window
     // exists. Declared directly after the center: its init
     // reads the center's store.
-    @StateObject private var autoBugReporter = MacAutoBugReporter(center: MacDiagnosticsCenter.shared)
+    @State private var autoBugReporter = MacAutoBugReporter(center: MacDiagnosticsCenter.shared)
     // The appearance store lives at the app level so the Settings
     // window's APPEARANCE pane, the login window, and every session
     // window read the same object (mirror cycle 35, layout packs +
@@ -1025,7 +1026,7 @@ struct LinkpointApp: App {
             // login form's "Send bug report" button reads the
             // saved crash count from it, and the crash sheet
             // below reads the pending prompt from it.
-            .environmentObject(autoBugReporter)
+            .environment(autoBugReporter)
             // The post-crash popup (mirror cycle 84, PR #20):
             // mounted once, here on the main window group, so
             // it shows on the login window AND in-session —

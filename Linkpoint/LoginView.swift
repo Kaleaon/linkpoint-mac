@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Observation
 
 // MARK: - Login screen (design B.3, macOS form)
 //
@@ -238,7 +239,7 @@ struct LoginView: View {
     // form's "Send bug report" button reads the saved crash
     // count from it. Injected by the app on the main window
     // group — this view is only ever shown inside that group.
-    @EnvironmentObject private var bugReporter: MacAutoBugReporter
+    @Environment(MacAutoBugReporter.self) private var bugReporter
     @FocusState private var focusedField: LoginField?
     @State private var showAddGrid = false
     // Mirror cycle 490 (Android PR #177(a)): removing a

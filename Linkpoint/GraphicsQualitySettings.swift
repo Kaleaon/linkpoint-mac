@@ -1191,12 +1191,13 @@ struct MacDisplayPowerTelemetry: Equatable {
 /// only — no renderer consumes its telemetry yet (no Filament
 /// world view in this shell).
 @MainActor
-final class MacDisplayPowerMonitor: ObservableObject {
-    @Published private(set) var telemetry: MacDisplayPowerTelemetry
+@Observable
+final class MacDisplayPowerMonitor {
+    private(set) var telemetry: MacDisplayPowerTelemetry
 
-    private var appBatterySaverFlag = false
-    private var started = false
-    private var observer: NSObjectProtocol?
+    @ObservationIgnored private var appBatterySaverFlag = false
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private var observer: NSObjectProtocol?
 
     init() {
         self.telemetry = MacDisplayPowerTelemetry()
@@ -1236,7 +1237,8 @@ final class MacDisplayPowerMonitor: ObservableObject {
     }
 
     func refresh() {
-        telemetry = readCurrentSnapshot(appBatterySaver: appBatterySaverFlag)
+        let snapshot = readCurrentSnapshot(appBatterySaver: appBatterySaverFlag)
+        if telemetry != snapshot { telemetry = snapshot }
     }
 
     private func readCurrentSnapshot(appBatterySaver: Bool) -> MacDisplayPowerTelemetry {

@@ -392,12 +392,13 @@ enum MacRecordingConsentPushState: Equatable {
 /// TRUE (explicit push, no "skip if default" cleverness);
 /// logout clears the session flag with the session (the store
 /// key persists; the next login re-pushes it — T17).
-final class MacRecordingConsentAdapter: ObservableObject {
+@Observable
+final class MacRecordingConsentAdapter {
     /// The push state for the current login.
-    @Published private(set) var pushState: MacRecordingConsentPushState = .notPushed
+    private(set) var pushState: MacRecordingConsentPushState = .notPushed
 
     /// The one-line status the Settings pane shows.
-    @Published private(set) var statusLine: String =
+    private(set) var statusLine: String =
         "Recording consent: stored locally — the session push arrives with the U-67 core."
 
     /// The session cycle's push seam: the core's
@@ -405,13 +406,13 @@ final class MacRecordingConsentAdapter: ObservableObject {
     /// bridge. Nil until a live session exists AND the base
     /// half has landed — the adapter never calls a push it
     /// has not been given.
-    var recordingConsentPushHandler: ((Bool) -> Void)?
+    @ObservationIgnored var recordingConsentPushHandler: ((Bool) -> Void)?
 
     /// The login this push state belongs to (the session
     /// cycle's token — e.g. the login timestamp). A repeat
     /// `pushOnLogin` with the same token is a no-op: exactly
     /// one push per login (T5).
-    private var pushedLoginToken: String?
+    @ObservationIgnored private var pushedLoginToken: String?
 
     /// Push the stored consent once for this login. Call
     /// after the session exists (and after attaching the
@@ -423,11 +424,11 @@ final class MacRecordingConsentAdapter: ObservableObject {
         pushedLoginToken = loginToken
         if let handler = recordingConsentPushHandler {
             handler(consent)
-            pushState = .pushed
-            statusLine = "Recording consent: pushed to the session for this login."
+            if pushState != .pushed { pushState = .pushed }
+            if statusLine != "Recording consent: pushed to the session for this login." { statusLine = "Recording consent: pushed to the session for this login." }
         } else {
-            pushState = .staged
-            statusLine = "Recording consent: stored locally — the session push arrives with the U-67 core."
+            if pushState != .staged { pushState = .staged }
+            if statusLine != "Recording consent: stored locally — the session push arrives with the U-67 core." { statusLine = "Recording consent: stored locally — the session push arrives with the U-67 core." }
         }
     }
 
@@ -438,11 +439,11 @@ final class MacRecordingConsentAdapter: ObservableObject {
     func pushNow(consent: Bool) {
         if let handler = recordingConsentPushHandler {
             handler(consent)
-            pushState = .pushed
-            statusLine = "Recording consent: pushed to the live session."
+            if pushState != .pushed { pushState = .pushed }
+            if statusLine != "Recording consent: pushed to the live session." { statusLine = "Recording consent: pushed to the live session." }
         } else {
-            pushState = .staged
-            statusLine = "Recording consent: stored locally — the session push arrives with the U-67 core."
+            if pushState != .staged { pushState = .staged }
+            if statusLine != "Recording consent: stored locally — the session push arrives with the U-67 core." { statusLine = "Recording consent: stored locally — the session push arrives with the U-67 core." }
         }
     }
 
@@ -452,8 +453,8 @@ final class MacRecordingConsentAdapter: ObservableObject {
     /// the old session — T17).
     func noteLoggedOut() {
         pushedLoginToken = nil
-        pushState = .notPushed
-        statusLine = "Recording consent: stored locally — the session push arrives with the U-67 core."
+        if pushState != .notPushed { pushState = .notPushed }
+        if statusLine != "Recording consent: stored locally — the session push arrives with the U-67 core." { statusLine = "Recording consent: stored locally — the session push arrives with the U-67 core." }
     }
 }
 
@@ -487,7 +488,7 @@ final class MacRecordingConsentAdapter: ObservableObject {
 
 struct RecordingConsentSettingsView: View {
     var store: MacRecordingConsentStore
-    @ObservedObject var adapter: MacRecordingConsentAdapter
+    var adapter: MacRecordingConsentAdapter
 
     /// Called after every change so the session cycle can push
     /// the new consent into a live session (the adapter's
