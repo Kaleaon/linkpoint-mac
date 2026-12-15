@@ -99,7 +99,7 @@ struct SessionView: View {
     // settings. The session screen shows the docked root instead
     // of the scaffold when the flag was on at build time — never
     // mid-session (D-O2-1/D-O2-2).
-    @ObservedObject var dockedStore: MacDockedSessionStore
+    var dockedStore: MacDockedSessionStore
     // The docked Chat panel's LOCAL mode (O-O2-4, mirror cycle
     // 126): the local-chat adapter behind the bottom chat dock's
     // transcript + composer. Attached to the live session by the
@@ -114,7 +114,7 @@ struct SessionView: View {
     // diagnostics lines. No renderer consumes it yet — the
     // status lines are the honest surface until the renderer
     // cycle wires the world view in.
-    @ObservedObject var renderBackendStore: MacRenderBackendStore
+    var renderBackendStore: MacRenderBackendStore
     // Presence (Online / Away / Busy + auto-response,
     // mirror cycle 343): the adapter is the session
     // surface (the session cycle attaches the live
@@ -692,3 +692,4 @@ struct SessionView: View {
         return "Render others as: \(renderModeStore.settings.othersMode.displayName) (stored — no session connected)."
     }
 }
+

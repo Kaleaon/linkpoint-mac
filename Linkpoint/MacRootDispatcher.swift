@@ -95,7 +95,7 @@ struct MacRootDispatcher: View {
     /// session's agent id parsed as a UUID, or nil.
     let selfId: UUID?
     @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
-    @ObservedObject var dockedStore: MacDockedSessionStore
+    var dockedStore: MacDockedSessionStore
     /// Diagnostics lines, computed live on open (the
     /// SessionView pattern) — the dispatcher presents the
     /// sheet itself, so the DIAGNOSTICS destination works
@@ -754,3 +754,4 @@ struct MacRadarScreenView: View {
         }
     }
 }
+

@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import Observation
 import SwiftUI
 
 // MARK: - 3D render backend selector (mirror cycle 177, Android 24c0ee3) — macOS shell side
@@ -326,24 +327,25 @@ protocol MacWorldRenderEngine: AnyObject {
 /// precedent. Per machine, not per account: the GPU is a
 /// machine fact, not an account preference.
 @MainActor
-final class MacRenderBackendStore: ObservableObject {
+@Observable
+final class MacRenderBackendStore { // c628 batch 11
     static let defaultsKey = "render_engine_backend"
 
-    @Published private(set) var backend: MacRenderEngineBackend
-    @Published private(set) var status: MacRenderBackendStatus
+    private(set) var backend: MacRenderEngineBackend
+    private(set) var status: MacRenderBackendStatus
     /// The last probed capability, so the pane's status
     /// surface and a re-probe both read the same values.
-    @Published private(set) var capability: MacMetalCapability
+    private(set) var capability: MacMetalCapability
 
     /// Staged optional-material attach state (cycle 471,
     /// PR #295): the renderer host attaches prepared
     /// optional payloads here on the main thread; a
     /// backend switch resets staging, cancelling any
     /// in-flight optional preparation.
-    @Published private(set) var stagedOptionalMaterials =
+    private(set) var stagedOptionalMaterials =
         MacOptionalMaterialRegistry471()
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -361,10 +363,17 @@ final class MacRenderBackendStore: ObservableObject {
     /// cannot change yet; the function exists so the pane
     /// and the future second backend share one path.
     func setBackend(_ newBackend: MacRenderEngineBackend) {
-        stagedOptionalMaterials.resetForBackendSwitch()
+        // Copy-compare (c628): mutating the tracked struct
+        // in place notifies even when reset changed nothing.
+        var staged = stagedOptionalMaterials
+        staged.resetForBackendSwitch()
+        if staged != stagedOptionalMaterials {
+            stagedOptionalMaterials = staged
+        }
         defaults.set(newBackend.key, forKey: Self.defaultsKey)
-        backend = newBackend
-        status = MacRenderBackendProbe.evaluatePreFlight(requested: newBackend, capability: capability)
+        if backend != newBackend { backend = newBackend }
+        let next = MacRenderBackendProbe.evaluatePreFlight(requested: newBackend, capability: capability)
+        if status != next { status = next }
     }
 
     /// Re-probe the device and re-evaluate the pre-flight
@@ -373,8 +382,9 @@ final class MacRenderBackendStore: ObservableObject {
     /// clears a stale degraded status without relaunching.
     func refreshProbe() {
         let probed = MacRenderBackendProbe.detectMetalCapability()
-        capability = probed
-        status = MacRenderBackendProbe.evaluatePreFlight(requested: backend, capability: probed)
+        if capability != probed { capability = probed }
+        let next = MacRenderBackendProbe.evaluatePreFlight(requested: backend, capability: probed)
+        if status != next { status = next }
     }
 
     /// Replace the status wholesale — the engine creation
@@ -382,7 +392,7 @@ final class MacRenderBackendStore: ObservableObject {
     /// (`ViewerHost.updateRenderBackendStatus`,
     /// `ViewerHost.kt:836`).
     func updateStatus(_ newStatus: MacRenderBackendStatus) {
-        status = newStatus
+        if status != newStatus { status = newStatus }
     }
 
     /// Attach one background-prepared optional material
@@ -393,12 +403,21 @@ final class MacRenderBackendStore: ObservableObject {
     func attachStagedOptionalMaterial(
         _ payload: MacPreparedMaterialPayload471
     ) -> Bool {
-        stagedOptionalMaterials.attach(payload)
+        var staged = stagedOptionalMaterials
+        let attached = staged.attach(payload)
+        if staged != stagedOptionalMaterials {
+            stagedOptionalMaterials = staged
+        }
+        return attached
     }
 
     /// Engine teardown: no further optional attaches.
     func destroyStagedOptionalMaterials() {
-        stagedOptionalMaterials.destroy()
+        var staged = stagedOptionalMaterials
+        staged.destroy()
+        if staged != stagedOptionalMaterials {
+            stagedOptionalMaterials = staged
+        }
     }
 
     /// Dismiss the degraded-mode banner
@@ -915,7 +934,7 @@ final class MacAvatarPoseCoordinator {
 /// surface keeps the trunk's shape (detected GPU + active
 /// backend + fallback reason when degraded).
 struct MacRenderBackendSettingsSections: View {
-    @ObservedObject var store: MacRenderBackendStore
+    var store: MacRenderBackendStore
 
     var body: some View {
         Section("3D Render Engine") {
@@ -981,7 +1000,7 @@ struct MacRenderBackendSettingsSections: View {
 /// hidden. Dismiss clears only the notice, never the
 /// degraded status.
 struct MacRenderFallbackBanner: View {
-    @ObservedObject var store: MacRenderBackendStore
+    var store: MacRenderBackendStore
 
     var body: some View {
         if store.status.showFallbackBanner {
@@ -1269,3 +1288,4 @@ enum MacRendererSafety427TestVectors {
         return failures
     }
 }
+

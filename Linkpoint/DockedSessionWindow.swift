@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - O2 docked session window (mirror cycle 125)
@@ -361,7 +362,8 @@ public enum MacDockedLayoutProperties {
 /// bumps when a transition moves a known floating rect, so a pack
 /// switch re-frames the live windows from their re-clamped rects.
 @MainActor
-public final class MacDockedSessionStore: ObservableObject {
+@Observable
+public final class MacDockedSessionStore { // c628 batch 11
 
     /// The session window's first-run size (Windows `Main.kt`
     /// `preferredSize` 880x560, spec §4) — the store's viewport
@@ -412,14 +414,14 @@ public final class MacDockedSessionStore: ObservableObject {
         "voice",
     ]
 
-    @Published public private(set) var state: MacLayoutState
+    public private(set) var state: MacLayoutState
     /// Live floating windows, one per panel id. Drives the
     /// `docked-floating` WindowGroup scene.
-    @Published public private(set) var floatingIds: Set<String> = []
-    @Published public private(set) var chatMode: MacDockedChatMode = .local
+    public private(set) var floatingIds: Set<String> = []
+    public private(set) var chatMode: MacDockedChatMode = .local
     /// The strip tab the TabView shows (the `legacyStripTabIndex`
     /// call site, folded into the store — D125-O2-15).
-    @Published public var selectedLegacyPanelId: String?
+    public var selectedLegacyPanelId: String?
 
     public private(set) var account: String?
 
@@ -433,16 +435,16 @@ public final class MacDockedSessionStore: ObservableObject {
     /// transition moves a known floating panel's rect, so the
     /// floating windows re-resolve their AppKit frames from the
     /// new model rects (pack switch re-clamps them).
-    @Published public private(set) var floatingFrameRevision: Int = 0
+    public private(set) var floatingFrameRevision: Int = 0
 
     /// The handle map (D-O2-10): every panel that has ever had a
     /// floating window. A closed window stays in this map (hidden,
     /// undisposed) so reopening re-shows the SAME window value.
-    private var knownFloatingIds: Set<String> = []
+    @ObservationIgnored private var knownFloatingIds: Set<String> = []
     /// Windows the store dismissed (Zen, dispose, dock) — their
     /// `onDisappear` consumes the mark and does nothing, so only a
     /// user close moves the panel to HIDDEN.
-    private var storeDismissedIds: Set<String> = []
+    @ObservationIgnored private var storeDismissedIds: Set<String> = []
 
     /// The session host's panel-content provider (set by the docked
     /// root view on appear — the floating WindowGroup reads it from
@@ -450,7 +452,7 @@ public final class MacDockedSessionStore: ObservableObject {
     /// Replacing the provider clears the placeholder cache below
     /// (D145-6): a new provider may serve ids the old one could
     /// not, so cached nil answers must not survive the swap.
-    public var panelContent: MacDockedPanelContent = { _ in nil } {
+    @ObservationIgnored public var panelContent: MacDockedPanelContent = { _ in nil } {
         didSet { placeholderIds.removeAll() }
     }
 
@@ -469,7 +471,7 @@ public final class MacDockedSessionStore: ObservableObject {
     /// there is no throwing builder to re-run and no re-log —
     /// the cache pins the once-only half, the placeholder pins
     /// the guarded half.
-    private var placeholderIds: Set<String> = []
+    @ObservationIgnored private var placeholderIds: Set<String> = []
     /// The ids the provider serves (the V-O2-4 home check + the
     /// strip's non-registry arm read this, not the registry alone).
     public var panelIds: Set<String> = Set(o2TabIds)
@@ -496,7 +498,7 @@ public final class MacDockedSessionStore: ObservableObject {
     /// layout on its own; a live pack switch goes through
     /// `applyPack`.
     public func setDefaultPackKey(_ key: String) {
-        defaultPackKey = key
+        if defaultPackKey != key { defaultPackKey = key }
     }
 
     /// Point the store at another account (called when the login
@@ -506,7 +508,7 @@ public final class MacDockedSessionStore: ObservableObject {
     /// the defaults — another account's layout never leaks in.
     public func setAccount(_ account: String?) {
         disposeFloatingWindows()
-        self.account = account
+        if self.account != account { self.account = account }
         let viewport = state.viewport
         if let account = account {
             state = MacDockedLayoutProperties.load(
@@ -517,8 +519,11 @@ public final class MacDockedSessionStore: ObservableObject {
             state = MacLayoutModel.defaultState(
                 packKey: defaultPackKey, viewport: viewport)
         }
-        chatMode = .local
-        selectedLegacyPanelId = legacyStripIds.first
+        if chatMode != .local { chatMode = .local }
+        let firstStrip = legacyStripIds.first
+        if selectedLegacyPanelId != firstStrip {
+            selectedLegacyPanelId = firstStrip
+        }
     }
 
     // ---- Panel construction (lazy + guarded, D-O2-9) ----
@@ -649,7 +654,9 @@ public final class MacDockedSessionStore: ObservableObject {
             let panel = state.panels[id]
             let visible = !state.zen && panel?.open == true && panel?.slot == .floating
             if visible {
-                floatingIds.insert(id)
+                if !floatingIds.contains(id) {
+                    floatingIds.insert(id)
+                }
             } else if floatingIds.contains(id) {
                 storeDismissedIds.insert(id)
                 floatingIds.remove(id)
@@ -687,7 +694,7 @@ public final class MacDockedSessionStore: ObservableObject {
     public func dockPanel(_ id: String, slot: MacDockSlot) {
         if knownFloatingIds.contains(id) {
             storeDismissedIds.insert(id)
-            floatingIds.remove(id)
+            if floatingIds.contains(id) { floatingIds.remove(id) }
             knownFloatingIds.remove(id)
         }
         transition(MacLayoutModel.dockPanel(state, id: id, slot: slot))
@@ -793,7 +800,7 @@ public final class MacDockedSessionStore: ObservableObject {
     /// live. Opens the Chat panel first when it is closed.
     public func showChatMode(_ mode: MacDockedChatMode) {
         openPanel("chat")
-        chatMode = mode
+        if chatMode != mode { chatMode = mode }
     }
 
     // ---- Floating windows (D-O2-10) ----
@@ -808,7 +815,7 @@ public final class MacDockedSessionStore: ObservableObject {
         guard let def = MacLayoutModel.def(id), def.canFloat else { return false }
         guard let panel = state.panels[id], panel.open, panel.slot == .floating else { return false }
         knownFloatingIds.insert(id)
-        floatingIds.insert(id)
+        if !floatingIds.contains(id) { floatingIds.insert(id) }
         return true
     }
 
@@ -838,9 +845,11 @@ public final class MacDockedSessionStore: ObservableObject {
     /// No model change — the frame is dying, not the layout.
     public func disposeFloatingWindows() {
         storeDismissedIds.formUnion(floatingIds)
-        floatingIds.removeAll()
+        if !floatingIds.isEmpty { floatingIds.removeAll() }
         knownFloatingIds.removeAll()
-        selectedLegacyPanelId = nil
+        if selectedLegacyPanelId != nil {
+            selectedLegacyPanelId = nil
+        }
     }
 
     /// Raise a panel: floating panels show their window, docked
@@ -859,7 +868,9 @@ public final class MacDockedSessionStore: ObservableObject {
         if state.panels[id]?.slot == .floating {
             _ = openFloating(id)
         } else if legacyStripIndex(id) >= 0 {
-            selectedLegacyPanelId = id
+            if selectedLegacyPanelId != id {
+                selectedLegacyPanelId = id
+            }
         }
     }
 
@@ -1035,7 +1046,7 @@ public enum MacFloatingWindowFrame {
 /// `ComponentListener` in `PcDockedWindow.kt`), so user geometry
 /// is session-local on both shells.
 public struct MacFloatingWindowFrameView: NSViewRepresentable {
-    @ObservedObject var store: MacDockedSessionStore
+    var store: MacDockedSessionStore
     var panelId: String
 
     public init(store: MacDockedSessionStore, panelId: String) {
@@ -1190,7 +1201,7 @@ private final class MacSessionZoomNSView: NSView {
 /// size into the store and drives the floating-window scene from
 /// `store.floatingIds` (open for added ids, dismiss for removed).
 public struct MacDockedSessionRootView: View {
-    @ObservedObject var store: MacDockedSessionStore
+    var store: MacDockedSessionStore
     var panelContent: MacDockedPanelContent
     /// O5: the host's theme half of a pack switch — the appearance
     /// layoutKey persist (+ theme re-resolve), called with the landed
@@ -1520,7 +1531,7 @@ public struct MacDockedSessionRootView: View {
 /// — so GROUP mode carries a chip + a GROUPS raise button, not a
 /// second list).
 public struct MacDockedChatPanelView: View {
-    @ObservedObject var store: MacDockedSessionStore
+    var store: MacDockedSessionStore
     var panelContent: MacDockedPanelContent
 
     public init(store: MacDockedSessionStore, panelContent: @escaping MacDockedPanelContent) {
@@ -1583,7 +1594,7 @@ public struct MacDockedChatPanelView: View {
 /// the same close — the store tells the two apart by the
 /// store-dismissed mark (see `MacDockedSessionStore`).
 public struct MacDockedFloatingPanelView: View {
-    @ObservedObject var store: MacDockedSessionStore
+    var store: MacDockedSessionStore
     var panelId: String
 
     public init(store: MacDockedSessionStore, panelId: String) {
@@ -1644,3 +1655,4 @@ public struct MacDockedPanelPlaceholderView: View {
             .accessibilityLabel("The \(title) panel is not available in this build.")
     }
 }
+

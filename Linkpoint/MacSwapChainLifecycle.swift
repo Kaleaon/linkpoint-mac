@@ -1,5 +1,5 @@
 import Foundation
-import Combine
+import Observation
 
 // MARK: - macOS SwapChain lifecycle (mirror cycle 437)
 //
@@ -283,14 +283,15 @@ protocol MacSwapChainEngine: AnyObject {
 /// App-level registry: one coordinator per window surface,
 /// deferred drains retried on the main queue at 50 ms.
 @MainActor
-final class MacSwapChainSurfaceStore: ObservableObject {
-    @Published private(set) var pendingDestroyCount = 0
-    @Published private(set) var attachedWindowCount = 0
+@Observable
+final class MacSwapChainSurfaceStore { // c628 batch 11
+    private(set) var pendingDestroyCount = 0
+    private(set) var attachedWindowCount = 0
 
-    var engine: MacSwapChainEngine?
-    private var coordinators:
+    @ObservationIgnored var engine: MacSwapChainEngine?
+    @ObservationIgnored private var coordinators:
         [String: MacSwapChainLifecycleCoordinator<MacSwapChainHandle>] = [:]
-    private var drainWork: [String: DispatchWorkItem] = [:]
+    @ObservationIgnored private var drainWork: [String: DispatchWorkItem] = [:]
 
     private func coordinator(
         for windowKey: String)
@@ -327,10 +328,19 @@ final class MacSwapChainSurfaceStore: ObservableObject {
     }
 
     private func refreshCounts() {
-        pendingDestroyCount = coordinators.values
+        // Equality-suppressed (c628): attach/detach/drain
+        // retries refresh even when nothing moved; equal
+        // assignments would invalidate count readers.
+        let pending = coordinators.values
             .reduce(0) { $0 + $1.pendingDestroyCount }
-        attachedWindowCount = coordinators.values
+        if pendingDestroyCount != pending {
+            pendingDestroyCount = pending
+        }
+        let attached = coordinators.values
             .filter { $0.windowSwapChain != nil }.count
+        if attachedWindowCount != attached {
+            attachedWindowCount = attached
+        }
     }
 
     func windowSurfaceAttached(windowKey: String) {
@@ -367,3 +377,4 @@ final class MacSwapChainSurfaceStore: ObservableObject {
         refreshCounts()
     }
 }
+

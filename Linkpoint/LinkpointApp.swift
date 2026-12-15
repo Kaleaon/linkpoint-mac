@@ -93,7 +93,7 @@ struct LinkpointApp: App {
     // and nothing auto-starts — a nil-intent start never
     // resurrects it, app termination tears it down cleanly, and
     // the idle watchdog thresholds match Android exactly.
-    @StateObject private var mcpBridge = MacMcpBridgeLifecycleController()
+    @State private var mcpBridge = MacMcpBridgeLifecycleController()
     // SwapChain surface registry (mirror cycle 437, Android
     // PR81): one bounded-teardown coordinator per window
     // surface, beginFrame gating, occlusion/minimize pause.
@@ -101,7 +101,7 @@ struct LinkpointApp: App {
     // yet, so the engine seam is nil and nothing creates a
     // real SwapChain — app termination still destroyAll()s
     // every coordinator, ready for the view to plug in.
-    @StateObject private var swapChainSurfaces = MacSwapChainSurfaceStore()
+    @State private var swapChainSurfaces = MacSwapChainSurfaceStore()
     // The camera window's model lives at the app level so the
     // window, the session screen, and the Settings pane share it —
     // and so the session cycle can attach the live ViewerSession's
@@ -159,7 +159,7 @@ struct LinkpointApp: App {
     // banner, and the diagnostics sheet all read this one
     // object — the graphics-quality-store precedent. Per
     // machine, not per account: the GPU is a machine fact.
-    @StateObject private var renderBackendStore = MacRenderBackendStore()
+    @State private var renderBackendStore = MacRenderBackendStore()
     // The teleport adapter lives at the app level so the session
     // window, the teleport window, and the menu bar's Teleport
     // menu read the same object — and so the session cycle can
@@ -372,7 +372,7 @@ struct LinkpointApp: App {
     // and writes nothing. The flag itself lives in the appearance
     // settings (`dockedLayoutEnabled`); this store owns the layout
     // state + the floating windows.
-    @StateObject private var dockedLayoutStore = MacDockedSessionStore()
+    @State private var dockedLayoutStore = MacDockedSessionStore()
     // The docked local-chat adapter lives at the app level so the
     // session window's docked root (the bottom chat dock's LOCAL
     // mode) reads the same object the session cycle attaches the
