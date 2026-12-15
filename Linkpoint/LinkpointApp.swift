@@ -177,7 +177,7 @@ struct LinkpointApp: App {
     // prefills the login view model, a connected link queues
     // the confirm sheet, and the confirm hands the
     // destination to `teleportAdapter.launchSlurlTeleport`.
-    @StateObject private var slurlDeepLink = MacSlurlDeepLinkHandler()
+    @State private var slurlDeepLink = MacSlurlDeepLinkHandler()
     // The minimap adapter lives at the app level so the minimap
     // window, the session screen, the Window menu, and the
     // text-mode MARKERS section read the same object — and so
@@ -662,7 +662,7 @@ struct LinkpointApp: App {
     // none: the releases fetch is a plain GitHub GET, the
     // download lands in the container's Caches, and the
     // installer hand-off is the user's tap, never automatic.
-    @StateObject private var updateController = MacUpdateController()
+    @State private var updateController = MacUpdateController()
     @Environment(\.openWindow) private var openWindow
 
     init() {

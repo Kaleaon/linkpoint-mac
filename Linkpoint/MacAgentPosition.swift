@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // Mirror cycle 465 (macOS): Android PR #119 feature
@@ -25,7 +26,8 @@ import SwiftUI
 // area search, info, chat bar, renderer.
 //
 // macOS translation, never an iOS/Android copy: the
-// StateFlow becomes a per-session ObservableObject channel
+// StateFlow becomes a per-session @Observable channel
+// (c627 batch 10; originally ObservableObject)
 // with two separately-published properties, so SwiftUI
 // windows (minimap, map, radar — resizable, multi-window,
 // menu-bar driven, mouse + keyboard) invalidate only on
@@ -164,9 +166,10 @@ public enum MacAgentPositionPolicy465 {
 /// properties so a position emission never invalidates
 /// metadata readers and vice versa. Emission counters let
 /// vectors pin "walk = position only, zero metadata".
-public final class MacAgentPositionChannel465: ObservableObject {
-    @Published public private(set) var position: MacVec3_465?
-    @Published public private(set) var regionMetadata:
+@Observable
+public final class MacAgentPositionChannel465 {
+    public private(set) var position: MacVec3_465?
+    public private(set) var regionMetadata:
         MacRegionMetadata465?
     public private(set) var positionEmissions = 0
     public private(set) var regionEmissions = 0

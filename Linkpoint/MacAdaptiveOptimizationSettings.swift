@@ -123,34 +123,35 @@ final class MacAdaptiveOptimizationSettingsStore {
 /// never a fabricated sample, never a guessed frame rate
 /// (O185-1). The pool and streamer likewise sit idle
 /// until the world view drives them (O185-2).
-final class MacAdaptiveOptimizationSessionAdapter: ObservableObject {
+@Observable
+final class MacAdaptiveOptimizationSessionAdapter {
     /// The governor: frame-time EMA + hysteresis + the
     /// budget table (trunk `AdaptiveFrameGovernor`).
-    let governor: MacAdaptiveFrameGovernor
+    @ObservationIgnored let governor: MacAdaptiveFrameGovernor
     /// The shared pool: LRU textures + geometry + packed
     /// Filament slabs + the texture streamer (trunk
     /// `SharedRenderResourcePool`).
-    let sharedPool: MacSharedRenderResourcePool
+    @ObservationIgnored let sharedPool: MacSharedRenderResourcePool
     /// The background prep worker (trunk
     /// `BackgroundFramePrepWorker`).
-    let prepWorker: MacBackgroundFramePrepWorker
+    @ObservationIgnored let prepWorker: MacBackgroundFramePrepWorker
     /// Cycle 435: predictive preloader, scheduled off the
     /// main thread via prepWorker at most every 100 ms.
-    let predictivePreloader = MacPredictiveTexturePreloader()
-    private var lastPredictiveScheduleNs: Int64 = 0
+    @ObservationIgnored let predictivePreloader = MacPredictiveTexturePreloader()
+    @ObservationIgnored private var lastPredictiveScheduleNs: Int64 = 0
 
     /// The most recent budget snapshot the frame loop
     /// produced, or the FULL default before the first
     /// frame.
-    @Published private(set) var lastSnapshot: MacAdaptiveFrameGovernor.BudgetSnapshot
+    private(set) var lastSnapshot: MacAdaptiveFrameGovernor.BudgetSnapshot
     /// The most recent real frame duration, or nil before
     /// the first frame.
-    @Published private(set) var lastFrameDurationNanos: Int64?
+    private(set) var lastFrameDurationNanos: Int64?
     /// Why the last frame decided what it did ("no frame
     /// yet", "holding", "stepped down to Balanced", ...).
-    @Published private(set) var lastReason: String = "no frame yet"
+    private(set) var lastReason: String = "no frame yet"
 
-    private let store: MacAdaptiveOptimizationSettingsStore
+    @ObservationIgnored private let store: MacAdaptiveOptimizationSettingsStore
 
     init(store: MacAdaptiveOptimizationSettingsStore) {
         self.store = store
@@ -179,12 +180,14 @@ final class MacAdaptiveOptimizationSessionAdapter: ObservableObject {
             targetFps: store.settings.targetFps,
             batterySaverEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled
         )
-        lastSnapshot = snap
+        if snap != lastSnapshot { lastSnapshot = snap }
+        let reason: String
         if snap.tier != previousTier {
-            lastReason = "stepped \(snap.tier == .full ? "up to" : "down to") \(snap.tier.label) (EMA \(String(format: "%.1f", snap.emaFrameTimeMs)) ms vs target \(String(format: "%.1f", snap.targetFrameTimeMs)) ms)"
+            reason = "stepped \(snap.tier == .full ? "up to" : "down to") \(snap.tier.label) (EMA \(String(format: "%.1f", snap.emaFrameTimeMs)) ms vs target \(String(format: "%.1f", snap.targetFrameTimeMs)) ms)"
         } else {
-            lastReason = "holding \(snap.tier.label) (EMA \(String(format: "%.1f", snap.emaFrameTimeMs)) ms)"
+            reason = "holding \(snap.tier.label) (EMA \(String(format: "%.1f", snap.emaFrameTimeMs)) ms)"
         }
+        if reason != lastReason { lastReason = reason }
         return snap
     }
 
@@ -227,8 +230,11 @@ final class MacAdaptiveOptimizationSessionAdapter: ObservableObject {
     func onDisabled() {
         governor.reset()
         prepWorker.invalidate()
-        lastSnapshot = governor.currentSnapshot
-        lastReason = "disabled — governor reset to Full"
+        if governor.currentSnapshot != lastSnapshot {
+            lastSnapshot = governor.currentSnapshot
+        }
+        let reason = "disabled — governor reset to Full"
+        if reason != lastReason { lastReason = reason }
     }
 
     /// One-line status for the Settings pane: tier, EMA,

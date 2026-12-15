@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - External SLurl deep links (mirror cycle 74)
@@ -45,13 +46,14 @@ import SwiftUI
 /// `pendingTeleportPrompt` pair. Pure state: it parses and
 /// holds, and never touches a session or the network.
 @MainActor
-final class MacSlurlDeepLinkHandler: ObservableObject {
+@Observable
+final class MacSlurlDeepLinkHandler {
     /// External SLurl destination waiting to prefill the login
     /// start location when disconnected.
-    @Published var pendingLoginDestination: MacSlurlDestination?
+    var pendingLoginDestination: MacSlurlDestination?
     /// External SLurl destination awaiting explicit resident
     /// confirmation before teleporting in-session.
-    @Published var pendingTeleportPrompt: MacSlurlDestination?
+    var pendingTeleportPrompt: MacSlurlDestination?
 
     /// Handles an external SLurl deep link (`secondlife://`,
     /// `sl://`, `hop://`, `maps.secondlife.com/secondlife/`).

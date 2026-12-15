@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Self-update controller (mirror cycle 76)
@@ -11,8 +12,9 @@ import SwiftUI
 // progress, and the hand-off to the system installer.
 //
 // macOS PARAMETERS (translation, never an Android copy):
-// - The state machine is a `@MainActor ObservableObject`
-//   with `@Published state` (StateFlow -> @Published);
+// - The state machine is a `@MainActor @Observable`
+//   class with tracked `state` (StateFlow -> tracked,
+//   c627 batch 10);
 //   the gate and the Settings pane observe it.
 // - D76.4 the trunk's `NeedsInstallPermission` state has
 //   NO macOS equivalent: there is no per-app install
@@ -44,7 +46,7 @@ import SwiftUI
 //
 // FIRST XCODE BUILD items (correct in this file only — no
 // Xcode on this VM, Apple proof pending): the
-// `@MainActor` + `@Published` observation shape, and the
+// `@MainActor` + `@Observable` observation shape, and the
 // `Task { @MainActor in ... }` hop that carries download
 // progress from the checker's delegate queue onto the
 // main actor.
@@ -113,16 +115,17 @@ extension MacUpdateState {
  * `MacUpdateState.failed` for user-visible ones.
  */
 @MainActor
-final class MacUpdateController: ObservableObject {
+@Observable
+final class MacUpdateController {
     /// Automatic checks hit the network at most once per 6 hours.
     static let autoCheckInterval: TimeInterval = 6 * 60 * 60
 
-    @Published private(set) var state: MacUpdateState = .idle
+    private(set) var state: MacUpdateState = .idle
 
-    private let checker: MacUpdateChecker
-    private let defaults: UserDefaults
-    private var prefs: MacUpdatePrefs
-    private var didRunAutoCheck = false
+    @ObservationIgnored private let checker: MacUpdateChecker
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var prefs: MacUpdatePrefs
+    @ObservationIgnored private var didRunAutoCheck = false
 
     /// The installed version name (CFBundleShortVersionString, `"1.0"` today).
     var installedVersionName: String {

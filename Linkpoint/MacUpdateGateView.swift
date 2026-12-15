@@ -57,7 +57,7 @@ import SwiftUI
 
 /// Root-level self-update UI: attach to the main window — runs the throttled automatic check once per launch and pops the update alert whenever the controller reports one.
 struct MacUpdateGateModifier: ViewModifier {
-    @ObservedObject var controller: MacUpdateController
+    var controller: MacUpdateController
 
     private var availableRelease: MacReleaseInfo? {
         if case .available(let release, _) = controller.state { return release }
@@ -148,7 +148,7 @@ struct MacUpdateGateModifier: ViewModifier {
 
 /// Settings-pane controls for the manual path: the installed version line, a "Check for Updates" button (ignores the auto-check throttle) plus the inline status line. An available update surfaces through the gate popup on the main window.
 struct MacUpdateSettingsView: View {
-    @ObservedObject var controller: MacUpdateController
+    var controller: MacUpdateController
 
     var body: some View {
         Form {
