@@ -318,6 +318,28 @@ enum MacInventoryStreamingTestVectors {
               && S.parseSaleType(rawString: "bogus") == 0
               && S.parseSaleType(rawNumber: 2) == 2
               && S.parseSaleType(rawString: nil) == 0)
+        // Cycle 610: invalid sale types never parse as a
+        // listing (4/99/-2 normalize to 0 not-for-sale).
+        check("parseSaleInvalid",
+              S.parseSaleType(rawNumber: 4) == 0
+              && S.parseSaleType(rawNumber: 99) == 0
+              && S.parseSaleType(rawNumber: -1) == 0
+              && S.parseSaleType(rawNumber: 0) == 0
+              && S.parseSaleType(rawNumber: 3) == 3
+              && S.parseSaleType(rawString: "4") == 0
+              && S.parseSaleType(rawString: " 99 ") == 0
+              && S.parseSaleType(rawString: "-2") == 0)
+        let invalidMerge = S.saleFieldsAfterObjectUpdate(
+            existingSaleType: 2, existingSalePrice: 150,
+            incomingSaleType: 4, incomingSalePrice: 500)
+        check("saleMergeInvalid",
+              invalidMerge.saleType == 0
+              && invalidMerge.salePrice == 0)
+        let negPrice = S.saleFieldsAfterObjectUpdate(
+            existingSaleType: 0, existingSalePrice: 0,
+            incomingSaleType: 2, incomingSalePrice: -5)
+        check("saleMergeNegPrice",
+              negPrice.saleType == 2 && negPrice.salePrice == 0)
         check("parseCreation",
               S.parseCreationDate(rawString: "1712345678") == 1712345678
               && S.parseCreationDate(

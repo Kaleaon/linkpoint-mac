@@ -441,7 +441,13 @@ enum MacInventoryStreaming {
         incomingSaleType: Int, incomingSalePrice: Int
     ) -> (saleType: Int, salePrice: Int) {
         _ = (existingSaleType, existingSalePrice)
-        return (incomingSaleType, incomingSalePrice)
+        // Cycle 610 adversarial probe: an invalid incoming
+        // saleType (outside 0...3) is not-for-sale, never a
+        // listing a `saleType > 0` consumer could count.
+        guard (0...3).contains(incomingSaleType) else {
+            return (0, 0)
+        }
+        return (incomingSaleType, max(0, incomingSalePrice))
     }
 
     // MARK: - RezObject (Messages.rezObject / rezInventoryItem)
@@ -557,11 +563,19 @@ enum MacInventoryStreaming {
 
     // MARK: - AIS metadata parsing (ViewerSession fetch parse)
 
-    /// Android `parseSaleType`: number passes through; strings
-    /// not/none/0, orig/original/1, copy/2, cntn/contents/3
-    /// (trimmed, lowercased), else integer parse, else 0.
+    /// Android `parseSaleType`: strings not/none/0,
+    /// orig/original/1, copy/2, cntn/contents/3 (trimmed,
+    /// lowercased), else integer parse, else 0. Cycle 610
+    /// adversarial probe: only 0...3 are sale types
+    /// (LLSaleInfo EForSale); an out-of-range number or
+    /// numeric string (4, 99, -2) normalizes to 0
+    /// not-for-sale instead of passing through for a
+    /// `saleType > 0` consumer to count as for-sale while
+    /// the label reads Not for sale.
     static func parseSaleType(rawNumber: Int?) -> Int {
-        rawNumber ?? 0
+        guard let rawNumber, (0...3).contains(rawNumber)
+        else { return 0 }
+        return rawNumber
     }
 
     static func parseSaleType(rawString: String?) -> Int {
@@ -572,8 +586,9 @@ enum MacInventoryStreaming {
         case "copy", "2": return 2
         case "cntn", "contents", "3": return 3
         default:
-            return Int(raw.trimmingCharacters(
+            let parsed = Int(raw.trimmingCharacters(
                 in: .whitespaces)) ?? 0
+            return (0...3).contains(parsed) ? parsed : 0
         }
     }
 
