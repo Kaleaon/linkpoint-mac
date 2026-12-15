@@ -82,7 +82,9 @@ struct LinkpointApp: App {
     // tier's meshes/materials/sounds and the preview-mip
     // trim ride the same source once their seams are
     // wired (O-136-1, O-136-2 — open, never faked).
-    @StateObject private var memoryPressure = MacMemoryPressure()
+    // Cycle 615: Observation store, State-owned (was
+    // StateObject); one instance shared by all windows.
+    @State private var memoryPressure = MacMemoryPressure()
     // The MCP bridge lifecycle controller (mirror cycle 436,
     // Android PR80): one bridge for the whole multi-window app;
     // the menu bar carries its status + kill switch (the macOS
@@ -2533,3 +2535,4 @@ struct LinkpointApp: App {
         return "Track: \(track.name) — \(state), no session connected."
     }
 }
+

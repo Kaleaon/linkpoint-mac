@@ -1,5 +1,5 @@
 import Foundation
-import Combine
+import Observation
 
 // MARK: - macOS memory-pressure release (mirror cycle 136)
 //
@@ -188,25 +188,28 @@ enum MacMemoryPressureTrimPolicy {
 /// launch `.task` is a no-op; `stop()` cancels the
 /// source (teardown only — the app never stops it
 /// while running).
-final class MacMemoryPressure: ObservableObject {
+// Mirror cycle 615 (Apple PR #192): Observation macro;
+// callback/source/queue are ignored non-UI internals.
+@Observable
+final class MacMemoryPressure {
     /// Called on the main actor for every delivered
     /// pressure event. Set before `start()`; nil until
     /// the app wires it (the source then counts events
     /// but releases nothing — never silently).
-    var onPressure: ((MacMemoryPressureLevel) -> Void)?
+    @ObservationIgnored var onPressure: ((MacMemoryPressureLevel) -> Void)?
 
     /// Total pressure events delivered (warning +
     /// critical), for diagnostics.
-    @Published private(set) var pressureEventsTotal: Int = 0
+    private(set) var pressureEventsTotal: Int = 0
     /// Warning events delivered.
-    @Published private(set) var warningCount: Int = 0
+    private(set) var warningCount: Int = 0
     /// Critical events delivered.
-    @Published private(set) var criticalCount: Int = 0
+    private(set) var criticalCount: Int = 0
     /// The most recent level delivered, if any.
-    @Published private(set) var lastLevel: MacMemoryPressureLevel?
+    private(set) var lastLevel: MacMemoryPressureLevel?
 
-    private var source: DispatchSourceMemoryPressure?
-    private let queue = DispatchQueue(label: "linkpoint.memory-pressure", qos: .utility)
+    @ObservationIgnored private var source: DispatchSourceMemoryPressure?
+    @ObservationIgnored private let queue = DispatchQueue(label: "linkpoint.memory-pressure", qos: .utility)
 
     /// Map a raw DispatchSource event mask to a level:
     /// `.critical` wins over `.warning` when both bits
@@ -260,3 +263,4 @@ final class MacMemoryPressure: ObservableObject {
         source?.cancel()
     }
 }
+
