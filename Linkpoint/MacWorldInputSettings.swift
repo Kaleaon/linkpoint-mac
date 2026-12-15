@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Controls settings (mirror cycle 78) — macOS shell side
@@ -214,16 +215,17 @@ struct MacWorldInputSettings: Codable, Equatable {
 /// allowed without an entitlement, the diagnostics
 /// precedent).
 @MainActor
-final class MacWorldInputSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacWorldInputSettings
+@Observable
+final class MacWorldInputSettingsStore {
+    private(set) var settings: MacWorldInputSettings
 
     /// The account these settings belong to (full name) —
     /// the directory name, so two accounts on one Mac keep
     /// separate input settings.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var settingsURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -264,6 +266,7 @@ final class MacWorldInputSettingsStore: ObservableObject {
     /// is not written anywhere — there is no account to
     /// file it under.
     func update(_ newValue: MacWorldInputSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -307,7 +310,7 @@ final class MacWorldInputSettingsStore: ObservableObject {
 /// view exists the settings persist only, and the focus
 /// controller picks them up on attach.
 struct MacWorldInputSettingsView: View {
-    @ObservedObject var store: MacWorldInputSettingsStore
+    var store: MacWorldInputSettingsStore
     var onChange: (MacWorldInputSettings) -> Void = { _ in }
 
     var body: some View {

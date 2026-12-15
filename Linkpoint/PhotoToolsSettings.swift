@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Photo tools settings (U-53, design §14) — macOS shell side
@@ -156,8 +157,9 @@ struct MacPhotoSettings: Codable, Equatable {
 /// per-account, like the saved-account profiles — it is NOT
 /// cleared on disconnect.
 @MainActor
-final class MacPhotoSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacPhotoSettings
+@Observable
+final class MacPhotoSettingsStore {
+    private(set) var settings: MacPhotoSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — part of the UserDefaults key, so
@@ -203,6 +205,7 @@ final class MacPhotoSettingsStore: ObservableObject {
     /// stored (the core `require`s the same bounds).
     func update(_ newValue: MacPhotoSettings) {
         guard MacPhotoSettings.isValid(newValue) else { return }
+        guard newValue != settings else { return }
         settings = newValue
         if let account,
            let data = try? JSONEncoder().encode(newValue) {
@@ -219,7 +222,7 @@ final class MacPhotoSettingsStore: ObservableObject {
         "app.linkpoint.mac.photoSettings.\(account)"
     }
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 }
 
 // MARK: - Settings UI (menu-bar Settings window, keyboard-first)
@@ -234,7 +237,7 @@ final class MacPhotoSettingsStore: ObservableObject {
 // pattern; this pane does not copy iOS.
 
 struct PhotoToolsSettingsView: View {
-    @ObservedObject var store: MacPhotoSettingsStore
+    var store: MacPhotoSettingsStore
     @ObservedObject var adapter: MacPoserSessionAdapter
 
     /// Called after every change so the session cycle can push

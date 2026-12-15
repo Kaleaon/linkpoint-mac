@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Adaptive optimization settings + session adapter (mirror cycle 185, Android c6c98df0 pipeline remainder)
@@ -74,10 +75,11 @@ struct MacAdaptiveOptimizationSettings: Codable, Equatable {
 /// (the LOD O-LOD-UI-4 open item) — UserDefaults is the
 /// interim per-machine home.
 @MainActor
-final class MacAdaptiveOptimizationSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacAdaptiveOptimizationSettings
+@Observable
+final class MacAdaptiveOptimizationSettingsStore {
+    private(set) var settings: MacAdaptiveOptimizationSettings
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private static let settingsKey = "linkpoint.adaptiveOptimizationSettings"
 
     init(defaults: UserDefaults = .standard) {
@@ -95,6 +97,7 @@ final class MacAdaptiveOptimizationSettingsStore: ObservableObject {
     /// picks the new value up on the next apply.
     func update(_ newValue: MacAdaptiveOptimizationSettings) {
         let stored = newValue.normalized()
+        guard stored != settings else { return }
         settings = stored
         if let data = try? JSONEncoder().encode(stored) {
             defaults.set(data, forKey: Self.settingsKey)
@@ -255,7 +258,7 @@ final class MacAdaptiveOptimizationSessionAdapter: ObservableObject {
 // follows.
 
 struct AdaptiveOptimizationSettingsView: View {
-    @ObservedObject var store: MacAdaptiveOptimizationSettingsStore
+    var store: MacAdaptiveOptimizationSettingsStore
     /// The session adapter's status line, when a session
     /// exists (nil until then — the pane still shows the
     /// stored settings and the honest no-frame note).

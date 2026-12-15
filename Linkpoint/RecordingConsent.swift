@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Recording-consent privacy flag (U-67, design §14) — macOS shell side
@@ -167,16 +168,17 @@ struct MacRecordingConsent: Equatable {
 /// fresh install creates no file and no key. The file appears
 /// the first time the toggle is flipped.
 @MainActor
-final class MacRecordingConsentStore: ObservableObject {
-    @Published private(set) var consent: MacRecordingConsent
+@Observable
+final class MacRecordingConsentStore {
+    private(set) var consent: MacRecordingConsent
 
     /// The account this consent belongs to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two
     /// accounts on one Mac keep separate consent.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var consentURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var consentURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -216,6 +218,7 @@ final class MacRecordingConsentStore: ObservableObject {
     /// still updates in memory but is not written anywhere —
     /// there is no account to file it under.
     func update(_ newValue: MacRecordingConsent) {
+        guard newValue != consent else { return }
         consent = newValue
         save()
     }
@@ -483,7 +486,7 @@ final class MacRecordingConsentAdapter: ObservableObject {
 // here.
 
 struct RecordingConsentSettingsView: View {
-    @ObservedObject var store: MacRecordingConsentStore
+    var store: MacRecordingConsentStore
     @ObservedObject var adapter: MacRecordingConsentAdapter
 
     /// Called after every change so the session cycle can push

@@ -299,7 +299,7 @@ struct LinkpointApp: App {
     // the viewer default and writes nothing. The adapter lives
     // at the app level beside it so the pane and the session
     // cycle share one push state (U-67, mirror cycle 22).
-    @StateObject private var recordingConsentStore = MacRecordingConsentStore()
+    @State private var recordingConsentStore = MacRecordingConsentStore()
     @StateObject private var recordingConsentAdapter = MacRecordingConsentAdapter()
     // The language preference store lives at the app level so the
     // Settings window's pane reads the same object the session
@@ -428,7 +428,7 @@ struct LinkpointApp: App {
     // constructed by the session cycle when a session
     // exists — so the pane's onChange persists only until
     // then.
-    @StateObject private var adaptiveOptimizationStore = MacAdaptiveOptimizationSettingsStore()
+    @State private var adaptiveOptimizationStore = MacAdaptiveOptimizationSettingsStore()
     // The animation-override store + adapter live at the app level
     // so the Settings window's ANIMATION OVERRIDE pane reads the
     // same objects the session cycle applies on connect (design
@@ -520,7 +520,7 @@ struct LinkpointApp: App {
     // because applying a pose moves their avatar.
     @State private var poserStore = PoserSettingsStore()
     @StateObject private var poserAdapter = MacPoserSessionAdapter()
-    @StateObject private var photoStore = MacPhotoSettingsStore()
+    @State private var photoStore = MacPhotoSettingsStore()
     // The game controller (U-55, mirror cycle 56): the
     // game-control store + adapter, at the app level for the same
     // reason as the AO ones — so the Settings window's GAME
@@ -545,7 +545,7 @@ struct LinkpointApp: App {
     // view lands. The store's account follows the login
     // (see the onChange below); signed out it holds the
     // viewer defaults and writes nothing.
-    @StateObject private var worldInputStore = MacWorldInputSettingsStore()
+    @State private var worldInputStore = MacWorldInputSettingsStore()
     // The movement control prefs (mirror cycle 338, the
     // Android movement preferences + VirtualTouchJoystick):
     // the store at the app level for the same reason as
