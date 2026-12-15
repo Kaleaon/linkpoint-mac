@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Poser settings (U-53, design §14) — macOS shell side
@@ -67,8 +68,9 @@ struct MacPoserSettings: Codable, Equatable {
 /// like the saved-account profiles — it is NOT cleared on
 /// disconnect.
 @MainActor
-final class PoserSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacPoserSettings
+@Observable
+final class PoserSettingsStore {
+    private(set) var settings: MacPoserSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — part of the UserDefaults key, so
@@ -109,6 +111,7 @@ final class PoserSettingsStore: ObservableObject {
     /// the value still updates in memory but is not written
     /// anywhere — there is no account to file it under.
     func update(_ newValue: MacPoserSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         if let account,
            let data = try? JSONEncoder().encode(newValue) {
@@ -125,7 +128,7 @@ final class PoserSettingsStore: ObservableObject {
         "app.linkpoint.mac.poserSettings.\(account)"
     }
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 }
 
 // MARK: - Settings UI (menu-bar Settings window, keyboard-first)
@@ -144,7 +147,7 @@ final class PoserSettingsStore: ObservableObject {
 // not copy iOS — iOS has no equivalent pane to copy from.
 
 struct PoserSettingsView: View {
-    @ObservedObject var store: PoserSettingsStore
+    var store: PoserSettingsStore
     @ObservedObject var adapter: MacPoserSessionAdapter
 
     /// The bone the picker is on (the store's value, or the

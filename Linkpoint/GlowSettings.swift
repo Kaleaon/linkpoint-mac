@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Glow settings (design §6, E-5; mirror cycle 45) — macOS shell side
@@ -45,10 +46,11 @@ import SwiftUI
 /// Joe decides per-account. The key is the spec §7-style key for
 /// this setting.
 @MainActor
-final class MacGlowSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacGlowSettings
+@Observable
+final class MacGlowSettingsStore {
+    private(set) var settings: MacGlowSettings
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private static let glowSettingsKey = "linkpoint.glowSettings"
 
     init(defaults: UserDefaults = .standard) {
@@ -65,6 +67,7 @@ final class MacGlowSettingsStore: ObservableObject {
     /// from the Settings window; the session cycle picks the new
     /// value up on the next apply (see `GlowSettingsView`).
     func update(_ newValue: MacGlowSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         if let data = try? JSONEncoder().encode(newValue) {
             defaults.set(data, forKey: Self.glowSettingsKey)
@@ -91,7 +94,7 @@ final class MacGlowSettingsStore: ObservableObject {
 // the pattern this pane follows.
 
 struct GlowSettingsView: View {
-    @ObservedObject var store: MacGlowSettingsStore
+    var store: MacGlowSettingsStore
 
     /// Called after every change so the session cycle can push the
     /// new settings into the connected session's glow adapter.

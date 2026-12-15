@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Animation Override settings (U-52, design §14) — macOS shell side
@@ -50,8 +51,9 @@ struct MacAnimationOverrideSettings: Codable, Equatable {
 /// connects. The selection is per-account, like the
 /// saved-account profiles — it is NOT cleared on disconnect.
 @MainActor
-final class AnimationOverrideSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacAnimationOverrideSettings
+@Observable
+final class AnimationOverrideSettingsStore {
+    private(set) var settings: MacAnimationOverrideSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — part of the UserDefaults key, so
@@ -95,6 +97,7 @@ final class AnimationOverrideSettingsStore: ObservableObject {
     /// memory but is not written anywhere — there is no account
     /// to file it under.
     func update(_ newValue: MacAnimationOverrideSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         if let account,
            let data = try? JSONEncoder().encode(newValue) {
@@ -111,7 +114,7 @@ final class AnimationOverrideSettingsStore: ObservableObject {
         "app.linkpoint.mac.animationOverrideSettings.\(account)"
     }
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 }
 
 // MARK: - Settings UI (menu-bar Settings window, keyboard-first)
@@ -128,7 +131,7 @@ final class AnimationOverrideSettingsStore: ObservableObject {
 // iOS — iOS has no equivalent pane to copy from.
 
 struct AnimationOverrideSettingsView: View {
-    @ObservedObject var store: AnimationOverrideSettingsStore
+    var store: AnimationOverrideSettingsStore
     @ObservedObject var adapter: MacAnimationOverrideSessionAdapter
 
     /// Called after every change so the session cycle can push

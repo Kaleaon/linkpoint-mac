@@ -404,7 +404,7 @@ struct LinkpointApp: App {
     // the adapter is constructed by the session cycle when a
     // session exists — so the pane's onChange persists only
     // until then.
-    @StateObject private var glowSettingsStore = MacGlowSettingsStore()
+    @State private var glowSettingsStore = MacGlowSettingsStore()
     // The aurora settings store lives at the app level so the
     // Settings window's AURORA pane reads the same object the
     // session cycle applies on connect (design §6, aurora /
@@ -415,7 +415,7 @@ struct LinkpointApp: App {
     // adapter yet — the adapter is constructed by the session
     // cycle when a session exists — so the pane's onChange
     // persists only until then.
-    @StateObject private var auroraSettingsStore = MacAuroraSettingsStore()
+    @State private var auroraSettingsStore = MacAuroraSettingsStore()
     // The adaptive-optimization settings store lives at the
     // app level so the Settings window's ADAPTIVE
     // OPTIMIZATION pane reads the same object the session
@@ -439,7 +439,7 @@ struct LinkpointApp: App {
     // `MacAnimationOverrideSessionAdapter.attach`); until then the
     // pane's toggle and set picker persist only — the LOD
     // precedent — and `applySettings` pushes them on attach.
-    @StateObject private var aoStore = AnimationOverrideSettingsStore()
+    @State private var aoStore = AnimationOverrideSettingsStore()
     @StateObject private var aoAdapter = MacAnimationOverrideSessionAdapter()
     // The D261 client-side AO store + adapter live at the
     // app level so the Settings window's ANIMATION
@@ -518,7 +518,7 @@ struct LinkpointApp: App {
     // Unlike AO, NO pose is auto-applied on login: a pose file
     // is loaded only when the user asks for it in the pane,
     // because applying a pose moves their avatar.
-    @StateObject private var poserStore = PoserSettingsStore()
+    @State private var poserStore = PoserSettingsStore()
     @StateObject private var poserAdapter = MacPoserSessionAdapter()
     @StateObject private var photoStore = MacPhotoSettingsStore()
     // The game controller (U-55, mirror cycle 56): the

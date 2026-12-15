@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Aurora settings (mirror cycle 181, Android c6c98df0) — macOS shell side
@@ -56,16 +57,17 @@ import SwiftUI
 /// the interim per-machine home, and the store is the one seam
 /// that moves if Joe decides per-account.
 @MainActor
-final class MacAuroraSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacAuroraRenderSettings
+@Observable
+final class MacAuroraSettingsStore {
+    private(set) var settings: MacAuroraRenderSettings
 
     /// The force-preview flag, held in memory for this session
     /// only — never persisted (see the file header). The pane
     /// binds its toggle to this; `effectiveSettings` folds it
     /// into the settings the session cycle applies.
-    @Published var forcePreview: Bool = false
+    var forcePreview: Bool = false
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private static let auroraSettingsKey = "linkpoint.auroraSettings"
 
     init(defaults: UserDefaults = .standard) {
@@ -99,6 +101,7 @@ final class MacAuroraSettingsStore: ObservableObject {
     func update(_ newValue: MacAuroraRenderSettings) {
         var stored = newValue.normalized()
         stored.skyAuroraForcePreview = false
+        guard stored != settings else { return }
         settings = stored
         if let data = try? JSONEncoder().encode(stored) {
             defaults.set(data, forKey: Self.auroraSettingsKey)
@@ -127,7 +130,7 @@ final class MacAuroraSettingsStore: ObservableObject {
 // pane (`GlowSettings.swift`) is the pattern this pane follows.
 
 struct AuroraSettingsView: View {
-    @ObservedObject var store: MacAuroraSettingsStore
+    @Bindable var store: MacAuroraSettingsStore
 
     /// Whether glow / bloom is on (the trunk's `glowOn`): the
     /// bloom-strength slider is disabled while glow is off,

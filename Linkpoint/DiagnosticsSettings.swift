@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Bug-report settings (spec §Shell duties 5, macOS parameters)
@@ -33,10 +34,11 @@ struct MacDiagnosticsSettings: Equatable {
 
 /// Owns the bug-report settings: loads the stored settings (or
 /// the defaults when nothing is stored), persists every change.
-final class DiagnosticsSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacDiagnosticsSettings
+@Observable
+final class DiagnosticsSettingsStore {
+    private(set) var settings: MacDiagnosticsSettings
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private static let sendBugReportsKey = "linkpoint.sendBugReports"
     private static let endpointOverrideKey = "linkpoint.bugReportEndpointOverride"
 
@@ -57,6 +59,7 @@ final class DiagnosticsSettingsStore: ObservableObject {
     /// endpoint at flush time, so an override takes effect on
     /// the next flush without a restart.
     func update(_ newValue: MacDiagnosticsSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -86,7 +89,7 @@ final class DiagnosticsSettingsStore: ObservableObject {
 
 struct DiagnosticsSettingsView: View {
     @ObservedObject var center: MacDiagnosticsCenter
-    @ObservedObject var store: DiagnosticsSettingsStore
+    var store: DiagnosticsSettingsStore
     // The auto bug reporter (mirror cycle 84, PR #20): the
     // "Send via GitHub" manual button opens a pre-filled
     // GitHub issue on Kaleaon/linkpoint-mac through it. The

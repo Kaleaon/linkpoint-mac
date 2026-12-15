@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - HUD settings (HUD contract §7) — macOS shell side
@@ -38,8 +39,9 @@ struct MacHudSettings: Codable, Equatable {
 /// profiles and the animesh settings — they are NOT cleared on
 /// disconnect.
 @MainActor
-final class HudSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacHudSettings
+@Observable
+final class HudSettingsStore {
+    private(set) var settings: MacHudSettings
 
     /// The account these settings belong to (full name) — part of
     /// the UserDefaults key, so two accounts on one Mac keep
@@ -62,6 +64,9 @@ final class HudSettingsStore: ObservableObject {
     /// model reads the new value on the next click (or the caller
     /// applies it right away — see `HudSettingsView`).
     func update(_ newValue: MacHudSettings) {
+        // Equality suppression (c616): an equal value is
+        // already loaded/persisted; skip invalidation+write.
+        guard newValue != settings else { return }
         settings = newValue
         if let data = try? JSONEncoder().encode(newValue) {
             defaults.set(data, forKey: Self.key(for: account))
@@ -77,7 +82,8 @@ final class HudSettingsStore: ObservableObject {
         "app.linkpoint.mac.hudSettings.\(account)"
     }
 
-    private let defaults: UserDefaults
+    // True internal: never read by a view (c616 audit).
+    @ObservationIgnored private let defaults: UserDefaults
 }
 
 // MARK: - Settings UI (menu-bar Settings window, keyboard-first)
@@ -91,7 +97,7 @@ final class HudSettingsStore: ObservableObject {
 // pane, like the rest of the app's settings.
 
 struct HudSettingsView: View {
-    @ObservedObject var store: HudSettingsStore
+    var store: HudSettingsStore
 
     /// Called after every change so the session cycle can apply
     /// the new gate at once (the routing model takes the value per
