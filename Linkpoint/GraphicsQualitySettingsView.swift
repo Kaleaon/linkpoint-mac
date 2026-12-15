@@ -55,7 +55,7 @@ import SwiftUI
 // MARK: - Sections (embeddable in the Settings GRAPHICS tab Form)
 
 struct GraphicsQualitySettingsSections: View {
-    @ObservedObject var store: MacGraphicsQualitySettingsStore
+    var store: MacGraphicsQualitySettingsStore
 
     /// Called after every change so the session cycle can push
     /// the new settings into the connected session once a
@@ -350,7 +350,7 @@ struct GraphicsQualitySettingsSections: View {
 // MARK: - Standalone Form wrapper (LOD pane precedent)
 
 struct GraphicsQualitySettingsView: View {
-    @ObservedObject var store: MacGraphicsQualitySettingsStore
+    var store: MacGraphicsQualitySettingsStore
 
     /// Called after every change so the session cycle can push
     /// the new settings into the connected session once a

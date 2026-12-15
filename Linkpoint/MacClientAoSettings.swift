@@ -42,7 +42,7 @@ import SwiftUI
 // T1, the Controls pane's floor).
 
 struct MacClientAoSettingsView: View {
-    @ObservedObject var store: MacClientAoStore
+    var store: MacClientAoStore
     @ObservedObject var adapter: MacClientAoSessionAdapter
 
     @State private var selectedSlot: MacClientAoSlot = .stand

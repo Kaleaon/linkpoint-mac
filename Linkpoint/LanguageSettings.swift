@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Observation
 
 // MARK: - Language preference — i18n (U-63, design §14) — macOS shell side
 //
@@ -344,16 +345,17 @@ func macSystemLanguage() -> String {
 /// cycle syncs the session's text back — see
 /// `syncFromSessionText`).
 @MainActor
-final class MacLanguagePreferenceStore: ObservableObject {
-    @Published private(set) var preference: MacLanguagePreference
+@Observable
+final class MacLanguagePreferenceStore {
+    private(set) var preference: MacLanguagePreference
 
     /// The account this preference belongs to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
     /// on one Mac keep separate language preferences.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var preferenceURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var preferenceURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -392,6 +394,7 @@ final class MacLanguagePreferenceStore: ObservableObject {
     /// out) the value still updates in memory but is not written
     /// anywhere — there is no account to file it under.
     func update(_ newValue: MacLanguagePreference) {
+        guard newValue != preference else { return }
         preference = newValue
         save()
     }
@@ -412,8 +415,7 @@ final class MacLanguagePreferenceStore: ObservableObject {
     /// on the next login. The text is the core's own serialization,
     /// parsed with the core's tolerant rules — never hand-built.
     func syncFromSessionText(_ text: String) {
-        preference = MacLanguagePreference.parse(text)
-        save()
+        update(MacLanguagePreference.parse(text))
     }
 
     static func directory(for account: String) -> URL {
@@ -635,7 +637,7 @@ final class MacLanguageAdapter: ObservableObject {
 // native name in parentheses (spec T5).
 
 struct LanguageSettingsView: View {
-    @ObservedObject var store: MacLanguagePreferenceStore
+    var store: MacLanguagePreferenceStore
     @ObservedObject var adapter: MacLanguageAdapter
 
     /// Called on Apply (and on Reset) so the session cycle can

@@ -150,7 +150,7 @@ struct LinkpointApp: App {
     // and the session cycle attaches the live renderer to it
     // once a consumer exists. Until then the pane's controls
     // persist only — the LOD draw-distance precedent.
-    @StateObject private var graphicsQualityStore = MacGraphicsQualitySettingsStore()
+    @State private var graphicsQualityStore = MacGraphicsQualitySettingsStore()
     // The render-backend store (mirror cycle 177, Android
     // 24c0ee3 backend selector): the persistence owner for
     // the selected 3D backend (Metal — the only Apple
@@ -308,7 +308,7 @@ struct LinkpointApp: App {
     // defaults and writes nothing. The adapter lives at the app
     // level beside it so the pane and the session cycle share one
     // push state (U-63, mirror cycle 24).
-    @StateObject private var languagePreferenceStore = MacLanguagePreferenceStore()
+    @State private var languagePreferenceStore = MacLanguagePreferenceStore()
     @StateObject private var languageAdapter = MacLanguageAdapter()
     // The shadow-detail settings store lives at the app level so
     // the Settings window's SHADOWS pane reads the same object
@@ -392,7 +392,7 @@ struct LinkpointApp: App {
     // holds the viewer defaults and writes nothing. The remap
     // store lives here too, for the same reason — the editor
     // section of the ACCESSIBILITY pane reads it.
-    @StateObject private var accessibilityStore = MacAccessibilitySettingsStore()
+    @State private var accessibilityStore = MacAccessibilitySettingsStore()
     @StateObject private var remapStore = MacControllerMappingsStore()
     // The glow settings store lives at the app level so the
     // Settings window's GLOW pane reads the same object the
@@ -456,7 +456,7 @@ struct LinkpointApp: App {
     // until then the pane's values persist only — the
     // LOD precedent — and `reevaluate` pushes them on
     // attach / on change.
-    @StateObject private var clientAoStore = MacClientAoStore()
+    @State private var clientAoStore = MacClientAoStore()
     @StateObject private var clientAoAdapter = MacClientAoSessionAdapter()
     // The chat-log adapter lives at the app level so the
     // Chat Log window reads the same object the session

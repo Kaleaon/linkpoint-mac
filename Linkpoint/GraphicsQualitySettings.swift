@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import AppKit
 import CoreGraphics
+import Observation
 
 // MARK: - Render settings (mirror cycle 116, Android 6bb511b5) — macOS shell side
 //
@@ -1416,16 +1417,17 @@ struct MacGraphicsQualitySettings: Equatable {
 /// for these settings). The session adapter wiring lands
 /// with the renderer cycle.
 @MainActor
-final class MacGraphicsQualitySettingsStore: ObservableObject {
-    @Published private(set) var settings: MacGraphicsQualitySettings
-    @Published private(set) var savedPresets: [MacSavedGraphicsPreset]
+@Observable
+final class MacGraphicsQualitySettingsStore {
+    private(set) var settings: MacGraphicsQualitySettings
+    private(set) var savedPresets: [MacSavedGraphicsPreset]
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the key-prefix name, so two
     /// accounts on one Mac keep separate graphics settings.
     private(set) var account: String?
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 
     init(account: String? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -1449,6 +1451,7 @@ final class MacGraphicsQualitySettingsStore: ObservableObject {
     /// Called from the Settings pane; the session adapter picks
     /// the new value up on the next apply once it exists.
     func update(_ newValue: MacGraphicsQualitySettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -1489,6 +1492,7 @@ final class MacGraphicsQualitySettingsStore: ObservableObject {
 
     /// Delete a saved preset by name (case-insensitive).
     func deleteSavedPreset(named name: String) {
+        guard savedPresets.contains(where: { $0.name.lowercased() == name.lowercased() }) else { return }
         savedPresets.removeAll { $0.name.lowercased() == name.lowercased() }
         savePresets()
     }

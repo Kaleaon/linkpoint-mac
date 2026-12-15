@@ -49,7 +49,7 @@ import SwiftUI
 // macOS form — audit, not assertion).
 
 struct AccessibilitySettingsView: View {
-    @ObservedObject var store: MacAccessibilitySettingsStore
+    var store: MacAccessibilitySettingsStore
     /// The appearance store, for the cue-swap preview (the
     /// resolved theme is the adapter the preset recolours
     /// against). Nil in a standalone preview — the preview then

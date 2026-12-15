@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AppKit
+import Observation
 
 // MARK: - Accessibility settings (U-74, design §14) — macOS shell side
 //
@@ -222,16 +223,17 @@ struct MacAccessibilitySettings: Codable, Equatable {
 /// (the sandboxed container's Application Support — allowed
 /// without an entitlement, the diagnostics precedent).
 @MainActor
-final class MacAccessibilitySettingsStore: ObservableObject {
-    @Published private(set) var settings: MacAccessibilitySettings
+@Observable
+final class MacAccessibilitySettingsStore {
+    private(set) var settings: MacAccessibilitySettings
 
     /// The account these settings belong to (full name) — the
     /// directory name, so two accounts on one Mac keep separate
     /// accessibility settings.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var settingsURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -274,6 +276,7 @@ final class MacAccessibilitySettingsStore: ObservableObject {
     /// disabled control must not write state that pretends to
     /// be live); the first live change creates it.
     func update(_ newValue: MacAccessibilitySettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }

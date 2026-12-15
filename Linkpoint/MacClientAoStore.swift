@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Observation
 
 // MARK: - Client-side AO store (D261) — macOS shell side
 //
@@ -71,8 +72,9 @@ enum MacClientAoFile {
 /// signed out it holds the viewer defaults and writes
 /// nothing. Every mutation saves immediately.
 @MainActor
-final class MacClientAoStore: ObservableObject {
-    @Published private(set) var profile: MacClientAoProfile
+@Observable
+final class MacClientAoStore {
+    private(set) var profile: MacClientAoProfile
 
     /// The account this profile belongs to (full name) —
     /// the file directory, so two accounts on one Mac
@@ -83,7 +85,7 @@ final class MacClientAoStore: ObservableObject {
     /// nil when the last action succeeded. The pane shows
     /// this; it never shows a stack trace. A missing file
     /// is not a failure — it means a fresh account.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     init(account: String? = nil) {
         self.account = account
@@ -108,6 +110,10 @@ final class MacClientAoStore: ObservableObject {
     /// updates in memory but is not written anywhere —
     /// there is no account to file it under.
     func update(_ newValue: MacClientAoProfile) {
+        // Equal values do not rebuild/rewrite, but an
+        // equal update still retries while an error is
+        // pending so success can clear it (C.42).
+        guard newValue != profile || lastError != nil else { return }
         profile = newValue
         save()
     }
