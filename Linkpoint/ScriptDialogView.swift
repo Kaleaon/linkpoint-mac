@@ -70,6 +70,16 @@ struct ScriptDialogSheetView: View {
                             .disabled(!macScriptDialogReplyIsSendable(text))
                             .help("Send the typed text as the label of the text-box button")
                     }
+                    if let overLimit = MacPublishGate600
+                        .overLimitMessage(
+                            byteCount:
+                                macScriptDialogReplyByteCount(text),
+                            maxBytes: MacScriptDialog.maxReplyBytes) {
+                        Text(overLimit)
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                            .accessibilityLabel(overLimit)
+                    }
                     Text("Text replies need the base text-reply entry point — button answers work; this dialog can be dismissed for now. (O-SCR-1)")
                         .font(.callout)
                         .foregroundStyle(.secondary)
