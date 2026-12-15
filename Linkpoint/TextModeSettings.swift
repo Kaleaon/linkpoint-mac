@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Text-mode settings (U-60, design §14) — macOS shell side
@@ -120,8 +121,9 @@ struct MacTextModeSettings: Codable, Equatable {
 /// core file format of their own. Text mode HAS a core format,
 /// so it gets a file.
 @MainActor
-final class TextModeSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacTextModeSettings
+@Observable
+final class TextModeSettingsStore {
+    private(set) var settings: MacTextModeSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
@@ -133,9 +135,9 @@ final class TextModeSettingsStore: ObservableObject {
     /// init can read it before `settings` is assigned (Swift
     /// forbids touching a computed property on self until every
     /// stored property is initialised).
-    private var directory: URL?
+    @ObservationIgnored private var directory: URL?
 
-    private var settingsURL: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -174,6 +176,7 @@ final class TextModeSettingsStore: ObservableObject {
     /// out) the value still updates in memory but is not written
     /// anywhere — there is no account to file it under.
     func update(_ newValue: MacTextModeSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -241,7 +244,7 @@ final class TextModeSettingsStore: ObservableObject {
 // this chunk.
 
 struct TextModeSettingsView: View {
-    @ObservedObject var store: TextModeSettingsStore
+    var store: TextModeSettingsStore
 
     /// Called after every change so the session cycle can push the
     /// new settings into the connected session

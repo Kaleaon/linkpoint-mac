@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Cache settings (mirror cycle 75)
@@ -135,8 +136,9 @@ struct MacCacheSettings: Equatable {
 
 /// Owns the cache settings: loads the stored settings (or the
 /// defaults when nothing is stored), persists every change.
-final class MacCacheSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacCacheSettings
+@Observable
+final class MacCacheSettingsStore {
+    private(set) var settings: MacCacheSettings
 
     private let defaults: UserDefaults
     private static let totalLimitMbKey = "linkpoint.cache.totalLimitMb"
@@ -171,6 +173,7 @@ final class MacCacheSettingsStore: ObservableObject {
     /// Called from the Settings pane; the pane applies the
     /// new values to the live manager + controller itself.
     func update(_ newValue: MacCacheSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -191,7 +194,7 @@ final class MacCacheSettingsStore: ObservableObject {
 
 /// The CACHE pane of the Settings window.
 struct CacheSettingsView: View {
-    @ObservedObject var store: MacCacheSettingsStore
+    var store: MacCacheSettingsStore
     var manager: MacAssetCacheManager
     var controller: MacStreamingCacheController
     /// How many saved accounts have a Keychain password hash

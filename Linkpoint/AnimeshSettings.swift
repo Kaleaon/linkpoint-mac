@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Animesh settings (U-58, design §14) — macOS shell side
@@ -79,8 +80,9 @@ struct MacAnimeshSettings: Codable, Equatable {
 /// (base `ViewerSession._animeshSettings` is explicitly "per-account
 /// preference, NOT cleared on connect/disconnect").
 @MainActor
-final class AnimeshSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacAnimeshSettings
+@Observable
+final class AnimeshSettingsStore {
+    private(set) var settings: MacAnimeshSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — part of the UserDefaults key, so two
@@ -103,6 +105,7 @@ final class AnimeshSettingsStore: ObservableObject {
     /// value up on the next apply (or the caller applies it right
     /// away — see `AnimeshSettingsView`).
     func update(_ newValue: MacAnimeshSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         if let data = try? JSONEncoder().encode(newValue) {
             defaults.set(data, forKey: Self.key(for: account))
@@ -156,7 +159,7 @@ enum AnimeshWarningLine {
 // window pane, like the rest of the app's settings.
 
 struct AnimeshSettingsView: View {
-    @ObservedObject var store: AnimeshSettingsStore
+    var store: AnimeshSettingsStore
 
     /// Called after every change so the session cycle can push the
     /// new settings into the connected session

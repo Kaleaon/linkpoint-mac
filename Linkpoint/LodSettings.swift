@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Mesh LOD settings (LOD UI, design §6 + lod-ui-spec.md §3) — macOS shell side
@@ -130,8 +131,9 @@ struct MacLodSettings: Equatable {
 /// decides per-account. The avatar factor has NO key here:
 /// it is never persisted (spec §7).
 @MainActor
-final class LodSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacLodSettings
+@Observable
+final class LodSettingsStore {
+    private(set) var settings: MacLodSettings
 
     private let defaults: UserDefaults
     private static let lodFactorKey = "linkpoint.renderVolumeLodFactor"
@@ -148,6 +150,7 @@ final class LodSettingsStore: ObservableObject {
     /// session cycle picks the new value up on the next apply
     /// (see `LodSettingsView.onChange`).
     func update(_ newValue: MacLodSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -198,7 +201,7 @@ final class LodSettingsStore: ObservableObject {
 // safe areas, no sheets — a resizable desktop window pane.
 
 struct LodSettingsView: View {
-    @ObservedObject var store: LodSettingsStore
+    var store: LodSettingsStore
 
     /// Called after every change so the session cycle can push
     /// the new settings into the connected session. Nil until

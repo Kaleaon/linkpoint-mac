@@ -412,7 +412,7 @@ struct StreamingDiagnosticsView: View {
 // stored limit and points at the CACHE pane for changes.
 
 struct NetworkSettingsView: View {
-    @ObservedObject var cacheStore: MacCacheSettingsStore
+    var cacheStore: MacCacheSettingsStore
 
     var body: some View {
         Form {

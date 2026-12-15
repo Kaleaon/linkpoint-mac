@@ -56,7 +56,7 @@ struct LinkpointApp: App {
     // cycle applies on connect. Its account follows the login
     // (see the onChange below); signed out it holds the viewer
     // defaults and writes nothing.
-    @StateObject private var textModeSettingsStore = TextModeSettingsStore()
+    @State private var textModeSettingsStore = TextModeSettingsStore()
     // The GPU texture cache lives at the app level so the session
     // window and the menu bar's GPU menu read the same object —
     // and so the session cycle can attach the world view's
@@ -143,7 +143,7 @@ struct LinkpointApp: App {
     // it holds no snapshot: no base half exists yet, so the
     // diagnostics honestly read "—".
     @StateObject private var streamingAdapter = MacAssetStreamingAdapter()
-    @StateObject private var lodSettingsStore = LodSettingsStore()
+    @State private var lodSettingsStore = LodSettingsStore()
     // The graphics-quality settings (mirror cycle 116, Android
     // 6bb511b5 render-settings half): the store is the
     // persistence owner (the Settings GRAPHICS tab writes it)
@@ -643,7 +643,7 @@ struct LinkpointApp: App {
     // external-provider seam). Per-account root reconfigure
     // on login is the session cycle's wiring (see
     // docs/CACHE-MACOS.md) — until then the default root.
-    @StateObject private var cacheSettingsStore = MacCacheSettingsStore()
+    @State private var cacheSettingsStore = MacCacheSettingsStore()
     private let cacheManager: MacAssetCacheManager
     private let streamingCacheController: MacStreamingCacheController
     // The background asset cache engine (mirror cycle
