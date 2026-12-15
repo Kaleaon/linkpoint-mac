@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - CmdLine (U-65, design §14) — macOS shell side
@@ -220,13 +221,14 @@ struct MacCmdLineSettings: Codable, Equatable {
 /// `ViewerSession._cmdLineSettings` is a per-account
 /// preference, like the macro settings).
 @MainActor
-final class MacCmdLineStore: ObservableObject {
-    @Published private(set) var settings: MacCmdLineSettings
+@Observable
+final class MacCmdLineStore {
+    private(set) var settings: MacCmdLineSettings
 
     private(set) var account: String?
 
-    let directory: URL
-    private let settingsURL: URL
+    @ObservationIgnored private(set) var directory: URL
+    @ObservationIgnored private var settingsURL: URL
 
     init(account: String? = nil) {
         self.account = account
@@ -247,8 +249,12 @@ final class MacCmdLineStore: ObservableObject {
     func setAccount(_ account: String?) {
         guard account != self.account else { return }
         self.account = account
-        let newDirectory = Self.directory(for: account)
-        let newSettingsURL = newDirectory.appendingPathComponent("cmdline-settings.txt")
+        // Repoint the file too: previously directory/
+        // settingsURL stayed on the init account, so
+        // save()/loadFileText() hit the wrong account.
+        directory = Self.directory(for: account)
+        settingsURL = directory.appendingPathComponent("cmdline-settings.txt")
+        let newSettingsURL = settingsURL
         if let text = try? String(contentsOf: newSettingsURL, encoding: .utf8) {
             self.settings = MacCmdLineSettings.parse(text)
         } else {
@@ -261,6 +267,7 @@ final class MacCmdLineStore: ObservableObject {
     /// picks the new value up on the next apply (or the caller
     /// applies it right away).
     func update(_ newValue: MacCmdLineSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }

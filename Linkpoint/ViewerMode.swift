@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Simplified / onboarding mode (U-56, design §14) — macOS shell side
@@ -230,8 +231,9 @@ struct MacViewerModeState: Equatable {
 /// app's Application Support container (the TextMode precedent);
 /// the file itself is `viewer-mode.txt`.
 @MainActor
-final class MacViewerModeStore: ObservableObject {
-    @Published private(set) var state: MacViewerModeState
+@Observable
+final class MacViewerModeStore {
+    private(set) var state: MacViewerModeState
 
     /// The account this state belongs to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
@@ -243,9 +245,9 @@ final class MacViewerModeStore: ObservableObject {
     /// init can read it before `state` is assigned (Swift
     /// forbids touching a computed property on self until every
     /// stored property is initialised).
-    private var directory: URL?
+    @ObservationIgnored private var directory: URL?
 
-    private var stateURL: URL?
+    @ObservationIgnored private var stateURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -284,6 +286,7 @@ final class MacViewerModeStore: ObservableObject {
     /// memory but is not written anywhere — there is no account
     /// to file it under.
     func update(_ newValue: MacViewerModeState) {
+        guard newValue != state else { return }
         state = newValue
         save()
     }
@@ -426,7 +429,7 @@ enum MacViewerModeWindowEntry: String, CaseIterable {
 // rest of the app's settings.
 
 struct ViewerModeSettingsView: View {
-    @ObservedObject var store: MacViewerModeStore
+    var store: MacViewerModeStore
 
     /// Called after every change so the session cycle can push
     /// the new mode into the connected session (`setViewerMode`

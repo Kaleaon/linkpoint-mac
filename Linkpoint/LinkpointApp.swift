@@ -332,8 +332,8 @@ struct LinkpointApp: App {
     // honest not-connected state: rule editing + file
     // persistence work (they need no session), the filter log
     // reads empty, and import/export refuse with a status line.
-    @StateObject private var omnifilterStore = MacOmnifilterStore()
-    @StateObject private var cmdLineStore = MacCmdLineStore()
+    @State private var omnifilterStore = MacOmnifilterStore()
+    @State private var cmdLineStore = MacCmdLineStore()
     @StateObject private var omnifilterEditorModel = OmnifilterEditorModel()
     // The diagnostics center lives at the app level so the crash
     // handler, the Settings BUG REPORTS pane, and the Help menu
@@ -586,7 +586,7 @@ struct LinkpointApp: App {
     // — and `loadStored` pushes the stored file on attach.
     // The adapter also owns the first-run onboarding sheet the
     // session screen presents after login.
-    @StateObject private var viewerModeStore = MacViewerModeStore()
+    @State private var viewerModeStore = MacViewerModeStore()
     @StateObject private var viewerModeAdapter = MacViewerModeSessionAdapter()
     // The render-others-as settings (U-57, mirror cycle 62): the
     // store is the persistence owner (the Settings pane writes
@@ -628,7 +628,7 @@ struct LinkpointApp: App {
     // itself is the base follow-up (F180-B1), so until base
     // lands it the pane's toggle persists only — the LOD
     // precedent — and the status reads waitingOnBase.
-    @StateObject private var localRegionStore = LocalRegionStore()
+    @State private var localRegionStore = LocalRegionStore()
     // Streaming cache (mirror cycle 75): the settings store
     // lives at the app level so the Settings window's CACHE
     // pane reads the same object the session cycle applies —

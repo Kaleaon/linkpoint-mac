@@ -37,7 +37,7 @@ import SwiftUI
 /// is the apply path, and the sheet only offers the two modes
 /// the core knows.
 struct ViewerModeOnboardingView: View {
-    @ObservedObject var store: MacViewerModeStore
+    var store: MacViewerModeStore
     @ObservedObject var adapter: MacViewerModeSessionAdapter
 
     /// The grid's `first_login` flag for this login, or nil when

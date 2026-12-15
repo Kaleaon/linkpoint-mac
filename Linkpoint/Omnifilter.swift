@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Omnifilter (U-65, design §14) — macOS shell side
@@ -557,8 +558,9 @@ enum MacOmnifilterNotecard {
 /// never silently repaired (WinUI spec §8: rules are
 /// user-authored, not defaults).
 @MainActor
-final class MacOmnifilterStore: ObservableObject {
-    @Published private(set) var settings: MacOmnifilterSettings
+@Observable
+final class MacOmnifilterStore {
+    private(set) var settings: MacOmnifilterSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two
@@ -570,10 +572,10 @@ final class MacOmnifilterStore: ObservableObject {
 
     /// Set when the last load fell back (corrupt/unreadable
     /// file) — the editor shows it as a status line.
-    @Published private(set) var loadError: String?
+    private(set) var loadError: String?
 
-    let directory: URL
-    private let fileURL: URL
+    @ObservationIgnored private(set) var directory: URL
+    @ObservationIgnored private var fileURL: URL
 
     init(account: String? = nil) {
         self.account = account
@@ -607,8 +609,12 @@ final class MacOmnifilterStore: ObservableObject {
     func setAccount(_ account: String?) {
         guard account != self.account else { return }
         self.account = account
-        let newDirectory = Self.directory(for: account)
-        let newFileURL = newDirectory.appendingPathComponent("omnifilter.xml")
+        // Repoint the file too: previously directory/
+        // fileURL stayed on the init account, so save()/
+        // loadFileText() hit the wrong account.
+        directory = Self.directory(for: account)
+        fileURL = directory.appendingPathComponent("omnifilter.xml")
+        let newFileURL = fileURL
         if let text = try? String(contentsOf: newFileURL, encoding: .utf8) {
             self.settings = macOmnifilterSettingsFromText(text)
             self.loadError = (!text.isEmpty && !text.contains(MacOmnifilterSettings.header))
@@ -630,6 +636,9 @@ final class MacOmnifilterStore: ObservableObject {
     /// the next apply. Signed out, the settings change in
     /// memory only — nothing is written without an account.
     func update(_ newValue: MacOmnifilterSettings) {
+        // Equal update still saves while loadError is set,
+        // so a successful write clears the status line.
+        guard newValue != settings || loadError != nil else { return }
         settings = newValue
         save()
     }

@@ -165,8 +165,8 @@ final class OmnifilterEditorModel: ObservableObject {
 /// (nil until then — the settings still persist locally
 /// without one).
 struct OmnifilterSettingsView: View {
-    @ObservedObject var omnifilterStore: MacOmnifilterStore
-    @ObservedObject var cmdLineStore: MacCmdLineStore
+    var omnifilterStore: MacOmnifilterStore
+    var cmdLineStore: MacCmdLineStore
     /// True once the session cycle has attached the live
     /// adapters. The toggles are disabled until then.
     var sessionAttached: Bool = false
@@ -303,7 +303,7 @@ private extension MacCmdLineCommand {
 /// with the error line shown — the shell never pushes an
 /// invalid document to the core.
 struct OmnifilterEditorView: View {
-    @ObservedObject var store: MacOmnifilterStore
+    var store: MacOmnifilterStore
     @ObservedObject var model: OmnifilterEditorModel
     var account: String?
 

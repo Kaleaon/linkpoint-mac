@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - On-device Local Region (Android PR #23, mirror cycle 180)
@@ -249,22 +250,23 @@ enum LocalRegionStatus: Equatable {
 ///     base follow-up (F180-B1) — the wiring cycle calls
 ///     `setHosting` from the live server instead of this stub.
 @MainActor
-final class LocalRegionStore: ObservableObject {
-    @Published var enabled: Bool {
+@Observable
+final class LocalRegionStore {
+    var enabled: Bool {
         didSet {
             defaults.set(enabled, forKey: Self.enabledKey)
             refreshStatus()
         }
     }
-    @Published var shareable: Bool {
+    var shareable: Bool {
         didSet {
             defaults.set(shareable, forKey: Self.shareableKey)
             refreshStatus()
         }
     }
-    @Published private(set) var status: LocalRegionStatus = .stopped
+    private(set) var status: LocalRegionStatus = .stopped
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private static let enabledKey = "app.linkpoint.mac.localRegion.enabled"
     private static let shareableKey = "app.linkpoint.mac.localRegion.shareable"
     private static let inviteCodeAccount = "local-region-invite-code"
@@ -368,7 +370,7 @@ final class LocalRegionStore: ObservableObject {
 /// notification has no macOS equivalent; the pane's status
 /// line is the visible surface instead (D180-5).
 struct LocalRegionSettingsView: View {
-    @ObservedObject var store: LocalRegionStore
+    @Bindable var store: LocalRegionStore
 
     var body: some View {
         Form {
