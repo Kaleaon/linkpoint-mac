@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -103,40 +104,41 @@ public enum MacGroupChatActionResult: Equatable {
 /// offers queue — plus the verbs that answer them. Polls the
 /// core once a second while attached (the filter-log precedent);
 /// each fire is one synchronous `.value` snapshot.
-public final class MacGroupChatSessionAdapter: ObservableObject {
+@Observable
+public final class MacGroupChatSessionAdapter {
     /// The groups as the sidebar shows them, name-sorted (the
     /// base keeps `_groups` sorted by lowercase name).
-    @Published public private(set) var sessions: [MacGroupChatSession] = []
+    public private(set) var sessions: [MacGroupChatSession] = []
     /// The selected group's id (canonical UUID string), or nil
     /// when no session is picked.
-    @Published public private(set) var selectedGroupId: String?
+    public private(set) var selectedGroupId: String?
     /// The selected group's transcript, oldest first.
-    @Published public private(set) var lines: [MacGroupChatEntry] = []
+    public private(set) var lines: [MacGroupChatEntry] = []
     /// Received group notices, newest first (capped at 100).
-    @Published public private(set) var notices: [MacGroupNotice] = []
+    public private(set) var notices: [MacGroupNotice] = []
     /// Archived notice summaries per group, newest first
     /// (from `GroupNoticesListReply`, Low 59).
-    @Published public private(set) var noticeSummaries: [String: [MacGroupNoticeSummary]] = [:]
+    public private(set) var noticeSummaries: [String: [MacGroupNoticeSummary]] = [:]
     /// Pending offers in the banner's scope: lures, friend
     /// requests, inventory offers, group invitations, and
     /// load-URL offers (script dialogs and script permissions
     /// live in the dialog sheet — cycle 37 — not here).
     /// Capped at 25 for presentation; the core queue is never
     /// truncated.
-    @Published public private(set) var offers: [MacPendingOffer] = []
+    public private(set) var offers: [MacPendingOffer] = []
     /// Chat-session invitations waiting for an answer.
-    @Published public private(set) var invites: [MacGroupChatInvite] = []
+    public private(set) var invites: [MacGroupChatInvite] = []
     /// One-line status for the window subtitle.
-    @Published public private(set) var statusLine: String = "No session — groups are unavailable until login."
+    public private(set) var statusLine: String = "No session — groups are unavailable until login."
     /// Whether a live session is attached.
-    @Published public private(set) var isSessionAttached: Bool = false
+    public private(set) var isSessionAttached: Bool = false
 
-    private var session: LinkpointBase.ViewerSession?
-    private var pollTimer: Timer?
-    private var linesByGroup: [String: [MacGroupChatEntry]] = [:]
-    private var acceptedNoticeIds: Set<String> = []
-    private var declinedNoticeIds: Set<String> = []
-    private var requestedNoticeGroups: Set<String> = []
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var pollTimer: Timer?
+    @ObservationIgnored private var linesByGroup: [String: [MacGroupChatEntry]] = [:]
+    @ObservationIgnored private var acceptedNoticeIds: Set<String> = []
+    @ObservationIgnored private var declinedNoticeIds: Set<String> = []
+    @ObservationIgnored private var requestedNoticeGroups: Set<String> = []
     private var drafts: [String: String] = [:]
     private var groupNames: [String: String] = [:]
 
@@ -163,21 +165,21 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
     public func detach() {
         stopPolling()
         session = nil
-        isSessionAttached = false
-        sessions = []
-        selectedGroupId = nil
-        lines = []
-        notices = []
-        noticeSummaries = [:]
-        offers = []
-        invites = []
+        if isSessionAttached != false { isSessionAttached = false }
+        if sessions != [] { sessions = [] }
+        if selectedGroupId != nil { selectedGroupId = nil }
+        if lines != [] { lines = [] }
+        if notices != [] { notices = [] }
+        if noticeSummaries != [:] { noticeSummaries = [:] }
+        if offers != [] { offers = [] }
+        if invites != [] { invites = [] }
         linesByGroup = [:]
         acceptedNoticeIds = []
         declinedNoticeIds = []
         requestedNoticeGroups = []
-        drafts = [:]
-        groupNames = [:]
-        statusLine = "No session — groups are unavailable until login."
+        if drafts != [:] { drafts = [:] }
+        if groupNames != [:] { groupNames = [:] }
+        if statusLine != "No session — groups are unavailable until login." { statusLine = "No session — groups are unavailable until login." }
     }
 
     /// Alias the session window's Log Out path uses, matching
@@ -251,8 +253,8 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
         guard let session = session else { return .noSession }
         guard let baseId = macGroupChatCoreUuid(id) else { return .refused("Bad group id") }
         session.leaveGroupChat(groupId: baseId)
-        selectedGroupId = nil
-        lines = []
+        if selectedGroupId != nil { selectedGroupId = nil }
+        if lines != [] { lines = [] }
         refreshFromCore()
         return .sent
     }
@@ -277,13 +279,13 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
     /// `groupStore.noticeLists`; offers come from `offers`.
     public func refreshFromCore() {
         guard let session = session else {
-            sessions = []
-            lines = []
-            notices = []
-            noticeSummaries = [:]
-            offers = []
-            invites = []
-            statusLine = "No session — groups are unavailable until login."
+            if sessions != [] { sessions = [] }
+            if lines != [] { lines = [] }
+            if notices != [] { notices = [] }
+            if noticeSummaries != [:] { noticeSummaries = [:] }
+            if offers != [] { offers = [] }
+            if invites != [] { invites = [] }
+            if statusLine != "No session — groups are unavailable until login." { statusLine = "No session — groups are unavailable until login." }
             return
         }
         // Groups (base ViewerSession.kt:165).
@@ -296,7 +298,7 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
             names[id] = g.name
             acceptNotices[id] = g.acceptNotices
         }
-        groupNames = names
+        if groupNames != names { groupNames = names }
 
         // Group chat sessions (base GroupStore.kt:50-52).
         var joined: [String: Bool] = [:]
@@ -376,7 +378,7 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
         if !liveNoticeIds.isEmpty {
             mergedNotices = mergedNotices.filter { liveNoticeIds.contains($0.id) }
         }
-        notices = mergedNotices
+        if notices != mergedNotices { notices = mergedNotices }
 
         var summaries: [String: [MacGroupNoticeSummary]] = [:]
         if let lists = session.groupStore.noticeLists.value as? NSDictionary {
@@ -396,7 +398,7 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
                 summaries[uuid.description] = mapped
             }
         }
-        noticeSummaries = summaries
+        if noticeSummaries != summaries { noticeSummaries = summaries }
 
         // Chat-session invitations (base GroupStore.kt:53-55).
         let rawInvites = (session.groupStore.invites.value as? NSArray) ?? []
@@ -430,7 +432,7 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
             // Script dialogs and script permissions are skipped
             // here: the dialog sheet (cycle 37) owns them.
         }
-        offers = Array(mappedOffers.prefix(macMaxPresentedOffers))
+        if offers != Array(mappedOffers.prefix(macMaxPresentedOffers)) { offers = Array(mappedOffers.prefix(macMaxPresentedOffers)) }
 
         // Sidebar rows: every known group, plus any active /
         // chatted / noticed group the membership list has not
@@ -439,7 +441,7 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
         for extra in joined.keys + perGroup.keys + Set(notices.map { $0.groupId }) where !rowIds.contains(extra) {
             rowIds.append(extra)
         }
-        sessions = rowIds.sorted { (names[$0] ?? "").lowercased() < (names[$1] ?? "").lowercased() }.map { gid in
+        let refreshedSessions = rowIds.sorted { (names[$0] ?? "").lowercased() < (names[$1] ?? "").lowercased() }.map { gid in
             MacGroupChatSession(
                 id: gid,
                 name: names[gid] ?? joinedNames[gid] ?? "—",
@@ -450,12 +452,15 @@ public final class MacGroupChatSessionAdapter: ObservableObject {
                 hasInvite: invites.contains { $0.id == gid }
             )
         }
+        if sessions != refreshedSessions { sessions = refreshedSessions }
         if let selected = selectedGroupId {
-            lines = linesByGroup[selected] ?? []
+            let refreshedLines = linesByGroup[selected] ?? []
+            if lines != refreshedLines { lines = refreshedLines }
         }
-        statusLine = sessions.isEmpty
+        let refreshedStatus = sessions.isEmpty
             ? "No groups yet. Join a group or wait for the grid to send your group list."
             : "\(sessions.count) group\(sessions.count == 1 ? "" : "s") · \(notices.count) notice\(notices.count == 1 ? "" : "s") received · \(offers.count) pending offer\(offers.count == 1 ? "" : "s")"
+        if statusLine != refreshedStatus { statusLine = refreshedStatus }
     }
 
     // MARK: Chat verbs

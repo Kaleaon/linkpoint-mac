@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
 //
@@ -66,14 +67,15 @@ import LinkpointBase
 /// class the session cycle attaches the live `ViewerSession` to
 /// once a session exists.
 @MainActor
-public final class MacChatModernisationSessionAdapter: ObservableObject {
+@Observable
+public final class MacChatModernisationSessionAdapter {
     /// The signed-in resident's full name ("Kaleaon Resident"),
     /// set at attach from the login result — mention detection
     /// matches against this. Nil until a session is attached.
-    @Published public private(set) var fullName: String?
+    public private(set) var fullName: String?
 
     /// True once a live session is attached.
-    @Published public private(set) var isSessionAttached = false
+    public private(set) var isSessionAttached = false
 
     /// The per-group snooze store for the current account. The
     /// Groups window reads this object directly; the adapter
@@ -107,8 +109,8 @@ public final class MacChatModernisationSessionAdapter: ObservableObject {
     /// yesterday does not stay snoozed past its hour.
     public func attach(session: LinkpointBase.ViewerSession, fullName: String) {
         self.session = session
-        self.fullName = fullName
-        self.isSessionAttached = true
+        if self.fullName != fullName { self.fullName = fullName }
+        if self.isSessionAttached != true { self.isSessionAttached = true }
         snoozeStore.pruneExpired()
     }
 
@@ -118,8 +120,8 @@ public final class MacChatModernisationSessionAdapter: ObservableObject {
     /// forget the full name.
     public func detach() {
         session = nil
-        fullName = nil
-        isSessionAttached = false
+        if fullName != nil { fullName = nil }
+        if isSessionAttached != false { isSessionAttached = false }
         tornOffManager.closeAllWindows()
     }
 
@@ -197,5 +199,5 @@ public final class MacChatModernisationSessionAdapter: ObservableObject {
         tornOffManager.prune(livePartnerIds: livePartnerIds)
     }
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 }

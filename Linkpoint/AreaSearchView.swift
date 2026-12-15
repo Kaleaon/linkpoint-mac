@@ -27,7 +27,7 @@ struct AreaSearchView: View {
     // and the pay-price load (which cannot run until the base
     // half lands — F77-B1 — so the modal honestly shows the
     // load-failed branch for objects today).
-    @ObservedObject var paymentAdapter: MacPaymentSessionAdapter
+    var paymentAdapter: MacPaymentSessionAdapter
     var account: String?
 
     @Environment(\.dismiss) private var dismiss

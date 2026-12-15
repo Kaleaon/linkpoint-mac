@@ -583,6 +583,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000428 /* MacObservable633.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000428 /* MacObservable633.swift */; };
 		A1B2C3D40001000100000427 /* MacObservable632TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000427 /* MacObservable632TestVectors.swift */; };
 		A1B2C3D40001000100000429 /* MacObservable633TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000429 /* MacObservable633TestVectors.swift */; };
+		A1B2C3D40001000100000430 /* MacObservable634.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000430 /* MacObservable634.swift */; };
+		A1B2C3D40001000100000431 /* MacObservable634TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000431 /* MacObservable634TestVectors.swift */; };
 		A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */; };
 		A1B2C3D400010001000002B6 /* MacHudMeasuredSlotPolicy528.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */; };
 		A1B2C3D400010001000002B8 /* MacAssetBlacklistPolicy529.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B8 /* MacAssetBlacklistPolicy529.swift */; };
@@ -1232,6 +1234,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000428 /* MacObservable633.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObservable633.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000427 /* MacObservable632TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObservable632TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000429 /* MacObservable633TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObservable633TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000430 /* MacObservable634.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObservable634.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000431 /* MacObservable634TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObservable634TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDailyDriverLocalization608TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHudMeasuredSlotPolicy528.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B8 /* MacAssetBlacklistPolicy529.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAssetBlacklistPolicy529.swift; sourceTree = "<group>"; };
@@ -1880,6 +1884,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000428 /* MacObservable633.swift */,
 				A1B2C3D40003000300000427 /* MacObservable632TestVectors.swift */,
 				A1B2C3D40003000300000429 /* MacObservable633TestVectors.swift */,
+				A1B2C3D40003000300000430 /* MacObservable634.swift */,
+				A1B2C3D40003000300000431 /* MacObservable634TestVectors.swift */,
 				A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */,
 				A1B2C3D400030003000002BD /* MacShapeBomPolicy531TestVectors.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
@@ -2573,6 +2579,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000428 /* MacObservable633.swift in Sources */,
 				A1B2C3D40001000100000427 /* MacObservable632TestVectors.swift in Sources */,
 				A1B2C3D40001000100000429 /* MacObservable633TestVectors.swift in Sources */,
+				A1B2C3D40001000100000430 /* MacObservable634.swift in Sources */,
+				A1B2C3D40001000100000431 /* MacObservable634TestVectors.swift in Sources */,
 				A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */,
 				A1B2C3D400010001000002BD /* MacShapeBomPolicy531TestVectors.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,

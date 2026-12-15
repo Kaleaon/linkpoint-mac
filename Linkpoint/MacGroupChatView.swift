@@ -28,7 +28,7 @@ import UniformTypeIdentifiers
 /// transcript. Honest while no session is attached: the
 /// adapter's status line, never a live-looking empty list.
 public struct MacGroupChatView: View {
-    @ObservedObject var adapter: MacGroupChatSessionAdapter
+    var adapter: MacGroupChatSessionAdapter
     /// The per-group snooze store (mirror cycle 139, pc be19cf5b
     /// slice 2): the app injects the chat-modernisation
     /// adapter's store, so the list and the detail header share
@@ -513,7 +513,7 @@ public struct MacGroupChatView: View {
 /// calendar export for event-like notices.
 public struct MacGroupNoticeCardView: View {
     let notice: MacGroupNotice
-    @ObservedObject var adapter: MacGroupChatSessionAdapter
+    var adapter: MacGroupChatSessionAdapter
     @Binding var exportError: String?
 
     public init(notice: MacGroupNotice, adapter: MacGroupChatSessionAdapter, exportError: Binding<String?>) {
@@ -616,7 +616,7 @@ public struct MacGroupNoticeCardView: View {
 /// (cycle 37) owns them.
 public struct MacPendingOfferCardView: View {
     let offer: MacPendingOffer
-    @ObservedObject var adapter: MacGroupChatSessionAdapter
+    var adapter: MacGroupChatSessionAdapter
 
     public init(offer: MacPendingOffer, adapter: MacGroupChatSessionAdapter) {
         self.offer = offer
@@ -683,7 +683,7 @@ public struct MacPendingOfferCardView: View {
 /// attachment in v1 — the attachment picker is a follow-up
 /// (F82-O-2); the base takes an optional inventory item id.
 public struct MacComposeNoticeView: View {
-    @ObservedObject var adapter: MacGroupChatSessionAdapter
+    var adapter: MacGroupChatSessionAdapter
     var onDone: () -> Void
     @State private var subject = ""
     @State private var body = ""

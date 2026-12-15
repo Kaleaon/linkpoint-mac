@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -92,89 +93,90 @@ import SwiftUI
 /// session cycle wires `attach` — Joe gates the first live
 /// transfer. Vectors verify the gate; they never send money.
 @MainActor
-final class MacPaymentSessionAdapter: ObservableObject {
+@Observable
+final class MacPaymentSessionAdapter {
 
     /// The live base session, or nil until the session cycle
     /// attaches one. Every action below is a no-op (or a
     /// documented seam) while this is nil — the adapter never
     /// invents a session.
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     /// True once `attach` has run with a live session. The
     /// views show "Not connected" behaviour while false.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
 
     /// The current L$ balance from the grid, or nil before the
     /// first MoneyBalanceReply. Never a zero that means
     /// "measured zero" — nil means unknown.
-    @Published private(set) var balance: Int?
+    private(set) var balance: Int?
 
     /// Session payment notices, newest first. A locally sent
     /// payment lands here at SENT; its CONFIRMED upgrade arrives
     /// with the grid's MoneyBalanceReply (first-Xcode-build
     /// wiring — see docs/LINDEN-PAYMENT-MACOS.md, F77.5).
-    @Published private(set) var notices: [MacPaymentNotice] = []
+    private(set) var notices: [MacPaymentNotice] = []
 
     /// The active payment-modal target, or nil when the modal is
     /// closed. The main window presents the modal as a sheet
     /// bound to this value.
-    @Published var paymentTarget: MacPaymentTarget?
+    var paymentTarget: MacPaymentTarget?
 
     /// True while the L$ balance & payments window is open.
-    @Published var showBalanceSheet: Bool = false
+    var showBalanceSheet: Bool = false
 
     /// The modal's two-step state (ENTRY → CONFIRM). Reset on
     /// every `openPaymentModal`.
-    @Published private(set) var step: MacPaymentStep = .entry
+    private(set) var step: MacPaymentStep = .entry
 
     /// The object's PayPriceReply, once the region has answered.
     /// Nil for residents (no reply exists) and before the reply
     /// arrives — while nil for an object, presets and custom
     /// input stay hidden (the loading state).
-    @Published private(set) var payPrice: MacObjectPayPrice?
+    private(set) var payPrice: MacObjectPayPrice?
 
     /// True while an object pay-price request is in flight.
-    @Published private(set) var isLoadingPayPrice: Bool = false
+    private(set) var isLoadingPayPrice: Bool = false
 
     /// True when the region did not report pay options for the
     /// object (or the base half is missing — F77-B1). The modal
     /// shows the trunk's load-failed branch with Retry.
-    @Published private(set) var payPriceLoadFailed: Bool = false
+    private(set) var payPriceLoadFailed: Bool = false
 
     /// The selected preset amount, or nil when the custom input
     /// (or nothing) is the amount.
-    @Published private(set) var selectedPreset: Int?
+    private(set) var selectedPreset: Int?
 
     /// The digits-only custom amount text (max 9 digits).
-    @Published private(set) var customInput: String = ""
+    private(set) var customInput: String = ""
 
     /// The optional resident-gift note (at most 254 UTF-8 bytes
     /// after sanitising).
-    @Published var paymentNote: String = ""
+    var paymentNote: String = ""
 
     /// The last submit failure, in plain words, or nil when the
     /// last action succeeded. The modal shows this; it never
     /// shows a stack trace.
-    @Published private(set) var submitError: String?
+    private(set) var submitError: String?
 
     /// The last load/attach failure, in plain words.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The next notice id. Local only — the grid never assigns
     /// notice ids; the trunk keys notices the same way.
-    private var nextNoticeId: Int64 = 1
+    @ObservationIgnored private var nextNoticeId: Int64 = 1
 
     /// This account's own id, read from the attached session, or
     /// nil before attach. The self-transfer guard compares
     /// against this.
-    private var selfId: UUID?
+    @ObservationIgnored private var selfId: UUID?
 
     /// Object ids the grid reported as group-owned (the trunk's
     /// `_groupOwnedObjects`; base has no such surface yet —
     /// F86-B1 — so the shell tracks it from the fetched
     /// properties the Area Search view reports via
     /// `noteGroupOwnedObject`, and clears it per session).
-    private var groupOwnedObjectIds: Set<UUID> = []
+    @ObservationIgnored private var groupOwnedObjectIds: Set<UUID> = []
 
     /// Group names learned from UUIDGroupNameReply (the trunk's
     /// `groupNames` map). Empty until the base surface lands
@@ -209,15 +211,15 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// and notices belong to the session that produced them.
     func detach() {
         session = nil
-        isConnected = false
+        if isConnected != false { isConnected = false }
         selfId = nil
         groupOwnedObjectIds = []
         groupNamesById = [:]
         membershipGroupNames = [:]
-        balance = nil
-        notices = []
-        paymentTarget = nil
-        showBalanceSheet = false
+        if balance != nil { balance = nil }
+        if notices != [] { notices = [] }
+        if paymentTarget != nil { paymentTarget = nil }
+        if showBalanceSheet != false { showBalanceSheet = false }
         resetDraft()
     }
 
@@ -237,10 +239,10 @@ final class MacPaymentSessionAdapter: ObservableObject {
         groupOwnedObjectIds = []
         groupNamesById = [:]
         membershipGroupNames = [:]
-        balance = nil
-        notices = []
-        paymentTarget = nil
-        showBalanceSheet = false
+        if balance != nil { balance = nil }
+        if notices != [] { notices = [] }
+        if paymentTarget != nil { paymentTarget = nil }
+        if showBalanceSheet != false { showBalanceSheet = false }
         resetDraft()
     }
 
@@ -254,9 +256,9 @@ final class MacPaymentSessionAdapter: ObservableObject {
         paymentTarget = target
         resetDraft()
         if target.isResident {
-            payPrice = nil
-            isLoadingPayPrice = false
-            payPriceLoadFailed = false
+            if payPrice != nil { payPrice = nil }
+            if isLoadingPayPrice != false { isLoadingPayPrice = false }
+            if payPriceLoadFailed != false { payPriceLoadFailed = false }
         } else {
             loadPayPrice(for: target)
         }
@@ -266,7 +268,7 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// `ViewerHost.dismissPaymentModal`). The draft is discarded;
     /// nothing is sent.
     func dismissPaymentModal() {
-        paymentTarget = nil
+        if paymentTarget != nil { paymentTarget = nil }
         resetDraft()
     }
 
@@ -279,7 +281,7 @@ final class MacPaymentSessionAdapter: ObservableObject {
     }
 
     func dismissBalanceSheet() {
-        showBalanceSheet = false
+        if showBalanceSheet != false { showBalanceSheet = false }
     }
 
     /// Re-open the payment modal for a notice's target — the
@@ -288,7 +290,7 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// ignored (system notices carry no target).
     func openPaymentFromNotice(_ notice: MacPaymentNotice) {
         guard let targetId = notice.targetId else { return }
-        showBalanceSheet = false
+        if showBalanceSheet != false { showBalanceSheet = false }
         if notice.isResident {
             openPaymentModal(target: .resident(id: targetId, name: notice.targetName))
         } else {
@@ -319,7 +321,7 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// evaluation read.
     func pollBalance() {
         guard let session else { return }
-        balance = (session.balance.value as? NSNumber)?.intValue
+        if balance != (session.balance.value as? NSNumber)?.intValue { balance = (session.balance.value as? NSNumber)?.intValue }
     }
 
     // MARK: - Pay price (base gap F77-B1)
@@ -336,9 +338,9 @@ final class MacPaymentSessionAdapter: ObservableObject {
     func loadPayPrice(for target: MacPaymentTarget) {
         guard !target.isResident else { return }
         isLoadingPayPrice = true
-        payPriceLoadFailed = false
-        payPrice = nil
-        isLoadingPayPrice = false
+        if payPriceLoadFailed != false { payPriceLoadFailed = false }
+        if payPrice != nil { payPrice = nil }
+        if isLoadingPayPrice != false { isLoadingPayPrice = false }
         payPriceLoadFailed = true
         lastError = "The core has no PayPriceReply surface yet (base follow-up F77-B1) — vendor prices cannot load until it lands."
     }
@@ -416,8 +418,8 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// submit error — the trunk's preset chip tap).
     func selectPreset(_ amount: Int) {
         selectedPreset = amount
-        customInput = ""
-        submitError = nil
+        if customInput != "" { customInput = "" }
+        if submitError != nil { submitError = nil }
     }
 
     /// Set the custom amount text, digits-only, max 9 digits
@@ -426,7 +428,7 @@ final class MacPaymentSessionAdapter: ObservableObject {
     func setCustomInput(_ raw: String) {
         customInput = MacPaymentDefaults.sanitizeDigitsInput(raw)
         if !customInput.isEmpty { selectedPreset = nil }
-        submitError = nil
+        if submitError != nil { submitError = nil }
     }
 
     /// Advance ENTRY → CONFIRM. Refused unless the draft is
@@ -434,14 +436,14 @@ final class MacPaymentSessionAdapter: ObservableObject {
     /// is the belt to the button's braces.
     func advanceToConfirmation() {
         guard canAdvanceToConfirmation else { return }
-        submitError = nil
+        if submitError != nil { submitError = nil }
         step = .confirm
     }
 
     /// Return CONFIRM → ENTRY. Nothing has been sent.
     func backToEntry() {
-        submitError = nil
-        step = .entry
+        if submitError != nil { submitError = nil }
+        if step != .entry { step = .entry }
     }
 
     // MARK: - Names
@@ -585,14 +587,14 @@ final class MacPaymentSessionAdapter: ObservableObject {
     // MARK: - Private
 
     private func resetDraft() {
-        step = .entry
-        payPrice = nil
-        isLoadingPayPrice = false
-        payPriceLoadFailed = false
-        selectedPreset = nil
-        customInput = ""
-        paymentNote = ""
-        submitError = nil
+        if step != .entry { step = .entry }
+        if payPrice != nil { payPrice = nil }
+        if isLoadingPayPrice != false { isLoadingPayPrice = false }
+        if payPriceLoadFailed != false { payPriceLoadFailed = false }
+        if selectedPreset != nil { selectedPreset = nil }
+        if customInput != "" { customInput = "" }
+        if paymentNote != "" { paymentNote = "" }
+        if submitError != nil { submitError = nil }
     }
 }
 

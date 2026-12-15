@@ -19,7 +19,7 @@ import SwiftUI
 
 struct GameControlSettingsView: View {
     var store: MacGameControlSettingsStore
-    @ObservedObject var adapter: MacGameControlSessionAdapter
+    var adapter: MacGameControlSessionAdapter
 
     /// Called after every change so the session cycle can push the
     /// new settings into the connected session

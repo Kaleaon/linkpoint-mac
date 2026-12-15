@@ -1,5 +1,6 @@
 import CoreHaptics
 import Foundation
+import Observation
 import GameController
 import SwiftUI
 
@@ -147,61 +148,62 @@ struct MacGameControlRumblePulse {
 }
 
 @MainActor
-final class MacGameControlSessionAdapter: ObservableObject {
+@Observable
+final class MacGameControlSessionAdapter {
     /// The live mode (starts at the settings' default mode on
     /// attach). The misc dispatch flips it for mouselook /
     /// flycam / cursor; the stored default never moves with it.
-    @Published private(set) var mode: MacGameControlMode = .avatar
+    private(set) var mode: MacGameControlMode = .avatar
     /// Whether the current region advertises SimulatorFeatures
     /// `GameControlEnabled` (the U-55 gate — fails closed). Read
     /// from `session.gameControlEnabled.value` on every tick;
     /// false until a region answers, and false on the local
     /// OpenSim (no cap). The gate lives in the core: while it is
     /// closed the core sends no GameControlData at all.
-    @Published private(set) var gameControlEnabled: Bool = false
+    private(set) var gameControlEnabled: Bool = false
     /// The connected controller's name, or nil when none is
     /// connected (or none has an Extended Gamepad profile).
-    @Published private(set) var controllerName: String?
+    private(set) var controllerName: String?
     /// True while a controller with an Extended Gamepad profile
     /// is connected. Input is fed only while this is true.
-    @Published private(set) var isControllerConnected: Bool = false
+    private(set) var isControllerConnected: Bool = false
     /// True while a live session is attached. The pane reads "Not
     /// connected" until the session cycle attaches one.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
     /// The shell-held sitting flag (the TOGGLE_SIT dispatch flips
     /// it). OPTIMISTIC: the core exposes no sitting read-out, so
     /// a lost unreliable AgentUpdate leaves this flag wrong until
     /// the user corrects it with the pane's Sit / Stand buttons
     /// (O-U55-3). Never presented as the simulator's state.
-    @Published private(set) var isSitting: Bool = false
+    private(set) var isSitting: Bool = false
     /// The shell-held flying flag (the TOGGLE_FLY dispatch flips
     /// it). The core has no `setFlying` verb — the keyboard path
     /// owns the FLY flag — so this flag is shown, not applied,
     /// until that verb lands (O-U55-4).
-    @Published private(set) var isFlying: Bool = false
+    private(set) var isFlying: Bool = false
     /// The last TOGGLE_SPEAK edge, for the voice half to wire:
     /// the adapter publishes the edge; push-to-talk itself is the
     /// voice engine's (U-32), not this chunk's (O-U55-5).
-    @Published private(set) var speakToggled: Bool = false
+    private(set) var speakToggled: Bool = false
     /// The live normalised axes the pane's test readout shows
     /// ([-1, 1], SDL convention, after sensitivity scaling).
-    @Published private(set) var liveAxes: [Float] = Array(repeating: 0, count: MacGameControl.axisCount)
+    private(set) var liveAxes: [Float] = Array(repeating: 0, count: MacGameControl.axisCount)
     /// The pressed canonical buttons the pane's test readout
     /// shows, by display name.
-    @Published private(set) var livePressedButtons: [String] = []
+    private(set) var livePressedButtons: [String] = []
     /// The running state the core reports (`gameControlActions`
     /// `.isRunning` — the 0.9/0.7 hysteresis). The adapter never
     /// maintains its own run state while attached.
-    @Published private(set) var isRunning: Bool = false
+    private(set) var isRunning: Bool = false
     /// The turn / look amplitudes the core reports, for the
     /// pane's read-out (the camera owns their application — there
     /// is no camera model in core, U-61 follow-up).
-    @Published private(set) var yawAmplitude: Float = 0
-    @Published private(set) var pitchAmplitude: Float = 0
+    private(set) var yawAmplitude: Float = 0
+    private(set) var pitchAmplitude: Float = 0
     /// The last feed / dispatch failure, in plain words, or nil
     /// when the last action succeeded. The pane shows this; it
     /// never shows a stack trace.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// One-line status for the menu bar / pane subtitle.
     var statusLine: String {
@@ -211,15 +213,15 @@ final class MacGameControlSessionAdapter: ObservableObject {
         return "\(controllerName ?? "Controller") — \(mode.displayName) mode, \(gate)."
     }
 
-    private var session: LinkpointBase.ViewerSession?
-    private var account: String?
-    private var settings: MacGameControlSettings = .viewerDefaults
-    private var pollTimer: Timer?
-    private var activeController: GCController?
-    private var hapticEngine: CHHapticEngine?
-    private var lastDispatchedMiscBits: Int32 = 0
-    private var connectObserver: NSObjectProtocol?
-    private var disconnectObserver: NSObjectProtocol?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var account: String?
+    @ObservationIgnored private var settings: MacGameControlSettings = .viewerDefaults
+    @ObservationIgnored private var pollTimer: Timer?
+    @ObservationIgnored private var activeController: GCController?
+    @ObservationIgnored private var hapticEngine: CHHapticEngine?
+    @ObservationIgnored private var lastDispatchedMiscBits: Int32 = 0
+    @ObservationIgnored private var connectObserver: NSObjectProtocol?
+    @ObservationIgnored private var disconnectObserver: NSObjectProtocol?
 
     init() {
         connectObserver = NotificationCenter.default.addObserver(
@@ -264,18 +266,18 @@ final class MacGameControlSessionAdapter: ObservableObject {
     func detach() {
         stopPolling()
         session = nil
-        isConnected = false
-        gameControlEnabled = false
-        isSitting = false
-        isFlying = false
-        speakToggled = false
-        isRunning = false
-        yawAmplitude = 0
-        pitchAmplitude = 0
+        if isConnected != false { isConnected = false }
+        if gameControlEnabled != false { gameControlEnabled = false }
+        if isSitting != false { isSitting = false }
+        if isFlying != false { isFlying = false }
+        if speakToggled != false { speakToggled = false }
+        if isRunning != false { isRunning = false }
+        if yawAmplitude != 0 { yawAmplitude = 0 }
+        if pitchAmplitude != 0 { pitchAmplitude = 0 }
         liveAxes = Array(repeating: 0, count: MacGameControl.axisCount)
-        livePressedButtons = []
+        if livePressedButtons != [] { livePressedButtons = [] }
         lastDispatchedMiscBits = 0
-        lastError = nil
+        if lastError != nil { lastError = nil }
     }
 
     /// Alias the session window's Log Out path uses, matching the
@@ -348,7 +350,7 @@ final class MacGameControlSessionAdapter: ObservableObject {
         guard let session else { return }
         session.sitOnGround()
         isSitting = true
-        lastError = nil
+        if lastError != nil { lastError = nil }
     }
 
     /// Stand up (U-55): one AgentUpdate carrying STAND_UP — same
@@ -356,8 +358,8 @@ final class MacGameControlSessionAdapter: ObservableObject {
     func standUp() {
         guard let session else { return }
         session.standUp()
-        isSitting = false
-        lastError = nil
+        if isSitting != false { isSitting = false }
+        if lastError != nil { lastError = nil }
     }
 
     /// Ask to sit on a specific object (U-55, AgentRequestSit High
@@ -380,7 +382,7 @@ final class MacGameControlSessionAdapter: ObservableObject {
             return
         }
         session?.requestSitOnObject(targetId: target, offset: nil)
-        lastError = nil
+        if lastError != nil { lastError = nil }
     }
 
     // MARK: - Rumble (the Games extension)
@@ -440,7 +442,7 @@ final class MacGameControlSessionAdapter: ObservableObject {
     private func pollOnce() {
         guard settings.enabled, let session, let gamepad = activeController?.extendedGamepad else {
             liveAxes = Array(repeating: 0, count: MacGameControl.axisCount)
-            livePressedButtons = []
+            if livePressedButtons != [] { livePressedButtons = [] }
             return
         }
         // Read the Extended Gamepad profile into normalised axes
@@ -463,8 +465,8 @@ final class MacGameControlSessionAdapter: ObservableObject {
             axes = axes.map { min(max($0 * sensitivity, -1), 1) }
         }
         let buttons = pressedCanonicalButtons(gamepad)
-        liveAxes = axes
-        livePressedButtons = buttons.map { $0.displayName }.sorted()
+        if liveAxes != axes { liveAxes = axes }
+        if livePressedButtons != buttons.map { $0.displayName }.sorted() { livePressedButtons = buttons.map { $0.displayName }.sorted() }
         // Feed the core: it calibrates (the axisOptions pushed by
         // applySettings), translates to AgentUpdate flags +
         // GameControlData, and publishes the amplitudes.
@@ -485,9 +487,9 @@ final class MacGameControlSessionAdapter: ObservableObject {
         // the misc bits — the shell applies them here.
         refreshGate()
         let actions = session.gameControlActions.value
-        isRunning = actions.isRunning
-        yawAmplitude = actions.yawAmplitude
-        pitchAmplitude = actions.pitchAmplitude
+        if isRunning != actions.isRunning { isRunning = actions.isRunning }
+        if yawAmplitude != actions.yawAmplitude { yawAmplitude = actions.yawAmplitude }
+        if pitchAmplitude != actions.pitchAmplitude { pitchAmplitude = actions.pitchAmplitude }
         dispatchMiscBits(actions.miscBits)
     }
 
@@ -495,7 +497,7 @@ final class MacGameControlSessionAdapter: ObservableObject {
     /// core — a region that never answers leaves the gate shut
     /// and no GameControlData is ever sent.
     private func refreshGate() {
-        gameControlEnabled = session?.gameControlEnabled.value ?? false
+        if gameControlEnabled != session?.gameControlEnabled.value ?? false { gameControlEnabled = session?.gameControlEnabled.value ?? false }
     }
 
     /// Feed the mouse position + buttons for Cursor mode. The
@@ -579,13 +581,13 @@ final class MacGameControlSessionAdapter: ObservableObject {
         }
         if let controller = candidates.first(where: { $0.extendedGamepad != nil }) {
             activeController = controller
-            controllerName = controller.vendorName
-            isControllerConnected = true
+            if controllerName != controller.vendorName { controllerName = controller.vendorName }
+            if isControllerConnected != true { isControllerConnected = true }
             rebuildHapticEngine()
         } else {
             activeController = nil
-            controllerName = GCController.controllers().isEmpty ? nil : "Connected controller has no gamepad profile"
-            isControllerConnected = false
+            if controllerName != GCController.controllers().isEmpty ? nil : "Connected controller has no gamepad profile" { controllerName = GCController.controllers().isEmpty ? nil : "Connected controller has no gamepad profile" }
+            if isControllerConnected != false { isControllerConnected = false }
             hapticEngine = nil
         }
     }

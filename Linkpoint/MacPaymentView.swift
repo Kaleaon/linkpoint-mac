@@ -27,7 +27,7 @@ import SwiftUI
 // live transfer — vectors verify the gate, never a live send.
 
 struct MacPaymentModalView: View {
-    @ObservedObject var adapter: MacPaymentSessionAdapter
+    var adapter: MacPaymentSessionAdapter
 
     @Environment(\.dismiss) private var dismiss
 
@@ -256,7 +256,7 @@ struct MacPaymentModalView: View {
 /// for that notice's target — the macOS form of the trunk's
 /// tappable balance notices.
 struct MacBalanceAndPaymentsView: View {
-    @ObservedObject var adapter: MacPaymentSessionAdapter
+    var adapter: MacPaymentSessionAdapter
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -224,7 +224,7 @@ struct LinkpointApp: App {
     // and the Conversations menu are live before login. Its
     // account follows the login (see the onChange below); signed
     // out it holds no snoozes and no detached windows.
-    @StateObject private var chatModernisationAdapter = MacChatModernisationSessionAdapter()
+    @State private var chatModernisationAdapter = MacChatModernisationSessionAdapter()
     // The group-chat adapter lives at the app level so the
     // Groups window reads the same object the session cycle
     // attaches the live ViewerSession's groups / chat /
@@ -235,7 +235,7 @@ struct LinkpointApp: App {
     // no per-account state, so there is no setAccount — the
     // session cycle owns attach, and Log Out owns detach (see
     // `MacGroupChatSessionAdapter.attach`).
-    @StateObject private var groupChatAdapter = MacGroupChatSessionAdapter()
+    @State private var groupChatAdapter = MacGroupChatSessionAdapter()
     // The inventory adapter lives at the app level so the
     // Inventory window reads the same object the session cycle
     // attaches the live ViewerSession's inventory flow and
@@ -285,7 +285,7 @@ struct LinkpointApp: App {
     // in its honest not-connected state: the balance reads
     // "L$ —", object pay prices cannot load (base follow-up
     // F77-B1), and no transfer is ever sent.
-    @StateObject private var paymentAdapter = MacPaymentSessionAdapter()
+    @State private var paymentAdapter = MacPaymentSessionAdapter()
     // The voice-processing settings store lives at the app level
     // so the Settings window's pane reads the same object the
     // session cycle applies on connect. Its account follows the
@@ -533,7 +533,7 @@ struct LinkpointApp: App {
     // pane's values persist only — the LOD precedent — and
     // `applySettings` pushes them on attach.
     @State private var gameControlStore = MacGameControlSettingsStore()
-    @StateObject private var gameControlAdapter = MacGameControlSessionAdapter()
+    @State private var gameControlAdapter = MacGameControlSessionAdapter()
     // The world-input settings (mirror cycle 78, PR #17
     // a11y + input focus): the store at the app level for
     // the same reason as the game-control one — so the

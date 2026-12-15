@@ -68,7 +68,7 @@ struct SessionView: View {
     // balance pill — tappable, opening the balance & payments
     // window — and never claims a balance the grid has not
     // reported: "L$ —" until the first MoneyBalanceReply.
-    @ObservedObject var paymentAdapter: MacPaymentSessionAdapter
+    var paymentAdapter: MacPaymentSessionAdapter
     // Group chat sessions, group notices, and pending offers
     // (PR #5, mirror cycle 82): the adapter is the session
     // surface for the groups list, the per-group transcripts,
@@ -76,7 +76,7 @@ struct SessionView: View {
     // shows the Groups button (opening the Groups window) and
     // the one-line status — it never claims a group the grid
     // has not sent.
-    @ObservedObject var groupChatAdapter: MacGroupChatSessionAdapter
+    var groupChatAdapter: MacGroupChatSessionAdapter
     // AISv3 inventory mutations and item actions (PR #15,
     // mirror cycle 83): the adapter is the session surface for
     // the fetched folder tree, the current folder, and the
