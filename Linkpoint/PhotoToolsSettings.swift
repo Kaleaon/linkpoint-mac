@@ -238,7 +238,7 @@ final class MacPhotoSettingsStore {
 
 struct PhotoToolsSettingsView: View {
     var store: MacPhotoSettingsStore
-    @ObservedObject var adapter: MacPoserSessionAdapter
+    var adapter: MacPoserSessionAdapter
 
     /// Called after every change so the session cycle can push
     /// the new setup into the connected session

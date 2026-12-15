@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 
 // Mirror cycle 472 (macOS) — Android PR #238 HUD slot
 // coordinator / themed chrome, translated to desktop
@@ -277,28 +277,44 @@ enum MacMcpHudChrome472 {
 /// The future viewport host feeds measurements and routes
 /// Escape / menu commands here; Zen reset clears all
 /// transient overlays.
-final class MacHudSlotCoordinatorStore472: ObservableObject {
-    @Published private(set) var overlay = MacHudOverlayState472()
-    @Published private(set) var measuredTopHudHeight: Double = 0
+@Observable
+final class MacHudSlotCoordinatorStore472 {
+    private(set) var overlay = MacHudOverlayState472()
+    private(set) var measuredTopHudHeight: Double = 0
 
     var topClearance: Double {
         MacHudSlotPolicy472.topClearance(measuredTopHudHeight: measuredTopHudHeight)
     }
     func reportMeasuredTopHudHeight(_ height: Double) {
-        measuredTopHudHeight = height
+        if measuredTopHudHeight != height {
+            measuredTopHudHeight = height
+        }
     }
-    func openTool(_ tool: MacActiveWorldTool472) { overlay = overlay.openTool(tool) }
-    func toggleTool(_ tool: MacActiveWorldTool472) { overlay = overlay.toggleTool(tool) }
-    func openPick() { overlay = overlay.openPick() }
+    /// Equality-suppressed overlay transition: a no-op
+    /// transition must not invalidate HUD readers.
+    private func transition(
+        _ next: MacHudOverlayState472
+    ) {
+        if overlay != next { overlay = next }
+    }
+    func openTool(_ tool: MacActiveWorldTool472) {
+        transition(overlay.openTool(tool))
+    }
+    func toggleTool(_ tool: MacActiveWorldTool472) {
+        transition(overlay.toggleTool(tool))
+    }
+    func openPick() { transition(overlay.openPick()) }
     func setCameraControlsExpanded(_ expanded: Bool) {
-        overlay = overlay.setCameraControlsExpanded(expanded)
+        transition(overlay.setCameraControlsExpanded(expanded))
     }
     /// Returns true when Escape consumed an overlay.
     @discardableResult
     func handleEscape() -> Bool {
         guard overlay.hasEscapeDismissibleOverlay else { return false }
-        overlay = overlay.dismissTopOverlayOnEscape()
+        transition(overlay.dismissTopOverlayOnEscape())
         return true
     }
-    func resetForZenMode() { overlay = overlay.resetForZenMode() }
+    func resetForZenMode() {
+        transition(overlay.resetForZenMode())
+    }
 }

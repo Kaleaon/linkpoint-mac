@@ -148,7 +148,7 @@ final class PoserSettingsStore {
 
 struct PoserSettingsView: View {
     var store: PoserSettingsStore
-    @ObservedObject var adapter: MacPoserSessionAdapter
+    var adapter: MacPoserSessionAdapter
 
     /// The bone the picker is on (the store's value, or the
     /// pelvis when the store holds none).

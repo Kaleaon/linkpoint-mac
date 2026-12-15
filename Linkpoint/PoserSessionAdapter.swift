@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -131,37 +132,38 @@ import LinkpointBase
 /// session's own send). This adapter opens no circuit and sends
 /// no message itself.
 @MainActor
-final class MacPoserSessionAdapter: ObservableObject {
+@Observable
+final class MacPoserSessionAdapter {
 
     /// True while a live session is attached. The panes read
     /// "Not connected" until the session cycle attaches one.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
     /// True while the self avatar has a live posing session in
     /// the core (`ViewerSession.isPosing`). False while no
     /// session is attached.
-    @Published private(set) var isPosing: Bool = false
+    private(set) var isPosing: Bool = false
     /// The legacy pose animation currently started on self, as
     /// a UUID string, or nil when none. Nil while no session
     /// is attached.
-    @Published private(set) var legacyPoseAnimationId: String?
+    private(set) var legacyPoseAnimationId: String?
     /// The preset names saved in this session (the core session
     /// store — they die with the session, they are not files).
     /// Empty while no session is attached.
-    @Published private(set) var presetNames: [String] = []
+    private(set) var presetNames: [String] = []
     /// How many motion states the last capture recorded (0
     /// when never captured). The pane shows this next to the
     /// "Start captured animations" button.
-    @Published private(set) var motionStateCount: Int = 0
+    private(set) var motionStateCount: Int = 0
     /// The last load / save / apply failure, in plain words, or
     /// nil when the last action succeeded. The panes show this;
     /// they never show a stack trace.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The account the pose files belong to, or nil when signed
     /// out. Set by the app on login change.
     private(set) var account: String?
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     // MARK: - Session cycle
 
@@ -172,7 +174,7 @@ final class MacPoserSessionAdapter: ObservableObject {
     /// holds no read-out and the panes never apply.
     func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isConnected = true
+        setConnected(true)
         refreshReadout()
     }
 
@@ -184,12 +186,12 @@ final class MacPoserSessionAdapter: ObservableObject {
     /// `poser.clear()` — so a stale pose never survives a logout.)
     func detach() {
         session = nil
-        isConnected = false
-        isPosing = false
-        legacyPoseAnimationId = nil
-        presetNames = []
-        motionStateCount = 0
-        lastError = nil
+        setConnected(false)
+        setPosing(false)
+        setLegacyPoseAnimationId(nil)
+        setPresetNames([])
+        setMotionStateCount(0)
+        noteError(nil)
     }
 
     /// Alias the session window's Log Out path uses, matching
@@ -207,8 +209,8 @@ final class MacPoserSessionAdapter: ObservableObject {
     /// class doc). Signed out it holds no poses and writes
     /// nothing. This method touches no core state itself.
     func setAccount(_ account: String?) {
-        self.account = account
-        lastError = nil
+        if self.account != account { self.account = account }
+        noteError(nil)
     }
 
     /// Push stored photo settings into the core — the session
@@ -232,7 +234,7 @@ final class MacPoserSessionAdapter: ObservableObject {
     /// the stored settings once, even when they are the viewer
     /// defaults — the core starts at `PhotoSettings.DEFAULT`,
     /// so the first push is the pane's truth, not a change).
-    private var lastAppliedPhotoSettings: MacPhotoSettings?
+    @ObservationIgnored private var lastAppliedPhotoSettings: MacPhotoSettings?
 
     // MARK: - Poser verbs (the session surface, ViewerSession.kt:2922-3060)
 
@@ -279,10 +281,10 @@ final class MacPoserSessionAdapter: ObservableObject {
             delta: macCoreQuat(MacQuat.fromEulerXYZDegrees(eulerDegrees)),
             zeroBase: zeroBase)
         if !ok {
-            lastError = "“\(jointName)” is not a poseable joint."
+            noteError("“\(jointName)” is not a poseable joint.")
         } else {
-            lastError = nil
-            isPosing = true
+            noteError(nil)
+            setPosing(true)
         }
     }
 
@@ -294,10 +296,10 @@ final class MacPoserSessionAdapter: ObservableObject {
             jointName: jointName,
             delta: delta.map { macCoreVec3($0) })
         if !ok {
-            lastError = "“\(jointName)” is not a poseable joint."
+            noteError("“\(jointName)” is not a poseable joint.")
         } else {
-            lastError = nil
-            isPosing = true
+            noteError(nil)
+            setPosing(true)
         }
     }
 
@@ -311,10 +313,10 @@ final class MacPoserSessionAdapter: ObservableObject {
             jointName: jointName,
             delta: delta.map { macCoreVec3($0) })
         if !ok {
-            lastError = "“\(jointName)” is not a poseable joint."
+            noteError("“\(jointName)” is not a poseable joint.")
         } else {
-            lastError = nil
-            isPosing = true
+            noteError(nil)
+            setPosing(true)
         }
     }
 
@@ -322,9 +324,9 @@ final class MacPoserSessionAdapter: ObservableObject {
     func clearJoint(jointName: String) {
         guard let session, let selfId else { return }
         if !session.clearPoserJoint(subjectId: selfId, jointName: jointName) {
-            lastError = "“\(jointName)” has no override to clear."
+            noteError("“\(jointName)” has no override to clear.")
         } else {
-            lastError = nil
+            noteError(nil)
         }
     }
 
@@ -332,7 +334,7 @@ final class MacPoserSessionAdapter: ObservableObject {
     func clearAllJoints() {
         guard let session, let selfId else { return }
         session.clearPoserJoints(subjectId: selfId)
-        lastError = nil
+        noteError(nil)
     }
 
     /// Mirror one joint's posed rotation onto another
@@ -343,9 +345,9 @@ final class MacPoserSessionAdapter: ObservableObject {
     func mirrorJoint(from fromJoint: String, to toJoint: String) {
         guard let session, let selfId else { return }
         if !session.mirrorPoserJointTo(subjectId: selfId, fromJoint: fromJoint, toJoint: toJoint) {
-            lastError = "Cannot mirror “\(fromJoint)” onto “\(toJoint)” — check both joints are poseable."
+            noteError("Cannot mirror “\(fromJoint)” onto “\(toJoint)” — check both joints are poseable.")
         } else {
-            lastError = nil
+            noteError(nil)
         }
     }
 
@@ -354,9 +356,9 @@ final class MacPoserSessionAdapter: ObservableObject {
     func cloneJoint(from fromJoint: String, to toJoint: String) {
         guard let session, let selfId else { return }
         if !session.clonePoserJointTo(subjectId: selfId, fromJoint: fromJoint, toJoint: toJoint) {
-            lastError = "Cannot copy “\(fromJoint)” onto “\(toJoint)” — check both joints are poseable."
+            noteError("Cannot copy “\(fromJoint)” onto “\(toJoint)” — check both joints are poseable.")
         } else {
-            lastError = nil
+            noteError(nil)
         }
     }
 
@@ -365,9 +367,9 @@ final class MacPoserSessionAdapter: ObservableObject {
     func swapJoints(_ aJoint: String, _ bJoint: String) {
         guard let session, let selfId else { return }
         if !session.swapPoserJoints(subjectId: selfId, aJoint: aJoint, bJoint: bJoint) {
-            lastError = "Cannot swap “\(aJoint)” and “\(bJoint)” — check both joints are poseable."
+            noteError("Cannot swap “\(aJoint)” and “\(bJoint)” — check both joints are poseable.")
         } else {
-            lastError = nil
+            noteError(nil)
         }
     }
 
@@ -376,9 +378,9 @@ final class MacPoserSessionAdapter: ObservableObject {
     func undo() {
         guard let session, let selfId else { return }
         if !session.undoPoserChange(subjectId: selfId) {
-            lastError = "Nothing to undo."
+            noteError("Nothing to undo.")
         } else {
-            lastError = nil
+            noteError(nil)
         }
     }
 
@@ -386,9 +388,9 @@ final class MacPoserSessionAdapter: ObservableObject {
     func redo() {
         guard let session, let selfId else { return }
         if !session.redoPoserChange(subjectId: selfId) {
-            lastError = "Nothing to redo."
+            noteError("Nothing to redo.")
         } else {
-            lastError = nil
+            noteError(nil)
         }
     }
 
@@ -399,8 +401,8 @@ final class MacPoserSessionAdapter: ObservableObject {
     func toRest() {
         guard let session, let selfId else { return }
         session.poserToRest(subjectId: selfId)
-        lastError = nil
-        isPosing = true
+        noteError(nil)
+        setPosing(true)
     }
 
     /// Capture the animations currently posing the self avatar
@@ -433,11 +435,11 @@ final class MacPoserSessionAdapter: ObservableObject {
     /// save records the error and leaves the in-core pose alone.
     func savePoseFile(named name: String) {
         guard let session, let selfId, let account else {
-            lastError = "No account is signed in — the pose cannot be saved."
+            noteError("No account is signed in — the pose cannot be saved.")
             return
         }
         guard let url = MacPoseFile.fileURL(for: name, account: account) else {
-            lastError = "No account is signed in — the pose cannot be saved."
+            noteError("No account is signed in — the pose cannot be saved.")
             return
         }
         do {
@@ -446,9 +448,9 @@ final class MacPoserSessionAdapter: ObservableObject {
                 withIntermediateDirectories: true)
             try session.savePose(subjectId: selfId).write(
                 to: url, atomically: true, encoding: .utf8)
-            lastError = nil
+            noteError(nil)
         } catch {
-            lastError = "Could not save the pose “\(name)”: \(error.localizedDescription)"
+            noteError("Could not save the pose “\(name)”: \(error.localizedDescription)")
         }
     }
 
@@ -464,15 +466,15 @@ final class MacPoserSessionAdapter: ObservableObject {
         guard let session, let selfId, let account,
               let url = MacPoseFile.fileURL(for: name, account: account),
               let xml = try? String(contentsOf: url, encoding: .utf8) else {
-            lastError = "No saved pose named “\(name)” for this account."
+            noteError("No saved pose named “\(name)” for this account.")
             return
         }
         if session.loadPose(subjectId: selfId, xml: xml) {
-            lastError = nil
-            isPosing = true
+            noteError(nil)
+            setPosing(true)
             refreshReadout()
         } else {
-            lastError = "“\(name)” is not a pose record — nothing was applied."
+            noteError("“\(name)” is not a pose record — nothing was applied.")
         }
     }
 
@@ -481,7 +483,7 @@ final class MacPoserSessionAdapter: ObservableObject {
         guard let account,
               let url = MacPoseFile.fileURL(for: name, account: account) else { return }
         try? FileManager.default.removeItem(at: url)
-        lastError = nil
+        noteError(nil)
     }
 
     /// The pose names on disk for the current account, by file
@@ -508,11 +510,11 @@ final class MacPoserSessionAdapter: ObservableObject {
             return
         }
         guard let uuid = macCoreUuidOrNil(id) else {
-            lastError = "“\(id)” is not a UUID — the legacy pose was not changed."
+            noteError("“\(id)” is not a UUID — the legacy pose was not changed.")
             return
         }
         session.setLegacyPoseAnimation(id: uuid)
-        lastError = nil
+        noteError(nil)
         refreshReadout()
     }
 
@@ -522,11 +524,11 @@ final class MacPoserSessionAdapter: ObservableObject {
     func savePreset(named name: String) {
         guard let session, let selfId else { return }
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
-            lastError = "A preset needs a name."
+            noteError("A preset needs a name.")
             return
         }
         session.savePoserPreset(name: name, subjectId: selfId)
-        lastError = nil
+        noteError(nil)
         refreshReadout()
     }
 
@@ -536,11 +538,11 @@ final class MacPoserSessionAdapter: ObservableObject {
     func loadPreset(named name: String) {
         guard let session, let selfId else { return }
         if session.loadPoserPreset(name: name, subjectId: selfId) {
-            lastError = nil
-            isPosing = true
+            noteError(nil)
+            setPosing(true)
             refreshReadout()
         } else {
-            lastError = "No preset named “\(name)” in this session."
+            noteError("No preset named “\(name)” in this session.")
         }
     }
 
@@ -548,10 +550,10 @@ final class MacPoserSessionAdapter: ObservableObject {
     func deletePreset(named name: String) {
         guard let session else { return }
         if session.deletePoserPreset(name: name) {
-            lastError = nil
+            noteError(nil)
             refreshReadout()
         } else {
-            lastError = "No preset named “\(name)” in this session."
+            noteError("No preset named “\(name)” in this session.")
         }
     }
 
@@ -563,20 +565,44 @@ final class MacPoserSessionAdapter: ObservableObject {
     /// a posing state without a subject id is not a state.
     func refreshReadout() {
         guard let session, let selfId else {
-            isPosing = false
-            legacyPoseAnimationId = nil
-            presetNames = []
-            motionStateCount = 0
+            setPosing(false)
+            setLegacyPoseAnimationId(nil)
+            setPresetNames([])
+            setMotionStateCount(0)
             return
         }
-        isPosing = session.isPosing(subjectId: selfId)
-        legacyPoseAnimationId = session.legacyPoseAnimation()?.description
+        setPosing(session.isPosing(subjectId: selfId))
+        setLegacyPoseAnimationId(session.legacyPoseAnimation()?.description)
         // The AO precedent: a Kotlin `Set<…>` crosses as a Swift
         // `Set<…>` (see `MacAnimationOverrideSessionAdapter`
         // `refreshReadout`); a Kotlin `List<…>` crosses as an
         // NSArray — only its count is read here.
-        presetNames = ((session.poserPresets() as? Set<String>) ?? []).sorted()
-        motionStateCount = (session.poseMotionStates(subjectId: selfId) as? [Any] ?? []).count
+        setPresetNames(((session.poserPresets() as? Set<String>) ?? []).sorted())
+        setMotionStateCount((session.poseMotionStates(subjectId: selfId) as? [Any] ?? []).count)
+    }
+    // MARK: - Equality-suppressed tracked writes
+    // (@Observable invalidates readers on equal assignment;
+    // readout refresh / repeated errors and clears must not.)
+
+    private func setConnected(_ value: Bool) {
+        if isConnected != value { isConnected = value }
+    }
+    private func setPosing(_ value: Bool) {
+        if isPosing != value { isPosing = value }
+    }
+    private func setLegacyPoseAnimationId(_ value: String?) {
+        if legacyPoseAnimationId != value {
+            legacyPoseAnimationId = value
+        }
+    }
+    private func setPresetNames(_ value: [String]) {
+        if presetNames != value { presetNames = value }
+    }
+    private func setMotionStateCount(_ value: Int) {
+        if motionStateCount != value { motionStateCount = value }
+    }
+    private func noteError(_ value: String?) {
+        if lastError != value { lastError = value }
     }
 }
 

@@ -44,7 +44,7 @@ struct LinkpointApp: App {
     // object (mirror cycle 6). It starts Unknown and stays there
     // until the session cycle feeds it from the live
     // ViewerSession's VoiceController — it never invents a state.
-    @StateObject private var voiceAdapter = VoiceSessionAdapter()
+    @State private var voiceAdapter = VoiceSessionAdapter()
     // The text-mode window's model lives at the app level so the
     // window and the session screen share it — and so the session
     // cycle can attach the live ViewerSession's adapter to it once
@@ -519,7 +519,7 @@ struct LinkpointApp: App {
     // is loaded only when the user asks for it in the pane,
     // because applying a pose moves their avatar.
     @State private var poserStore = PoserSettingsStore()
-    @StateObject private var poserAdapter = MacPoserSessionAdapter()
+    @State private var poserAdapter = MacPoserSessionAdapter()
     @State private var photoStore = MacPhotoSettingsStore()
     // The game controller (U-55, mirror cycle 56): the
     // game-control store + adapter, at the app level for the same
@@ -603,7 +603,7 @@ struct LinkpointApp: App {
     // base-backed transport to it). Until then it tracks
     // nothing — the version table fills only from Full updates,
     // which need the base decode half first.
-    @StateObject private var objectMediaAdapter = MacObjectMediaSessionAdapter()
+    @State private var objectMediaAdapter = MacObjectMediaSessionAdapter()
     // Object-media playback (design §6, Phase 5, mirror cycle
     // 67): the adapter is the session surface for the impl
     // registry + frame queue + controls (the session cycle

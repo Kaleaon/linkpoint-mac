@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
 //
@@ -58,7 +59,7 @@ import LinkpointBase
 // MARK: - Shell-side voice state (framework-free)
 
 ///
-/// The voice half of the base session, behind an ObservableObject
+/// The voice half of the base session, behind an @Observable store
 /// the session window and the menu bar drive once a session is
 /// connected. It owns only the region's voice-gate state and the
 /// current parcel's join decision — the media engine is NOT here
@@ -80,15 +81,16 @@ import LinkpointBase
 //  model). Status is text in the session window's Voice row and
 //  in the Voice menu; there is no phone-style sheet, no badge,
 //  no sound — a desktop status line, nothing more.
-final class VoiceSessionAdapter: ObservableObject {
+@Observable
+final class VoiceSessionAdapter {
     /// The region's voice-gate state. Starts Unknown — the shell
     /// must never show WebRTC before the region has answered.
-    @Published private(set) var availability: MacVoiceAvailability = .unknown
+    private(set) var availability: MacVoiceAvailability = .unknown
 
     /// The current parcel's voice info, once asked (by a join or
     /// a refresh). Nil until then; a nil parcel is NOT a refusal
     /// — the join decision needs the parcel's own report.
-    @Published private(set) var parcelVoice: MacParcelVoiceInfo?
+    private(set) var parcelVoice: MacParcelVoiceInfo?
 
     /// The active voice session's state (IDLE when there is none).
     /// Written by `LinkpointBaseVoiceAdapter`
@@ -96,26 +98,26 @@ final class VoiceSessionAdapter: ObservableObject {
     /// `VoiceController.state` flow — the session window's Voice
     /// row and the menu bar's Voice menu read this, not a
     /// phone-style sheet.
-    @Published private(set) var voiceState: MacVoiceSessionState = .idle
+    private(set) var voiceState: MacVoiceSessionState = .idle
 
     /// Why the last session failed, when it did. Written by the
     /// adapter extension from the core's `VoiceController.failure`
     /// flow and from the `VoiceEvent` feed points (trickle / ICE
     /// failure). Nil means no failure is currently reported.
-    @Published private(set) var voiceFailure: String? = nil
+    private(set) var voiceFailure: String? = nil
 
     /// Whether the active channel is the spatial (proximal) one —
     /// set at join (U-62: moderation is spatial-only). Written by
     /// the adapter extension from the core's
     /// `VoiceController.isSpatialChannel` flow.
-    @Published private(set) var voiceIsSpatialChannel: Bool = false
+    private(set) var voiceIsSpatialChannel: Bool = false
 
     /// ICE servers from the provision answer. PR62: the core now
     /// caches them in the controller, applies them to the live
     /// peer via updateIceServers before the remote answer, and
     /// creates later peers with them — but does not expose the
     /// cache to the shell, so this stays empty (never faked).
-    @Published private(set) var voiceProvisionedIceServers: [MacIceServerConfig] = []
+    private(set) var voiceProvisionedIceServers: [MacIceServerConfig] = []
 
     /// Participants of the active channel, as moderation rows.
     /// Written by the adapter extension from the core's
@@ -123,21 +125,21 @@ final class VoiceSessionAdapter: ObservableObject {
     /// mirrors these rows into
     /// `MacVoiceModerationAdapter.updateParticipants` for the
     /// moderation window. Empty until a session is connected.
-    @Published private(set) var voiceParticipants: [MacVoiceParticipant] = []
+    private(set) var voiceParticipants: [MacVoiceParticipant] = []
 
     /// Reactive microphone mute (PR62): the ONE mute value every
     /// macOS surface reads (Voice menu toggle, session window) —
     /// user toggles and inbound self moderator-mutes write it via
     /// the adapter extension; no view keeps a local copy.
-    @Published private(set) var microphoneMuted: Bool = false
+    private(set) var microphoneMuted: Bool = false
 
     func setMicrophoneMuted(_ muted: Bool) {
-        microphoneMuted = muted
+        if microphoneMuted != muted { microphoneMuted = muted }
     }
 
     /// Self moderator-mute sets reactive mute; unmute never clears.
     func noteSelfModeratorMuted(_ muted: Bool) {
-        if muted { microphoneMuted = true }
+        if muted && !microphoneMuted { microphoneMuted = true }
     }
 
     /// The one-line status the session window and menu bar show.
@@ -158,29 +160,29 @@ final class VoiceSessionAdapter: ObservableObject {
     /// Set the active voice session's state (adapter extension
     /// only — the shell never sets this from anywhere else).
     func setVoiceState(_ state: MacVoiceSessionState) {
-        voiceState = state
+        if voiceState != state { voiceState = state }
     }
 
     /// Set the current voice failure line (adapter extension
     /// only). Nil clears it.
     func setVoiceFailure(_ failure: String?) {
-        voiceFailure = failure
+        if voiceFailure != failure { voiceFailure = failure }
     }
 
     /// Set whether the active channel is the spatial one
     /// (adapter extension only).
     func setVoiceIsSpatialChannel(_ spatial: Bool) {
-        voiceIsSpatialChannel = spatial
+        if voiceIsSpatialChannel != spatial { voiceIsSpatialChannel = spatial }
     }
 
     /// Set the provisioned ICE servers (adapter extension only).
     func setVoiceProvisionedIceServers(_ servers: [MacIceServerConfig]) {
-        voiceProvisionedIceServers = servers
+        if voiceProvisionedIceServers != servers { voiceProvisionedIceServers = servers }
     }
 
     /// Replace the participant rows (adapter extension only).
     func updateVoiceParticipants(_ rows: [MacVoiceParticipant]) {
-        voiceParticipants = rows
+        if voiceParticipants != rows { voiceParticipants = rows }
     }
 
     /// Apply a fetched SimulatorFeatures map — the gate itself
@@ -191,14 +193,15 @@ final class VoiceSessionAdapter: ObservableObject {
     /// WebRTC the core already reported — the core only calls
     /// this with a fetched map.
     func updateAvailability(fromFeatures features: [String: Any?]?) {
-        availability = macVoiceAvailability(fromFeatures: features)
+        let next = macVoiceAvailability(fromFeatures: features)
+        if availability != next { availability = next }
     }
 
     /// Set the availability from the core's own value (called by
     /// `LinkpointBaseVoiceAdapter` only — the shell never sets this
     /// from anywhere else).
     func setAvailability(_ value: MacVoiceAvailability) {
-        availability = value
+        if availability != value { availability = value }
     }
 
     /// Force voice off (the ONLY path to `.unavailable` — the
@@ -206,7 +209,8 @@ final class VoiceSessionAdapter: ObservableObject {
     /// that disables voice, or a session-level refusal. The
     /// reason is shown verbatim in the session window.
     func noteVoiceForcedOff(reason: String) {
-        availability = .unavailable(reason: reason)
+        let next = MacVoiceAvailability.unavailable(reason: reason)
+        if availability != next { availability = next }
     }
 
     /// Region entry: forget the parcel, reset the gate to Unknown
@@ -214,22 +218,22 @@ final class VoiceSessionAdapter: ObservableObject {
     /// multiagent calls and spatial rejoin intent across the
     /// crossing — the shell must not clear mute or intent here.
     func resetOnRegionEntered() {
-        availability = .unknown
-        parcelVoice = nil
+        if availability != .unknown { availability = .unknown }
+        if parcelVoice != nil { parcelVoice = nil }
     }
 
     /// Logout / disconnect: forget the parcel and the gate.
     /// Mirrors `VoiceController.onDisconnected`
     /// (VoiceController.kt:106-111).
     func resetOnDisconnected() {
-        availability = .unknown
-        parcelVoice = nil
+        if availability != .unknown { availability = .unknown }
+        if parcelVoice != nil { parcelVoice = nil }
     }
 
     /// Record the parcel's voice info as the core reported it
     /// (from `LinkpointBaseVoiceAdapter` or the join path).
     func updateParcelVoice(_ info: MacParcelVoiceInfo?) {
-        parcelVoice = info
+        if parcelVoice != info { parcelVoice = info }
     }
 }
 

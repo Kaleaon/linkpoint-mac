@@ -20,7 +20,7 @@ struct SessionView: View {
     // theme to the milestone tiles. This view is only ever
     // shown inside that group.
     @Environment(MacAppearanceStore.self) private var appearance
-    @ObservedObject var voiceAdapter: VoiceSessionAdapter
+    var voiceAdapter: VoiceSessionAdapter
     @ObservedObject var textModeModel: TextModeViewModel
     @ObservedObject var textureCache: GpuTextureCache
     @ObservedObject var cameraModel: CameraViewModel
@@ -54,7 +54,7 @@ struct SessionView: View {
     // The session screen shows its one-line read-out — it never
     // claims a fetch the adapter has not performed, and never
     // claims a texture is playing.
-    @ObservedObject var objectMediaAdapter: MacObjectMediaSessionAdapter
+    var objectMediaAdapter: MacObjectMediaSessionAdapter
     // Object-media playback (design §6, Phase 5, mirror cycle
     // 67): the adapter is the session surface for the impl
     // registry + frame queue + controls. The session screen shows

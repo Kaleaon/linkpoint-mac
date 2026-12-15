@@ -1,5 +1,6 @@
 import Foundation
 import LinkpointBase
+import Observation
 
 // MARK: - Per-face media (MoaP) session adapter (design §6, Phase 5
 // shell; mirror cycle 63; Android trunk sessions 265/266, remote
@@ -127,7 +128,8 @@ protocol MacObjectMediaTransport {
 /// session cycle drives once a session is connected. It owns the
 /// media-version table for the current region — the trigger the
 /// ObjectMedia cap fetch runs on.
-final class MacObjectMediaSessionAdapter: ObservableObject {
+@Observable
+final class MacObjectMediaSessionAdapter {
     /// ObjectMedia cap fetches launched per object batch; the
     /// next batch picks up the rest (the trunk's
     /// `MAX_MEDIA_FETCHES_PER_SYNC`, `ViewerSession.kt:54`).
@@ -143,20 +145,20 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// `applyObjectMedia`) works before attach — it is pure local
     /// state, like the trunk's `SceneStore` — but no fetch can
     /// run until both halves are attached.
-    @Published private(set) var isConnected = false
+    private(set) var isConnected = false
 
     /// The last fetch failure, if any. Never shows a stack
     /// trace; cleared on the next successful fetch.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The live session, once attached. Held for the session's
     /// life; never a session that does not exist yet.
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     /// The transport that performs the cap POST. Set at attach
     /// by the session cycle (the base-backed implementation,
     /// once base follow-up 2 lands).
-    private var transport: MacObjectMediaTransport?
+    @ObservationIgnored private var transport: MacObjectMediaTransport?
 
     /// The media-version string per object, by full id — the
     /// trigger table (`SimObject.mediaVersion` in the trunk,
@@ -168,7 +170,7 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// First-seen order of the version table's ids — the batch
     /// selection order (see the banner: deterministic here, the
     /// trunk iterates an unordered snapshot).
-    private var knownOrder: [UUID] = []
+    @ObservationIgnored private var knownOrder: [UUID] = []
 
     /// The applied per-face media texture ids per object, by
     /// full id — the shell-side `SimObject.mediaTextureIds`
@@ -184,14 +186,14 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// these for `startObjectMedia` and for the
     /// `onMediaLocationChanged` entry lookup; the producer never
     /// plays them itself.
-    private var appliedEntries: [UUID: [MacMediaEntry?]] = [:]
+    @ObservationIgnored private var appliedEntries: [UUID: [MacMediaEntry?]] = [:]
 
     /// Called whenever entries are applied for an object (the
     /// apply arm and the pending arm alike): the playback adapter
     /// installs this hook at attach so freshly applied entries
     /// start impls (`startObjectMedia`). Nil until the playback
     /// adapter attaches — the producer works the same without it.
-    var onEntriesApplied: ((UUID, [MacMediaEntry?]) -> Void)?
+    @ObservationIgnored var onEntriesApplied: ((UUID, [MacMediaEntry?]) -> Void)?
 
     /// Per-face media for objects not yet known — applied when
     /// the Full update arrives, like the material overrides
@@ -203,19 +205,29 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// the viewer applies a response only when its version is
     /// strictly newer (the trunk's `lastFetchedMediaVersion`,
     /// `ViewerSession.kt:261`).
-    private var lastFetched: [UUID: MacMediaVersion] = [:]
+    @ObservationIgnored private var lastFetched: [UUID: MacMediaVersion] = [:]
 
     /// In-flight ObjectMedia fetches, by full id, so one object
     /// is never fetched twice at once (the trunk's
     /// `mediaFetchJobs`, `ViewerSession.kt:263`). The Task
     /// handles let a region change cancel them, where the trunk
     /// cancels the jobs.
-    private var inFlight: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var inFlight: [UUID: Task<Void, Never>] = [:]
 
     /// Failed-fetch cooldown per object, so a dead cap does not
     /// retry on every object batch (the trunk's
     /// `mediaFetchCooldownUntil`, `ViewerSession.kt:265`).
-    private var cooldownUntil: [UUID: Date] = [:]
+    @ObservationIgnored private var cooldownUntil: [UUID: Date] = [:]
+
+
+    // MARK: - Equality-suppressed tracked writes
+
+    private func setConnected(_ value: Bool) {
+        if isConnected != value { isConnected = value }
+    }
+    private func noteError(_ value: String?) {
+        if lastError != value { lastError = value }
+    }
 
     // MARK: - Session cycle
 
@@ -227,8 +239,8 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     func attach(session: LinkpointBase.ViewerSession, transport: MacObjectMediaTransport) {
         self.session = session
         self.transport = transport
-        isConnected = true
-        lastError = nil
+        setConnected(true)
+        noteError(nil)
     }
 
     /// Detach on logout / teardown. The version table, the
@@ -240,9 +252,9 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     func detach() {
         session = nil
         transport = nil
-        isConnected = false
+        setConnected(false)
         resetMediaState()
-        lastError = nil
+        noteError(nil)
     }
 
     /// Alias the session window's Log Out path uses, matching the
@@ -269,11 +281,11 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     /// map, the insertion order, and the in-flight handles.
     private func resetMediaState() {
         inFlight.values.forEach { $0.cancel() }
-        versions.removeAll()
+        if !versions.isEmpty { versions.removeAll() }
         knownOrder.removeAll()
-        appliedIds.removeAll()
+        if !appliedIds.isEmpty { appliedIds.removeAll() }
         appliedEntries.removeAll()
-        pending.removeAll()
+        if !pending.isEmpty { pending.removeAll() }
         lastFetched.removeAll()
         cooldownUntil.removeAll()
         inFlight.removeAll()
@@ -472,11 +484,11 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
     @discardableResult
     func fetchNextBatch(now: Date) async -> Int {
         guard let session, let transport else {
-            lastError = "No session or ObjectMedia transport attached — the cap fetch is the session cycle's work once base lands the verb."
+            noteError("No session or ObjectMedia transport attached — the cap fetch is the session cycle's work once base lands the verb.")
             return 0
         }
         guard let capUrl = Self.objectMediaCapUrl(session: session) else {
-            lastError = "No ObjectMedia capability in this region — the simulator did not offer one."
+            noteError("No ObjectMedia capability in this region — the simulator did not offer one.")
             return 0
         }
         let batch = checkObjectMedia(now: now)
@@ -511,12 +523,12 @@ final class MacObjectMediaSessionAdapter: ObservableObject {
             guard MacObjectMedia.isNewerVersion(fetched: fetched, lastFetched: lastFetched[fullId]) else { return }
             lastFetched[fullId] = fetched
             applyObjectMedia(fullId: fullId, entries: result.entries, version: versionRaw)
-            lastError = nil
+            noteError(nil)
         } catch is CancellationError {
             return
         } catch {
             cooldownUntil[fullId] = now.addingTimeInterval(Self.fetchCooldown)
-            lastError = "ObjectMedia fetch failed for \(fullId.uuidString): \(error.localizedDescription)"
+            noteError("ObjectMedia fetch failed for \(fullId.uuidString): \(error.localizedDescription)")
         }
     }
 
