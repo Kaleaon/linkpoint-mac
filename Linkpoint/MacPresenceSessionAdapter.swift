@@ -1,5 +1,6 @@
 import Foundation
 import LinkpointBase
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the base export spellings
 //
@@ -91,24 +92,25 @@ import LinkpointBase
 /// flag surface. The settings window says so in
 /// plain words; nothing here pretends otherwise.
 @MainActor
-public final class MacPresenceSessionAdapter: ObservableObject {
+@Observable
+public final class MacPresenceSessionAdapter {
     /// The live presence config: the stored messages
     /// + flag, with the session-lived status. The
     /// views read this; the adapter owns it.
-    @Published public private(set) var config: MacPresenceConfig = MacPresenceStore.loadConfig()
+    public private(set) var config: MacPresenceConfig = MacPresenceStore.loadConfig()
     /// True while a live session is attached. The
     /// views read "Not connected" until the session
     /// cycle attaches one; the config still persists
     /// without a session (the LOD precedent).
-    @Published public private(set) var isAttached: Bool = false
+    public private(set) var isAttached: Bool = false
     /// One-line status for the presence window
     /// subtitle (the trunk's `system("Presence set
     /// to …")` line, as a read-out).
-    @Published public private(set) var statusLine: String = "Not connected — presence settings are saved on this Mac and apply on connect."
+    public private(set) var statusLine: String = "Not connected — presence settings are saved on this Mac and apply on connect."
     /// The last apply failure, in plain words, or nil
     /// when the last action succeeded. The window
     /// shows this; it never shows a stack trace.
-    @Published public private(set) var lastError: String?
+    public private(set) var lastError: String?
 
     /// The auto-reply rate limiter (the trunk's
     /// `PresenceAutoReplyPolicy`). It has no live
@@ -120,7 +122,7 @@ public final class MacPresenceSessionAdapter: ObservableObject {
     /// are verified by the cycle's vector check.
     public let autoReplyPolicy = MacPresenceAutoReplyPolicy()
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     // MARK: Session cycle
 
@@ -135,9 +137,9 @@ public final class MacPresenceSessionAdapter: ObservableObject {
     /// waiting for the next status change).
     public func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isAttached = true
+        if !isAttached { isAttached = true }
         autoReplyPolicy.clearHistory()
-        lastError = nil
+        if lastError != nil { lastError = nil }
         if config.status != .online {
             syncAnimations(from: .online, to: config.status, via: session)
         }
@@ -157,7 +159,7 @@ public final class MacPresenceSessionAdapter: ObservableObject {
     /// traffic.
     public func detach() {
         session = nil
-        isAttached = false
+        if isAttached { isAttached = false }
         if config.status != .online {
             config = MacPresenceConfig(
                 status: .online,
@@ -166,7 +168,7 @@ public final class MacPresenceSessionAdapter: ObservableObject {
                 busyAutoDeclineTp: config.busyAutoDeclineTp)
         }
         autoReplyPolicy.clearHistory()
-        lastError = nil
+        if lastError != nil { lastError = nil }
         refreshStatusLine()
     }
 
@@ -203,8 +205,9 @@ public final class MacPresenceSessionAdapter: ObservableObject {
         if let session = session {
             syncAnimations(from: previous, to: status, via: session)
         }
-        statusLine = "Presence set to \(status.label)."
-        lastError = nil
+        let line = "Presence set to \(status.label)."
+        if statusLine != line { statusLine = line }
+        if lastError != nil { lastError = nil }
     }
 
     /// Save the Away / Busy messages + the decline
@@ -218,14 +221,19 @@ public final class MacPresenceSessionAdapter: ObservableObject {
         busyMessage: String,
         busyAutoDeclineTp: Bool
     ) {
-        config = MacPresenceConfig(
+        let updated = MacPresenceConfig(
             status: config.status,
             awayMessage: MacPresenceConfig.capped(awayMessage),
             busyMessage: MacPresenceConfig.capped(busyMessage),
             busyAutoDeclineTp: busyAutoDeclineTp)
-        MacPresenceStore.saveConfig(config)
-        statusLine = "Presence settings saved."
-        lastError = nil
+        if updated != config {
+            config = updated
+            MacPresenceStore.saveConfig(config)
+        }
+        if statusLine != "Presence settings saved." {
+            statusLine = "Presence settings saved."
+        }
+        if lastError != nil { lastError = nil }
     }
 
     // MARK: Animation sync
@@ -248,7 +256,8 @@ public final class MacPresenceSessionAdapter: ObservableObject {
         via session: LinkpointBase.ViewerSession
     ) {
         guard isSessionConnected(session) else {
-            lastError = "Not connected — the \(current.label) animation will apply on connect."
+            let message = "Not connected — the \(current.label) animation will apply on connect."
+            if lastError != message { lastError = message }
             return
         }
         if let previousUuid = previous.animationUuidString,
@@ -259,7 +268,7 @@ public final class MacPresenceSessionAdapter: ObservableObject {
            let uuid = LinkpointBase.Uuid.fromString(currentUuid) {
             session.startAnimation(animId: uuid)
         }
-        lastError = nil
+        if lastError != nil { lastError = nil }
     }
 
     /// The core's connected state, read the
@@ -274,10 +283,9 @@ public final class MacPresenceSessionAdapter: ObservableObject {
     }
 
     private func refreshStatusLine() {
-        if !isAttached {
-            statusLine = "Not connected — presence settings are saved on this Mac and apply on connect."
-        } else {
-            statusLine = "Presence: \(config.status.label)."
-        }
+        let line = !isAttached
+            ? "Not connected — presence settings are saved on this Mac and apply on connect."
+            : "Presence: \(config.status.label)."
+        if statusLine != line { statusLine = line }
     }
 }

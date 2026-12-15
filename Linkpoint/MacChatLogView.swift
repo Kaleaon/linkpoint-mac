@@ -34,7 +34,7 @@ import UniformTypeIdentifiers
 /// and the window says so rather than showing a log
 /// against nothing.
 public struct MacChatLogView: View {
-    @ObservedObject var adapter: MacChatLogSessionAdapter
+    @Bindable var adapter: MacChatLogSessionAdapter
     var account: String?
 
     @State private var searchText: String = ""

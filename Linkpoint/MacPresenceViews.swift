@@ -52,7 +52,7 @@ import SwiftUI
 /// shortened to the short label when space is
 /// tight (the chip's `short` flag).
 public struct MacPresenceStatusChip: View {
-    @ObservedObject var adapter: MacPresenceSessionAdapter
+    var adapter: MacPresenceSessionAdapter
     var short: Bool = false
     @Environment(\.openWindow) private var openWindow
 
@@ -109,7 +109,7 @@ public struct MacPresenceStatusChip: View {
 /// and send once it lands. Nothing here claims a
 /// reply was sent.
 public struct MacPresenceSettingsView: View {
-    @ObservedObject var adapter: MacPresenceSessionAdapter
+    var adapter: MacPresenceSessionAdapter
 
     @State private var selectedStatus: MacPresenceStatus
     @State private var awayDraft: String
@@ -229,7 +229,7 @@ public struct MacPresenceSettingsView: View {
 /// The empty state is the trunk's line, in macOS
 /// words ("Remember me" is the login's control).
 public struct MacAltAccountSwitcherView: View {
-    @ObservedObject var adapter: MacPresenceSessionAdapter
+    var adapter: MacPresenceSessionAdapter
     @ObservedObject var loginViewModel: LoginViewModel
 
     @Environment(\.openWindow) private var openWindow

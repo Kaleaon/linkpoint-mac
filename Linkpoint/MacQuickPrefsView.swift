@@ -77,7 +77,7 @@ private struct MacQuickPrefsSectionTitle: View {
 struct MacQuickPrefsView: View {
     var movementStore: MacMovementControlStore
     var graphicsStore: MacGraphicsQualitySettingsStore
-    @ObservedObject var presenceAdapter: MacPresenceSessionAdapter
+    var presenceAdapter: MacPresenceSessionAdapter
     @ObservedObject var quickPrefsAdapter: MacQuickPrefsSessionAdapter
 
     @Environment(\.dismiss) private var dismiss

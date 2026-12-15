@@ -60,7 +60,7 @@ struct MacAccountHubView: View {
     /// Saved-account count — `LoginViewModel.savedAccounts.count`.
     var savedAccountCount: Int
     /// Presence surface (cycle 343): live status + setter.
-    @ObservedObject var presenceAdapter: MacPresenceSessionAdapter
+    var presenceAdapter: MacPresenceSessionAdapter
     /// Close the popover (the caller owns the presentation).
     var onClose: () -> Void
     /// The session's Log Out cascade (the old standalone

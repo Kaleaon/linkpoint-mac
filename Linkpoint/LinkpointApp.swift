@@ -202,7 +202,7 @@ struct LinkpointApp: App {
     // flow to once a session exists (mirror cycle 37, design
     // §6). Until then it holds no dialogs and the sheet never
     // opens: no live session, no grid dialog, no reply send.
-    @StateObject private var dialogAdapter = MacScriptDialogAdapter()
+    @State private var dialogAdapter = MacScriptDialogAdapter()
     // The chat-history adapter lives at the app level so the
     // history window reads the same object the session cycle
     // attaches the live ViewerSession's chatHistoryStore /
@@ -474,7 +474,7 @@ struct LinkpointApp: App {
     // cycle when a session exists (see
     // `MacChatLogSessionAdapter.attach`); until then
     // the window shows the file's contents only.
-    @StateObject private var chatLogAdapter = MacChatLogSessionAdapter()
+    @State private var chatLogAdapter = MacChatLogSessionAdapter()
     // The presence adapter lives at the app level so the
     // Presence window + the Switch Alt window read the
     // same object the session cycle attaches the live
@@ -490,7 +490,7 @@ struct LinkpointApp: App {
     // in the login onChange below; the adapter is
     // attached by the session cycle when a session
     // exists (see `MacPresenceSessionAdapter.attach`).
-    @StateObject private var presenceAdapter = MacPresenceSessionAdapter()
+    @State private var presenceAdapter = MacPresenceSessionAdapter()
     // The Quick Prefs drawer (mirror cycle 344, the
     // QuickPrefsDrawer third of Android a60b1d1c): the
     // session adapter for Always Run / hover / sky /

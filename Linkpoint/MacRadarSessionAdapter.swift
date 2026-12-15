@@ -1,4 +1,4 @@
-import Combine
+import Observation
 import Foundation
 
 // MARK: - Radar session adapter (mirror cycle 184, Android c1c850b5)
@@ -150,17 +150,18 @@ struct MacTeleportRequestOffer: Equatable {
 /// Observable (mirror cycle 357, D-C357-8): the root
 /// dispatcher owns the first adapter instance and its
 /// radar screen reads history / Auto-Pilot live.
-final class MacRadarSessionAdapter: ObservableObject {
+@Observable
+final class MacRadarSessionAdapter {
     /// Session teleport history (Back / Forward stacks).
-    @Published private(set) var history = MacTeleportHistoryState()
+    private(set) var history = MacTeleportHistoryState()
     /// Session Auto-Pilot state.
-    @Published private(set) var autoPilot = MacAutoPilotState.idle
+    private(set) var autoPilot = MacAutoPilotState.idle
     /// Pending incoming teleport requests (dialog 26).
-    @Published private(set) var teleportRequests: [MacTeleportRequestOffer] = []
+    private(set) var teleportRequests: [MacTeleportRequestOffer] = []
     /// Stop distance for walk-to (m), clamped 0.8...10.
-    private(set) var walkStopDistance: Float = 2.0
+    @ObservationIgnored private(set) var walkStopDistance: Float = 2.0
     /// Stop distance for follow (m), clamped 1...10.
-    private(set) var followStopDistance: Float = 2.5
+    @ObservationIgnored private(set) var followStopDistance: Float = 2.5
 
     /// History-menu Back item: enabled exactly when the back
     /// stack is non-empty — Android `Root.kt` enables the
@@ -175,7 +176,8 @@ final class MacRadarSessionAdapter: ObservableObject {
     /// outbound teleport — never by the Back / Forward
     /// navigation, which passes `recordHistory = false`.
     func recordDeparture(current: MacTeleportHistoryEntry?) {
-        history = MacTeleportHistory.recordDeparture(history, current: current)
+        let next = MacTeleportHistory.recordDeparture(history, current: current)
+        if next != history { history = next }
     }
 
     /// History-menu Back: pop the back stack, push the current
@@ -185,14 +187,14 @@ final class MacRadarSessionAdapter: ObservableObject {
     /// `recordHistory = false`.
     func navigateBack(current: MacTeleportHistoryEntry?) -> MacTeleportHistoryEntry? {
         let (next, target) = MacTeleportHistory.navigateBack(history, current: current)
-        history = next
+        if next != history { history = next }
         return target
     }
 
     /// History-menu Forward: symmetric with `navigateBack`.
     func navigateForward(current: MacTeleportHistoryEntry?) -> MacTeleportHistoryEntry? {
         let (next, target) = MacTeleportHistory.navigateForward(history, current: current)
-        history = next
+        if next != history { history = next }
         return target
     }
 
@@ -200,9 +202,11 @@ final class MacRadarSessionAdapter: ObservableObject {
     /// `ViewerSession.logout` clears both and zeroes the
     /// control flags.
     func resetOnLogout() {
-        history = MacTeleportHistoryState()
-        autoPilot = .idle
-        teleportRequests = []
+        if history != MacTeleportHistoryState() {
+            history = MacTeleportHistoryState()
+        }
+        if autoPilot != .idle { autoPilot = .idle }
+        if !teleportRequests.isEmpty { teleportRequests = [] }
     }
 
     /// Start following a resident — Android `startFollowAvatar`:
@@ -231,7 +235,8 @@ final class MacRadarSessionAdapter: ObservableObject {
             resolvedName = "Resident"
         }
         followStopDistance = MacAutoPilot.clampedFollowStopDistance(followStopDistance)
-        autoPilot = .following(targetId: targetId, targetName: resolvedName, distanceMeters: distanceMeters)
+        let next = MacAutoPilotState.following(targetId: targetId, targetName: resolvedName, distanceMeters: distanceMeters)
+        if autoPilot != next { autoPilot = next }
         return .followResident(id: targetId, name: resolvedName)
     }
 
@@ -254,9 +259,10 @@ final class MacRadarSessionAdapter: ObservableObject {
         let dist = Float((Double(dx * dx) + Double(dy * dy) + Double(dz * dz)).squareRoot())
         let destLabel = (label?.isEmpty == false) ? label! : "(\(Int(tx)), \(Int(ty)))"
         walkStopDistance = MacAutoPilot.clampedWalkStopDistance(walkStopDistance)
-        autoPilot = .walkingTo(
+        let next = MacAutoPilotState.walkingTo(
             label: destLabel, targetX: tx, targetY: ty, targetZ: tz,
             distanceMeters: dist)
+        if autoPilot != next { autoPilot = next }
         return .walkTo(label: destLabel, x: tx, y: ty, z: tz)
     }
 
@@ -340,7 +346,9 @@ final class MacRadarSessionAdapter: ObservableObject {
     /// Android `acceptOffer` on `PendingOffer.TeleportRequest`
     /// calls `offerTeleport(fromId, ...)`.
     func acceptTeleportRequest(_ offer: MacTeleportRequestOffer) -> MacRadarOutbound {
-        teleportRequests.removeAll(where: { $0.id == offer.id })
+        if teleportRequests.contains(where: { $0.id == offer.id }) {
+            teleportRequests.removeAll(where: { $0.id == offer.id })
+        }
         return .offerTeleport(id: offer.fromId, message: "Here is a teleport to my location")
     }
 
@@ -349,7 +357,9 @@ final class MacRadarSessionAdapter: ObservableObject {
     /// `PendingOffer.TeleportRequest` is a no-op); the offer is
     /// just dropped from the banner.
     func declineTeleportRequest(_ offer: MacTeleportRequestOffer) {
-        teleportRequests.removeAll(where: { $0.id == offer.id })
+        if teleportRequests.contains(where: { $0.id == offer.id }) {
+            teleportRequests.removeAll(where: { $0.id == offer.id })
+        }
     }
 
     /// Ask a resident for a teleport — Android

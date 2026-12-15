@@ -1,5 +1,6 @@
 import Foundation
 import LinkpointBase
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the base export spellings
 //
@@ -111,37 +112,38 @@ import LinkpointBase
 /// from incoming IMs (`fromName` keyed by
 /// `sessionId`); an outgoing IM with no cached name
 /// falls back to "IM", the trunk's own fallback.
-public final class MacChatLogSessionAdapter: ObservableObject {
+@Observable
+public final class MacChatLogSessionAdapter {
     /// The account's transcript, oldest-first: the
     /// file's contents on login, plus each live entry
     /// as it is appended. The window filters this list
     /// (channel + search) for display and export.
-    @Published public private(set) var records: [MacChatLogRecord] = []
+    public private(set) var records: [MacChatLogRecord] = []
     /// The distinct channels present in `records`,
     /// "All" first — for the window's channel picker.
-    @Published public private(set) var channels: [(key: String, label: String)] = [("all", "All")]
+    public private(set) var channels: [(key: String, label: String)] = [("all", "All")]
     /// The selected channel key ("all" = every
     /// channel) — the window owns the picker, the
     /// adapter owns the selection.
-    @Published public var selectedChannelKey: String = MacChatLogStore.channelAll
+    public var selectedChannelKey: String = MacChatLogStore.channelAll
     /// One-line status for the window subtitle.
-    @Published public private(set) var statusLine: String = "No session — chat logs are unavailable until login."
+    public private(set) var statusLine: String = "No session — chat logs are unavailable until login."
     /// The last load / append / clear failure, in
     /// plain words, or nil when the last action
     /// succeeded. The window shows this; it never
     /// shows a stack trace.
-    @Published public private(set) var lastError: String?
+    public private(set) var lastError: String?
     /// Whether live chat is being written to the
     /// transcript (the trunk's `chatLogsEnabled`,
     /// default true).
-    @Published public private(set) var chatLogsEnabled: Bool = MacChatLogConsent.chatLogsEnabled
+    public private(set) var chatLogsEnabled: Bool = MacChatLogConsent.chatLogsEnabled
 
-    private var session: LinkpointBase.ViewerSession?
-    private var account: String?
-    private var store = MacChatLogStore()
-    private var pollTimer: Timer?
-    private var lastRecordedChatId: Int64 = Int64.min
-    private var partnerNames: [String: String] = [:]
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var account: String?
+    @ObservationIgnored private var store = MacChatLogStore()
+    @ObservationIgnored private var pollTimer: Timer?
+    @ObservationIgnored private var lastRecordedChatId: Int64 = Int64.min
+    @ObservationIgnored private var partnerNames: [String: String] = [:]
 
     // MARK: Session cycle
 
@@ -171,12 +173,19 @@ public final class MacChatLogSessionAdapter: ObservableObject {
     public func detach() {
         stopPolling()
         session = nil
-        records = []
-        channels = [(MacChatLogStore.channelAll, "All")]
-        selectedChannelKey = MacChatLogStore.channelAll
+        if !records.isEmpty { records = [] }
+        if channels.count != 1
+            || channels.first?.key != MacChatLogStore.channelAll
+            || channels.first?.label != "All" {
+            channels = [(MacChatLogStore.channelAll, "All")]
+        }
+        if selectedChannelKey != MacChatLogStore.channelAll {
+            selectedChannelKey = MacChatLogStore.channelAll
+        }
         lastRecordedChatId = Int64.min
         partnerNames = [:]
-        statusLine = "No session — chat logs are unavailable until login."
+        let line = "No session — chat logs are unavailable until login."
+        if statusLine != line { statusLine = line }
     }
 
     /// Alias the session window's Log Out path uses,
@@ -210,7 +219,7 @@ public final class MacChatLogSessionAdapter: ObservableObject {
     /// file already on disk is NOT deleted.
     public func setChatLogsEnabled(_ enabled: Bool) {
         MacChatLogConsent.chatLogsEnabled = enabled
-        chatLogsEnabled = enabled
+        if chatLogsEnabled != enabled { chatLogsEnabled = enabled }
         refreshStatusLine()
     }
 
@@ -243,8 +252,9 @@ public final class MacChatLogSessionAdapter: ObservableObject {
     /// it under — but the watermark still advances.
     public func refreshFromCore() {
         guard let session = session else {
-            records = []
-            statusLine = "No session — chat logs are unavailable until login."
+            if !records.isEmpty { records = [] }
+            let line = "No session — chat logs are unavailable until login."
+            if statusLine != line { statusLine = line }
             return
         }
         let rawChat = (session.chat.value as? NSArray) ?? []
@@ -286,12 +296,12 @@ public final class MacChatLogSessionAdapter: ObservableObject {
             if store.append(accountKey: account, record: record) {
                 records.append(record)
                 appended += 1
-            } else {
+            } else if lastError != "Could not write to the chat log." {
                 lastError = "Could not write to the chat log."
             }
         }
         if appended > 0 {
-            lastError = nil
+            if lastError != nil { lastError = nil }
             refreshChannels()
         }
         refreshStatusLine()
@@ -327,22 +337,30 @@ public final class MacChatLogSessionAdapter: ObservableObject {
     /// that no longer exists (after a clear) falls back
     /// to "All".
     private func refreshChannels() {
-        channels = MacChatLogStore.channels(records: records)
-        if !channels.contains(where: { $0.key == selectedChannelKey }) {
+        let next = MacChatLogStore.channels(records: records)
+        let unchanged = next.count == channels.count
+            && zip(next, channels).allSatisfy {
+                $0.key == $1.key && $0.label == $1.label
+            }
+        if !unchanged { channels = next }
+        if !channels.contains(where: { $0.key == selectedChannelKey })
+            && selectedChannelKey != MacChatLogStore.channelAll {
             selectedChannelKey = MacChatLogStore.channelAll
         }
     }
 
     private func refreshStatusLine() {
+        let line: String
         if session == nil {
-            statusLine = "No session — chat logs are unavailable until login."
+            line = "No session — chat logs are unavailable until login."
         } else if !chatLogsEnabled {
-            statusLine = "Chat logging is off — new messages are not being written to the transcript."
+            line = "Chat logging is off — new messages are not being written to the transcript."
         } else if records.isEmpty {
-            statusLine = "No chat logged yet — say something."
+            line = "No chat logged yet — say something."
         } else {
-            statusLine = "\(records.count) logged line\(records.count == 1 ? "" : "s") (\(channels.count - 1) channel\(channels.count - 1 == 1 ? "" : "s"))."
+            line = "\(records.count) logged line\(records.count == 1 ? "" : "s") (\(channels.count - 1) channel\(channels.count - 1 == 1 ? "" : "s"))."
         }
+        if statusLine != line { statusLine = line }
     }
 
     // MARK: Load / clear / export
@@ -351,7 +369,8 @@ public final class MacChatLogSessionAdapter: ObservableObject {
     /// published records (the window calls this on
     /// appear). Signed out this clears to empty.
     public func loadLogs() {
-        records = store.loadAll(accountKey: account)
+        let loaded = store.loadAll(accountKey: account)
+        if loaded != records { records = loaded }
         refreshChannels()
         refreshStatusLine()
     }
@@ -361,8 +380,8 @@ public final class MacChatLogSessionAdapter: ObservableObject {
     /// untouched — new arrivals log again at once.
     public func clearLogs() {
         store.clear(accountKey: account)
-        records = []
-        lastError = nil
+        if !records.isEmpty { records = [] }
+        if lastError != nil { lastError = nil }
         refreshChannels()
         refreshStatusLine()
     }

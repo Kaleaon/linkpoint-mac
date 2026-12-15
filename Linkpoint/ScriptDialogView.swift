@@ -37,7 +37,7 @@ import SwiftUI
 /// dialog; dismissing the sheet (swipe / Escape) ignores
 /// the dialog, exactly like the Ignore button.
 struct ScriptDialogSheetView: View {
-    @ObservedObject var adapter: MacScriptDialogAdapter
+    var adapter: MacScriptDialogAdapter
     @State private var text: String = ""
     @State private var notice: String?
 

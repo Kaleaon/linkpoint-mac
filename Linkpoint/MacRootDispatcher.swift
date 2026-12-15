@@ -123,7 +123,7 @@ struct MacRootDispatcher: View {
     /// paint is exactly today's docked root.
     @State private var selectedTab: MacDesignPackTab = .world
     /// The radar session adapter's first owner (D-C357-8).
-    @StateObject private var radarAdapter = MacRadarSessionAdapter()
+    @State private var radarAdapter = MacRadarSessionAdapter()
     @State private var showDiagnosticsSheet = false
     @Environment(\.openWindow) private var openWindow
 
@@ -378,7 +378,7 @@ struct MacRadarScreenView: View {
     let crtEnabled: Bool
     let selfId: UUID?
     @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
-    @ObservedObject var radarAdapter: MacRadarSessionAdapter
+    var radarAdapter: MacRadarSessionAdapter
     var onRadarOutbound: ((MacRadarOutbound) -> Void)?
 
     /// Tap-to-teleport (true) or walk-to (false) — Android

@@ -28,7 +28,7 @@ struct SessionView: View {
     @ObservedObject var streamingAdapter: MacAssetStreamingAdapter
     @ObservedObject var teleportAdapter: MacTeleportSessionAdapter
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
-    @ObservedObject var dialogAdapter: MacScriptDialogAdapter
+    var dialogAdapter: MacScriptDialogAdapter
     @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
     // The viewer mode (U-56, mirror cycle 61): the store is the
     // persistence owner (the Settings pane writes it) and the
@@ -123,7 +123,7 @@ struct SessionView: View {
     // Presence window — and never claims a status
     // the adapter has not set: it reads the
     // adapter's config, which starts Online.
-    @ObservedObject var presenceAdapter: MacPresenceSessionAdapter
+    var presenceAdapter: MacPresenceSessionAdapter
     @Environment(\.openWindow) private var openWindow
 
     /// The docked-layout flag as read once, at session-window
