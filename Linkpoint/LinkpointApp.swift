@@ -168,7 +168,7 @@ struct LinkpointApp: App {
     // exists (mirror cycle 17, design §6). Until then it holds
     // the cycle-15 store only: no live session, no grid lookup,
     // no teleport send — the panel honestly reads idle.
-    @StateObject private var teleportAdapter = MacTeleportSessionAdapter()
+    @State private var teleportAdapter = MacTeleportSessionAdapter()
     // The external-SLurl deep-link handler lives at the app
     // level (mirror cycle 74) so the OS entry point
     // (`.onOpenURL` on the main window, schemes registered in
@@ -186,7 +186,7 @@ struct LinkpointApp: App {
     // (U-79, mirror cycle 44). Until then it holds no feed and
     // no markers: no live session, no self position — the window
     // honestly reads not-connected.
-    @StateObject private var minimapAdapter = MacMinimapSessionAdapter()
+    @State private var minimapAdapter = MacMinimapSessionAdapter()
     // The voice-moderation adapter lives at the app level so the
     // moderation window, the session screen, and the menu bar's
     // Moderation menu read the same object — and so the session
@@ -245,7 +245,7 @@ struct LinkpointApp: App {
     // tree, no contents. It holds no per-account state, so there
     // is no setAccount — the session cycle owns attach, and Log
     // Out owns detach (see `MacInventorySessionAdapter.attach`).
-    @StateObject private var inventoryAdapter = MacInventorySessionAdapter()
+    @State private var inventoryAdapter = MacInventorySessionAdapter()
     // The asset-upload adapter lives at the app level so the
     // Upload Asset window reads the same object the session
     // cycle attaches the live ViewerSession's upload verbs to
@@ -266,7 +266,7 @@ struct LinkpointApp: App {
     // objects, no properties fetch. Its account follows the
     // login (see the onChange below); signed out it holds an
     // empty blacklist and writes nothing.
-    @StateObject private var areaSearchAdapter = MacAreaSearchSessionAdapter()
+    @State private var areaSearchAdapter = MacAreaSearchSessionAdapter()
     // The world-tools adapter (mirror cycle 611, live
     // wiring of the cycle-609 #167 contract + cycle-608
     // #187 localization contract): app-level so the
@@ -2535,4 +2535,5 @@ struct LinkpointApp: App {
         return "Track: \(track.name) — \(state), no session connected."
     }
 }
+
 

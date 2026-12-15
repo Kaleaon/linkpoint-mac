@@ -26,10 +26,10 @@ struct SessionView: View {
     @ObservedObject var cameraModel: CameraViewModel
     @ObservedObject var lodAdapter: MacMeshLodAdapter
     @ObservedObject var streamingAdapter: MacAssetStreamingAdapter
-    @ObservedObject var teleportAdapter: MacTeleportSessionAdapter
+    var teleportAdapter: MacTeleportSessionAdapter
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
     var dialogAdapter: MacScriptDialogAdapter
-    @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
+    var minimapAdapter: MacMinimapSessionAdapter
     // The viewer mode (U-56, mirror cycle 61): the store is the
     // persistence owner (the Settings pane writes it) and the
     // adapter is the session surface (the session cycle attaches
@@ -84,7 +84,7 @@ struct SessionView: View {
     // verbs. The session screen shows the Inventory button
     // (opening the Inventory window) and the one-line status —
     // it never claims inventory the grid has not sent.
-    @ObservedObject var inventoryAdapter: MacInventorySessionAdapter
+    var inventoryAdapter: MacInventorySessionAdapter
     // The asset-upload studio (mirror cycle 120/121): the
     // adapter is the session surface for the upload
     // capability, the target folder, and the seven per-kind
@@ -692,4 +692,5 @@ struct SessionView: View {
         return "Render others as: \(renderModeStore.settings.othersMode.displayName) (stored — no session connected)."
     }
 }
+
 

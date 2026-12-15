@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Minimap session adapter (U-79, mirror cycle 44)
@@ -176,7 +177,8 @@ enum MacMapTapResult: Equatable {
 }
 
 /// The per-session minimap adapter.
-final class MacMinimapSessionAdapter: ObservableObject {
+@Observable
+final class MacMinimapSessionAdapter {
 
     /// The ROTATE toggle's honest line (spec §4.3, D-U79-4).
     static let rotateHonestLine = "Rotate arrives with the 3D view — no heading source yet."
@@ -187,7 +189,7 @@ final class MacMinimapSessionAdapter: ObservableObject {
     /// The 1 s poll interval (spec §4.7).
     static let pollIntervalSeconds: TimeInterval = 1.0
 
-    private let waypointStore = MacWaypointStore()
+    @ObservationIgnored private let waypointStore = MacWaypointStore()
 
     /// The account the waypoint file belongs to, or nil when
     /// signed out. Set by the app on login change; a new
@@ -196,16 +198,16 @@ final class MacMinimapSessionAdapter: ObservableObject {
     /// leaks into the window.
     private(set) var account: String?
 
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
     /// The self position from the last feed, or nil before one
     /// arrives — the view places markers as offsets from it.
-    @Published private(set) var selfPosition: (x: Double, y: Double, z: Double)?
-    @Published private(set) var markers: [MacMinimapMarker] = []
-    @Published private(set) var zoom: MacMinimapZoom = .medium
+    private(set) var selfPosition: (x: Double, y: Double, z: Double)?
+    private(set) var markers: [MacMinimapMarker] = []
+    private(set) var zoom: MacMinimapZoom = .medium
     /// Range rings on/off (pass 2, mirror cycle 141): the pc's
     /// RINGS toggle, as adapter state — default ON, the rings
     /// draw around SELF whenever the map draws.
-    @Published private(set) var showRangeRings: Bool = true
+    private(set) var showRangeRings: Bool = true
     /// Camera heading provider (pass 2, mirror cycle 141): the
     /// orbit camera's yaw in radians, or nil when no 3D view
     /// exists — the wedge is simply not drawn then, never
@@ -225,10 +227,10 @@ final class MacMinimapSessionAdapter: ObservableObject {
     /// circle in this direction. Nil for a same-region
     /// waypoint (the flag + bearing line come from the
     /// waypoint marker itself).
-    @Published private(set) var waypointRegionBearing: Double?
+    private(set) var waypointRegionBearing: Double?
     /// Party members with no position, for the Elsewhere rows
     /// (§8). Names only, never a dot.
-    @Published private(set) var partyElsewhereNames: [String] = []
+    private(set) var partyElsewhereNames: [String] = []
 
     private var lastFeed: MacMinimapFeed?
 
@@ -359,8 +361,11 @@ final class MacMinimapSessionAdapter: ObservableObject {
     /// pure, so re-running it on a tick is free and cannot
     /// invent a marker the feed does not hold.
     func refresh(feed: MacMinimapFeed) {
-        lastFeed = feed
-        isConnected = feed.selfPosition != nil
+        // Cycle 631: 1 s poll — suppress equal values.
+        if lastFeed != feed { lastFeed = feed }
+        if isConnected != (feed.selfPosition != nil) {
+            isConnected = feed.selfPosition != nil
+        }
         // Cycle 465: route through the decoupled channel —
         // metadata applies only on change, position follows
         // with the 0.01 m suppression, so a walk never
@@ -379,11 +384,18 @@ final class MacMinimapSessionAdapter: ObservableObject {
         } else {
             agentPositionChannel.resetForTeardown()
         }
-        selfPosition = agentPositionChannel.position.map {
+        let nextSelfPosition = agentPositionChannel.position.map {
             (x: Double($0.x), y: Double($0.y),
              z: Double($0.z))
         } ?? feed.selfPosition
-        partyElsewhereNames = feed.partyElsewhereNames
+        if selfPosition?.x != nextSelfPosition?.x
+            || selfPosition?.y != nextSelfPosition?.y
+            || selfPosition?.z != nextSelfPosition?.z {
+            selfPosition = nextSelfPosition
+        }
+        if partyElsewhereNames != feed.partyElsewhereNames {
+            partyElsewhereNames = feed.partyElsewhereNames
+        }
         deriveMarkers(now: Date())
         checkArrival()
     }
@@ -401,8 +413,10 @@ final class MacMinimapSessionAdapter: ObservableObject {
 
     private func deriveMarkers(now: Date) {
         guard let feed = lastFeed, let selfPosition = feed.selfPosition else {
-            markers = []
-            waypointRegionBearing = nil
+            if !markers.isEmpty { markers = [] }
+            if waypointRegionBearing != nil {
+                waypointRegionBearing = nil
+            }
             return
         }
         var next: [MacMinimapMarker] = []
@@ -426,12 +440,17 @@ final class MacMinimapSessionAdapter: ObservableObject {
                 altitudeMark: .none,
                 isEdgeClamped: false,
                 edgeDistanceMeters: nil))
-            waypointRegionBearing = nil
+            if waypointRegionBearing != nil {
+                waypointRegionBearing = nil
+            }
         } else if let waypoint = waypointStore.waypoint {
-            waypointRegionBearing = MinimapGeometry.regionBearing(
+            let bearing = MinimapGeometry.regionBearing(
                 fromHandle: feed.regionHandle ?? waypoint.regionHandle,
                 toHandle: waypoint.regionHandle)
-        } else {
+            if waypointRegionBearing != bearing {
+                waypointRegionBearing = bearing
+            }
+        } else if waypointRegionBearing != nil {
             waypointRegionBearing = nil
         }
 
@@ -476,7 +495,7 @@ final class MacMinimapSessionAdapter: ObservableObject {
         // flag/pin glyph at the edge; avatars keep the
         // triangle. The view draws the triangle from
         // `isEdgeClamped`; the marker keeps its kind.
-        markers = next.map { marker in
+        let derivedMarkers = next.map { marker in
             guard marker.kind != .selfMarker else { return marker }
             let dx = marker.x - selfPosition.x
             let dy = marker.y - selfPosition.y
@@ -488,6 +507,9 @@ final class MacMinimapSessionAdapter: ObservableObject {
                 return clamped
             }
             return marker
+        }
+        if markers != derivedMarkers {
+            markers = derivedMarkers
         }
     }
 
@@ -513,6 +535,7 @@ final class MacMinimapSessionAdapter: ObservableObject {
     // MARK: - Zoom
 
     func setZoom(_ zoom: MacMinimapZoom) {
+        guard self.zoom != zoom else { return }
         self.zoom = zoom
         // A zoom change re-clamps the edge arrows against the
         // new span — re-derive from the last feed.
@@ -524,7 +547,7 @@ final class MacMinimapSessionAdapter: ObservableObject {
     /// re-derive is needed — the rings are drawn from the zoom
     /// span, not from the feed.
     func setShowRangeRings(_ show: Bool) {
-        showRangeRings = show
+        if showRangeRings != show { showRangeRings = show }
     }
 
     // MARK: - Waypoint set paths (spec §6.2)
@@ -617,3 +640,4 @@ final class MacMinimapSessionAdapter: ObservableObject {
         if lastFeed != nil { deriveMarkers(now: Date()) }
     }
 }
+

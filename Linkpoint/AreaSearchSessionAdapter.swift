@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -100,42 +101,47 @@ import SwiftUI
 /// never clears the blacklist on connect, by design — the
 /// next login loads its own file over it).
 @MainActor
-final class MacAreaSearchSessionAdapter: ObservableObject {
+@Observable
+final class MacAreaSearchSessionAdapter {
 
     /// The results of the last search, in the chosen sort
     /// order. Empty before the first search, and cleared on
     /// logout — results belong to the session that produced
     /// them, never to the next login.
-    @Published private(set) var results: [MacAreaHit] = []
+    private(set) var results: [MacAreaHit] = []
     /// True while a search is in flight. A second Search
     /// while one runs is refused by the view (one search at
     /// a time — the core's in-flight cap is 762 properties,
     /// and the shell never stacks searches).
-    @Published private(set) var isSearching: Bool = false
+    private(set) var isSearching: Bool = false
     /// The last search or action failure, in plain words,
     /// or nil when the last action succeeded. The floater
     /// shows this; it never shows a stack trace.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
     /// The blacklisted asset UUIDs, newest-first by UUID
     /// string (the file is sorted; the manager lists in
     /// file order). Empty when no session is attached and
     /// no file exists — an empty blacklist, never an error.
-    @Published private(set) var blacklistedAssetIds: [String] = []
+    private(set) var blacklistedAssetIds: [String] = []
     /// True while a live session is attached. The floater
     /// reads "Not connected" until the session cycle
     /// attaches one.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
     /// How the results are ordered. The core returns hits
     /// in snapshot order; the shell sorts for display.
-    @Published var sort: MacAreaSearchSort = .name {
-        didSet { results = macAreaSearchSort(results, by: sort) }
+    var sort: MacAreaSearchSort = .name {
+        didSet {
+            guard sort != oldValue else { return }
+            let sorted = macAreaSearchSort(results, by: sort)
+            if results != sorted { results = sorted }
+        }
     }
 
     /// The account the blacklist file belongs to, or nil
     /// when signed out. Set by the app on login change.
     private(set) var account: String?
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     // MARK: - Session cycle
 
@@ -161,10 +167,10 @@ final class MacAreaSearchSessionAdapter: ObservableObject {
     /// the next login loads its own file over it.
     func detach() {
         session = nil
-        isConnected = false
-        results = []
-        lastError = nil
-        isSearching = false
+        if isConnected { isConnected = false }
+        if !results.isEmpty { results = [] }
+        if lastError != nil { lastError = nil }
+        if isSearching { isSearching = false }
         refreshBlacklist()
     }
 
@@ -186,8 +192,8 @@ final class MacAreaSearchSessionAdapter: ObservableObject {
     func setAccount(_ account: String?) {
         guard account != self.account else { return }
         self.account = account
-        results = []
-        lastError = nil
+        if !results.isEmpty { results = [] }
+        if lastError != nil { lastError = nil }
         if let account, let text = MacAssetBlacklistFile.loadText(for: account) {
             session?.loadAssetBlacklist(text: text)
         }
@@ -401,14 +407,18 @@ final class MacAreaSearchSessionAdapter: ObservableObject {
     /// none is (the manager lists the file then, tolerantly
     /// parsed — a foreign file reads as empty).
     private func refreshBlacklist() {
+        let next: [String]
         if let session {
-            blacklistedAssetIds = ((session.blacklistedAssets() as? NSArray) ?? [])
+            next = ((session.blacklistedAssets() as? NSArray) ?? [])
                 .compactMap { ($0 as? LinkpointBase.Uuid)?.description }
                 .sorted()
         } else if let account, let text = MacAssetBlacklistFile.loadText(for: account) {
-            blacklistedAssetIds = MacAssetBlacklistFile.parseIds(text)
+            next = MacAssetBlacklistFile.parseIds(text)
         } else {
-            blacklistedAssetIds = []
+            next = []
+        }
+        if blacklistedAssetIds != next {
+            blacklistedAssetIds = next
         }
     }
 
@@ -422,3 +432,4 @@ final class MacAreaSearchSessionAdapter: ObservableObject {
         refreshBlacklist()
     }
 }
+

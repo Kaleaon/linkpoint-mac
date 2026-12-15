@@ -19,7 +19,7 @@ import SwiftUI
 // nothing.
 
 struct AreaSearchView: View {
-    @ObservedObject var adapter: MacAreaSearchSessionAdapter
+    @Bindable var adapter: MacAreaSearchSessionAdapter
     // The L$ payment adapter (mirror cycle 77): the per-row
     // "Pay L$" action opens the confirmed-payment modal for
     // that object. The view passes the hit's id, name, and
@@ -323,3 +323,4 @@ struct AreaSearchView: View {
 func macAreaSearchShortId(_ uuid: String) -> String {
     String(uuid.prefix(8))
 }
+

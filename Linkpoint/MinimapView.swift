@@ -52,7 +52,7 @@ import SwiftUI
 
 /// The minimap window's content.
 struct MinimapView: View {
-    @ObservedObject var adapter: MacMinimapSessionAdapter
+    var adapter: MacMinimapSessionAdapter
     /// The signed-in account's full name, or nil when signed
     /// out — passed in from the app so the adapter can be
     /// (re)pointed at the right account when the window opens.
@@ -624,7 +624,7 @@ struct MinimapView: View {
 /// same per-session adapter as the minimap window. Nil adapter
 /// or disconnected → the honest `Not connected` line.
 struct MinimapMarkersSectionView: View {
-    @ObservedObject var adapter: MacMinimapSessionAdapter
+    var adapter: MacMinimapSessionAdapter
 
     var body: some View {
         Section("Markers") {
@@ -660,3 +660,4 @@ struct MinimapMarkersSectionView: View {
         }
     }
 }
+

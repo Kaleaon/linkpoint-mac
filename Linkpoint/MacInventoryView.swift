@@ -40,7 +40,7 @@ import SwiftUI
 /// The inventory workspace window (the trunk's `InventoryScreen`
 /// in macOS parameters).
 public struct MacInventoryView: View {
-    @ObservedObject var adapter: MacInventorySessionAdapter
+    @Bindable var adapter: MacInventorySessionAdapter
     /// The app-level SLurl handler: notecard SLurl chips set its
     /// `pendingTeleportPrompt`, and the app's existing confirm
     /// sheet asks before teleporting (the trunk's
@@ -1102,3 +1102,4 @@ enum MacSafeListRow428TestVectors {
         return failures
     }
 }
+

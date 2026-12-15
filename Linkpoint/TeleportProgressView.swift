@@ -43,7 +43,7 @@ import SwiftUI
 /// (debug only), elapsed time, status / error, and the
 /// Retry / Cancel / Dismiss actions with their gates.
 struct TeleportProgressView: View {
-    @ObservedObject var adapter: MacTeleportSessionAdapter
+    var adapter: MacTeleportSessionAdapter
     /// The logged-in account, or nil before login — the panel
     /// says so rather than offering teleports against nothing.
     var account: String?
@@ -198,4 +198,5 @@ struct TeleportProgressView: View {
         }
     }
 }
+
 

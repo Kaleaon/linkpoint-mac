@@ -94,7 +94,7 @@ struct MacRootDispatcher: View {
     /// Self id for the radar bar's self-guards — the
     /// session's agent id parsed as a UUID, or nil.
     let selfId: UUID?
-    @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
+    var minimapAdapter: MacMinimapSessionAdapter
     var dockedStore: MacDockedSessionStore
     /// Diagnostics lines, computed live on open (the
     /// SessionView pattern) — the dispatcher presents the
@@ -377,7 +377,7 @@ struct MacRadarScreenView: View {
     let theme: MacResolvedTheme
     let crtEnabled: Bool
     let selfId: UUID?
-    @ObservedObject var minimapAdapter: MacMinimapSessionAdapter
+    var minimapAdapter: MacMinimapSessionAdapter
     var radarAdapter: MacRadarSessionAdapter
     var onRadarOutbound: ((MacRadarOutbound) -> Void)?
 
@@ -754,4 +754,5 @@ struct MacRadarScreenView: View {
         }
     }
 }
+
 

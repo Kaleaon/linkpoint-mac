@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Teleport session adapter (mirror cycle 17)
@@ -73,7 +74,8 @@ struct MacPendingTeleportReissue: Equatable {
 /// the UI-facing gates and seams. Mirrors the Android trunk's
 /// `ViewerSession` teleport-session surface
 /// (`ViewerSession.kt:298-418, 1017-1035`).
-final class MacTeleportSessionAdapter: ObservableObject {
+@Observable
+final class MacTeleportSessionAdapter {
 
     /// The trunk's COMPLETED auto-clear: `completeTeleportSession`
     /// clears the state 500 ms later (`ViewerSession.kt:371-376`,
@@ -92,18 +94,18 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// failed or cancelled session is invented anywhere.
     static let pendingTerminalAutoClearTimeout: TimeInterval? = nil
 
-    private let store = MacTeleportSessionStore()
+    @ObservationIgnored private let store = MacTeleportSessionStore()
 
     /// The current session state, as last read from the store.
     /// Nil when there is no session — unknown, never fabricated.
-    @Published private(set) var snapshot: MacTeleportSessionState?
+    private(set) var snapshot: MacTeleportSessionState?
 
     /// A connected retry's re-issue, pending a handler. Set when
     /// `retry()` restarts a session while no re-issue handler is
     /// attached; cleared when the handler is attached and the
     /// re-issue is delivered, or when the session is cancelled /
     /// the adapter is reset on disconnect.
-    @Published private(set) var pendingReissue: MacPendingTeleportReissue?
+    private(set) var pendingReissue: MacPendingTeleportReissue?
 
     /// Cycle 612 (Android PR #851): the last failure's
     /// classification — canonical reason code, expected-
@@ -111,7 +113,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// the localized text for `localizationKey`; the raw
     /// simulator token (e.g. invalid_tport) never surfaces,
     /// and an expected rejection never auto-reports.
-    @Published private(set) var lastFailure:
+    private(set) var lastFailure:
         MacTeleportClassifiedFailure612?
 
     /// The core `teleportSession` flow observation is NOT pinned
@@ -142,7 +144,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// True while a COMPLETED auto-clear is scheduled but not
     /// yet fired — one timer at most, so repeated observations
     /// of the same COMPLETED state never stack timers.
-    private var completedClearPending = false
+    @ObservationIgnored private var completedClearPending = false
 
     /// The re-issue handler, set by the session cycle once a
     /// live `ViewerSession` exists to re-issue through (home
@@ -151,7 +153,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// (INITIATING, shown in the panel) and parks the re-issue
     /// in `pendingReissue` — it is never silently dropped and
     /// never faked as sent.
-    private var reissueHandler: ((MacPendingTeleportReissue) -> Void)?
+    @ObservationIgnored private var reissueHandler: ((MacPendingTeleportReissue) -> Void)?
 
     // MARK: - Gates (the panel's enablement rules)
 
@@ -246,7 +248,11 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// session-cycle feed lands in the UI. Also the single place
     /// a COMPLETED auto-clear is scheduled (see there).
     func refreshSnapshot() {
-        snapshot = store.current
+        // Cycle 631: the panel timer polls this; an
+        // equal snapshot must not invalidate readers.
+        if snapshot != store.current {
+            snapshot = store.current
+        }
         scheduleCompletedClearIfNeeded()
     }
 
@@ -299,7 +305,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
             return
         }
         let classified = MacTeleportFailure612.classify(reason)
-        lastFailure = classified
+        if lastFailure != classified { lastFailure = classified }
         store.failTeleportSession(
             reason: classified.message, attemptId: attemptId)
         refreshSnapshot()
@@ -384,7 +390,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     func cancel() {
         guard canCancel else { return }
         store.cancelTeleportSession()
-        pendingReissue = nil
+        if pendingReissue != nil { pendingReissue = nil }
         refreshSnapshot()
     }
 
@@ -468,7 +474,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     func attachReissueHandler(_ handler: @escaping (MacPendingTeleportReissue) -> Void) {
         reissueHandler = handler
         if let pending = pendingReissue {
-            pendingReissue = nil
+            if pendingReissue != nil { pendingReissue = nil }
             handler(pending)
         }
     }
@@ -480,7 +486,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     func resetOnDisconnected() {
         store.cancelTeleportSession()
         store.isConnected = false
-        pendingReissue = nil
+        if pendingReissue != nil { pendingReissue = nil }
         completedClearPending = false
         refreshSnapshot()
     }
@@ -514,4 +520,5 @@ final class MacTeleportSessionAdapter: ObservableObject {
         }
     }
 }
+
 

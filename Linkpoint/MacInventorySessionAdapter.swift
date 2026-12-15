@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -156,62 +157,63 @@ public enum MacInventoryActionResult: Equatable {
 /// verbs that mutate it. Polls the core once a second while
 /// attached (the filter-log precedent); each fire is one
 /// synchronous `.value` snapshot.
-public final class MacInventorySessionAdapter: ObservableObject {
+@Observable
+public final class MacInventorySessionAdapter {
     /// The fetched inventory snapshot, as the shell models it.
-    @Published public private(set) var state: MacInventoryState = MacInventoryState()
+    public private(set) var state: MacInventoryState = MacInventoryState()
     /// The folder the detail list shows (a path below root).
-    @Published public private(set) var path: [String] = []
+    public private(set) var path: [String] = []
     /// The search text; a non-blank query searches all loaded
     /// folders and items instead of the current folder.
-    @Published public var searchQuery: String = ""
+    public var searchQuery: String = ""
     /// The selected folder's id, or nil when the root is shown.
-    @Published public private(set) var selectedFolderId: String?
+    public private(set) var selectedFolderId: String?
     /// One-line status for the window subtitle.
-    @Published public private(set) var statusLine: String = "No session — inventory is unavailable until login."
+    public private(set) var statusLine: String = "No session — inventory is unavailable until login."
     /// Whether a live session is attached.
-    @Published public private(set) var isSessionAttached: Bool = false
+    public private(set) var isSessionAttached: Bool = false
     /// True while a mutation is in flight (the trunk's
     /// `mutationBusy` spinner).
-    @Published public private(set) var mutationBusy: Bool = false
+    public private(set) var mutationBusy: Bool = false
     /// The last mutation error, shown as the window's error line.
-    @Published public private(set) var lastError: String?
+    public private(set) var lastError: String?
     /// The last folder-load failure, sticky until a fetch
     /// succeeds or the user retries (PR #22 retry UI: the 1 s
     /// poll clears `lastError` on every snapshot, so a load
     /// failure needs its own line or the Retry button would
     /// flash away within a second).
-    @Published public private(set) var loadError: String?
+    public private(set) var loadError: String?
     /// The folder whose load failed (the retry target).
-    @Published public private(set) var failedFolderId: String?
+    public private(set) var failedFolderId: String?
     /// The notecard the reader shows, if one is open.
-    @Published public private(set) var readingNotecard: MacInventoryItem?
+    public private(set) var readingNotecard: MacInventoryItem?
     /// The reader's body text, once fetched.
-    @Published public private(set) var notecardBody: String?
+    public private(set) var notecardBody: String?
     /// True while the reader waits on the fetch.
-    @Published public private(set) var notecardLoading: Bool = false
+    public private(set) var notecardLoading: Bool = false
     /// The reader's error, when the fetch failed or is unavailable.
-    @Published public private(set) var notecardError: String?
+    public private(set) var notecardError: String?
     /// The Quick Unpacker progress state the banner shows
     /// (cycle 342, trunk `UnpackProgressState`); idle until
     /// the engine lands (C342-B1).
-    @Published public private(set) var unpackProgress: MacUnpackProgressState = .idle
+    public private(set) var unpackProgress: MacUnpackProgressState = .idle
     /// The texture the preview sheet shows, if one is open.
-    @Published public private(set) var previewingTexture: MacInventoryItem?
+    public private(set) var previewingTexture: MacInventoryItem?
     /// The preview's decoded image, once fetched.
-    @Published public private(set) var texturePreviewImage: CGImage?
+    public private(set) var texturePreviewImage: CGImage?
     /// The preview image's dimensions + alpha flag.
-    @Published public private(set) var texturePreviewWidth: Int = 0
-    @Published public private(set) var texturePreviewHeight: Int = 0
-    @Published public private(set) var texturePreviewHasAlpha: Bool = false
+    public private(set) var texturePreviewWidth: Int = 0
+    public private(set) var texturePreviewHeight: Int = 0
+    public private(set) var texturePreviewHasAlpha: Bool = false
     /// True while the preview waits on the fetch.
-    @Published public private(set) var texturePreviewLoading: Bool = false
+    public private(set) var texturePreviewLoading: Bool = false
     /// The preview's error, when the fetch failed or is unavailable.
-    @Published public private(set) var texturePreviewError: String?
+    public private(set) var texturePreviewError: String?
     /// The notecard editor's mode, when the editor is open.
-    @Published public private(set) var notecardEditorMode: MacNotecardEditMode?
+    public private(set) var notecardEditorMode: MacNotecardEditMode?
 
-    private var session: LinkpointBase.ViewerSession?
-    private var pollTimer: Timer?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var pollTimer: Timer?
 
     // MARK: Session cycle
 
@@ -287,17 +289,21 @@ public final class MacInventorySessionAdapter: ObservableObject {
             return
         }
         let mapped = macInventoryState(from: baseState)
-        state = mapped.state
+        // Cycle 631: 1 s poll — equal snapshot/status
+        // must not invalidate the inventory window.
+        if state != mapped.state { state = mapped.state }
         if let root = state.rootId {
-            statusLine = "Inventory — \(state.folders.count) folders known."
+            var nextStatus = "Inventory — \(state.folders.count) folders known."
             if mapped.skippedFolders + mapped.skippedItems > 0 {
-                statusLine += " (\(mapped.skippedFolders + mapped.skippedItems) malformed record(s) skipped.)"
+                nextStatus += " (\(mapped.skippedFolders + mapped.skippedItems) malformed record(s) skipped.)"
             }
+            if statusLine != nextStatus { statusLine = nextStatus }
             if selectedFolderId == nil { selectedFolderId = root }
         } else {
-            statusLine = "Inventory — the grid sent no inventory skeleton yet."
+            let nextStatus = "Inventory — the grid sent no inventory skeleton yet."
+            if statusLine != nextStatus { statusLine = nextStatus }
         }
-        lastError = nil
+        if lastError != nil { lastError = nil }
     }
 
     // MARK: Navigation
@@ -714,3 +720,4 @@ public final class MacInventorySessionAdapter: ObservableObject {
             loaded: loaded), skippedFolders, skippedItems)
     }
 }
+
