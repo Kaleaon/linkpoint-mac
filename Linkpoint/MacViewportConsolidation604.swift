@@ -164,6 +164,9 @@ enum MacViewportConsolidation604 {
         /// Nil when unknown — never an invented UUID.
         var fullId: String?
         var isHud: Bool
+        /// Mirror cycle 614 (Apple PR #216): avatars
+        /// excluded from mesh LOD histogram too.
+        var isAvatar: Bool = false
         var distanceMeters: Double
         var radiusMeters: Double
     }
@@ -226,7 +229,7 @@ enum MacViewportConsolidation604 {
         let factor = max(lodFactor, MacMeshLod.minimumLodFactor)
         var counts = LodHistogram()
         for obj in objects {
-            if obj.isHud { continue }
+            if obj.isHud || obj.isAvatar { continue }
             guard obj.distanceMeters.isFinite,
                   obj.radiusMeters.isFinite else {
                 counts.excludedNonFinite += 1
