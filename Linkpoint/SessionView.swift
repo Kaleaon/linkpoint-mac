@@ -24,7 +24,7 @@ struct SessionView: View {
     @ObservedObject var textModeModel: TextModeViewModel
     @ObservedObject var textureCache: GpuTextureCache
     @ObservedObject var cameraModel: CameraViewModel
-    @ObservedObject var lodAdapter: MacMeshLodAdapter
+    var lodAdapter: MacMeshLodAdapter
     var streamingAdapter: MacAssetStreamingAdapter
     var teleportAdapter: MacTeleportSessionAdapter
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
@@ -47,7 +47,7 @@ struct SessionView: View {
     // and the over-limit count — it never invents a decision of
     // its own.
     var renderModeStore: MacRenderSettingsStore
-    @ObservedObject var renderModeAdapter: MacRenderModeSessionAdapter
+    var renderModeAdapter: MacRenderModeSessionAdapter
     // The per-face media producer (design §6, Phase 5, mirror
     // cycle 63): the adapter is the session surface (the session
     // cycle attaches the live ViewerSession + transport to it).
@@ -61,7 +61,7 @@ struct SessionView: View {
     // its one-line read-out — it never claims a frame was drawn:
     // the renderer cycle owns the drain, and no decoder exists
     // yet.
-    @ObservedObject var mediaPlaybackAdapter: MacMediaPlaybackSessionAdapter
+    var mediaPlaybackAdapter: MacMediaPlaybackSessionAdapter
     // Confirmed L$ payments (mirror cycle 77): the adapter is
     // the session surface for the balance, the payment modal,
     // and the notices list. The session screen shows the

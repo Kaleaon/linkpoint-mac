@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import LinkpointBase
 
 // MARK: - Object-media (MoaP) playback session adapter (design §6,
@@ -159,7 +160,8 @@ protocol MacMediaNavigateTransport {
 /// cycle drives once a session is connected. It owns the playback
 /// impls for the current region — one per (object, face) with
 /// media — plus the decoded-frame queue the renderer drains.
-final class MacMediaPlaybackSessionAdapter: ObservableObject {
+@Observable
+final class MacMediaPlaybackSessionAdapter {
     /// Decoded media frames queued for the render thread; the
     /// oldest are dropped past this (the trunk's
     /// `MAX_MEDIA_FRAMES_QUEUED`, `ViewerSession.kt:66` — like
@@ -171,53 +173,53 @@ final class MacMediaPlaybackSessionAdapter: ObservableObject {
     /// (`startObjectMedia`) works before attach — it is pure local
     /// state, like the trunk's impl registry — but no navigate
     /// post can run until both halves are attached.
-    @Published private(set) var isConnected = false
+    private(set) var isConnected = false
 
     /// The last navigate-post failure, if any. Never shows a stack
     /// trace; cleared on the next successful post. A failed
     /// navigate keeps the current entry — the post failure never
     /// unloads an impl.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The last honest note about a navigate that did not post
     /// (cap or transport missing). Cleared on the next posted
     /// navigate.
-    @Published private(set) var lastNote: String?
+    private(set) var lastNote: String?
 
     /// The live session, once attached. Held for the session's
     /// life; never a session that does not exist yet.
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     /// The transport that performs the navigate cap POST. Set at
     /// attach by the session cycle (the base-backed
     /// implementation, once base follow-up 2 lands).
-    private var navigateTransport: MacMediaNavigateTransport?
+    @ObservationIgnored private var navigateTransport: MacMediaNavigateTransport?
 
     /// The cycle-63 producer adapter this playback adapter reads
     /// entries and media texture ids from. Weak: the app owns the
     /// producer, and the producer's `onEntriesApplied` hook
     /// captures this adapter weakly the other way.
-    private weak var producer: MacObjectMediaSessionAdapter?
+    @ObservationIgnored private weak var producer: MacObjectMediaSessionAdapter?
 
     /// The auto-play settings, as last applied (`applySettings`).
     /// The viewer defaults (both on) until the app applies the
     /// stored settings — so a session that starts before the store
     /// loads behaves the same either way.
-    private var settings = MacMediaPlaybackSettings.viewerDefaults
+    @ObservationIgnored private var settings = MacMediaPlaybackSettings.viewerDefaults
 
     /// Playback impls, one per (object full id, face index) with
     /// media (the trunk's `mediaImpls`, `ViewerSession.kt:287`).
-    private var mediaImpls: [MacMediaImplKey: MacMediaPlayback.MediaImplState] = [:]
+    @ObservationIgnored private var mediaImpls: [MacMediaImplKey: MacMediaPlayback.MediaImplState] = [:]
 
     /// Decoded media frames waiting for the render thread to
     /// upload (the trunk's `mediaFrameQueue`,
     /// `ViewerSession.kt:289`). Bounded, drop-oldest.
-    private var mediaFrameQueue: [MacMediaPlayback.MediaFrameEvent] = []
+    @ObservationIgnored private var mediaFrameQueue: [MacMediaPlayback.MediaFrameEvent] = []
 
     /// In-flight navigate cap POSTs, by (object, face), so a
     /// region change can cancel them (the trunk cancels the media
     /// jobs on a region switch and on teardown).
-    private var inFlightNavigate: [MacMediaImplKey: Task<Void, Never>] = [:]
+    @ObservationIgnored private var inFlightNavigate: [MacMediaImplKey: Task<Void, Never>] = [:]
 
     /// The media-texture registry: which viewer-local media ids
     /// have a texture, at what size, how many bytes, last used
@@ -247,9 +249,9 @@ final class MacMediaPlaybackSessionAdapter: ObservableObject {
     func attach(session: LinkpointBase.ViewerSession, navigateTransport: MacMediaNavigateTransport) {
         self.session = session
         self.navigateTransport = navigateTransport
-        isConnected = true
-        lastError = nil
-        lastNote = nil
+        if isConnected != true { isConnected = true }
+        if lastError != nil { lastError = nil }
+        if lastNote != nil { lastNote = nil }
     }
 
     /// Detach on logout / teardown. The impl registry, the frame
@@ -260,10 +262,10 @@ final class MacMediaPlaybackSessionAdapter: ObservableObject {
     func detach() {
         session = nil
         navigateTransport = nil
-        isConnected = false
+        if isConnected != false { isConnected = false }
         resetPlaybackState()
-        lastError = nil
-        lastNote = nil
+        if lastError != nil { lastError = nil }
+        if lastNote != nil { lastNote = nil }
     }
 
     /// Alias the session window's Log Out path uses, matching the
@@ -483,13 +485,13 @@ final class MacMediaPlaybackSessionAdapter: ObservableObject {
         mediaImpls[key] = next
         if let session, let transport = navigateTransport,
            let cap = Self.objectMediaNavigateCapUrl(session: session) {
-            lastNote = nil
+            if lastNote != nil { lastNote = nil }
             let task = Task {
                 await self.postMediaNavigate(capUrl: cap, transport: transport, objectId: objectId, faceIndex: faceIndex, newUrl: newUrl)
             }
             inFlightNavigate[key] = task
         } else if session != nil && navigateTransport == nil {
-            lastNote = "ObjectMediaNavigate cap not posted for \(objectId.uuidString): no navigate transport attached — the base-backed implementation lands with base follow-up 2."
+            if lastNote != "ObjectMediaNavigate cap not posted for \(objectId.uuidString): no navigate transport attached — the base-backed implementation lands with base follow-up 2." { lastNote = "ObjectMediaNavigate cap not posted for \(objectId.uuidString): no navigate transport attached — the base-backed implementation lands with base follow-up 2." }
         }
         return .allowed
     }
@@ -508,12 +510,12 @@ final class MacMediaPlaybackSessionAdapter: ObservableObject {
             guard let producer else { return }
             let applied = producer.applyNavigateResponse(fullId: objectId, entries: result.entries, version: result.version)
             if applied {
-                lastError = nil
+                if lastError != nil { lastError = nil }
             }
         } catch is CancellationError {
             return
         } catch {
-            lastError = "ObjectMediaNavigate post failed for \(objectId.uuidString): \(error.localizedDescription)"
+            if lastError != "ObjectMediaNavigate post failed for \(objectId.uuidString): \(error.localizedDescription)" { lastError = "ObjectMediaNavigate post failed for \(objectId.uuidString): \(error.localizedDescription)" }
         }
     }
 

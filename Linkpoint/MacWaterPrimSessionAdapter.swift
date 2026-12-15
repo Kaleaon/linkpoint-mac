@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Water-prim session adapter (cycle 85)
@@ -30,7 +31,7 @@ import SwiftUI
 // macOS parameters: the cache is per-SESSION, not per-window
 // (one plan set per session, shared by every world-view window
 // of that session — the same single-set shape as the glint/fog
-// bindings). The adapter is an `ObservableObject` with a
+// bindings). The adapter is `@Observable` with a
 // `planVersion` clock (the cycle-84 reporter precedent) so a
 // future world view can observe plan changes; the draw half
 // (cycle 87: `drawnObjectIds` + `surfaceFootprint(for:)` below;
@@ -80,13 +81,14 @@ import SwiftUI
 // make the re-drive a no-op when nothing moved.
 
 /// Per-session water-prim plan cache + marker tracker.
-final class MacWaterPrimSessionAdapter: ObservableObject {
+@Observable
+final class MacWaterPrimSessionAdapter {
     /// Version clock: bumped on every cache/tracker mutation
     /// so observers can refresh (cycle-84 precedent).
-    @Published private(set) var planVersion = 0
+    private(set) var planVersion = 0
 
     /// Render plans by object id, for the live session only.
-    private(set) var plans: [UUID: MacWaterPrimPlan] = [:]
+    @ObservationIgnored private(set) var plans: [UUID: MacWaterPrimPlan] = [:]
 
     /// The marker tracker: which marked prims still need their
     /// description fetched (format §1).
@@ -100,7 +102,7 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     /// never builds one itself. Wiring is per-session, not
     /// per-window — one supply per session, shared by every
     /// world-view window, like the plan cache itself.
-    var meshSupply: MacWaterPrimMeshSupply? = nil
+    @ObservationIgnored var meshSupply: MacWaterPrimMeshSupply? = nil
 
     /// Note a marker appearance / disappearance for `objectId`
     /// (hover text is / is not the U+2800 marker, in-world or
@@ -322,7 +324,7 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     /// material instance yet (no sky-sample surface, BF-87-3),
     /// so the slots are data until the world view lands
     /// (O87-1). Cleared with the plan cache on disconnect.
-    private(set) var regionDisplacers: [MacWaterPrimRender.MacWaterDisplacerCutGeometry] = []
+    @ObservationIgnored private(set) var regionDisplacers: [MacWaterPrimRender.MacWaterDisplacerCutGeometry] = []
 
     /// Push the latest displacer cuts for the region water
     /// (called from the world view's reconcile on the
@@ -362,7 +364,7 @@ final class MacWaterPrimSessionAdapter: ObservableObject {
     /// session — the same single-set shape as the region
     /// displacer list above. Cleared with the plan cache on
     /// disconnect.
-    private(set) var currentEnvironmentMap: AnyObject? = nil
+    @ObservationIgnored private(set) var currentEnvironmentMap: AnyObject? = nil
 
     /// Push the session's current reflections cubemap — called
     /// from the world view's environment sync on the ~1/s

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
 //
@@ -130,7 +131,8 @@ import LinkpointBase
 /// `detach()` clears the region read-outs and leaves the settings
 /// alone.
 @MainActor
-final class MacRenderModeSessionAdapter: ObservableObject {
+@Observable
+final class MacRenderModeSessionAdapter {
 
     /// The settings the session currently holds, as the core
     /// reports them — or nil while no session is attached. The
@@ -138,36 +140,36 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// show what the session actually has, not what the store
     /// last wrote — the two can disagree until the session cycle
     /// applies the stored value.
-    @Published private(set) var currentSettings: MacRenderSettings?
+    private(set) var currentSettings: MacRenderSettings?
 
     /// The region's reporting-limit / over-limit counts from the
     /// last AvatarRenderInfo GET, or nil while the region has not
     /// reported (the local OpenSim never offers the cap, so this
     /// stays nil there). Per-region: `detach()` clears it.
-    @Published private(set) var regionReport: (reportingLimit: Int, overlimit: Int)?
+    private(set) var regionReport: (reportingLimit: Int, overlimit: Int)?
 
     /// How many avatars in this region are over the session's
     /// complexity limit right now (0 = unlimited, so never any).
     /// The warning bar's count. Per-region: `detach()` clears it.
-    @Published private(set) var overLimitCount: Int = 0
+    private(set) var overLimitCount: Int = 0
 
     /// True while a live session is attached. The pane reads
     /// "Not connected" until the session cycle attaches one.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
 
     /// The last load / apply failure, in plain words, or nil
     /// when the last action succeeded. The pane shows this; it
     /// never shows a stack trace.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The region report the notice was last shown (or
     /// acknowledged) for, and when — the shell-side half of the
     /// 300 s pop-up delay (D57.10). Starts at (0, 0, distant
     /// past) so the first real report can notify.
-    private var lastShownReport: (reporting: Int, overlimit: Int) = (0, 0)
-    private var lastShownAt: Date = .distantPast
+    @ObservationIgnored private var lastShownReport: (reporting: Int, overlimit: Int) = (0, 0)
+    @ObservationIgnored private var lastShownAt: Date = .distantPast
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     // MARK: - Session cycle
 
@@ -181,7 +183,7 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// read-out and the pane never applies.
     func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isConnected = true
+        if isConnected != true { isConnected = true }
         refreshReadout()
     }
 
@@ -193,13 +195,13 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// fire after relog.
     func detach() {
         session = nil
-        isConnected = false
-        currentSettings = nil
-        regionReport = nil
-        overLimitCount = 0
+        if isConnected != false { isConnected = false }
+        if currentSettings != nil { currentSettings = nil }
+        if regionReport != nil { regionReport = nil }
+        if overLimitCount != 0 { overLimitCount = 0 }
         lastShownReport = (0, 0)
         lastShownAt = .distantPast
-        lastError = nil
+        if lastError != nil { lastError = nil }
     }
 
     /// Alias the session window's Log Out path uses, matching the
@@ -222,12 +224,12 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// mirror must not re-apply a value the core already holds.
     func applySettings(_ settings: MacRenderSettings) {
         guard let session else {
-            lastError = "No session connected — the render settings are stored locally and apply on the next login."
+            if lastError != "No session connected — the render settings are stored locally and apply on the next login." { lastError = "No session connected — the render settings are stored locally and apply on the next login." }
             return
         }
         guard settings != currentSettings else { return }
         session.setRenderSettings(settings: Self.coreSettings(settings))
-        lastError = nil
+        if lastError != nil { lastError = nil }
         refreshReadout()
     }
 
@@ -238,11 +240,11 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// (fail-open: bad lines are dropped, never fatal).
     func loadStoredExceptions(_ text: String?) {
         guard let session else {
-            lastError = "No session connected — the stored render exceptions cannot be loaded yet."
+            if lastError != "No session connected — the stored render exceptions cannot be loaded yet." { lastError = "No session connected — the stored render exceptions cannot be loaded yet." }
             return
         }
         session.loadRenderExceptions(text: text)
-        lastError = nil
+        if lastError != nil { lastError = nil }
         refreshReadout()
     }
 
@@ -254,11 +256,11 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// persists the new exceptions with `renderExceptionsText()`.
     func setAvatarSetting(id: String, setting: MacVisualMuteSetting) {
         guard let session else {
-            lastError = "No session connected — the avatar render setting is stored locally and applies on the next login."
+            if lastError != "No session connected — the avatar render setting is stored locally and applies on the next login." { lastError = "No session connected — the avatar render setting is stored locally and applies on the next login." }
             return
         }
         session.setAvatarRenderSetting(id: Self.coreUuid(id), setting: Self.coreMuteSetting(setting))
-        lastError = nil
+        if lastError != nil { lastError = nil }
         refreshReadout()
     }
 
@@ -268,11 +270,11 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// `renderExceptionsText()`.
     func clearAvatarSetting(id: String) {
         guard let session else {
-            lastError = "No session connected — the avatar render setting is stored locally and applies on the next login."
+            if lastError != "No session connected — the avatar render setting is stored locally and applies on the next login." { lastError = "No session connected — the avatar render setting is stored locally and applies on the next login." }
             return
         }
         session.clearAvatarRenderSetting(id: Self.coreUuid(id))
-        lastError = nil
+        if lastError != nil { lastError = nil }
         refreshReadout()
     }
 
@@ -404,17 +406,20 @@ final class MacRenderModeSessionAdapter: ObservableObject {
     /// own computation, never of the region's report.
     func refreshReadout() {
         guard let session else {
-            currentSettings = nil
-            regionReport = nil
-            overLimitCount = 0
+            if currentSettings != nil { currentSettings = nil }
+            if regionReport != nil { regionReport = nil }
+            if overLimitCount != 0 { overLimitCount = 0 }
             return
         }
         let core = session.renderSettings.value
-        currentSettings = Self.macSettings(from: core)
+        if currentSettings != Self.macSettings(from: core) { currentSettings = Self.macSettings(from: core) }
         if let report = session.renderInfoRegion.value {
-            regionReport = (Int(report.reportingLimit), Int(report.overlimit))
+            if regionReport?.reportingLimit != Int(report.reportingLimit)
+                || regionReport?.overlimit != Int(report.overlimit) {
+                regionReport = (Int(report.reportingLimit), Int(report.overlimit))
+            }
         } else {
-            regionReport = nil
+            if regionReport != nil { regionReport = nil }
         }
         let limit = currentSettings?.maxComplexity ?? 0
         if limit > 0,
@@ -423,9 +428,9 @@ final class MacRenderModeSessionAdapter: ObservableObject {
             for case let value as NSNumber in complexities.allValues {
                 if value.int64Value > Int64(limit) { count += 1 }
             }
-            overLimitCount = count
+            if overLimitCount != count { overLimitCount = count }
         } else {
-            overLimitCount = 0
+            if overLimitCount != 0 { overLimitCount = 0 }
         }
     }
 

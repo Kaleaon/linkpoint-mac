@@ -21,7 +21,7 @@ import SwiftUI
 
 struct RenderModeSettingsView: View {
     var store: MacRenderSettingsStore
-    @ObservedObject var adapter: MacRenderModeSessionAdapter
+    var adapter: MacRenderModeSessionAdapter
 
     /// Called after every change so the session cycle can push
     /// the new settings into the connected session

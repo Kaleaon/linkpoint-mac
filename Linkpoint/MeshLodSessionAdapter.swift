@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import simd
 import SwiftUI
 
@@ -94,32 +95,33 @@ struct MacMeshDrawSignature: Equatable {
 /// (asset, LOD), and the selected LOD rides in the draw
 /// signature so approach rebuilds and retreat drops it — no
 /// hysteresis, viewer-faithful.
-final class MacMeshLodAdapter: ObservableObject {
+@Observable
+final class MacMeshLodAdapter {
     /// `RenderVolumeLODFactor` (viewer default 1.0); Prefs
     /// wiring is a follow-up, not this chunk. One value per
     /// session — see the header note.
-    @Published var lodFactor: Float = MacMeshLod.defaultLodFactor
+    var lodFactor: Float = MacMeshLod.defaultLodFactor
 
     /// The mesh fetcher, injected by the session cycle once the
     /// base `LlMesh` decode lands. Nil until then: selection
     /// still works, the fetch half just returns nil — never a
     /// faked decode.
-    var meshFetcher: MacMeshFetcher?
+    @ObservationIgnored var meshFetcher: MacMeshFetcher?
 
     /// The live diagnostics the session window and GPU menu
     /// read. Updated on every selection change.
-    @Published private(set) var diagnostics = MacMeshLodDiagnostics()
+    private(set) var diagnostics = MacMeshLodDiagnostics()
 
     /// Last draw signature per object, for rebuild detection.
-    private var lastSignatureByLocalId: [Int64: MacMeshDrawSignature] = [:]
-    private var selectionChangesTotal = 0
+    @ObservationIgnored private var lastSignatureByLocalId: [Int64: MacMeshDrawSignature] = [:]
+    @ObservationIgnored private var selectionChangesTotal = 0
 
     /// True once the world view has produced a frame — the
     /// histogram's "—" vs zeros rule (spec §4.3): before the
     /// first frame the strip shows "—", not zeros. Set by
     /// `markFrameProduced()` (the world view's per-frame call)
     /// and by `selectionChanged` (a signature implies a frame).
-    private var hasProducedFrame = false
+    @ObservationIgnored private var hasProducedFrame = false
 
     /// The live diagnostics the session window and GPU menu
     /// read. Updated on every selection change.
@@ -293,12 +295,13 @@ final class MacMeshLodAdapter: ObservableObject {
     }
 
     private func refreshDiagnostics() {
-        diagnostics = MacMeshLodDiagnostics(
+        let refreshed = MacMeshLodDiagnostics(
             lodFactor: lodFactor,
             trackedObjectCount: lastSignatureByLocalId.count,
             selectionChangesTotal: selectionChangesTotal,
             downloadsStarted: meshFetcher?.downloadStartCount ?? 0,
             fetcherWired: meshFetcher != nil)
+        if diagnostics != refreshed { diagnostics = refreshed }
     }
 }
 
@@ -336,7 +339,7 @@ struct MacMeshLodDiagnostics: Equatable {
 /// Filament world view is unwired: with no mesh objects it says
 /// so instead of showing a live-looking zero.
 struct MeshLodDiagnosticsView: View {
-    @ObservedObject var adapter: MacMeshLodAdapter
+    var adapter: MacMeshLodAdapter
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

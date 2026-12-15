@@ -134,7 +134,7 @@ struct LinkpointApp: App {
     // so the Settings pane and the View menu's overlay toggle
     // read the same object (mirror cycle 14, LOD UI) — the
     // pane's onChange pushes the factor into this adapter.
-    @StateObject private var lodAdapter = MacMeshLodAdapter()
+    @State private var lodAdapter = MacMeshLodAdapter()
     // The asset-streaming adapter lives at the app level so
     // the session window and the menu bar's GPU menu read the
     // same object — and so the session cycle can attach the
@@ -596,7 +596,7 @@ struct LinkpointApp: App {
     // only — the U-56 precedent — and `loadStoredExceptions` +
     // `applySettings` push the stored values on attach.
     @State private var renderModeStore = MacRenderSettingsStore()
-    @StateObject private var renderModeAdapter = MacRenderModeSessionAdapter()
+    @State private var renderModeAdapter = MacRenderModeSessionAdapter()
     // The per-face media (MoaP) producer (design §6, Phase 5,
     // mirror cycle 63): the adapter is the session surface (the
     // session cycle attaches the live ViewerSession + the
@@ -616,7 +616,7 @@ struct LinkpointApp: App {
     // exist only for faces with media, which need the producer
     // half first.
     @State private var mediaPlaybackStore = MacMediaPlaybackSettingsStore()
-    @StateObject private var mediaPlaybackAdapter = MacMediaPlaybackSessionAdapter()
+    @State private var mediaPlaybackAdapter = MacMediaPlaybackSessionAdapter()
     // The on-device local region (Android PR #23, mirror cycle
     // 180): the store lives at the app level so the Settings
     // window's LOCAL REGION pane reads the same object the
