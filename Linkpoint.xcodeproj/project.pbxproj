@@ -530,6 +530,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000371 /* MacSourceScrapingRatchet602TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000371 /* MacSourceScrapingRatchet602TestVectors.swift */; };
 		A1B2C3D40001000100000373 /* MacProjectorShadowMotion603TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000373 /* MacProjectorShadowMotion603TestVectors.swift */; };
 		A1B2C3D40001000100000375 /* MacViewportConsolidation604TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000375 /* MacViewportConsolidation604TestVectors.swift */; };
+		A1B2C3D40001000100000376 /* MacMultiplatform605.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000376 /* MacMultiplatform605.swift */; };
+		A1B2C3D40001000100000377 /* MacMultiplatform605TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000377 /* MacMultiplatform605TestVectors.swift */; };
 		A1B2C3D400010001000002B6 /* MacHudMeasuredSlotPolicy528.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */; };
 		A1B2C3D400010001000002B8 /* MacAssetBlacklistPolicy529.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B8 /* MacAssetBlacklistPolicy529.swift */; };
 		A1B2C3D400010001000002BA /* MacWearableCodecPolicy530.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002BA /* MacWearableCodecPolicy530.swift */; };
@@ -1125,6 +1127,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000371 /* MacSourceScrapingRatchet602TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSourceScrapingRatchet602TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000373 /* MacProjectorShadowMotion603TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacProjectorShadowMotion603TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000375 /* MacViewportConsolidation604TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacViewportConsolidation604TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000376 /* MacMultiplatform605.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMultiplatform605.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000377 /* MacMultiplatform605TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMultiplatform605TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHudMeasuredSlotPolicy528.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B8 /* MacAssetBlacklistPolicy529.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAssetBlacklistPolicy529.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002BA /* MacWearableCodecPolicy530.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacWearableCodecPolicy530.swift; sourceTree = "<group>"; };
@@ -1719,6 +1723,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000371 /* MacSourceScrapingRatchet602TestVectors.swift */,
 				A1B2C3D40003000300000373 /* MacProjectorShadowMotion603TestVectors.swift */,
 				A1B2C3D40003000300000375 /* MacViewportConsolidation604TestVectors.swift */,
+				A1B2C3D40003000300000376 /* MacMultiplatform605.swift */,
+				A1B2C3D40003000300000377 /* MacMultiplatform605TestVectors.swift */,
 				A1B2C3D400030003000002BD /* MacShapeBomPolicy531TestVectors.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
 				A1B2C3D40003000300000102 /* MacDynamicCubemap.swift */,
@@ -2358,6 +2364,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000371 /* MacSourceScrapingRatchet602TestVectors.swift in Sources */,
 				A1B2C3D40001000100000373 /* MacProjectorShadowMotion603TestVectors.swift in Sources */,
 				A1B2C3D40001000100000375 /* MacViewportConsolidation604TestVectors.swift in Sources */,
+				A1B2C3D40001000100000376 /* MacMultiplatform605.swift in Sources */,
+				A1B2C3D40001000100000377 /* MacMultiplatform605TestVectors.swift in Sources */,
 				A1B2C3D400010001000002BD /* MacShapeBomPolicy531TestVectors.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,
 				A1B2C3D40001000100000102 /* MacDynamicCubemap.swift in Sources */,

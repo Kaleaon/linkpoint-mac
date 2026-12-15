@@ -45,7 +45,17 @@
 				<string>sl</string>
 				<string>hop</string>
 			</array>
-		</dict>
+			<!-- macOS bundle metadata (mirror cycle 605, Apple PR #211):
+	     category, minimum system version from the pbxproj
+	     deployment target, Retina-capable. No LSRequiresIPhoneOS
+	     and no iOS-only usage keys on macOS. -->
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.social-networking</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
 	</array>
 </dict>
 </plist>
