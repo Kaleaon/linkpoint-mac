@@ -50,7 +50,7 @@ import SwiftUI
 
 /// The APPEARANCE pane of the Settings window.
 struct AppearanceSettingsView: View {
-    @ObservedObject var store: MacAppearanceStore
+    var store: MacAppearanceStore
     @State private var selectedFamily: MacPaletteFamily = .all
 
     /// Which preset groups are expanded. All groups start

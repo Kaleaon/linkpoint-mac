@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 import AppKit
 
@@ -273,13 +274,14 @@ enum MacKeyName {
 ///
 /// Home: `~/Library/Application Support/Linkpoint/Controller/<account>/controller-mappings.json`
 @MainActor
-final class MacControllerMappingsStore: ObservableObject {
-    @Published private(set) var mappings: MacKeyboardMappings
+@Observable
+final class MacControllerMappingsStore {
+    private(set) var mappings: MacKeyboardMappings
 
     private(set) var account: String?
 
-    private var directory: URL?
-    private var mappingsURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var mappingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -300,6 +302,7 @@ final class MacControllerMappingsStore: ObservableObject {
     /// no account (signed out) the value still updates in memory
     /// but is not written anywhere.
     func update(_ newValue: MacKeyboardMappings) {
+        guard newValue != mappings else { return }
         mappings = newValue
         save()
     }
@@ -378,7 +381,7 @@ final class MacControllerMappingsStore: ObservableObject {
 // tables are the U-55 surface — O-A11Y-12).
 
 struct MacRemapEditorView: View {
-    @ObservedObject var store: MacControllerMappingsStore
+    var store: MacControllerMappingsStore
 
     /// The action currently in capture (click a row → capture →
     /// press a key). Nil when not capturing.

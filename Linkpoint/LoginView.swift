@@ -233,7 +233,7 @@ struct LoginView: View {
     // tint. It is always present — the main window group injects it
     // as an environment object, and this view is only ever shown
     // inside that group.
-    @EnvironmentObject private var appearance: MacAppearanceStore
+    @Environment(MacAppearanceStore.self) private var appearance
     // The bug reporter (mirror cycle 84, PR #20): the login
     // form's "Send bug report" button reads the saved crash
     // count from it. Injected by the app on the main window

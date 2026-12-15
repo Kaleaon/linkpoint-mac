@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import simd
 import SwiftUI
 
@@ -274,10 +275,11 @@ struct MacShadowDetailSettings: Equatable {
 /// decides per-account. The key is the spec §7-style key for
 /// this setting.
 @MainActor
-final class MacShadowDetailSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacShadowDetailSettings
+@Observable
+final class MacShadowDetailSettingsStore {
+    private(set) var settings: MacShadowDetailSettings
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private static let shadowDetailKey = "linkpoint.shadowDetail"
 
     init(defaults: UserDefaults = .standard) {
@@ -292,6 +294,7 @@ final class MacShadowDetailSettingsStore: ObservableObject {
     /// view yet the value persists only — nothing casts a
     /// shadow until the world view lands.
     func update(_ newValue: MacShadowDetailSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
@@ -332,7 +335,7 @@ final class MacShadowDetailSettingsStore: ObservableObject {
 // landed. The viewer labels are shown verbatim, never renamed.
 
 struct ShadowDetailSettingsView: View {
-    @ObservedObject var store: MacShadowDetailSettingsStore
+    var store: MacShadowDetailSettingsStore
 
     /// Called after every change so the session cycle can push
     /// the new value into the connected session. Nil until a

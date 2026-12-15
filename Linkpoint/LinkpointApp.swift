@@ -319,7 +319,7 @@ struct LinkpointApp: App {
     // There is no app-level punctual-light adapter yet — the
     // adapter is constructed by the session cycle when a session
     // exists — so the pane's onChange persists only until then.
-    @StateObject private var shadowDetailSettingsStore = MacShadowDetailSettingsStore()
+    @State private var shadowDetailSettingsStore = MacShadowDetailSettingsStore()
     // The Omnifilter + CmdLine stores live at the app level so
     // the Settings window's CHAT pane and the message-rules
     // window read the same objects the session cycle applies on
@@ -362,7 +362,7 @@ struct LinkpointApp: App {
     // onChange below); signed out it holds the viewer defaults and
     // writes nothing. It drives `preferredColorScheme` on the main
     // window group from the resolved theme's light/dark polarity.
-    @StateObject private var appearanceStore = MacAppearanceStore()
+    @State private var appearanceStore = MacAppearanceStore()
     // The docked session window store lives at the app level so the
     // session window's docked root and the floating-panel windows
     // (separate WindowGroup scenes — a scene cannot reach another
@@ -393,7 +393,7 @@ struct LinkpointApp: App {
     // store lives here too, for the same reason — the editor
     // section of the ACCESSIBILITY pane reads it.
     @State private var accessibilityStore = MacAccessibilitySettingsStore()
-    @StateObject private var remapStore = MacControllerMappingsStore()
+    @State private var remapStore = MacControllerMappingsStore()
     // The glow settings store lives at the app level so the
     // Settings window's GLOW pane reads the same object the
     // session cycle applies on connect (design §6, E-5
@@ -1019,7 +1019,7 @@ struct LinkpointApp: App {
             // drives the window's colour scheme (mirror cycle 35 —
             // layout packs + theme support). LCARS void forces dark
             // regardless of palette polarity, inside `resolved`.
-            .environmentObject(appearanceStore)
+            .environment(appearanceStore)
             // The bug reporter is the environment for the whole
             // main window too (mirror cycle 84, PR #20): the
             // login form's "Send bug report" button reads the

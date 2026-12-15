@@ -19,7 +19,7 @@ struct SessionView: View {
     // precedent) — the teleport section passes its resolved
     // theme to the milestone tiles. This view is only ever
     // shown inside that group.
-    @EnvironmentObject private var appearance: MacAppearanceStore
+    @Environment(MacAppearanceStore.self) private var appearance
     @ObservedObject var voiceAdapter: VoiceSessionAdapter
     @ObservedObject var textModeModel: TextModeViewModel
     @ObservedObject var textureCache: GpuTextureCache

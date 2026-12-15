@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Resolved theme (mirror cycle 35)
@@ -311,16 +312,17 @@ struct MacAppearanceSettings: Codable, Equatable {
 /// (the sandboxed container's Application Support — allowed without
 /// an entitlement, the diagnostics precedent).
 @MainActor
-final class MacAppearanceStore: ObservableObject {
-    @Published private(set) var settings: MacAppearanceSettings
+@Observable
+final class MacAppearanceStore {
+    private(set) var settings: MacAppearanceSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
     /// on one Mac keep separate appearances.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var settingsURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     /// The resolved theme for the current choice.
     var resolved: MacResolvedTheme {
@@ -368,6 +370,7 @@ final class MacAppearanceStore: ObservableObject {
     /// account (signed out) the value still updates in memory but
     /// is not written anywhere — there is no account to file it under.
     func update(_ newValue: MacAppearanceSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }

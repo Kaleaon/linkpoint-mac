@@ -54,7 +54,7 @@ struct AccessibilitySettingsView: View {
     /// resolved theme is the adapter the preset recolours
     /// against). Nil in a standalone preview — the preview then
     /// shows the Okabe-Ito values only.
-    @ObservedObject var appearanceStore: MacAppearanceStore
+    var appearanceStore: MacAppearanceStore
     /// The camera preset store, for the comfort-FOV editor (the
     /// select writes the active preset's `fovRadians`). Nil when
     /// the pane is shown without a session model — the row then
@@ -203,7 +203,7 @@ struct AccessibilitySettingsView: View {
     /// The remap store, owned at the app level (like the other
     /// stores) so its account follows the login. The editor
     /// section reads it directly.
-    @ObservedObject var remapStore: MacControllerMappingsStore
+    var remapStore: MacControllerMappingsStore
 
     /// The comfort-FOV select: Standard only until the narrow
     /// value is pinned (G-U74-6). Picking Standard writes 60°

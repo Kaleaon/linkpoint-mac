@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import simd
 import SwiftUI
 
@@ -421,16 +422,17 @@ enum MacMotionExtrapolationGuards {
 /// Support container (see the file header) — no entitlement,
 /// no bookmark, no user-selected-file dance.
 @MainActor
-final class MacMotionInterpolationSettingsStore: ObservableObject {
-    @Published private(set) var settings: MacMotionInterpolationSettings
+@Observable
+final class MacMotionInterpolationSettingsStore {
+    private(set) var settings: MacMotionInterpolationSettings
 
     /// The account these settings belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two
     /// accounts on one Mac keep separate settings.
     private(set) var account: String?
 
-    private var directory: URL?
-    private var settingsURL: URL?
+    @ObservationIgnored private var directory: URL?
+    @ObservationIgnored private var settingsURL: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -469,6 +471,7 @@ final class MacMotionInterpolationSettingsStore: ObservableObject {
     /// value still updates in memory but is not written
     /// anywhere — there is no account to file it under.
     func update(_ newValue: MacMotionInterpolationSettings) {
+        guard newValue != settings else { return }
         settings = newValue
         save()
     }
