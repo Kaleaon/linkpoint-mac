@@ -105,6 +105,15 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// the adapter is reset on disconnect.
     @Published private(set) var pendingReissue: MacPendingTeleportReissue?
 
+    /// Cycle 612 (Android PR #851): the last failure's
+    /// classification — canonical reason code, expected-
+    /// user-error flag, localization key. The panel shows
+    /// the localized text for `localizationKey`; the raw
+    /// simulator token (e.g. invalid_tport) never surfaces,
+    /// and an expected rejection never auto-reports.
+    @Published private(set) var lastFailure:
+        MacTeleportClassifiedFailure612?
+
     /// The core `teleportSession` flow observation is NOT pinned
     /// yet (cycle 15 honest gap): false until the first Xcode
     /// build / session cycle confirms the base export spelling.
@@ -280,8 +289,28 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// never clobbers a newer session. Without an id, the legacy
     /// unguarded behaviour (message handlers, timeouts).
     func noteFailure(reason: String, attemptId: Int64? = nil) {
-        store.failTeleportSession(reason: reason, attemptId: attemptId)
+        // Cycle 612: classify first — the store and panel
+        // carry the friendly message, never the raw token;
+        // a stale attempt's failure classifies nothing.
+        if let attemptId, store.current?.attemptId != attemptId {
+            store.failTeleportSession(
+                reason: reason, attemptId: attemptId)
+            refreshSnapshot()
+            return
+        }
+        let classified = MacTeleportFailure612.classify(reason)
+        lastFailure = classified
+        store.failTeleportSession(
+            reason: classified.message, attemptId: attemptId)
         refreshSnapshot()
+    }
+
+    /// Cycle 612 auto-report gate for the bug reporter:
+    /// expected teleport rejections never file a report.
+    var lastFailureShouldAutoReport: Bool {
+        guard let lastFailure else { return false }
+        return MacTeleportFailure612.shouldAutoReport(
+            connected: isConnected, failure: lastFailure)
     }
 
     /// Mark the session COMPLETED (store
@@ -313,8 +342,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// lookup failure is a no-op. The panel surfaces the failure
     /// through the snapshot's error / status text.
     func noteLookupFailure(reason: String, attemptId: Int64) {
-        store.failRegionLookup(reason: reason, attemptId: attemptId)
-        refreshSnapshot()
+        noteFailure(reason: reason, attemptId: attemptId)
     }
 
     /// The wiring's catch after a retry re-issue throws before
@@ -322,8 +350,7 @@ final class MacTeleportSessionAdapter: ObservableObject {
     /// re-issue's attempt id, so the guard makes it a no-op once
     /// a newer attempt exists.
     func failReissue(reason: String, attemptId: Int64) {
-        store.failTeleportSession(reason: reason, attemptId: attemptId)
-        refreshSnapshot()
+        noteFailure(reason: reason, attemptId: attemptId)
     }
 
     // MARK: - User actions (the panel's buttons)
@@ -469,11 +496,22 @@ final class MacTeleportSessionAdapter: ObservableObject {
     private func scheduleCompletedClearIfNeeded() {
         guard snapshot?.phase == .completed, !completedClearPending else { return }
         completedClearPending = true
+        // Cycle 612 (Android PR #851): capture the completed
+        // attempt id — the delayed clear fires only while
+        // that attempt is still current, so a newer attempt
+        // started inside the window is never cleared.
+        let completedAttemptId = snapshot?.attemptId ?? 0
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.completedAutoClearDelaySeconds) { [weak self] in
             guard let self else { return }
             self.completedClearPending = false
-            self.store.clearCompletedSession()
+            if MacAgentUpdateSnapshot612.shouldClearCompleted(
+                currentAttemptId: self.snapshot?.attemptId,
+                currentPhase: self.snapshot?.phase,
+                completedAttemptId: completedAttemptId) {
+                self.store.clearCompletedSession()
+            }
             self.refreshSnapshot()
         }
     }
 }
+

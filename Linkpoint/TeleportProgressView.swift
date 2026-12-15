@@ -120,7 +120,17 @@ struct TeleportProgressView: View {
                         // line is a polite live-region status.
                         GridRow("Status") { Text(state.statusText).macPoliteStatus() }
                     }
-                    if let error = state.error {
+                    if let key = adapter.lastFailure?
+                        .localizationKey {
+                        // Cycle 612: localized canonical
+                        // reason (macos.teleport.error.*);
+                        // the raw simulator token never
+                        // reaches the panel.
+                        GridRow("Error") {
+                            Text(macLocalizedString(key))
+                                .macAssertiveAlert()
+                        }
+                    } else if let error = state.error {
                         // Mirror cycle 90, PR #12: the teleport
                         // error is an assertive alert.
                         GridRow("Error") { Text(error).macAssertiveAlert() }
@@ -188,3 +198,4 @@ struct TeleportProgressView: View {
         }
     }
 }
+

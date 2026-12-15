@@ -17875,6 +17875,305 @@
         }
       }
     },
+    "macos.teleport.error.no_host": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "The teleport destination could not be found. The region may be offline or no longer exist."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "La destination de téléportation est introuvable. La région est peut-être hors ligne ou n'existe plus."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "テレポート先が見つかりませんでした。リージョンがオフラインか、存在しない可能性があります。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.invalid_tport": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Problem encountered processing your teleport request. Please try again, or log out and back in if the issue persists."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Un problème est survenu lors du traitement de votre demande de téléportation. Réessayez, ou déconnectez-vous puis reconnectez-vous si le problème persiste."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "テレポートリクエストの処理中に問題が発生しました。再試行するか、問題が続く場合はログアウトして再ログインしてください。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.landmark_not_found": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "The landmark destination could not be found."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "La destination du repère est introuvable."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "ランドマークの目的地が見つかりませんでした。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.region_full": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "The destination region is full."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "La région de destination est pleine."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "目的地のリージョンは満員です。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.access_denied": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Access to the teleport destination is restricted."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "L'accès à la destination de téléportation est restreint."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "テレポート先へのアクセスが制限されています。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.maturity_restricted": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Your account maturity settings do not allow access to this destination."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Les réglages de maturité de votre compte ne permettent pas l'accès à cette destination."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "アカウントの成熟度設定ではこの目的地にアクセスできません。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.payment_info_required": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "The destination requires payment information on file."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "La destination exige des informations de paiement enregistrées."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "目的地には登録済みの支払い情報が必要です。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.in_progress": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Another teleport is already in progress."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Une autre téléportation est déjà en cours."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "別のテレポートがすでに進行中です。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.cancelled": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "The teleport was cancelled."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "La téléportation a été annulée."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "テレポートはキャンセルされました。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.no_response": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "The destination region did not respond to the teleport request."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "La région de destination n'a pas répondu à la demande de téléportation."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "目的地のリージョンがテレポートリクエストに応答しませんでした。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.couldnt_start_teleport": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Unable to start teleport. Please try again in a moment."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Impossible de démarrer la téléportation. Réessayez dans un instant."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "テレポートを開始できませんでした。少し待ってから再試行してください。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.too_many_requests": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Too many teleport requests. Please wait a moment and try again."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Trop de demandes de téléportation. Patientez un instant puis réessayez."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "テレポートリクエストが多すぎます。少し待ってから再試行してください。"
+                      }
+                }
+          }
+    },
+    "macos.teleport.error.no_home": {
+          "comment": "macOS-shell-only key: mirror cycle 612 teleport failure localization (Android PR #851).",
+          "localizations": {
+                "en": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "You do not have a home location set."
+                      }
+                },
+                "fr": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "Vous n'avez pas d'emplacement de domicile défini."
+                      }
+                },
+                "ja": {
+                      "stringUnit": {
+                            "state": "translated",
+                            "value": "ホームロケーションが設定されていません。"
+                      }
+                }
+          }
+    },
     "macos.world_tools.capability.buyObject": {
       "comment": "macOS-shell-only key: mirror cycle 611 world-tools live wiring (608/609 contracts).",
       "localizations": {
@@ -23709,3 +24008,4 @@
   },
   "version": "1.0"
 }
+
