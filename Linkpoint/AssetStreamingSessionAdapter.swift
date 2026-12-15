@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Asset streaming session adapter (U-69, design §14) — macOS shell side
@@ -85,26 +86,27 @@ enum MacStreamingOnDemandResult: Equatable {
 /// adapter's shape (`MeshLodSessionAdapter.swift`): one
 /// adapter per session, diagnostics as a value, the world
 /// view / session cycle feeding it when the feed exists.
-final class MacAssetStreamingAdapter: ObservableObject {
+@Observable
+final class MacAssetStreamingAdapter {
     /// The latest streaming snapshot, or nil before the
     /// first poll (spec §3.2: "—" before the first real
     /// arrival, never a zero that means "measured zero").
     /// A count of 0 after a successful poll is a real zero
     /// (empty queue).
-    @Published private(set) var snapshot: MacStreamingSnapshot?
+    private(set) var snapshot: MacStreamingSnapshot?
 
     /// Seconds since the snapshot was polled, or nil before
     /// the first poll. Over 10 s the card shows "—" on every
     /// row with the stale line (spec §3.2, T17).
-    @Published private(set) var snapshotAgeSeconds: TimeInterval?
+    private(set) var snapshotAgeSeconds: TimeInterval?
 
     /// The streaming capabilities (spec §8.1): all false
     /// until the base halves land.
-    @Published private(set) var capabilities = MacStreamingCapabilities()
+    private(set) var capabilities = MacStreamingCapabilities()
 
     /// The live diagnostics the session window and GPU menu
     /// read. Updated on every snapshot note.
-    @Published private(set) var diagnostics = MacStreamingDiagnostics()
+    private(set) var diagnostics = MacStreamingDiagnostics()
 
     /// True once the session cycle has attached the live
     /// snapshot feed (the `lp_streaming_json` poll). False
@@ -118,9 +120,9 @@ final class MacAssetStreamingAdapter: ObservableObject {
     /// polled; staleness is judged from `ageSeconds` at
     /// display time, never by dropping the snapshot here.
     func noteSnapshot(_ snapshot: MacStreamingSnapshot, ageSeconds: TimeInterval) {
-        self.snapshot = snapshot
-        self.snapshotAgeSeconds = ageSeconds
-        self.feedAttached = true
+        if self.snapshot != snapshot { self.snapshot = snapshot }
+        if self.snapshotAgeSeconds != ageSeconds { self.snapshotAgeSeconds = ageSeconds }
+        if self.feedAttached != true { self.feedAttached = true }
         refreshDiagnostics()
     }
 
@@ -129,7 +131,7 @@ final class MacAssetStreamingAdapter: ObservableObject {
     /// is the honest empty state — no snapshot is ever
     /// invented to fill it.
     func attachFeed() {
-        feedAttached = true
+        if feedAttached != true { feedAttached = true }
         refreshDiagnostics()
     }
 
@@ -157,18 +159,19 @@ final class MacAssetStreamingAdapter: ObservableObject {
     /// Drop all tracking — logout / session teardown. The
     /// snapshot goes back to nil ("—"), never to a fake zero.
     func reset() {
-        snapshot = nil
-        snapshotAgeSeconds = nil
-        capabilities = MacStreamingCapabilities()
-        feedAttached = false
+        if snapshot != nil { snapshot = nil }
+        if snapshotAgeSeconds != nil { snapshotAgeSeconds = nil }
+        if capabilities != MacStreamingCapabilities() { capabilities = MacStreamingCapabilities() }
+        if feedAttached != false { feedAttached = false }
         refreshDiagnostics()
     }
 
     private func refreshDiagnostics() {
-        diagnostics = MacStreamingDiagnostics(
+        let next = MacStreamingDiagnostics(
             snapshot: snapshot,
             snapshotAgeSeconds: snapshotAgeSeconds,
             feedAttached: feedAttached)
+        if diagnostics != next { diagnostics = next }
     }
 }
 
@@ -307,7 +310,7 @@ final class MacStreamingFrameDriver {
 // exists.
 
 struct StreamingDiagnosticsView: View {
-    @ObservedObject var adapter: MacAssetStreamingAdapter
+    var adapter: MacAssetStreamingAdapter
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

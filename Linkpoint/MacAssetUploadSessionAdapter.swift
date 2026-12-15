@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -100,31 +101,32 @@ public enum MacUploadCapabilityState: Equatable {
 /// target folder, and the seven per-kind upload verbs. The
 /// session cycle attaches the live session once login
 /// completes; until then every verb returns `.noSession`.
-public final class MacAssetUploadSessionAdapter: ObservableObject {
+@Observable
+public final class MacAssetUploadSessionAdapter {
     /// The capability pill state for the studio window.
-    @Published public private(set) var capabilityState: MacUploadCapabilityState = .notConnected
+    public private(set) var capabilityState: MacUploadCapabilityState = .notConnected
     /// Whether a live session is attached.
-    @Published public private(set) var isSessionAttached: Bool = false
+    public private(set) var isSessionAttached: Bool = false
     /// One-line status for the session screen's Upload Asset
     /// button (the inventory adapter's `statusLine` pattern —
     /// added in the cycle-121 follow-up, when the app wiring
     /// landed).
-    @Published public private(set) var statusLine: String = "No session — asset upload is unavailable until login."
+    public private(set) var statusLine: String = "No session — asset upload is unavailable until login."
     /// True while an upload is in flight.
-    @Published public private(set) var uploadBusy: Bool = false
+    public private(set) var uploadBusy: Bool = false
     /// The last upload error, shown as the window's error
     /// line.
-    @Published public private(set) var lastError: String?
+    public private(set) var lastError: String?
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
     /// The region's capability map, injected by the
     /// session cycle (the trunk reads
     /// `_capabilities.value["NewFileAgentInventory"]`).
-    private var capabilities: [String: String] = [:]
+    @ObservationIgnored private var capabilities: [String: String] = [:]
     /// The inventory snapshot, injected by the session
     /// cycle (the trunk reads `_inventory.value` for
     /// folder resolution).
-    private var inventoryState: MacInventoryState = MacInventoryState()
+    @ObservationIgnored private var inventoryState: MacInventoryState = MacInventoryState()
 
     // MARK: Session cycle
 
@@ -134,7 +136,7 @@ public final class MacAssetUploadSessionAdapter: ObservableObject {
     /// the no-session state.
     public func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isSessionAttached = true
+        if isSessionAttached != true { isSessionAttached = true }
         refreshCapabilityState()
     }
 
@@ -146,10 +148,10 @@ public final class MacAssetUploadSessionAdapter: ObservableObject {
         session = nil
         capabilities = [:]
         inventoryState = MacInventoryState()
-        isSessionAttached = false
-        capabilityState = .notConnected
-        lastError = nil
-        statusLine = "No session — asset upload is unavailable until login."
+        if isSessionAttached != false { isSessionAttached = false }
+        if capabilityState != .notConnected { capabilityState = .notConnected }
+        if lastError != nil { lastError = nil }
+        if statusLine != "No session — asset upload is unavailable until login." { statusLine = "No session — asset upload is unavailable until login." }
     }
 
     /// Reset on disconnect (the Log Out button's call):
@@ -420,18 +422,22 @@ public final class MacAssetUploadSessionAdapter: ObservableObject {
     }
 
     private func refreshCapabilityState() {
+        let nextState: MacUploadCapabilityState
+        let nextLine: String
         if !isSessionAttached {
-            capabilityState = .notConnected
-            statusLine = "No session — asset upload is unavailable until login."
+            nextState = .notConnected
+            nextLine = "No session — asset upload is unavailable until login."
         } else if hasUploadCapability {
             let folderName = inventoryState.folders.values
                 .first(where: { $0.typeDefault == MacUploadAssetKind.mesh.defaultFolderType })?.name
                 ?? "Objects / Meshes"
-            capabilityState = .gridReady(targetFolderName: folderName)
-            statusLine = "Asset Upload — Grid Ready (\\(folderName))."
+            nextState = .gridReady(targetFolderName: folderName)
+            nextLine = "Asset Upload — Grid Ready (\\(folderName))."
         } else {
-            capabilityState = .regionLacksCapability
-            statusLine = "Asset Upload — this region has no upload capability."
+            nextState = .regionLacksCapability
+            nextLine = "Asset Upload — this region has no upload capability."
         }
+        if capabilityState != nextState { capabilityState = nextState }
+        if statusLine != nextLine { statusLine = nextLine }
     }
 }

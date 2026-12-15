@@ -27,7 +27,7 @@ import SwiftUI
 /// comes from the login — nil until logged in, and the window
 /// says so rather than showing history against nothing.
 public struct ChatHistoryView: View {
-    @ObservedObject var adapter: MacChatHistorySessionAdapter
+    var adapter: MacChatHistorySessionAdapter
     var account: String?
 
     @State private var searchText: String = ""

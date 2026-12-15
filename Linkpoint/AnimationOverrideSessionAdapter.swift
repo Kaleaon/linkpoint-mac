@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
@@ -84,38 +85,39 @@ import LinkpointBase
 /// the files, and never clears the core's set itself (the next
 /// login loads its own set over it).
 @MainActor
-final class MacAnimationOverrideSessionAdapter: ObservableObject {
+@Observable
+final class MacAnimationOverrideSessionAdapter {
 
     /// True while the override is enabled in the core
     /// (`AoEngine.enabled`). The pane toggles this; the core
     /// starts the Always animations and stops the overridden
     /// built-in on the enable transition (and only there).
-    @Published private(set) var isEnabled: Bool = false
+    private(set) var isEnabled: Bool = false
     /// The name of the selected set, or nil when none is
     /// selected. The pane lists the account's set files; the
     /// selection persists per account (the store owns it).
-    @Published private(set) var selectedSetName: String?
+    private(set) var selectedSetName: String?
     /// The AO state currently driving a step, from the last
     /// signaled built-in (nil when none). Nil while no session
     /// is attached — the pane shows "Not connected" then.
-    @Published private(set) var currentState: MacAoState?
+    private(set) var currentState: MacAoState?
     /// The AO animation ids the engine currently has started
     /// (steps + tracks + Always), as strings. Empty while no
     /// session is attached.
-    @Published private(set) var playing: [String] = []
+    private(set) var playing: [String] = []
     /// True while a live session is attached. The pane reads
     /// "Not connected" until the session cycle attaches one.
-    @Published private(set) var isConnected: Bool = false
+    private(set) var isConnected: Bool = false
     /// The last load / save / apply failure, in plain words, or
     /// nil when the last action succeeded. The pane shows this;
     /// it never shows a stack trace.
-    @Published private(set) var lastError: String?
+    private(set) var lastError: String?
 
     /// The account the set files belong to, or nil when signed
     /// out. Set by the app on login change.
     private(set) var account: String?
 
-    private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
 
     // MARK: - Session cycle
 
@@ -127,7 +129,7 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
     /// holds no read-out and the pane never applies.
     func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
-        isConnected = true
+        if isConnected != true { isConnected = true }
         refreshReadout()
     }
 
@@ -137,11 +139,11 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
     /// over it.
     func detach() {
         session = nil
-        isConnected = false
-        currentState = nil
-        playing = []
-        lastError = nil
-        isEnabled = false
+        if isConnected != false { isConnected = false }
+        if currentState != nil { currentState = nil }
+        if playing != [] { playing = [] }
+        if lastError != nil { lastError = nil }
+        if isEnabled != false { isEnabled = false }
     }
 
     /// Alias the session window's Log Out path uses, matching
@@ -161,9 +163,9 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
     /// to the new login. Signed out it holds no sets and writes
     /// nothing. This method touches no core state itself.
     func setAccount(_ account: String?) {
-        self.account = account
-        selectedSetName = nil
-        isEnabled = false
+        if self.account != account { self.account = account }
+        if selectedSetName != nil { selectedSetName = nil }
+        if isEnabled != false { isEnabled = false }
     }
 
     /// Push a stored selection into the core — the session
@@ -221,11 +223,11 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
             return
         }
         guard let account, let set = loadSet(named: name, account: account) else {
-            lastError = "No animation-override set named “\(name)” for this account."
+            if lastError != "No animation-override set named “\(name)” for this account." { lastError = "No animation-override set named “\(name)” for this account." }
             return
         }
         selectedSetName = name
-        lastError = nil
+        if lastError != nil { lastError = nil }
         session?.selectAoSet(set: set)
         refreshReadout()
     }
@@ -236,7 +238,7 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
     func updateState(_ state: MacAoState, config: MacAoStateConfig) {
         guard let session, let account, let name = selectedSetName,
               var set = loadSet(named: name, account: account) else {
-            lastError = "No set is selected — pick a set before editing a state."
+            if lastError != "No set is selected — pick a set before editing a state." { lastError = "No set is selected — pick a set before editing a state." }
             return
         }
         set.states[state] = config
@@ -270,10 +272,12 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
     /// while no session is attached.
     func refreshReadout() {
         guard let session else { return }
-        currentState = session.aoCurrentState().map { macAoState($0) }
-        playing = (session.aoPlaying() as? Set<LinkpointBase.Uuid> ?? [])
+        let nextState = session.aoCurrentState().map { macAoState($0) }
+        if currentState != nextState { currentState = nextState }
+        let nextPlaying = (session.aoPlaying() as? Set<LinkpointBase.Uuid> ?? [])
             .map { $0.description }
             .sorted()
+        if playing != nextPlaying { playing = nextPlaying }
     }
 
     // MARK: - Persistence (the core owns the format — D-U65-M1)
@@ -300,7 +304,7 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
     /// records the error and leaves the in-core set alone.
     func saveSet(_ set: MacAoSet, account: String) {
         guard let url = MacAoSetFile.fileURL(for: set.name, account: account) else {
-            lastError = "No account is signed in — the set cannot be saved."
+            if lastError != "No account is signed in — the set cannot be saved." { lastError = "No account is signed in — the set cannot be saved." }
             return
         }
         do {
@@ -309,9 +313,9 @@ final class MacAnimationOverrideSessionAdapter: ObservableObject {
                 withIntermediateDirectories: true)
             try macAoCoreSet(set).toLlsdXml().write(
                 to: url, atomically: true, encoding: .utf8)
-            lastError = nil
+            if lastError != nil { lastError = nil }
         } catch {
-            lastError = "Could not save the set “\(set.name)”: \(error.localizedDescription)"
+            if lastError != "Could not save the set “\(set.name)”: \(error.localizedDescription)" { lastError = "Could not save the set “\(set.name)”: \(error.localizedDescription)" }
         }
     }
 

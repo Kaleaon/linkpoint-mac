@@ -25,7 +25,7 @@ struct SessionView: View {
     @ObservedObject var textureCache: GpuTextureCache
     @ObservedObject var cameraModel: CameraViewModel
     @ObservedObject var lodAdapter: MacMeshLodAdapter
-    @ObservedObject var streamingAdapter: MacAssetStreamingAdapter
+    var streamingAdapter: MacAssetStreamingAdapter
     var teleportAdapter: MacTeleportSessionAdapter
     @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
     var dialogAdapter: MacScriptDialogAdapter
@@ -92,7 +92,7 @@ struct SessionView: View {
     // button (opening the Upload Asset window) and the
     // one-line status — it never claims an upload the grid
     // has not accepted.
-    @ObservedObject var assetUploadAdapter: MacAssetUploadSessionAdapter
+    var assetUploadAdapter: MacAssetUploadSessionAdapter
     // The docked session window (O2, mirror cycle 125): the store
     // is the persistence owner (the per-account layout file) and
     // the floating-window owner; the flag lives in the appearance

@@ -142,7 +142,7 @@ struct LinkpointApp: App {
     // exists (U-69, mirror cycle 28, design §14). Until then
     // it holds no snapshot: no base half exists yet, so the
     // diagnostics honestly read "—".
-    @StateObject private var streamingAdapter = MacAssetStreamingAdapter()
+    @State private var streamingAdapter = MacAssetStreamingAdapter()
     @State private var lodSettingsStore = LodSettingsStore()
     // The graphics-quality settings (mirror cycle 116, Android
     // 6bb511b5 render-settings half): the store is the
@@ -212,7 +212,7 @@ struct LinkpointApp: App {
     // session, no service rows, no fetch. Its account follows
     // the login (see the onChange below); signed out it holds
     // no archive and writes nothing.
-    @StateObject private var chatHistoryAdapter = MacChatHistorySessionAdapter()
+    @State private var chatHistoryAdapter = MacChatHistorySessionAdapter()
     // The chat-modernisation adapter lives at the app level so
     // the Groups window (snooze store) and the Conversations menu
     // (torn-off IM windows) read the same object the session
@@ -256,7 +256,7 @@ struct LinkpointApp: App {
     // no per-account state, so there is no setAccount — the
     // session cycle owns attach, and Log Out owns detach (see
     // `MacAssetUploadSessionAdapter.attach`).
-    @StateObject private var assetUploadAdapter = MacAssetUploadSessionAdapter()
+    @State private var assetUploadAdapter = MacAssetUploadSessionAdapter()
     // The Area Search adapter lives at the app level so the
     // search floater reads the same object the session cycle
     // attaches the live ViewerSession's searchArea / derender
@@ -440,7 +440,7 @@ struct LinkpointApp: App {
     // pane's toggle and set picker persist only — the LOD
     // precedent — and `applySettings` pushes them on attach.
     @State private var aoStore = AnimationOverrideSettingsStore()
-    @StateObject private var aoAdapter = MacAnimationOverrideSessionAdapter()
+    @State private var aoAdapter = MacAnimationOverrideSessionAdapter()
     // The D261 client-side AO store + adapter live at the
     // app level so the Settings window's ANIMATION
     // OVERRIDER pane reads the same objects the session

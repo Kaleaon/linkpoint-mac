@@ -320,7 +320,7 @@ public final class MacAssetUploadViewModel: ObservableObject {
 /// `MeshUploadDialog`, translated to macOS parameters).
 public struct MacAssetUploadView: View {
     @StateObject private var model: MacAssetUploadViewModel
-    @ObservedObject private var adapter: MacAssetUploadSessionAdapter
+    private var adapter: MacAssetUploadSessionAdapter
 
     public init(model: MacAssetUploadViewModel, adapter: MacAssetUploadSessionAdapter) {
         _model = StateObject(wrappedValue: model)

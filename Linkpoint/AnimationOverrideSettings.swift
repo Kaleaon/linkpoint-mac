@@ -132,7 +132,7 @@ final class AnimationOverrideSettingsStore {
 
 struct AnimationOverrideSettingsView: View {
     var store: AnimationOverrideSettingsStore
-    @ObservedObject var adapter: MacAnimationOverrideSessionAdapter
+    var adapter: MacAnimationOverrideSessionAdapter
 
     /// Called after every change so the session cycle can push
     /// the new selection into the connected session

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // MARK: - FIRST XCODE BUILD: confirm the Kotlin/Native export spellings
 //
@@ -130,26 +131,27 @@ public struct MacChatHistoryConversation: Equatable, Identifiable {
 /// `ResidentHistory.rows` (full `ServiceChatRow`s, with ids) and
 /// appends the new ones to the CSV. Display lines never become
 /// rows — a line without a service id is never archived.
-public final class MacChatHistorySessionAdapter: ObservableObject {
+@Observable
+public final class MacChatHistorySessionAdapter {
     /// The stitched conversation for the selected resident,
     /// oldest-first: archive rows + the core's stitched view,
     /// merged by occurrence, interleaved by timestamp.
-    @Published public private(set) var lines: [MacChatHistoryLine] = []
+    public private(set) var lines: [MacChatHistoryLine] = []
     /// The residents with history (from the core's list + the
     /// archive directory), for the picker's conversation list.
-    @Published public private(set) var conversations: [MacChatHistoryConversation] = []
+    public private(set) var conversations: [MacChatHistoryConversation] = []
     /// The selected resident's id (canonical lowercase UUID), or
     /// nil when no conversation is picked.
-    @Published public private(set) var selectedResidentId: String?
+    public private(set) var selectedResidentId: String?
     /// The selected resident's display name ("" when unknown).
-    @Published public private(set) var selectedResidentName: String = ""
+    public private(set) var selectedResidentName: String = ""
     /// One-line status for the menu bar / window subtitle.
-    @Published public private(set) var statusLine: String = "No session — history is unavailable until login."
+    public private(set) var statusLine: String = "No session — history is unavailable until login."
     /// Whether the core is syncing the selected resident now.
-    @Published public private(set) var isSyncing: Bool = false
+    public private(set) var isSyncing: Bool = false
     /// Whether history may be presented at all (consent &&
     /// !suppressed) — the view's gate message reads this.
-    @Published public private(set) var historyAllowed: Bool = true
+    public private(set) var historyAllowed: Bool = true
     /// Whether the grid offers the history caps. The core does
     /// not export a caps-available accessor, so this stays
     /// unknown until the first sync settles: it turns false only
@@ -158,13 +160,13 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
     /// OpenSim is the caps-absent leg (the grid offers neither
     /// cap, so nothing is fetched). Until then the view says
     /// "no history yet", never "the grid has no history".
-    @Published public private(set) var capsAbsent: Bool = false
+    public private(set) var capsAbsent: Bool = false
 
-    private var session: LinkpointBase.ViewerSession?
-    private var account: String?
-    private var archive: MacChatHistoryArchive?
-    private var pollTimer: Timer?
-    private var listRefreshedOnce = false
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var account: String?
+    @ObservationIgnored private var archive: MacChatHistoryArchive?
+    @ObservationIgnored private var pollTimer: Timer?
+    @ObservationIgnored private var listRefreshedOnce = false
 
     // MARK: Session cycle
 
@@ -192,14 +194,14 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
     public func detach() {
         stopPolling()
         session = nil
-        lines = []
-        conversations = []
-        selectedResidentId = nil
-        selectedResidentName = ""
-        isSyncing = false
-        capsAbsent = false
+        if lines != [] { lines = [] }
+        if conversations != [] { conversations = [] }
+        if selectedResidentId != nil { selectedResidentId = nil }
+        if selectedResidentName != "" { selectedResidentName = "" }
+        if isSyncing != false { isSyncing = false }
+        if capsAbsent != false { capsAbsent = false }
         listRefreshedOnce = false
-        statusLine = "No session — history is unavailable until login."
+        if statusLine != "No session — history is unavailable until login." { statusLine = "No session — history is unavailable until login." }
     }
 
     /// Alias the session window's Log Out path uses, matching the
@@ -217,13 +219,13 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
     public func setAccount(_ account: String?) {
         self.account = account
         archive = account.map { MacChatHistoryArchive(account: $0) }
-        lines = []
-        conversations = []
-        selectedResidentId = nil
-        selectedResidentName = ""
+        if lines != [] { lines = [] }
+        if conversations != [] { conversations = [] }
+        if selectedResidentId != nil { selectedResidentId = nil }
+        if selectedResidentName != "" { selectedResidentName = "" }
         listRefreshedOnce = false
         if account == nil {
-            statusLine = "No session — history is unavailable until login."
+            if statusLine != "No session — history is unavailable until login." { statusLine = "No session — history is unavailable until login." }
         }
         pushShellGatesIntoCore()
         refreshConversations()
@@ -299,14 +301,14 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
             }
         }
         let sorted = known.values.sorted { $0.id < $1.id }
-        conversations = sorted
+        if conversations != sorted { conversations = sorted }
         if selectedResidentId == nil {
-            selectedResidentId = sorted.first?.id
-            selectedResidentName = sorted.first?.name ?? ""
+            if selectedResidentId != sorted.first?.id { selectedResidentId = sorted.first?.id }
+            if selectedResidentName != sorted.first?.name ?? "" { selectedResidentName = sorted.first?.name ?? "" }
         }
         if let selected = selectedResidentId, known[selected] == nil {
-            selectedResidentId = sorted.first?.id
-            selectedResidentName = sorted.first?.name ?? ""
+            if selectedResidentId != sorted.first?.id { selectedResidentId = sorted.first?.id }
+            if selectedResidentName != sorted.first?.name ?? "" { selectedResidentName = sorted.first?.name ?? "" }
         }
         // Caps-absent leg: a connected session whose list has
         // refreshed with no conversation ever listed offers no
@@ -314,7 +316,8 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
         // case (the grid offers neither cap). Before the first
         // refresh this stays false: "no history yet" is not
         // "the grid has no history".
-        capsAbsent = session != nil && listRefreshedOnce && sorted.isEmpty
+        let nextCapsAbsent = session != nil && listRefreshedOnce && sorted.isEmpty
+        if capsAbsent != nextCapsAbsent { capsAbsent = nextCapsAbsent }
     }
 
     /// Pick a conversation. Loads that resident's archive rows
@@ -322,8 +325,8 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
     /// available immediately, before any fetch), then refreshes
     /// from the core.
     public func selectResident(id: String, name: String = "") {
-        selectedResidentId = id
-        selectedResidentName = name
+        if selectedResidentId != id { selectedResidentId = id }
+        if selectedResidentName != name { selectedResidentName = name }
         refreshFromCore()
     }
 
@@ -341,24 +344,26 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
     /// notified.
     public func refreshFromCore() {
         guard let session = session, let residentId = selectedResidentId else {
-            lines = []
-            isSyncing = false
+            if lines != [] { lines = [] }
+            if isSyncing != false { isSyncing = false }
             return
         }
         let store = session.chatHistoryStore
-        historyAllowed = store.transcriptConsent && !store.historySuppressed
+        let nextAllowed = store.transcriptConsent && !store.historySuppressed
+        if historyAllowed != nextAllowed { historyAllowed = nextAllowed }
         if !historyAllowed {
-            lines = []
-            isSyncing = false
-            statusLine = store.historySuppressed
+            if lines != [] { lines = [] }
+            if isSyncing != false { isSyncing = false }
+            let nextLine = store.historySuppressed
                 ? "History is paused while a deletion is in progress."
                 : "Chat history is off — turn on transcript logging in Settings → Chat."
+            if statusLine != nextLine { statusLine = nextLine }
             return
         }
         guard let residentUuid = LinkpointBase.Uuid.fromString(residentId) else {
-            lines = []
-            isSyncing = false
-            statusLine = "That conversation's id is not a UUID — nothing to show."
+            if lines != [] { lines = [] }
+            if isSyncing != false { isSyncing = false }
+            if statusLine != "That conversation's id is not a UUID — nothing to show." { statusLine = "That conversation's id is not a UUID — nothing to show." }
             return
         }
         let raw = (session.chatHistoryEntries(residentId: residentUuid, limit: Int32(macChatHistoryStitchedLimit)) as? NSArray) ?? []
@@ -407,14 +412,15 @@ public final class MacChatHistorySessionAdapter: ObservableObject {
             merged.append(allHistory[h])
             h += 1
         }
-        lines = merged
+        if lines != merged { lines = merged }
         if let histories = store.histories.value as? NSDictionary,
            let history = histories[residentUuid] as? LinkpointBase.ResidentHistory {
-            isSyncing = history.syncing
+            if isSyncing != history.syncing { isSyncing = history.syncing }
         } else {
-            isSyncing = false
+            if isSyncing { isSyncing = false }
         }
-        statusLine = statusLineFor(lines: merged, isSyncing: isSyncing, capsAbsent: capsAbsent)
+        let nextLine = statusLineFor(lines: merged, isSyncing: isSyncing, capsAbsent: capsAbsent)
+        if statusLine != nextLine { statusLine = nextLine }
     }
 
     /// Ask the core for a prioritized sync of the selected
