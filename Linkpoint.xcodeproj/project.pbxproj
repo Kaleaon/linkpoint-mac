@@ -658,6 +658,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000502 /* MacEditHistory674.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000502 /* MacEditHistory674.swift */; };
 		A1B2C3D40001000100000504 /* MacPlacesTravel675.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000504 /* MacPlacesTravel675.swift */; };
 		A1B2C3D40001000100000505 /* MacPlacesTravel675TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000505 /* MacPlacesTravel675TestVectors.swift */; };
+		A1B2C3D40001000100000507 /* MacSettingsSearch676TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000507 /* MacSettingsSearch676TestVectors.swift */; };
+		A1B2C3D40001000100000506 /* MacSettingsSearch676.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000506 /* MacSettingsSearch676.swift */; };
 		A1B2C3D40001000100000450 /* MacFriends647LiveTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */; };
 		A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */; };
 		A1B2C3D400010001000002B6 /* MacHudMeasuredSlotPolicy528.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */; };
@@ -1383,6 +1385,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000502 /* MacEditHistory674.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEditHistory674.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000504 /* MacPlacesTravel675.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPlacesTravel675.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000505 /* MacPlacesTravel675TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPlacesTravel675TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000507 /* MacSettingsSearch676TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsSearch676TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000506 /* MacSettingsSearch676.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsSearch676.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFriends647LiveTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDailyDriverLocalization608TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHudMeasuredSlotPolicy528.swift; sourceTree = "<group>"; };
@@ -2107,6 +2111,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000502 /* MacEditHistory674.swift */,
 				A1B2C3D40003000300000504 /* MacPlacesTravel675.swift */,
 				A1B2C3D40003000300000505 /* MacPlacesTravel675TestVectors.swift */,
+				A1B2C3D40003000300000507 /* MacSettingsSearch676TestVectors.swift */,
+				A1B2C3D40003000300000506 /* MacSettingsSearch676.swift */,
 				A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */,
 				A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */,
 				A1B2C3D400030003000002BD /* MacShapeBomPolicy531TestVectors.swift */,
@@ -2876,6 +2882,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000502 /* MacEditHistory674.swift in Sources */,
 				A1B2C3D40001000100000504 /* MacPlacesTravel675.swift in Sources */,
 				A1B2C3D40001000100000505 /* MacPlacesTravel675TestVectors.swift in Sources */,
+				A1B2C3D40001000100000507 /* MacSettingsSearch676TestVectors.swift in Sources */,
+				A1B2C3D40001000100000506 /* MacSettingsSearch676.swift in Sources */,
 				A1B2C3D40001000100000450 /* MacFriends647LiveTestVectors.swift in Sources */,
 				A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */,
 				A1B2C3D400010001000002BD /* MacShapeBomPolicy531TestVectors.swift in Sources */,

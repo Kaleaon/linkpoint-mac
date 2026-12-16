@@ -34,6 +34,9 @@ struct LinkpointApp: App {
     // Mirror cycle 490 (Android PR #177(a)): menu Log Out
     // confirms on the main window before disconnecting.
     @State private var confirmLogOut490 = false
+    // Mirror cycle 676: Settings-window pane selection so
+    // the Search pane can open a result in the same window.
+    @State private var settingsPaneSelection676 = "text-mode"
     // The macro console's model lives at the app level so the console
     // window and the session screen share it — and so the session
     // cycle can attach the live ViewerSession's adapter to it once
@@ -1529,11 +1532,16 @@ struct LinkpointApp: App {
         // pane with the M3 renderer prefs, and the Glow pane
         // follows it there.
         Settings {
-            TabView {
+            TabView(selection: $settingsPaneSelection676) {
+                MacSettingsSearchPane676(
+                    selection: $settingsPaneSelection676)
+                    .tag("search")
+                    .tabItem { Text("Search") }
                 TextModeSettingsView(store: textModeSettingsStore)
                     .onAppear {
                         textModeSettingsStore.setAccount(loginViewModel.session?.fullName)
                     }
+                    .tag("text-mode")
                     .tabItem { Text("Text Mode") }
                 CameraSettingsView(store: cameraModel.store, onChange: { _ in
                     cameraModel.pushStoreSettings()
@@ -1541,6 +1549,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     cameraModel.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("camera")
                 .tabItem { Text("Camera") }
                 LodSettingsView(store: lodSettingsStore, onChange: { settings in
                     // The Prefs wiring follow-up from cycle 13:
@@ -1551,6 +1560,7 @@ struct LinkpointApp: App {
                     // spec §6), so they persist only, until then.
                     lodAdapter.lodFactor = settings.lodFactor
                 })
+                .tag("lod")
                 .tabItem { Text("LOD") }
                 VoiceProcessingSettingsView(store: voiceProcessingStore, onChange: { settings in
                     // The session cycle's apply path (U-62): the
@@ -1564,6 +1574,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     voiceProcessingStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("voice-processing")
                 .tabItem { Text("Voice Processing") }
                 RecordingConsentSettingsView(store: recordingConsentStore, adapter: recordingConsentAdapter, onChange: { consent in
                     // The session cycle's push seam (U-67): the
@@ -1576,6 +1587,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     recordingConsentStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("privacy")
                 .tabItem { Text("Privacy") }
                 // The GRAPHICS tab (mirror cycle 116): the
                 // graphics-quality sections (Quality & Speed
@@ -1610,6 +1622,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     graphicsQualityStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("graphics")
                 .tabItem { Text("Graphics") }
                 LanguageSettingsView(store: languagePreferenceStore, adapter: languageAdapter, onChange: { preference in
                     // The session cycle's push seam (U-63): the
@@ -1622,6 +1635,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     languagePreferenceStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("language")
                 .tabItem { Text(macLocalizedString("macos.language.title")) }
                 ShadowDetailSettingsView(store: shadowDetailSettingsStore, onChange: { _ in
                     // The session cycle's apply path (E-3 spot
@@ -1638,6 +1652,7 @@ struct LinkpointApp: App {
                     // The closure body is intentionally empty
                     // until that wiring lands.
                 })
+                .tag("shadows")
                 .tabItem { Text("Shadows") }
                 // The NETWORK pane (U-69 streaming, mirror cycle
                 // 28): Maximum Bandwidth DISABLED (no base
@@ -1647,6 +1662,7 @@ struct LinkpointApp: App {
                 // read-only from the cache store. The CACHE pane
                 // is where the budget is set.
                 NetworkSettingsView(cacheStore: cacheSettingsStore)
+                .tag("network")
                 .tabItem { Text("Network") }
                 // The CACHE pane (mirror cycle 75): total budget
                 // slider + presets, per-bucket toggles + Clear,
@@ -1671,6 +1687,7 @@ struct LinkpointApp: App {
                             MacKeychainStore.removePasswordHash(account: account.fullName)
                         }
                     })
+                .tag("cache")
                 .tabItem { Text("Cache") }
                 // The CHAT pane (U-65 Omnifilter + CmdLine,
                 // mirror cycle 30): the two master toggles +
@@ -1701,6 +1718,7 @@ struct LinkpointApp: App {
                     omnifilterStore.setAccount(loginViewModel.session?.fullName)
                     cmdLineStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("chat")
                 .tabItem { Text("Chat") }
                 // The BUG REPORTS pane (Joe's Dec 1, 2026 order,
                 // mirror cycle 34): the "Send bug reports to
@@ -1711,6 +1729,7 @@ struct LinkpointApp: App {
                 // the same diagnostics center the crash handler
                 // and the Help menu share.
                 DiagnosticsSettingsView(center: diagnosticsCenter, store: diagnosticsCenter.settings, reporter: autoBugReporter)
+                .tag("bug-reports")
                 .tabItem { Text("Bug Reports") }
                 // The APPEARANCE pane (mirror cycle 35, layout packs
                 // + theme support): the 12 layout packs × 51 colour
@@ -1737,6 +1756,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     appearanceStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("appearance")
                 .tabItem { Text("Appearance") }
                 // The ACCESSIBILITY pane (mirror cycle 43, U-74
                 // accessibility pack): text size, colourblind
@@ -1765,6 +1785,7 @@ struct LinkpointApp: App {
                     accessibilityStore.setAccount(loginViewModel.session?.fullName)
                     remapStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("accessibility")
                 .tabItem { Text("Accessibility") }
                 // The GLOW pane (mirror cycle 45, E-5 glow/bloom):
                 // the enabled toggle, strength, blur iterations,
@@ -1787,6 +1808,7 @@ struct LinkpointApp: App {
                     // The closure body is intentionally empty
                     // until that wiring lands.
                 })
+                .tag("glow")
                 .tabItem { Text("Glow") }
                 // The AURORA pane (mirror cycle 181, aurora /
                 // god rays — Android c6c98df0): the god-ray
@@ -1816,6 +1838,7 @@ struct LinkpointApp: App {
                         // closure body is intentionally empty
                         // until that wiring lands.
                     })
+                .tag("aurora")
                 .tabItem { Text("Aurora") }
                 // The ADAPTIVE OPTIMIZATION pane (mirror
                 // cycle 185, Android c6c98df0 pipeline
@@ -1842,6 +1865,7 @@ struct LinkpointApp: App {
                         // intentionally empty until that wiring
                         // lands.
                     })
+                .tag("adaptive-optimization")
                 .tabItem { Text("Adaptive Optimization") }
                 // The ANIMATION OVERRIDE pane (mirror cycle 52,
                 // U-52 built-in multi-track AO): the enable
@@ -1862,6 +1886,7 @@ struct LinkpointApp: App {
                     aoAdapter.setAccount(loginViewModel.session?.fullName)
                     aoAdapter.applySettings(aoStore.settings)
                 }
+                .tag("animation-override")
                 .tabItem { Text("Animation Override") }
                 // The POSER pane (mirror cycle 53, U-53 photo
                 // studio): the bone picker + precise numeric
@@ -1878,6 +1903,7 @@ struct LinkpointApp: App {
                     poserStore.setAccount(loginViewModel.session?.fullName)
                     poserAdapter.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("poser")
                 .tabItem { Text("Poser") }
                 // The PHOTO TOOLS pane (mirror cycle 53, U-53
                 // photo studio): depth of field, lens flare,
@@ -1908,6 +1934,7 @@ struct LinkpointApp: App {
                     poserAdapter.setAccount(loginViewModel.session?.fullName)
                     poserAdapter.applyPhotoSettings(photoStore.settings)
                 }
+                .tag("photo-tools")
                 .tabItem { Text("Photo Tools") }
                 // The GAME CONTROLLER pane (mirror cycle 56, U-55
                 // game controller / joystick support): the enable
@@ -1931,6 +1958,7 @@ struct LinkpointApp: App {
                     gameControlAdapter.setAccount(loginViewModel.session?.fullName)
                     gameControlAdapter.applySettings(gameControlStore.settings)
                 }
+                .tag("game-controller")
                 .tabItem { Text("Game Controller") }
                 // The CONTROLS pane (mirror cycle 78, PR #17
                 // world HUD a11y + input focus): the input-split
@@ -1953,6 +1981,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     worldInputStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("controls")
                 .tabItem { Text("Controls") }
                 // The MOVEMENT pane (mirror cycle 338, the
                 // Android movement preferences +
@@ -1972,6 +2001,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     movementControlStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("movement")
                 .tabItem { Text("Movement") }
                 // The ANIMATION OVERRIDER pane (mirror cycle
                 // 339, the D261 client-side AO from Android
@@ -1997,6 +2027,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     clientAoStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("animation-overrider")
                 .tabItem { Text("Animation Overrider") }
                 // The CONTROLLER MAPPING pane (mirror cycle 123,
                 // the Android gamepad controller mapping
@@ -2017,6 +2048,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     gamepadMappingStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("controller-mapping")
                 .tabItem { Text("Controller Mapping") }
                 // The VIEWER MODE pane (mirror cycle 61, U-56
                 // simplified / onboarding mode): the mode picker
@@ -2036,6 +2068,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     viewerModeStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("viewer-mode")
                 .tabItem { Text("Viewer Mode") }
                 // The RENDER MODE pane (mirror cycle 62, U-57
                 // render-others-as / avatar-complexity management):
@@ -2057,6 +2090,7 @@ struct LinkpointApp: App {
                 .onAppear {
                     renderModeStore.setAccount(loginViewModel.session?.fullName)
                 }
+                .tag("render-mode")
                 .tabItem { Text("Render Mode") }
                 // Object-media auto-play (design §6, Phase 5
                 // playback, mirror cycle 67): the two flags the
@@ -2071,6 +2105,7 @@ struct LinkpointApp: App {
                 MediaPlaybackSettingsView(store: mediaPlaybackStore, onChange: { settings in
                     mediaPlaybackAdapter.applySettings(settings)
                 })
+                .tag("media")
                 .tabItem { Text("Media") }
                 // The UPDATES pane (mirror cycle 76, self-update):
                 // the installed version line, the manual "Check
@@ -2083,6 +2118,7 @@ struct LinkpointApp: App {
                 // LOD precedent — the trunk's Prefs is one
                 // SharedPreferences per install).
                 MacUpdateSettingsView(controller: updateController)
+                .tag("updates")
                 .tabItem { Text("Updates") }
                 // The LOCAL REGION pane (Android PR #23, mirror
                 // cycle 180): the on-device single-region
@@ -2098,6 +2134,7 @@ struct LinkpointApp: App {
                 // persists only and the status reads
                 // waitingOnBase — the LOD precedent.
                 LocalRegionSettingsView(store: localRegionStore)
+                .tag("local-region")
                 .tabItem { Text("Local Region") }
                 // The ABOUT pane (mirror cycle 110, TPV): the
                 // running build's real version + build number,
@@ -2110,6 +2147,7 @@ struct LinkpointApp: App {
                 // read-out, never a second gate: acceptance is
                 // given (and withdrawn) only on the login screen.
                 MacAboutSettingsView()
+                .tag("about")
                 .tabItem { Text("About") }
             }
         }
