@@ -130,6 +130,21 @@ final class MacPaymentSessionAdapter {
     /// account's caps are never applied to another.
     @ObservationIgnored private var guardrailAccountScope: String?
 
+    /// Persisted per-account L$ ledger (mirror cycle
+    /// 682, G-681-mac-1): locally sent payments loaded
+    /// from UserDefaults when the account is set, so
+    /// the guardrail daily total survives relaunch.
+    /// Newest first, capped at 500. Cleared with the
+    /// session state; the stored copy is never cleared
+    /// here.
+    private(set) var ledgerNotices682: [MacPaymentNotice] = []
+
+    /// Fingerprints of session notices already recorded
+    /// into `ledgerNotices682`, so the merged evaluator
+    /// ledger counts each send once.
+    @ObservationIgnored
+    private var recordedLedgerFingerprints682: Set<String> = []
+
     /// Signature of the guardrail alert the user has
     /// explicitly acknowledged, or nil. Keyed to amount,
     /// target, and which checks fired, so editing the
@@ -217,6 +232,10 @@ final class MacPaymentSessionAdapter {
     func attach(session: LinkpointBase.ViewerSession) {
         self.session = session
         isConnected = true
+        // Reload the persisted ledger (cycle 682):
+        // detach cleared the in-memory copy, and the
+        // daily-cap total must not reset with it.
+        loadLedger682()
         // flatMap, never a nil-coalesced fresh UUID: an
         // unparseable self id must leave the guard open (nil =
         // unknown), not invent a random id the guard could
@@ -238,6 +257,8 @@ final class MacPaymentSessionAdapter {
         membershipGroupNames = [:]
         if balance != nil { balance = nil }
         if notices != [] { notices = [] }
+        if ledgerNotices682 != [] { ledgerNotices682 = [] }
+        recordedLedgerFingerprints682 = []
         if paymentTarget != nil { paymentTarget = nil }
         if showBalanceSheet != false { showBalanceSheet = false }
         resetDraft()
@@ -258,6 +279,7 @@ final class MacPaymentSessionAdapter {
         guardrailAccountScope = account
         spendGuardrails = MacLindenSpendGuardrailStore681.load(
             accountScope: account ?? "")
+        loadLedger682()
         acknowledgedGuardrailSignature = nil
         groupOwnedObjectIds = []
         groupNamesById = [:]
@@ -431,9 +453,10 @@ final class MacPaymentSessionAdapter {
 
     /// Guardrail evaluation for the current draft, or
     /// nil when there is no target or no valid amount
-    /// yet (nothing to guard). Evaluated over this
-    /// session's notices; the persisted ledger half of
-    /// PR #1245 is G-681-mac-1.
+    /// yet (nothing to guard). Evaluated over the
+    /// merged ledger (cycle 682): persisted entries
+    /// plus unrecorded session notices, so the daily
+    /// total includes earlier sessions today.
     var spendGuardrailEvaluation: MacSpendGuardrailEvaluation681? {
         guard let target = paymentTarget,
               let amount = effectiveAmount else {
@@ -443,7 +466,11 @@ final class MacPaymentSessionAdapter {
             amount: amount,
             targetId: target.targetId,
             targetName: recipientName(for: target),
-            ledger: notices,
+            ledger: MacLindenLedger682.mergedLedger(
+                session: notices,
+                persisted: ledgerNotices682,
+                recordedFingerprints:
+                    recordedLedgerFingerprints682),
             config: spendGuardrails,
             nowMs: Int64(Date().timeIntervalSince1970 * 1000))
     }
@@ -479,6 +506,24 @@ final class MacPaymentSessionAdapter {
             spendGuardrails,
             accountScope: guardrailAccountScope ?? "")
         acknowledgedGuardrailSignature = nil
+    }
+
+    /// Load this account's persisted ledger and keep
+    /// new notice ids past the stored ones.
+    private func loadLedger682() {
+        ledgerNotices682 = MacLindenLedger682.load(
+            accountScope: guardrailAccountScope ?? "")
+        recordedLedgerFingerprints682 = []
+        if let maxId = ledgerNotices682.map(\.id).max(),
+           maxId >= nextNoticeId {
+            nextNoticeId = maxId + 1
+        }
+    }
+
+    /// The persisted ledger as CSV for export (cycle
+    /// 682). The save-panel button is G-682-mac-1.
+    var ledgerCsv682: String {
+        MacLindenLedger682.csv(ledgerNotices682)
     }
 
     private func guardrailSignature(
@@ -697,6 +742,16 @@ final class MacPaymentSessionAdapter {
             timestampMs: Int64(Date().timeIntervalSince1970 * 1000))
         nextNoticeId += 1
         notices.insert(notice, at: 0)
+        // Record into the persisted ledger (cycle 682)
+        // so this send counts toward the daily cap in
+        // later sessions too.
+        ledgerNotices682 = MacLindenLedger682.appending(
+            notice, to: ledgerNotices682)
+        recordedLedgerFingerprints682.insert(
+            MacLindenLedger682.fingerprint(notice))
+        MacLindenLedger682.save(
+            ledgerNotices682,
+            accountScope: guardrailAccountScope ?? "")
         dismissPaymentModal()
     }
 
