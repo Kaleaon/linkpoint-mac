@@ -398,6 +398,9 @@ public final class MacDockedSessionStore { // c628 batch 11
         "mute_list", "area_search", "blacklist", "animation_override",
         "poser", "photo_tools", "material_editor", "automation",
         "text_mode",
+        // Mirror cycle 662: Sound registry panel
+        // (MacSoundPanel662), provider-served.
+        "sound",
     ]
 
     /// The 25 O2 tab slots (Windows `Main.kt`'s 25 `addTab` ids,
@@ -486,7 +489,11 @@ public final class MacDockedSessionStore { // c628 batch 11
     @ObservationIgnored private var placeholderIds: Set<String> = []
     /// The ids the provider serves (the V-O2-4 home check + the
     /// strip's non-registry arm read this, not the registry alone).
-    public var panelIds: Set<String> = Set(o2TabIds)
+    // c662: "sound" is provider-served but was
+    // never an O2 tab; union it so the launcher
+    // offers it (registry order, after offers).
+    public var panelIds: Set<String> =
+        Set(o2TabIds).union(["sound"])
 
     public init(account: String? = nil, viewport: MacViewport = defaultViewport) {
         self.account = account

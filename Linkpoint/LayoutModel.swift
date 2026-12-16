@@ -379,6 +379,10 @@ public enum MacLayoutModel {
         extraDef(id: "camera", title: "CAMERA"),
         extraDef(id: "voice", title: "VOICE"),
         extraDef(id: "offers", title: "OFFERS"),
+        // Mirror cycle 662: the Sound panel the
+        // split-cockpit sound pane raises (c661
+        // queued remainder; MacSoundPanel662).
+        extraDef(id: "sound", title: "SOUND"),
     ]
 
     /// Registry lookup by id.

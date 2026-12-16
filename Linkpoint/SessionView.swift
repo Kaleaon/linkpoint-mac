@@ -705,6 +705,11 @@ struct SessionView: View {
             // verbs do not exist yet (U-67), so Wear/Add
             // render disabled with NotConnected copy.
             return AnyView(MacOutfitActionView493())
+        case "sound":
+            // Mirror cycle 662: Sound registry
+            // panel over the c553/c520/media
+            // contracts; engine wiring pending.
+            return AnyView(MacSoundPanelView662())
         default:
             return nil
         }

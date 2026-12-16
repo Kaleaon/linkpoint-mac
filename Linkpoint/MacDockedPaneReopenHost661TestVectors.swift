@@ -18,8 +18,8 @@ enum MacDockedPaneReopenHost661TestVectors {
 
         check("people-is-friends",
               H.panelId(for: .people) == "friends")
-        check("sound-unmapped-nil",
-              H.panelId(for: .sound) == nil)
+        check("sound-mapped-c662",
+              H.panelId(for: .sound) == "sound")
         check("round-trip",
               H.pane(forPanelId: "inventory")
                   == .inventory)

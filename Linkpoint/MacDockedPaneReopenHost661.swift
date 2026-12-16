@@ -22,10 +22,10 @@ import Foundation
 enum MacDockedPaneReopenHost661 {
     /// Registry panel a pane raises on activation.
     /// `people` is the Friends panel (the People hub
-    /// route, c548); `sound` has no registry panel
-    /// yet, so it can never be retained or raised —
-    /// nil, never a substitute panel (no Chat
-    /// default, the s1371 defect).
+    /// route, c548); `sound` raises the Sound
+    /// registry panel landed in c662
+    /// (MacSoundPanel662) — its own panel, never a
+    /// substitute (no Chat default, s1371 defect).
     static func panelId(
         for pane: MacSplitCockpitPane548
     ) -> String? {
@@ -39,7 +39,7 @@ enum MacDockedPaneReopenHost661 {
         case .voice: return "voice"
         case .objects: return "objects"
         case .parcel: return "parcel"
-        case .sound: return nil
+        case .sound: return "sound"
         }
     }
 
