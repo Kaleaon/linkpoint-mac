@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // Mirror cycle 611 (macOS): live-wiring slice for the
@@ -44,15 +45,16 @@ import SwiftUI
 /// the account follows the login, and a new login
 /// starts a new session generation so a probe from a
 /// previous login can never enable a verb.
-final class MacWorldTools611Adapter: ObservableObject {
-    @Published private(set) var account: String?
-    @Published private(set) var caps =
+@Observable
+final class MacWorldTools611Adapter {
+    private(set) var account: String?
+    private(set) var caps =
         MacWorldTools609.Capabilities.none
-    @Published private(set) var probeFinished = false
-    @Published private(set) var sessionGeneration = 0
+    private(set) var probeFinished = false
+    private(set) var sessionGeneration = 0
     /// True only while the World Tools window is the key
     /// window; the menu bar follows the key window only.
-    @Published var toolsWindowIsKey = false
+    var toolsWindowIsKey = false
 
     /// The login changed: drop every capability from the
     /// previous login and advance the generation (logout
@@ -77,8 +79,8 @@ final class MacWorldTools611Adapter: ObservableObject {
             probeGeneration: generation,
             sessionGeneration: sessionGeneration)
         else { return }
-        caps = newCaps
-        probeFinished = finished
+        if caps != newCaps { caps = newCaps }
+        if probeFinished != finished { probeFinished = finished }
     }
 
     func panelState(
@@ -185,7 +187,7 @@ enum MacLocalization611 {
 /// until the session cycle attaches the base probe;
 /// rows never offer a verb the snapshot cannot back.
 struct MacWorldTools611View: View {
-    @ObservedObject var adapter: MacWorldTools611Adapter
+    var adapter: MacWorldTools611Adapter
     /// Resolved account/system locale code from the app
     /// (MacLanguageResolver), nil pre-auth.
     var accountLocale: String?

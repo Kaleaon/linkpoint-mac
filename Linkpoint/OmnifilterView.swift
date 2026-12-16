@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Omnifilter views (U-65, design §14) — macOS shell side
@@ -49,22 +50,23 @@ import SwiftUI
 /// open the view calls `refreshLog()` on a 1 s timer (WinUI
 /// spec §4 / §9.1 — no 1 Hz event flood, no new event kind).
 /// When the window is closed nothing polls.
-final class OmnifilterEditorModel: ObservableObject {
+@Observable
+final class OmnifilterEditorModel {
     /// The visible filter log, newest last (core caps at 200).
-    @Published var logEntries: [MacFilterLogEntry] = []
+    var logEntries: [MacFilterLogEntry] = []
     /// The status line the editor shows under the header
     /// (import/export results, not-connected notes).
-    @Published var statusLine: String?
+    var statusLine: String?
     /// True once the session cycle has attached the live
     /// adapters. The rule editor does not need it; the log
     /// and the notecards do.
-    @Published private(set) var sessionAttached = false
+    private(set) var sessionAttached = false
 
-    var onApplySettings: ((MacOmnifilterSettings) -> Void)?
-    var onRefreshLog: (() -> [MacFilterLogEntry])?
-    var onClearLog: (() -> Void)?
-    var onImport: ((String, String) -> MacOmnifilterImportResult)?
-    var onExport: ((String) -> String?)?
+    @ObservationIgnored var onApplySettings: ((MacOmnifilterSettings) -> Void)?
+    @ObservationIgnored var onRefreshLog: (() -> [MacFilterLogEntry])?
+    @ObservationIgnored var onClearLog: (() -> Void)?
+    @ObservationIgnored var onImport: ((String, String) -> MacOmnifilterImportResult)?
+    @ObservationIgnored var onExport: ((String) -> String?)?
 
     /// Attach the live session's verbs (called by the session
     /// cycle on connect; the adapter methods are passed as
@@ -110,14 +112,14 @@ final class OmnifilterEditorModel: ObservableObject {
     /// while the editor is open).
     func refreshLogNow() {
         guard let entries = onRefreshLog?() else { return }
-        logEntries = entries
+        if entries != logEntries { logEntries = entries }
     }
 
     /// Clear the visible filter log (view only — the file is
     /// untouched, the log is not persisted).
     func clearLog() {
         onClearLog?()
-        logEntries = []
+        if !logEntries.isEmpty { logEntries = [] }
     }
 
     /// Import one notecard body under [name]. Returns the
@@ -304,7 +306,7 @@ private extension MacCmdLineCommand {
 /// invalid document to the core.
 struct OmnifilterEditorView: View {
     var store: MacOmnifilterStore
-    @ObservedObject var model: OmnifilterEditorModel
+    var model: OmnifilterEditorModel
     var account: String?
 
     @Environment(\.dismiss) private var dismiss

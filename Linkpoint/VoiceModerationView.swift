@@ -50,7 +50,7 @@ import SwiftUI
 /// The moderation window / session-window section: the
 /// Nearby-voice participant list with its moderation menu.
 struct VoiceModerationView: View {
-    @ObservedObject var adapter: MacVoiceModerationAdapter
+    var adapter: MacVoiceModerationAdapter
     /// The account the list belongs to (full name) — nil until
     /// logged in, and the view says so rather than showing a
     /// participant list against nothing.

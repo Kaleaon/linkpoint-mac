@@ -196,7 +196,7 @@ struct LinkpointApp: App {
     // (U-62, mirror cycle 18). Until then it holds an empty
     // participant list and no context: no live session, no menu,
     // no verbs — the panel honestly reads not-connected.
-    @StateObject private var moderationAdapter = MacVoiceModerationAdapter()
+    @State private var moderationAdapter = MacVoiceModerationAdapter()
     // The script-dialog adapter lives at the app level so the
     // session window's dialog sheet reads the same object the
     // session cycle attaches the live ViewerSession's offers
@@ -277,7 +277,7 @@ struct LinkpointApp: App {
     // menu verbs stay present-but-disabled; its account
     // follows the login (see the onChange below), and a
     // new login starts a new session generation.
-    @StateObject private var worldTools611 = MacWorldTools611Adapter()
+    @State private var worldTools611 = MacWorldTools611Adapter()
     // The L$ payment adapter lives at the app level so the
     // session screen, the Area Search window, and the balance
     // window share one draft and one notices list — and so the
@@ -335,7 +335,7 @@ struct LinkpointApp: App {
     // reads empty, and import/export refuse with a status line.
     @State private var omnifilterStore = MacOmnifilterStore()
     @State private var cmdLineStore = MacCmdLineStore()
-    @StateObject private var omnifilterEditorModel = OmnifilterEditorModel()
+    @State private var omnifilterEditorModel = OmnifilterEditorModel()
     // The diagnostics center lives at the app level so the crash
     // handler, the Settings BUG REPORTS pane, and the Help menu
     // share one reporter + queue + store (Joe's Dec 1, 2026
@@ -384,7 +384,7 @@ struct LinkpointApp: App {
     // state, so there is no setAccount — the session cycle owns
     // attach, and Log Out owns detach (see
     // `MacDockedLocalChatAdapter.attach`).
-    @StateObject private var dockedLocalChatAdapter = MacDockedLocalChatAdapter()
+    @State private var dockedLocalChatAdapter = MacDockedLocalChatAdapter()
     // The accessibility store lives at the app level so the
     // Settings window's ACCESSIBILITY pane reads the same object
     // the session cycle will read when the base half lands

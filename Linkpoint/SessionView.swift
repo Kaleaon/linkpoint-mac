@@ -27,7 +27,7 @@ struct SessionView: View {
     var lodAdapter: MacMeshLodAdapter
     var streamingAdapter: MacAssetStreamingAdapter
     var teleportAdapter: MacTeleportSessionAdapter
-    @ObservedObject var moderationAdapter: MacVoiceModerationAdapter
+    var moderationAdapter: MacVoiceModerationAdapter
     var dialogAdapter: MacScriptDialogAdapter
     var minimapAdapter: MacMinimapSessionAdapter
     // The viewer mode (U-56, mirror cycle 61): the store is the
@@ -105,7 +105,7 @@ struct SessionView: View {
     // transcript + composer. Attached to the live session by the
     // session cycle (D126-O2-10); until then the Chat panel shows
     // the honest no-session state.
-    @ObservedObject var localChatAdapter: MacDockedLocalChatAdapter
+    var localChatAdapter: MacDockedLocalChatAdapter
     // The 3D render backend (mirror cycle 177, Android
     // 24c0ee3 backend selector): the store is the persistence
     // owner (the Settings GRAPHICS tab writes it) and the

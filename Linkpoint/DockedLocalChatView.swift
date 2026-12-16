@@ -58,6 +58,7 @@
 
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - One local-chat line
@@ -138,18 +139,19 @@ public enum MacDockedLocalChatSendResult: Equatable {
 /// Constructed with no session; the session cycle attaches the
 /// live `ViewerSession` (D126-O2-10).
 @MainActor
-public final class MacDockedLocalChatAdapter: ObservableObject {
+@Observable
+public final class MacDockedLocalChatAdapter {
 
     /// The local transcript, oldest first: merged poll snapshots.
-    @Published public private(set) var lines: [MacDockedLocalChatLine] = []
+    public private(set) var lines: [MacDockedLocalChatLine] = []
     /// The one-line status: no-session until attached, then the
     /// live count — never a claim the grid has not made.
-    @Published public private(set) var statusLine: String = "No session — local chat is unavailable until login."
+    public private(set) var statusLine: String = "No session — local chat is unavailable until login."
     /// The last send failure, if any — cleared on the next send.
     /// The view shows it under the composer; a sent line clears
     /// it by replacing it with nothing (nil), never with a
     /// success claim.
-    @Published public private(set) var sendError: String?
+    public private(set) var sendError: String?
     public private(set) var isSessionAttached: Bool = false
 
     /// The macro prefix the composer classifies on (D126-O2-8):
@@ -160,10 +162,10 @@ public final class MacDockedLocalChatAdapter: ObservableObject {
     /// classifies on this value.
     public var macroPrefix: String = "/lua"
 
-    private var session: LinkpointBase.ViewerSession?
-    private var cmdLineAdapter: LinkpointBaseCmdLineAdapter?
-    private var macroAdapter: LinkpointBaseMacroAdapter?
-    private var pollTimer: Timer?
+    @ObservationIgnored private var session: LinkpointBase.ViewerSession?
+    @ObservationIgnored private var cmdLineAdapter: LinkpointBaseCmdLineAdapter?
+    @ObservationIgnored private var macroAdapter: LinkpointBaseMacroAdapter?
+    @ObservationIgnored private var pollTimer: Timer?
 
     public init() {}
 
@@ -230,8 +232,9 @@ public final class MacDockedLocalChatAdapter: ObservableObject {
     /// lines does not flicker the transcript.
     public func refreshFromCore() {
         guard let session = session else {
-            lines = []
-            statusLine = "No session — local chat is unavailable until login."
+            if !lines.isEmpty { lines = [] }
+            let idle = "No session — local chat is unavailable until login."
+            if statusLine != idle { statusLine = idle }
             return
         }
         let rawChat = (session.chat.value as? NSArray) ?? []
@@ -253,10 +256,12 @@ public final class MacDockedLocalChatAdapter: ObservableObject {
                 isObject: isObject
             ))
         }
-        lines = macDockedLocalChatMerge(existing: lines, new: fresh)
-        statusLine = lines.isEmpty
+        let merged = macDockedLocalChatMerge(existing: lines, new: fresh)
+        if merged != lines { lines = merged }
+        let status = lines.isEmpty
             ? "No nearby chat yet — say something."
             : "\(lines.count) nearby line\(lines.count == 1 ? "" : "s")."
+        if statusLine != status { statusLine = status }
     }
 
     // MARK: Sending
@@ -314,7 +319,7 @@ public final class MacDockedLocalChatAdapter: ObservableObject {
 /// convention; system lines render as the core's own "System"
 /// sender, never relabelled.
 public struct MacDockedLocalChatView: View {
-    @ObservedObject var adapter: MacDockedLocalChatAdapter
+    var adapter: MacDockedLocalChatAdapter
     /// The signed-in resident's full name, for mention
     /// highlighting in the transcript (mirror cycle 139): the
     /// session cycle supplies it once a session exists; nil

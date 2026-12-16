@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Voice moderation (U-62, design §14) — macOS shell side
@@ -465,51 +466,52 @@ func macModerationMenuItems(
 /// window and in the Moderation menu; there is no phone-style
 /// sheet, no badge, no sound — a desktop status line, nothing
 /// more.
-final class MacVoiceModerationAdapter: ObservableObject {
+@Observable
+final class MacVoiceModerationAdapter {
     /// The current-region voice participants only (voice is
     /// region-local; D-VMM-8). A participant who teleports
     /// away leaves this list, and their row's menu disappears
     /// with them — no menu item can address an avatar in
     /// another region, by construction.
-    @Published private(set) var participants: [MacVoiceParticipant] = []
+    private(set) var participants: [MacVoiceParticipant] = []
 
     /// The last moderation context the session cycle fed in
     /// (from `ViewerSession.moderationContext()`), or nil
     /// before any feed. Nil is "not a moderator" (no menu, no
     /// error).
-    @Published private(set) var moderationContext: MacModerationContext?
+    private(set) var moderationContext: MacModerationContext?
 
     /// The trust-rank inputs per participant (profile age,
     /// friend status, shared groups, local mute list). Absent
     /// means no profile fetched — ageDays nil, base VISITOR.
-    @Published private(set) var trustInputs: [String: MacTrustInputs] = [:]
+    private(set) var trustInputs: [String: MacTrustInputs] = [:]
 
     /// The local user's own personal mutes (SLData `"m"`
     /// frame, local only — the OTHER wire path from moderator
     /// mute). Kept apart from the moderator verbs by design
     /// (D-VMM-5): personal mute has its own row affordance and
     /// never appears inside "Moderation options".
-    @Published private(set) var personalMutedIds: Set<String> = []
+    private(set) var personalMutedIds: Set<String> = []
 
     /// Whether the local user is currently muted BY A
     /// MODERATOR (core `VoiceEvent.SelfModeratorMuted`). Set
     /// only by `noteSelfModeratorMuted`, on change only.
-    @Published private(set) var selfMutedByModerator: Bool = false
+    private(set) var selfMutedByModerator: Bool = false
 
     /// The microphone's push-to-talk state as this adapter
     /// shows it. Starts live; a moderator self-mute cuts it
     /// (see `noteSelfModeratorMuted`). An unmute NEVER
     /// re-enables it — the user presses push-to-talk again,
     /// exactly as the viewer behaves.
-    @Published private(set) var microphoneEnabled: Bool = true
+    private(set) var microphoneEnabled: Bool = true
 
     /// The one-line status the moderation window and the menu
     /// bar show. Every action reports here, never silently
     /// (D-VMM-7).
-    @Published private(set) var statusLine: String = "Voice moderation: no session connected."
+    private(set) var statusLine: String = "Voice moderation: no session connected."
 
     /// The honest explanation behind `statusLine`.
-    @Published private(set) var statusDetail: String =
+    private(set) var statusDetail: String =
         "The participant list and the moderation menu appear once a voice session is connected."
 
     /// A self-mute that arrived before the local user joined
@@ -517,13 +519,13 @@ final class MacVoiceModerationAdapter: ObservableObject {
     /// join race is held in a pending map and applied on
     /// join, so no phantom participant and no lost mute).
     /// Held here until `applyPendingSelfMuteOnJoin()`.
-    private var pendingSelfMute: Bool?
+    @ObservationIgnored private var pendingSelfMute: Bool?
 
     /// The latest voice-processing settings the Settings pane
     /// staged (see `stageVoiceProcessingSettings`). Applied at
     /// join and on update by the session cycle — the APM
     /// itself is the engine's (U-32's half), never faked.
-    private(set) var stagedVoiceProcessingSettings: MacVoiceProcessingSettings = .viewerDefaults
+    @ObservationIgnored private(set) var stagedVoiceProcessingSettings: MacVoiceProcessingSettings = .viewerDefaults
 
     /// The session cycle's verb seam: the core's
     /// `moderateMute` / `moderateUnmute` / `moderateMuteAll` /
@@ -531,19 +533,19 @@ final class MacVoiceModerationAdapter: ObservableObject {
     /// by the bridge (they are `suspend fun`s returning Bool).
     /// Nil until a live session exists — the adapter never
     /// calls a verb it has not been given.
-    var moderateHandler: ((MacModerationAction, String?) async -> MacModerateResult)?
+    @ObservationIgnored var moderateHandler: ((MacModerationAction, String?) async -> MacModerateResult)?
 
     /// The session cycle's personal-mute seam: the core's
     /// `setPeerMuted` (SLData `muteFrame` only — it touches no
     /// participant flag). Nil until a live session exists.
-    var peerMuteHandler: ((String, Bool) async -> Void)?
+    @ObservationIgnored var peerMuteHandler: ((String, Bool) async -> Void)?
 
     /// The session cycle's voice-processing seam: the core's
     /// `applyVoiceProcessing` / `updateVoiceProcessingSettings`
     /// (`VoiceSession.kt`, `ViewerSession.kt`). Nil until a
     /// live session exists — settings still persist locally
     /// without one.
-    var voiceProcessingHandler: ((MacVoiceProcessingSettings) -> Void)?
+    @ObservationIgnored var voiceProcessingHandler: ((MacVoiceProcessingSettings) -> Void)?
 
     /// Whether the "Moderation options" submenu is shown for a
     /// menu open RIGHT NOW — evaluated fresh from the last fed
@@ -594,7 +596,7 @@ final class MacVoiceModerationAdapter: ObservableObject {
     /// flag is conflated — see MacVoiceParticipant); the
     /// adapter's own `personalMutedIds` set survives a feed.
     func updateParticipants(_ next: [MacVoiceParticipant]) {
-        participants = next
+        if next != participants { participants = next }
     }
 
     /// Feed the moderation context from
@@ -611,7 +613,7 @@ final class MacVoiceModerationAdapter: ObservableObject {
     /// groups block, locally blocked/muted from the mute
     /// list). Missing inputs stay missing — never guessed.
     func updateTrustInputs(_ inputs: MacTrustInputs, for agentId: String) {
-        trustInputs[agentId] = inputs
+        if trustInputs[agentId] != inputs { trustInputs[agentId] = inputs }
     }
 
     /// Fold one inbound moderator-mute flag into the
@@ -622,7 +624,9 @@ final class MacVoiceModerationAdapter: ObservableObject {
     /// yet is created from the frame, never dropped.
     func applyModeratorMute(agentId: String, muted: Bool) {
         if let index = participants.firstIndex(where: { $0.agentId == agentId }) {
-            participants[index].muted = muted
+            if participants[index].muted != muted {
+                participants[index].muted = muted
+            }
         } else {
             participants.append(MacVoiceParticipant(
                 agentId: agentId,
