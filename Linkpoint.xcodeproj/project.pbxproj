@@ -665,6 +665,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000510 /* MacEventReminders678.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000510 /* MacEventReminders678.swift */; };
 		A1B2C3D40001000100000512 /* MacEventReminderNotifications679.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000512 /* MacEventReminderNotifications679.swift */; };
 		A1B2C3D40001000100000513 /* MacEventReminderNotifications679TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000513 /* MacEventReminderNotifications679TestVectors.swift */; };
+		A1B2C3D40001000100000514 /* MacEventNotificationAction680.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000514 /* MacEventNotificationAction680.swift */; };
+		A1B2C3D40001000100000515 /* MacEventNotificationAction680TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000515 /* MacEventNotificationAction680TestVectors.swift */; };
 		A1B2C3D40001000100000506 /* MacSettingsSearch676.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000506 /* MacSettingsSearch676.swift */; };
 		A1B2C3D40001000100000450 /* MacFriends647LiveTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */; };
 		A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */; };
@@ -1398,6 +1400,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000510 /* MacEventReminders678.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEventReminders678.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000512 /* MacEventReminderNotifications679.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEventReminderNotifications679.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000513 /* MacEventReminderNotifications679TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEventReminderNotifications679TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000514 /* MacEventNotificationAction680.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEventNotificationAction680.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000515 /* MacEventNotificationAction680TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacEventNotificationAction680TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000506 /* MacSettingsSearch676.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSettingsSearch676.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFriends647LiveTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDailyDriverLocalization608TestVectors.swift; sourceTree = "<group>"; };
@@ -2130,6 +2134,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000510 /* MacEventReminders678.swift */,
 				A1B2C3D40003000300000512 /* MacEventReminderNotifications679.swift */,
 				A1B2C3D40003000300000513 /* MacEventReminderNotifications679TestVectors.swift */,
+				A1B2C3D40003000300000514 /* MacEventNotificationAction680.swift */,
+				A1B2C3D40003000300000515 /* MacEventNotificationAction680TestVectors.swift */,
 				A1B2C3D40003000300000506 /* MacSettingsSearch676.swift */,
 				A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */,
 				A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */,
@@ -2907,6 +2913,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000510 /* MacEventReminders678.swift in Sources */,
 				A1B2C3D40001000100000512 /* MacEventReminderNotifications679.swift in Sources */,
 				A1B2C3D40001000100000513 /* MacEventReminderNotifications679TestVectors.swift in Sources */,
+				A1B2C3D40001000100000514 /* MacEventNotificationAction680.swift in Sources */,
+				A1B2C3D40001000100000515 /* MacEventNotificationAction680TestVectors.swift in Sources */,
 				A1B2C3D40001000100000506 /* MacSettingsSearch676.swift in Sources */,
 				A1B2C3D40001000100000450 /* MacFriends647LiveTestVectors.swift in Sources */,
 				A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */,

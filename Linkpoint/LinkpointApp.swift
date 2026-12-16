@@ -254,6 +254,13 @@ struct LinkpointApp: App {
     // store so the auxiliary window and Teleport menu share
     // one persisted list.
     @State private var eventReminderStore = MacEventReminderStore678()
+    // Event-reminder notification delegate (mirror cycle
+    // 680, G-679-mac-1): app-level so the weakly-held
+    // center delegate stays alive; its Teleport action
+    // routes through handleSlurlURL (confirm sheet when
+    // connected, login prefill when not).
+    @State private var eventNotificationDelegate680 =
+        MacEventNotificationDelegate680()
     // The asset-upload adapter lives at the app level so the
     // Upload Asset window reads the same object the session
     // cycle attaches the live ViewerSession's upload verbs to
@@ -833,6 +840,12 @@ struct LinkpointApp: App {
             // originals for a later pick).
             .onAppear {
                 _ = MacUiFontScale.applyToAllWindows(scale: accessibilityStore.settings.textScale)
+                eventNotificationDelegate680.onTeleportSlurl = { slurl in
+                    if let url = URL(string: slurl) {
+                        handleSlurlURL(url)
+                    }
+                }
+                eventNotificationDelegate680.install()
             }
             // Cycle 646: per-window non-modal recovery banner
             // (top inset; world stays visible/interactive, no

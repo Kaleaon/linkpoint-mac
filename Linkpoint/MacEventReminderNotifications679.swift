@@ -10,9 +10,10 @@ import UserNotifications
 // notifications (Notification Center, sandbox-safe, no
 // EventKit entitlement claimed), synced from the store
 // on every persist so upsert / snooze / delete / prune
-// all re-plan. Default tap opens the app; a Teleport
-// notification action needs a center delegate and is
-// NOT faked here. Event source feed + EventKit sync
+// all re-plan. Default tap opens the app; the Teleport
+// notification action + center delegate landed in cycle
+// 680 (MacEventNotificationAction680). Event source
+// feed + EventKit sync
 // remain owed. UNVERIFIED-ON-APPLE.
 
 public struct MacEventReminderNotification679:
@@ -217,6 +218,9 @@ public final class MacEventReminderNotificationScheduler679 {
                 content.title = item.title
                 content.body = item.body
                 content.sound = .default
+                content.categoryIdentifier =
+                    MacEventNotificationActionPolicy680
+                        .categoryIdentifier
                 content.threadIdentifier =
                     "linkpoint.event-reminders"
                 content.userInfo = [
