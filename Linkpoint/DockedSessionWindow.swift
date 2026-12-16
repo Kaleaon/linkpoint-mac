@@ -699,6 +699,12 @@ public final class MacDockedSessionStore { // c628 batch 11
     /// keep the handle for reopening); a docked panel closes in
     /// the model.
     public func closePanel(_ id: String) {
+        // c669: user close cue (launcher / Window
+        // menu / keyboard funnel here); the
+        // dispatcher coalesces duplicate surfaces
+        // and stays silent when not key/active.
+        MacUiCueCallSitePlayer669.shared
+            .panelClosed(panelId: id, trigger: .menu)
         // c661: an open docked panel closing is a
         // collapsed pane — retain it for the reopen
         // chip before the model moves it to HIDDEN.
@@ -768,6 +774,9 @@ public final class MacDockedSessionStore { // c628 batch 11
     /// The windows follow through `syncFloatingWindows`: Zen ON
     /// hides them, Zen OFF re-shows the known ones.
     public func toggleZen() {
+        // c669: Zen rise/fall cue (c667 policy).
+        MacUiCueCallSitePlayer669.shared
+            .zenChanged(enteringZen: !state.zen)
         transition(MacLayoutModel.setZen(state, on: !state.zen))
     }
 
@@ -901,6 +910,10 @@ public final class MacDockedSessionStore { // c628 batch 11
             storeDismissedIds.remove(id)
             return
         }
+        // c669: red-button / Cmd-W user close;
+        // coalesced against the Close button.
+        MacUiCueCallSitePlayer669.shared
+            .panelClosed(panelId: id, trigger: .mouse)
         closeFloating(id)
     }
 
@@ -1714,6 +1727,13 @@ public struct MacDockedFloatingPanelView: View {
                     .font(.headline)
                 Spacer()
                 Button("Close") {
+                    // c669: exactly one panel-close
+                    // cue; onDisappear is store-
+                    // dismissed and stays silent.
+                    MacUiCueCallSitePlayer669.shared
+                        .panelClosed(
+                            panelId: panelId,
+                            trigger: .mouse)
                     store.closeFloating(panelId)
                 }
                 .keyboardShortcut(.cancelAction)

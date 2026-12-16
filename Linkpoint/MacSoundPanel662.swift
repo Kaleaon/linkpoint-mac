@@ -113,6 +113,26 @@ struct MacSoundPanelView662: View {
     @AppStorage(MacSpatialSettings553.preferenceKey)
     private var spatialOn =
         MacSpatialSettings553.defaultEnabled
+    // c669: ui-sound preference-key binding.
+    @AppStorage(MacUiCueCallSites669.uiSoundsOnKey)
+    private var uiSoundsOn = true
+    @AppStorage(
+        MacUiCueCallSites669.uiInteractionSoundsOnKey)
+    private var uiInteractionSoundsOn = true
+    @AppStorage(MacUiCueCallSites669.masterMutedKey)
+    private var masterMuted = false
+    @AppStorage(MacUiCueCallSites669.uiSoundsVolumeKey)
+    private var uiSoundsVolume = 0.7
+
+    private var cueSettings:
+        MacUiCuePolicy667.Settings {
+        MacUiCueCallSites669.settings(
+            masterMuted: masterMuted,
+            uiSoundsOn: uiSoundsOn,
+            uiInteractionSoundsOn:
+                uiInteractionSoundsOn,
+            uiSoundsVolume: uiSoundsVolume)
+    }
 
     var body: some View {
         let rows = MacSoundPanel662.rows(
@@ -135,21 +155,67 @@ struct MacSoundPanelView662: View {
                             // site: plain toggle,
                             // rising on, falling off.
                             spatialOn = next
-                            #if canImport(AVFoundation)
-                            MacUiCuePlayer668.shared
-                                .perform(
-                                    cues: MacUiCuePolicy667
-                                        .toggleCues(
-                                            nextOn: next,
-                                            settings:
-                                                MacUiCuePolicy667
-                                                    .Settings()))
-                            #endif
+                            MacUiCueCallSitePlayer669
+                                .shared.toggleChanged(
+                                    nextOn: next,
+                                    settings: cueSettings)
                         }))
                     .help(
                         "Stored preference (default on); "
                             + "applies when a head-tracked "
                             + "output route is present.")
+                Toggle(
+                    "UI sounds",
+                    isOn: Binding(
+                        get: { uiSoundsOn },
+                        set: { next in
+                            uiSoundsOn = next
+                            MacUiCueCallSitePlayer669
+                                .shared.toggleChanged(
+                                    nextOn: next,
+                                    settings: cueSettings)
+                        }))
+                    .help(
+                        "Interface feedback cues; "
+                            + "master mute does not "
+                            + "silence them.")
+                Toggle(
+                    "Interaction cues",
+                    isOn: Binding(
+                        get: { uiInteractionSoundsOn },
+                        set: { next in
+                            uiInteractionSoundsOn = next
+                            MacUiCueCallSitePlayer669
+                                .shared.toggleChanged(
+                                    nextOn: next,
+                                    settings: cueSettings)
+                        }))
+                    .disabled(
+                        !cueSettings
+                            .interactionSwitchEnabled)
+                    .help(
+                        "Panel, menu and toggle cues; "
+                            + "available while UI "
+                            + "sounds are on.")
+                Toggle(
+                    "Master mute",
+                    isOn: Binding(
+                        get: { masterMuted },
+                        set: { next in
+                            // c669: inverted cue —
+                            // muting falls, unmuting
+                            // rises, audible either way.
+                            masterMuted = next
+                            MacUiCueCallSitePlayer669
+                                .shared
+                                .masterMuteChanged(
+                                    nextMuted: next,
+                                    settings: cueSettings)
+                        }))
+                    .help(
+                        "Silences world audio; the "
+                            + "mute cue itself stays "
+                            + "audible.")
                 ForEach(rows, id: \.id) { row in
                     VStack(
                         alignment: .leading, spacing: 2
