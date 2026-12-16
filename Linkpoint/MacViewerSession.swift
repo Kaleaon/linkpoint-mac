@@ -113,25 +113,56 @@ final class MacViewerSession {
     /// honest state; nothing here fabricates CONNECTED.
     let session: LinkpointBase.ViewerSession
 
+    /// Lifecycle latch (mirror cycle 657): connect,
+    /// teardown, and failure transitions are claimed
+    /// exactly once under `lifecycleLock` — the base
+    /// connect completion arrives on an unknown queue,
+    /// and a window close can race a menu logout, so
+    /// none of these flags may be plain vars. The
+    /// handler is drained under the lock on teardown
+    /// and fired outside it. Per-window, never shared.
+    private let lifecycleLock = NSLock()
+    private var lifecycle = MacSessionLifecycle657.Latch()
+    private var failureHandler: ((String) -> Void)?
+
     /// True once `startConnect(result:)` has latched the one
     /// connect attempt this owner will ever make (cycle 652).
     /// Base `connect` throws on a non-DISCONNECTED session, so
     /// a second start must never reach it.
-    private(set) var connectStarted = false
+    var connectStarted: Bool {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        return lifecycle.connectStarted
+    }
 
     /// Why the one connect attempt failed, when it did and
     /// the owner was still live (cycle 652). Nil before the
     /// attempt and after a successful connect. The result
     /// was consumed one-shot and base tore the session down,
     /// so recovery is a fresh login — never a replay.
-    private(set) var connectFailure: String?
+    var connectFailure: String? {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        return lifecycle.failure
+    }
 
     /// Fired exactly once when `connectFailure` is recorded
     /// (mirror cycle 653): the surfacing seam the service
     /// forwards, account-keyed, to this window's
     /// LoginViewModel banner/sheet/menu. Cleared with the
     /// failure on logout/disconnect.
-    var onConnectFailure: ((String) -> Void)?
+    var onConnectFailure: ((String) -> Void)? {
+        get {
+            lifecycleLock.lock()
+            defer { lifecycleLock.unlock() }
+            return failureHandler
+        }
+        set {
+            lifecycleLock.lock()
+            failureHandler = newValue
+            lifecycleLock.unlock()
+        }
+    }
 
     /// The water-prim render-plan cache for this session (cycle
     /// 85): plans are computed per marked prim and dropped on
@@ -147,7 +178,25 @@ final class MacViewerSession {
     /// True once `logout()` or `disconnect()` has cancelled the
     /// scope. A cancelled owner must never be handed to an adapter
     /// or asked to connect — the session cycle checks this.
-    private(set) var isTornDown = false
+    var isTornDown: Bool {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        return lifecycle.tornDown
+    }
+
+    /// Claim the one teardown (cycle 657): true for the
+    /// winner across logout/disconnect combined, which
+    /// alone cancels the scope; drains the failure
+    /// handler under the lock.
+    private func claimTeardown() -> Bool {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        guard lifecycle.claimTeardown() else {
+            return false
+        }
+        failureHandler = nil
+        return true
+    }
 
     /// Construct the session: one fresh scope from the core, one
     /// `ViewerSession` on it. The circuit factory, clock, and
@@ -186,15 +235,23 @@ final class MacViewerSession {
     /// truth the feeds already read.
     @discardableResult
     func startConnect(result: LinkpointBase.LoginResult) -> Bool {
-        guard !isTornDown, !connectStarted else { return false }
-        connectStarted = true
+        lifecycleLock.lock()
+        let claimed = lifecycle.claimConnect()
+        lifecycleLock.unlock()
+        guard claimed else { return false }
         session.connect(result: result) { [weak self] error in
             guard let self, let error else { return }
-            if MacConnectCall652.failureDisposition(
-                ownerTornDown: isTornDown) == .recordFailure,
-               connectFailure == nil {
-                connectFailure = error.localizedDescription
-                onConnectFailure?(error.localizedDescription)
+            // Record exactly once under the lock (cycle
+            // 657; the c652 disposition — teardown noise
+            // is dropped — is the latch's tornDown
+            // refusal), fire the handler outside it.
+            lifecycleLock.lock()
+            let recorded = lifecycle.recordFailure(
+                error.localizedDescription)
+            let handler = recorded ? failureHandler : nil
+            lifecycleLock.unlock()
+            if recorded {
+                handler?(error.localizedDescription)
             }
         }
         return true
@@ -208,10 +265,7 @@ final class MacViewerSession {
     /// `teardown()` cancels the jobs, this cancel retires the scope
     /// itself. Safe to call twice — the second call is a no-op.
     func logout() async {
-        guard !isTornDown else { return }
-        isTornDown = true
-        connectFailure = nil
-        onConnectFailure = nil
+        guard claimTeardown() else { return }
         await session.logout()
         scope.cancel()
         waterPrimAdapter.clear()
@@ -225,10 +279,7 @@ final class MacViewerSession {
     /// propagating into the circuit jobs. Safe to call twice, and
     /// safe after `logout()` — the second call is a no-op.
     func disconnect() {
-        guard !isTornDown else { return }
-        isTornDown = true
-        connectFailure = nil
-        onConnectFailure = nil
+        guard claimTeardown() else { return }
         scope.cancel()
         waterPrimAdapter.clear()
     }
