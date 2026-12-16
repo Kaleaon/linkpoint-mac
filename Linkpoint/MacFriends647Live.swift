@@ -35,6 +35,15 @@ struct MacFriends647Row: Equatable, Identifiable {
     let id: String
     var displayName: String
     var isOnline: Bool
+    /// Base `Friend.online` is nullable (c648): false here
+    /// means presence is not known yet - rendered Unknown,
+    /// never faked Offline. Defaults true for known feeds.
+    var isOnlineKnown: Bool = true
+
+    var presenceLabel: String {
+        if isOnline { return "Online" }
+        return isOnlineKnown ? "Offline" : "Unknown"
+    }
 }
 
 enum MacFriends647Tab: String, CaseIterable, Identifiable {
@@ -75,6 +84,10 @@ final class MacFriends647Core {
         }
         let sorted = cleaned.sorted { a, b in
             if a.isOnline != b.isOnline { return a.isOnline }
+            // Known-offline before unknown presence (c648).
+            if a.isOnlineKnown != b.isOnlineKnown {
+                return a.isOnlineKnown
+            }
             let byName = a.displayName.localizedCaseInsensitiveCompare(
                 b.displayName)
             if byName != .orderedSame {
@@ -296,7 +309,10 @@ struct MacFriends647View: View {
                 HStack(spacing: 8) {
                     Circle()
                         .fill(row.isOnline
-                            ? Color.green : Color.secondary)
+                            ? Color.green
+                            : row.isOnlineKnown
+                                ? Color.secondary
+                                : Color.orange)
                         .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                     Text(row.displayName)
@@ -304,13 +320,13 @@ struct MacFriends647View: View {
                         .truncationMode(.tail)
                         .help(row.displayName)
                     Spacer()
-                    Text(row.isOnline ? "Online" : "Offline")
+                    Text(row.presenceLabel)
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(
                     "\(row.displayName), "
-                        + (row.isOnline ? "online" : "offline"))
+                        + row.presenceLabel.lowercased())
             }
         }
     }

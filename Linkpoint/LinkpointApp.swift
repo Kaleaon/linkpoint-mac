@@ -674,10 +674,15 @@ struct LinkpointApp: App {
         MacSessionRecovery646Adapter()
     // Friends live wiring (mirror cycle 647, G-638M-1):
     // one adapter for the app; the Friends window reads it,
-    // Conversations > Friends (Cmd-Shift-F) opens it. No
-    // base friends feed yet (G-647M-1) - no-session state,
-    // nothing faked.
+    // Conversations > Friends (Cmd-Shift-F) opens it.
     @State private var friends647 = MacFriends647Adapter()
+    // Base friends feed (mirror cycle 648, G-647M-1): the
+    // session cycle attaches this to the live
+    // ViewerSession.friends flow into friends647; until a
+    // session exists it holds nothing and the window keeps
+    // its honest no-session state, nothing faked.
+    @State private var friendsFeed648 =
+        MacFriends648SessionAdapter()
     @Environment(\.scenePhase) private var scenePhase646
     @Environment(\.openWindow) private var openWindow
 
@@ -843,6 +848,9 @@ struct LinkpointApp: App {
                 mcpBridge.sessionConnected = newValue != nil
                 // Friends reset on account switch (c647):
                 // no previous account's list leaks across.
+                // Detach the base feed first (c648) so its
+                // poll cannot re-ingest the old account.
+                friendsFeed648.detach()
                 friends647.reset()
                 // The bug reporter's session context follows
                 // the login (mirror cycle 84, PR #20).
