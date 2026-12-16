@@ -31,12 +31,27 @@ import Foundation
 //     framework header (that is why the helper exists at all), so
 //     never call it from Swift.
 //   * `ViewerSession(http:scope:circuitFactory:clock:
-//     handshakeTimeoutMs:silenceTimeoutMs:watchdogIntervalMs:)` —
-//     Kotlin `class ViewerSession` in core/ViewerSession.kt:97-105
-//     (base f251ca87). Kotlin default arguments do NOT cross into
-//     Swift, so all seven parameters are passed explicitly here —
-//     the circuit factory, clock, and three timeouts are the core's
-//     defaults re-expressed, not new choices (see the doc).
+//     handshakeTimeoutMs:silenceTimeoutMs:watchdogIntervalMs:
+//     complexityDebounceMs:complexityMaxWaitMs:
+//     complexityDispatcher:networkMonitor:
+//     errorRecoveryManager:)` — Kotlin `class ViewerSession`
+//     in core/ViewerSession.kt (base pin 4fa5741c surface;
+//     the 7-parameter f251ca87 form this file used until
+//     mirror cycle 658 no longer compiles against current
+//     base). Kotlin default arguments do NOT cross into
+//     Swift, so all twelve parameters are passed explicitly
+//     here — circuit factory, clock, timeouts, and the
+//     complexity/network/recovery wiring are the core's
+//     defaults re-expressed, not new choices (see
+//     MacSessionInit658.swift). `Dispatchers` /
+//     `BasicNetworkMonitor` are not re-exported through the
+//     header, so `ShellScopeKt.linkpointDefaultDispatcher()`,
+//     `linkpointBasicNetworkMonitor()`, and
+//     `linkpointErrorRecoveryManager(networkMonitor:scope:)`
+//     hand them over — helpers added to base ShellScope.kt
+//     by docs/linkpoint-base-shellscope-session-params.patch,
+//     applied to the base checkout before building the
+//     framework until they land upstream.
 //   * `Circuit.companion.to(scope:host:port:)` — companion
 //     `fun to(scope, host, port, ...)` in net/Circuit.kt:162. The
 //     `.companion` shape is the in-repo precedent (iOS session 396:
@@ -199,15 +214,21 @@ final class MacViewerSession {
     }
 
     /// Construct the session: one fresh scope from the core, one
-    /// `ViewerSession` on it. The circuit factory, clock, and
-    /// timeouts are the core's own defaults re-expressed because
-    /// Kotlin defaults do not cross into Swift (ViewerSession.kt:
-    /// 97-105 — circuitFactory `{ s, h, p -> Circuit.to(s, h, p) }`,
-    /// clock wall-clock milliseconds, handshake 30 s, silence 60 s,
-    /// watchdog 5 s).
+    /// `ViewerSession` on it. Every parameter is the core's own
+    /// default re-expressed because Kotlin defaults do not cross
+    /// into Swift (mirror cycle 658, MacSessionInit658):
+    /// circuitFactory `{ s, h, p -> Circuit.to(s, h, p) }`, clock
+    /// wall-clock milliseconds, handshake 30 s, silence 60 s,
+    /// watchdog 5 s, complexity debounce 250 ms / max wait 1 s on
+    /// `Dispatchers.Default`, and one fresh network monitor
+    /// shared with the error recovery manager on this window's
+    /// scope — per-window, never shared across windows, exactly
+    /// as the scope already is.
     init(http: LinkpointBase.Http) {
         let scope = LinkpointBase.ShellScopeKt.linkpointMainScope()
         self.scope = scope
+        let networkMonitor =
+            LinkpointBase.ShellScopeKt.linkpointBasicNetworkMonitor()
         self.session = LinkpointBase.ViewerSession(
             http: http,
             scope: scope,
@@ -215,9 +236,18 @@ final class MacViewerSession {
                 LinkpointBase.Circuit.companion.to(scope: scope, host: host, port: port)
             },
             clock: { Int64(Date().timeIntervalSince1970 * 1000) },
-            handshakeTimeoutMs: 30_000,
-            silenceTimeoutMs: 60_000,
-            watchdogIntervalMs: 5_000)
+            handshakeTimeoutMs: MacSessionInit658.handshakeTimeoutMs,
+            silenceTimeoutMs: MacSessionInit658.silenceTimeoutMs,
+            watchdogIntervalMs: MacSessionInit658.watchdogIntervalMs,
+            complexityDebounceMs: MacSessionInit658.complexityDebounceMs,
+            complexityMaxWaitMs: MacSessionInit658.complexityMaxWaitMs,
+            complexityDispatcher:
+                LinkpointBase.ShellScopeKt.linkpointDefaultDispatcher(),
+            networkMonitor: networkMonitor,
+            errorRecoveryManager:
+                LinkpointBase.ShellScopeKt.linkpointErrorRecoveryManager(
+                    networkMonitor: networkMonitor,
+                    scope: scope))
     }
 
     /// Drive the base session's `connect(result:)` exactly
@@ -239,7 +269,7 @@ final class MacViewerSession {
         let claimed = lifecycle.claimConnect()
         lifecycleLock.unlock()
         guard claimed else { return false }
-        session.connect(result: result) { [weak self] error in
+        session.connect(result: result) { [weak self] (error: Error?) in
             guard let self, let error else { return }
             // Record exactly once under the lock (cycle
             // 657; the c652 disposition — teardown noise
