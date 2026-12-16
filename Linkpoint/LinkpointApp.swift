@@ -664,6 +664,15 @@ struct LinkpointApp: App {
     // download lands in the container's Caches, and the
     // installer hand-off is the user's tap, never automatic.
     @State private var updateController = MacUpdateController()
+    // Session-recovery live wiring (mirror cycle 646,
+    // G-645M-1): one adapter for the app; each main window
+    // shows its non-modal banner, the Session menu carries
+    // Retry Reconnect (Cmd-Shift-R). No base snapshot/handler
+    // until the framework link exposes recoveryState /
+    // retryRecovery (G-646M-1) — banner hidden, menu disabled.
+    @State private var sessionRecovery646 =
+        MacSessionRecovery646Adapter()
+    @Environment(\.scenePhase) private var scenePhase646
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -796,6 +805,16 @@ struct LinkpointApp: App {
             .onAppear {
                 _ = MacUiFontScale.applyToAllWindows(scale: accessibilityStore.settings.textScale)
             }
+            // Cycle 646: per-window non-modal recovery banner
+            // (top inset; world stays visible/interactive, no
+            // focus theft) + scene-phase deferral feed.
+            .overlay(alignment: .top) {
+                MacSessionRecovery646Banner(
+                    adapter: sessionRecovery646)
+            }
+            .onChange(of: scenePhase646) { _, phase in
+                sessionRecovery646.setAppActive(phase == .active)
+            }
             .alert(MacConfirmUndoPolicy490.logOutTitle,
                    isPresented: $confirmLogOut490) {
                 Button(MacConfirmUndoPolicy490.logOutConfirmLabel,
@@ -840,6 +859,7 @@ struct LinkpointApp: App {
                 recordingConsentStore.setAccount(newValue)
                 languagePreferenceStore.setAccount(newValue)
                 worldTools611.setAccount(newValue)
+                sessionRecovery646.setAccount(newValue)
                 omnifilterStore.setAccount(newValue)
                 cmdLineStore.setAccount(newValue)
                 aoStore.setAccount(newValue)
@@ -2042,6 +2062,18 @@ struct LinkpointApp: App {
                 }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(loginViewModel.session == nil)
+            }
+            // The Session menu (mirror cycle 646): manual
+            // recovery retry, enabled exactly when base
+            // canRetry and a live handler is attached.
+            CommandMenu("Session") {
+                Button(LocalizedStringKey(
+                    MacSessionRecovery645.retryMenuTitleKey)) {
+                    sessionRecovery646.requestRetry()
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(!sessionRecovery646.retryEnabled)
+                .help("Retry reconnecting the session after recovery was exhausted.")
             }
             // The Conversations menu (mirror cycle 139, pc
             // be19cf5b slice 2): the torn-off IM windows. Each
