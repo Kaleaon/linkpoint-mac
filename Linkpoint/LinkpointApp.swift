@@ -1431,6 +1431,17 @@ struct LinkpointApp: App {
         // app-level `slurlDeepLink.pendingTeleportPrompt`, and
         // the app's existing confirm sheet asks before
         // teleporting.
+        // The Places window (mirror cycle 673, Android PR
+        // #1093): Favorites / Landmarks / History as its own
+        // resizable desktop window over the shared inventory
+        // adapter — mouse + keyboard (select, Return/double-
+        // click teleport, Delete trash sheet, context menu),
+        // opened from the Teleport menu. History feed and
+        // Destinations URL are not wired on macOS yet.
+        WindowGroup(id: "places") {
+            MacPlaces673View(adapter: inventoryAdapter)
+        }
+        .defaultSize(width: 720, height: 560)
         WindowGroup(id: "inventory") {
             MacInventoryView(adapter: inventoryAdapter, slurlDeepLink: slurlDeepLink)
         }
@@ -2364,6 +2375,12 @@ struct LinkpointApp: App {
                 .keyboardShortcut("p", modifiers: [.control, .command])
                 .disabled(loginViewModel.session == nil)
                 .help("Open the teleport window — progress panel with phase, destination, attempt id, elapsed time, Retry / Cancel / Dismiss.")
+                Button("Places") {
+                    openWindow(id: "places")
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(loginViewModel.session == nil)
+                .help("Open Places — favorite and saved landmarks, teleport, rename, move to Trash.")
             }
             CommandMenu("Moderation") {
                 Text(moderationAdapter.statusLine)
