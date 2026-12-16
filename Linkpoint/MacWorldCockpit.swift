@@ -1,5 +1,5 @@
-import Combine
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - WorldScreen rework, chrome/mounts half W5–W9 (mirror cycle 347) — macOS shell side
@@ -753,33 +753,44 @@ struct MacWorldToolsMenuView: View {
 /// driving `touchFwd` / `touchTurn` until the next
 /// joystick touch. macOS resets on EVERY style change).
 @MainActor
-final class MacWorldMovementPadModel: ObservableObject {
+@Observable
+final class MacWorldMovementPadModel {
     /// The control style, mirrored from the store.
-    @Published private(set) var style: MacMovementControlStyle
+    private(set) var style: MacMovementControlStyle
     /// The resolved joystick state (NEUTRAL when released
     /// or after a style change).
-    @Published private(set) var joystickState: MacJoystickState = .neutral
+    private(set) var joystickState: MacJoystickState = .neutral
 
-    private let store: MacMovementControlStore
-    private var lastStyle: MacMovementControlStyle
-    private var cancellables = Set<AnyCancellable>()
+    @ObservationIgnored private let store: MacMovementControlStore
+    @ObservationIgnored private var lastStyle: MacMovementControlStyle
 
     init(store: MacMovementControlStore) {
         self.store = store
         self.style = store.movementControlStyle
         self.lastStyle = store.movementControlStyle
-        store.$movementControlStyle
-            .sink { [weak self] next in
+        observeStoreStyle()
+    }
+
+    /// Mirror 643: the store migrated to @Observable in
+    /// batch 618, so the old Combine `$movementControlStyle`
+    /// publisher no longer exists (latent compile defect).
+    /// Observation tracking re-registers after each change;
+    /// only a real change resets the stick.
+    private func observeStoreStyle() {
+        withObservationTracking {
+            _ = store.movementControlStyle
+        } onChange: { [weak self] in
+            Task { @MainActor in
                 guard let self else { return }
-                // The sink fires immediately with the
-                // current value on subscribe — only a real
-                // change resets the stick.
-                guard next != self.lastStyle else { return }
-                self.lastStyle = next
-                self.style = next
-                self.joystickState = .neutral
+                let next = self.store.movementControlStyle
+                if next != self.lastStyle {
+                    self.lastStyle = next
+                    self.style = next
+                    self.joystickState = .neutral
+                }
+                self.observeStoreStyle()
             }
-            .store(in: &cancellables)
+        }
     }
 
     /// Swap the control style (the corner toggle, and the
@@ -789,9 +800,9 @@ final class MacWorldMovementPadModel: ObservableObject {
     /// WorldScreen.kt:1351–1359). The store observation
     /// above is the backstop for changes made elsewhere.
     func setStyle(_ next: MacMovementControlStyle) {
-        joystickState = .neutral
+        if joystickState != .neutral { joystickState = .neutral }
         lastStyle = next
-        style = next
+        if style != next { style = next }
         store.updateStyle(next)
     }
 
@@ -803,12 +814,14 @@ final class MacWorldMovementPadModel: ObservableObject {
     /// Note a resolved joystick drag (the joystick view's
     /// `onStateChanged`).
     func noteJoystickState(_ state: MacJoystickState) {
+        guard state != joystickState else { return }
         joystickState = state
     }
 
     /// Reset the joystick state to NEUTRAL (release /
     /// disappear also report NEUTRAL from the view).
     func resetJoystickState() {
+        guard joystickState != .neutral else { return }
         joystickState = .neutral
     }
 }
@@ -825,7 +838,7 @@ final class MacWorldMovementPadModel: ObservableObject {
 /// macOS: pointer-drag joystick (cycle 338), mouse
 /// buttons for the DPad (D-C347-6).
 struct MacWorldMovementPadView: View {
-    @ObservedObject var model: MacWorldMovementPadModel
+    var model: MacWorldMovementPadModel
     /// The resolved palette tokens for the joystick.
     var theme: MacResolvedTheme
     /// The joystick horizontal mode (TURN / STRAFE).
@@ -1466,14 +1479,15 @@ enum MacDeveloperSettingsPerfCopy {
 /// every change immediately. The macOS analogue of trunk
 /// `Prefs` + `ViewerHost.setShowRenderStats` /
 /// `setPerformanceMonitorEnabled`.
-final class MacRenderStatsStore: ObservableObject {
-    @Published private(set) var showRenderStats: Bool
-    @Published private(set) var performanceMonitorEnabled: Bool
+@Observable
+final class MacRenderStatsStore {
+    private(set) var showRenderStats: Bool
+    private(set) var performanceMonitorEnabled: Bool
     /// Last trunk-style breadcrumb, for the bug reporter
     /// seam to drain; nil until the first toggle.
-    @Published private(set) var lastBreadcrumb: String?
+    private(set) var lastBreadcrumb: String?
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -1496,6 +1510,7 @@ final class MacRenderStatsStore: ObservableObject {
     }
 
     func setShowRenderStats(_ enabled: Bool) {
+        guard enabled != showRenderStats else { return }
         showRenderStats = enabled
         defaults.set(enabled,
                      forKey: MacRenderStatsContract.showRenderStatsKey)
@@ -1504,6 +1519,7 @@ final class MacRenderStatsStore: ObservableObject {
     }
 
     func setPerformanceMonitorEnabled(_ enabled: Bool) {
+        guard enabled != performanceMonitorEnabled else { return }
         performanceMonitorEnabled = enabled
         defaults.set(enabled,
                      forKey: MacRenderStatsContract.performanceMonitorKey)

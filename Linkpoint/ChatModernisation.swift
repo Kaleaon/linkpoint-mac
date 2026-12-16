@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Chat modernisation (mirror cycle 139, be19cf5b slice 2)
@@ -410,8 +411,9 @@ public enum MacGroupSnooze {
 /// interchange shape (`serialize` / `parse` above), so a snooze
 /// file written by the PC bridge reads identically here.
 @MainActor
-public final class MacGroupSnoozeStore: ObservableObject {
-    @Published public private(set) var snoozes: [String: Int64] = [:]
+@Observable
+public final class MacGroupSnoozeStore {
+    public private(set) var snoozes: [String: Int64] = [:]
 
     /// The account these snoozes belong to (full name, e.g.
     /// "Linkpoint Tester") — part of the UserDefaults key, so two
@@ -428,6 +430,7 @@ public final class MacGroupSnoozeStore: ObservableObject {
     /// snoozes (or empty when signed out — nothing is written for
     /// a nil account).
     public func setAccount(_ account: String?) {
+        guard account != self.account else { return }
         self.account = account
         reload()
     }
@@ -437,12 +440,16 @@ public final class MacGroupSnoozeStore: ObservableObject {
     }
 
     public func snooze(groupId: String, durationMs: Int64, nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) {
-        snoozes = MacGroupSnooze.snooze(snoozes: snoozes, groupId: groupId, durationMs: durationMs, nowMs: nowMs)
+        let next = MacGroupSnooze.snooze(snoozes: snoozes, groupId: groupId, durationMs: durationMs, nowMs: nowMs)
+        guard next != snoozes else { return }
+        snoozes = next
         persist()
     }
 
     public func unsnooze(groupId: String) {
-        snoozes = MacGroupSnooze.unsnooze(snoozes: snoozes, groupId: groupId)
+        let next = MacGroupSnooze.unsnooze(snoozes: snoozes, groupId: groupId)
+        guard next != snoozes else { return }
+        snoozes = next
         persist()
     }
 
@@ -479,10 +486,10 @@ public final class MacGroupSnoozeStore: ObservableObject {
     private func reload() {
         guard let account, let data = defaults.data(forKey: Self.key(for: account)),
               let stored = try? JSONDecoder().decode([String: Int64].self, from: data) else {
-            snoozes = [:]
+            if !snoozes.isEmpty { snoozes = [:] }
             return
         }
-        snoozes = stored
+        if stored != snoozes { snoozes = stored }
     }
 
     private func persist() {
@@ -490,7 +497,7 @@ public final class MacGroupSnoozeStore: ObservableObject {
         defaults.set(data, forKey: Self.key(for: account))
     }
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 }
 
 // MARK: - Torn-off IM conversations (ChatModern.kt: TornOffConversations)
@@ -558,9 +565,10 @@ public struct MacTornOffIMPlaceholderView: View {
 /// detached set persists per account in UserDefaults JSON, so a
 /// relaunch offers the same windows back from the menu.
 @MainActor
-public final class MacTornOffIMWindowManager: ObservableObject {
+@Observable
+public final class MacTornOffIMWindowManager {
     /// Partner id → display name, for every detached conversation.
-    @Published public private(set) var detached: [String: String] = [:]
+    public private(set) var detached: [String: String] = [:]
 
     public private(set) var account: String?
 
@@ -573,6 +581,7 @@ public final class MacTornOffIMWindowManager: ObservableObject {
     /// Follow the login: close this account's windows, reload the
     /// new account's detached set (or empty when signed out).
     public func setAccount(_ account: String?) {
+        guard account != self.account else { return }
         closeAllWindows()
         self.account = account
         reload()
@@ -585,15 +594,17 @@ public final class MacTornOffIMWindowManager: ObservableObject {
     /// Detach a conversation: record it, persist, and open its
     /// window (bringing it to front when it is already open).
     public func detach(partnerId: String, displayName: String) {
-        detached[partnerId] = displayName
-        persist()
+        if detached[partnerId] != displayName {
+            detached[partnerId] = displayName
+            persist()
+        }
         openWindow(partnerId: partnerId, displayName: displayName)
     }
 
     /// Reattach a conversation: close its window, forget it.
     public func reattach(partnerId: String) {
         closeWindow(partnerId: partnerId)
-        detached.removeValue(forKey: partnerId)
+        guard detached.removeValue(forKey: partnerId) != nil else { return }
         persist()
     }
 
@@ -676,10 +687,10 @@ public final class MacTornOffIMWindowManager: ObservableObject {
     private func reload() {
         guard let account, let data = defaults.data(forKey: Self.key(for: account)),
               let stored = try? JSONDecoder().decode([String: String].self, from: data) else {
-            detached = [:]
+            if !detached.isEmpty { detached = [:] }
             return
         }
-        detached = stored
+        if stored != detached { detached = stored }
     }
 
     private func persist() {
@@ -687,6 +698,6 @@ public final class MacTornOffIMWindowManager: ObservableObject {
         defaults.set(data, forKey: Self.key(for: account))
     }
 
-    private var windows: [String: NSWindow] = [:]
-    private let defaults: UserDefaults
+    @ObservationIgnored private var windows: [String: NSWindow] = [:]
+    @ObservationIgnored private let defaults: UserDefaults
 }

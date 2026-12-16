@@ -35,7 +35,7 @@ public struct MacGroupChatView: View {
     /// one snooze map with the Conversations menu. Nil only
     /// before the app wires it — the snooze controls then hide
     /// rather than act on a store that does not exist.
-    @ObservedObject var snoozeStore: MacGroupSnoozeStore? = nil
+    var snoozeStore: MacGroupSnoozeStore? = nil
     @State private var showNotices = false
     @State private var showCompose = false
     @State private var noticeFilter: String? = nil
