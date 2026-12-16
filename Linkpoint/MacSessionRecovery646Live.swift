@@ -40,8 +40,20 @@ final class MacSessionRecovery646Core {
     /// (MacReconnectRetry655), not a bare bool — a
     /// deferred request can no longer survive into
     /// (and auto-fire on) a later FAILED episode.
-    private(set) var retryLatch =
-        MacReconnectRetry655.Latch()
+    /// Cycle 656: typed resolution state wraps the
+    /// c655 latch (MacReconnectRetryResolution656) —
+    /// a terminal refusal blocks re-issue for the
+    /// episode instead of re-arming into a loop.
+    private(set) var retryResolution =
+        MacReconnectRetryResolution656.State()
+    var retryLatch: MacReconnectRetry655.Latch {
+        retryResolution.latch
+    }
+    var retryBlocked: Bool { retryResolution.blocked }
+    var lastRetryOutcome:
+        MacReconnectRetryResolution656.Outcome? {
+        retryResolution.retainedOutcome
+    }
     private var sentRetryToken = 0
     var pendingRetry: Bool { retryLatch.pending }
     var pendingRetryToken: Int {
@@ -82,9 +94,11 @@ final class MacSessionRecovery646Core {
         // change clears the pending token; an
         // unchanged FAILED episode (offline/online
         // toggles included) keeps it.
-        retryLatch = MacReconnectRetry655.observe(
-            retryLatch, currentEpisode: episode,
-            snapshot: snapshot)
+        retryResolution =
+            MacReconnectRetryResolution656.observe(
+                retryResolution,
+                currentEpisode: episode,
+                snapshot: snapshot)
         return true
     }
 
@@ -128,14 +142,17 @@ final class MacSessionRecovery646Core {
     func requestRetry(appActive: Bool) -> RetryOutcome {
         guard presentation.retryMenuEnabled,
               retriedEpisode != episode else { return .denied }
-        let result = MacReconnectRetry655.issue(
-            retryLatch, presentedEpisode: episode,
-            currentEpisode: episode, snapshot: snapshot)
+        let result =
+            MacReconnectRetryResolution656.issue(
+                retryResolution,
+                presentedEpisode: episode,
+                currentEpisode: episode,
+                snapshot: snapshot)
         guard result.verdict == .issued else {
             return result.verdict == .duplicatePending
                 ? .duplicatePending : .denied
         }
-        retryLatch = result.latch
+        retryResolution = result.state
         if !snapshot.isOnline { return .deferredOffline }
         if !appActive { return .deferredBackground }
         retriedEpisode = episode
@@ -161,22 +178,43 @@ final class MacSessionRecovery646Core {
         return true
     }
 
-    /// Consumer refusal (cycle 655 M655-3): releases
-    /// only the exact pending token; releasing the
-    /// sent token re-arms this episode's one retry.
-    /// A stale token is ignored.
+    /// Typed consumer resolution (cycle 656
+    /// M656-1/2): accepted keeps the latch pending
+    /// and the episode retried; refusedRetryable
+    /// re-arms this episode's one retry;
+    /// refusedTerminal keeps it retried and blocked
+    /// until the episode changes. Stale tokens and
+    /// re-resolving an accepted token are ignored.
     @discardableResult
-    func releaseRetry(token: Int) -> Bool {
-        let (next, released) =
-            MacReconnectRetry655.release(retryLatch,
-                                         token: token)
-        guard released else { return false }
-        retryLatch = next
-        if token == sentRetryToken {
+    func resolveRetry(
+        token: Int,
+        outcome: MacReconnectRetryResolution656.Outcome
+    ) -> Bool {
+        let result =
+            MacReconnectRetryResolution656.resolve(
+                retryResolution, token: token,
+                outcome: outcome)
+        guard result.verdict == .resolved else {
+            return false
+        }
+        retryResolution = result.state
+        if outcome == .refusedRetryable,
+           token == sentRetryToken {
             sentRetryToken = 0
             retriedEpisode = -1
         }
         return true
+    }
+
+    /// Consumer refusal (cycle 655 M655-3), kept as
+    /// the refusedRetryable spelling (cycle 656
+    /// M656-4): releases only the exact pending
+    /// token and re-arms; an accepted token can no
+    /// longer be released through this path.
+    @discardableResult
+    func releaseRetry(token: Int) -> Bool {
+        resolveRetry(token: token,
+                     outcome: .refusedRetryable)
     }
 
     func reset() {
@@ -186,7 +224,9 @@ final class MacSessionRecovery646Core {
         // are never reused for a later account.
         dismissedEpisode = -1
         retriedEpisode = -1
-        retryLatch = MacReconnectRetry655.cancel(retryLatch)
+        retryResolution =
+            MacReconnectRetryResolution656.cancel(
+                retryResolution)
         sentRetryToken = 0
         recoveredAt = nil
     }
@@ -213,8 +253,8 @@ final class MacSessionRecovery646Adapter {
     /// cycle 655 M655-4) AND a live handler is
     /// attached (G-646M-1).
     var retryEnabled: Bool {
-        MacReconnectRetry655.actionEnabled(
-            core.retryLatch,
+        MacReconnectRetryResolution656.actionEnabled(
+            core.retryResolution,
             currentEpisode: core.episode,
             snapshot: core.snapshot,
             handlerAttached: retryHandler != nil,
@@ -224,6 +264,25 @@ final class MacSessionRecovery646Adapter {
     /// The outstanding retry token (0 = none), for
     /// consumer-refusal correlation (cycle 655).
     var pendingRetryToken: Int { core.pendingRetryToken }
+    /// Terminal-refusal block + retained outcome for
+    /// windows opened after the refusal (cycle 656).
+    var retryBlocked: Bool { core.retryBlocked }
+    var lastRetryOutcome:
+        MacReconnectRetryResolution656.Outcome? {
+        core.lastRetryOutcome
+    }
+
+    /// Typed consumer resolution (cycle 656); a
+    /// stale token is ignored.
+    func resolveRetry(
+        token: Int,
+        outcome: MacReconnectRetryResolution656.Outcome
+    ) {
+        if core.resolveRetry(token: token,
+                             outcome: outcome) {
+            revision += 1
+        }
+    }
 
     /// Consumer refusal of the pending token; a
     /// stale token is ignored (cycle 655 M655-3).
