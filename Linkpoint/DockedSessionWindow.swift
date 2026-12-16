@@ -1003,6 +1003,13 @@ public final class MacDockedSessionStore { // c628 batch 11
             if isLauncherOpen(id) {
                 closePanel("chat")
             } else {
+                // c670: Messages raise is the macOS
+                // bell translation — one button-tap
+                // (launcher / menu-bar funnel);
+                // closing above cues panel-close
+                // only, never bell + close stacked.
+                MacUiCueCallSitePlayer670.shared
+                    .bellPressed()
                 showChatMode(.im)
             }
             return
@@ -1479,7 +1486,17 @@ public struct MacDockedSessionRootView: View {
                 .padding(.vertical, 4)
             TabView(selection: Binding(
                 get: { store.selectedLegacyPanelId ?? store.legacyStripIds.first ?? "" },
-                set: { store.selectedLegacyPanelId = $0 }
+                set: { newId in
+                    // c670: user tab switch cues once
+                    // on actual change; programmatic
+                    // raisePanel selection bypasses
+                    // this binding and stays silent.
+                    let oldId = store.selectedLegacyPanelId
+                        ?? store.legacyStripIds.first ?? ""
+                    store.selectedLegacyPanelId = newId
+                    MacUiCueCallSitePlayer670.shared
+                        .tabChanged(from: oldId, to: newId)
+                }
             )) {
                 ForEach(store.legacyStripIds, id: \.self) { id in
                     panelView(id)
@@ -1587,7 +1604,16 @@ public struct MacDockedSessionRootView: View {
             Picker("Layout pack", selection: Binding(
                 get: { store.state.packKey },
                 set: { requested in
+                    // c670: selection tick only when
+                    // the pack actually changes
+                    // (before/after, so a rejected
+                    // switch stays silent).
+                    let before = store.state.packKey
                     store.switchPack(requested)
+                    MacUiCueCallSitePlayer670.shared
+                        .selectionChanged(
+                            from: before,
+                            to: store.state.packKey)
                     onPackSwitch?(store.state.packKey)
                 }
             )) {
@@ -1661,7 +1687,18 @@ public struct MacDockedChatPanelView: View {
         VStack(spacing: 0) {
             Picker("Chat mode", selection: Binding(
                 get: { store.chatMode },
-                set: { store.showChatMode($0) }
+                set: { newMode in
+                    // c670: LOCAL/IM/GROUP is a tab
+                    // switch — cue on actual change
+                    // only; programmatic showChatMode
+                    // callers stay silent.
+                    let before = store.chatMode
+                    store.showChatMode(newMode)
+                    MacUiCueCallSitePlayer670.shared
+                        .tabChanged(
+                            from: before,
+                            to: store.chatMode)
+                }
             )) {
                 Text("LOCAL").tag(MacDockedChatMode.local)
                 Text("IM").tag(MacDockedChatMode.im)
