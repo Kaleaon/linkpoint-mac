@@ -321,12 +321,23 @@ protocol CoreLoginService: AnyObject {
     /// grid-side logout.
     func disconnect()
 
-    /// Connect-failure surfacing seam (mirror cycle 653):
-    /// fired at most once per login with the account that
-    /// logged in through this service and the failure
-    /// text. Per-window on macOS - each window's service
-    /// carries only its own session's failure.
-    var onConnectFailure: ((String, String) -> Void)? { get set }
+    /// Connect-failure surfacing seam (mirror cycle 653,
+    /// attempt token cycle 654): fired at most once per
+    /// login with the account that logged in through
+    /// this service, that login's attempt token, and
+    /// the failure text. Per-window on macOS - each
+    /// window's service carries only its own session's
+    /// failure and counts only its own attempts.
+    var onConnectFailure: ((String, Int, String) -> Void)? { get set }
+
+    /// The current login attempt token (cycle 654,
+    /// MacConnectAttempt654): minted when a login
+    /// result is retained, superseded by the next
+    /// login, invalidated by disconnect. A failure
+    /// carrying any other token is from a superseded
+    /// attempt - including a same-account re-login -
+    /// and must never surface.
+    var connectAttempt: Int { get }
 }
 
 // MARK: - macOS platform values

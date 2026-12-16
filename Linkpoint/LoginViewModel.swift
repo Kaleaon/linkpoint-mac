@@ -524,16 +524,23 @@ final class LoginViewModel {
         // connect, so the one failure cannot land before
         // the surface exists. Re-registered per login
         // because disconnect() clears the service seam.
-        service.onConnectFailure = { [weak self] account, message in
+        service.onConnectFailure = { [weak self] account, token, message in
             // The base completion may land off the main
             // actor; the notice is main-actor state.
             Task { @MainActor [weak self] in
             guard let self else { return }
-            let decision = MacConnectFailure653.decide(
+            // Cycle 654: the token this login minted must
+            // still be the service's current attempt - a
+            // queued failure from a superseded same-
+            // account login is stale, never a banner
+            // over the live session.
+            let decision = MacConnectAttempt654.decide(
                 existing: connectFailureNotice,
                 account: account,
                 sessionAccount: session?.fullName,
-                ownerTornDown: liveSessionOwner?.isTornDown ?? true)
+                ownerTornDown: liveSessionOwner?.isTornDown ?? true,
+                token: token,
+                currentToken: service.connectAttempt)
             if decision == .present {
                 connectFailureNotice = MacConnectFailure653.notice(
                     account: account, rawMessage: message)

@@ -91,6 +91,13 @@ final class LinkpointBaseLoginService: CoreLoginService {
     private var retainedLoginResult: LinkpointBase.LoginResult?
     private var connectRetention = MacConnectRetention651()
 
+    /// Cycle 654 attempt token (MacConnectAttempt654):
+    /// minted beside the retention on each successful
+    /// login, invalidated on disconnect. Per-window -
+    /// this service instance serves one window.
+    private var connectAttempts = MacConnectAttempt654.Tracker()
+    var connectAttempt: Int { connectAttempts.current }
+
     /// The session owner for the current login, if one was
     /// attached. Built by `attachSession()` after a successful
     /// login; dropped by `disconnect()`.
@@ -101,11 +108,13 @@ final class LinkpointBaseLoginService: CoreLoginService {
     /// Nil until `attachSession()`, nil again after `disconnect()`.
     var liveSession: MacViewerSession? { sessionOwner }
 
-    /// Cycle 653 surfacing seam (see CoreLoginService):
-    /// set by this window's LoginViewModel, fired from
-    /// the owner's one recorded connect failure with the
-    /// retention's account key. Cleared on disconnect.
-    var onConnectFailure: ((String, String) -> Void)?
+    /// Cycle 653 surfacing seam (see CoreLoginService),
+    /// attempt token cycle 654: set by this window's
+    /// LoginViewModel, fired from the owner's one
+    /// recorded connect failure with the retention's
+    /// account key and that login's attempt token.
+    /// Cleared on disconnect.
+    var onConnectFailure: ((String, Int, String) -> Void)?
 
     func hashPassword(_ password: String, for grid: LinkpointGrid) -> String {
         // FIRST XCODE BUILD: confirm the export spelling
@@ -186,6 +195,7 @@ final class LinkpointBaseLoginService: CoreLoginService {
         loginHttp = http
         retainedLoginResult = result
         connectRetention.retain(account: result.fullName)
+        _ = connectAttempts.begin()
         return SessionInfo(
             agentId: result.agentId,
             sessionId: result.sessionId,
@@ -241,8 +251,9 @@ final class LinkpointBaseLoginService: CoreLoginService {
             let result = takeRetainedLoginResultForConnect(
                 account: account, ownerTornDown: owner.isTornDown)
         else { return }
+        let attempt = connectAttempts.current
         owner.onConnectFailure = { [weak self] message in
-            self?.onConnectFailure?(account, message)
+            self?.onConnectFailure?(account, attempt, message)
         }
         owner.startConnect(result: result)
     }
@@ -261,6 +272,7 @@ final class LinkpointBaseLoginService: CoreLoginService {
     /// never claims a logout it did not perform.
     func disconnect() {
         onConnectFailure = nil
+        connectAttempts.invalidate()
         if let owner = sessionOwner {
             owner.onConnectFailure = nil
             sessionOwner = nil
