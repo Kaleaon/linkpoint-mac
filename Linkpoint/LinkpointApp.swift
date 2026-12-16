@@ -672,6 +672,12 @@ struct LinkpointApp: App {
     // retryRecovery (G-646M-1) — banner hidden, menu disabled.
     @State private var sessionRecovery646 =
         MacSessionRecovery646Adapter()
+    // Friends live wiring (mirror cycle 647, G-638M-1):
+    // one adapter for the app; the Friends window reads it,
+    // Conversations > Friends (Cmd-Shift-F) opens it. No
+    // base friends feed yet (G-647M-1) - no-session state,
+    // nothing faked.
+    @State private var friends647 = MacFriends647Adapter()
     @Environment(\.scenePhase) private var scenePhase646
     @Environment(\.openWindow) private var openWindow
 
@@ -835,6 +841,9 @@ struct LinkpointApp: App {
                 // the analogue of ViewerHost wiring
                 // McpRuntime.isSessionConnected.
                 mcpBridge.sessionConnected = newValue != nil
+                // Friends reset on account switch (c647):
+                // no previous account's list leaks across.
+                friends647.reset()
                 // The bug reporter's session context follows
                 // the login (mirror cycle 84, PR #20).
                 refreshBugReporterContext()
@@ -1348,6 +1357,17 @@ struct LinkpointApp: App {
             MacGroupChatView(adapter: groupChatAdapter, snoozeStore: chatModernisationAdapter.snoozeStore)
         }
         .defaultSize(width: 900, height: 640)
+        // The Friends window (mirror cycle 647, G-638M-1):
+        // own-name header stacked full panel width with
+        // actions underneath, segmented bar scrolling by
+        // panel width (policy638), native list. Resizable
+        // desktop window, not a sheet; 420x560 default.
+        WindowGroup(id: "friends") {
+            MacFriends647View(
+                adapter: friends647,
+                account: loginViewModel.session?.fullName)
+        }
+        .defaultSize(width: 420, height: 560)
         // The Inventory window (PR #15, mirror cycle 83): the
         // same inventory adapter the session cycle attaches the
         // live ViewerSession to once a session exists; until
@@ -2085,6 +2105,11 @@ struct LinkpointApp: App {
             // transcript view lands with the session cycle, so
             // the Detach action itself lives there, not here.
             CommandMenu("Conversations") {
+                Button("Friends") {
+                    openWindow(id: "friends")
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                Divider()
                 if chatModernisationAdapter.tornOffManager.detached.isEmpty {
                     Text("No torn-off conversations")
                         .foregroundStyle(.secondary)
