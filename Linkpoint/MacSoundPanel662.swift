@@ -128,7 +128,24 @@ struct MacSoundPanelView662: View {
                     .foregroundStyle(.secondary)
                 Toggle(
                     "Head-tracked spatial audio",
-                    isOn: $spatialOn)
+                    isOn: Binding(
+                        get: { spatialOn },
+                        set: { next in
+                            // c668 first cue call
+                            // site: plain toggle,
+                            // rising on, falling off.
+                            spatialOn = next
+                            #if canImport(AVFoundation)
+                            MacUiCuePlayer668.shared
+                                .perform(
+                                    cues: MacUiCuePolicy667
+                                        .toggleCues(
+                                            nextOn: next,
+                                            settings:
+                                                MacUiCuePolicy667
+                                                    .Settings()))
+                            #endif
+                        }))
                     .help(
                         "Stored preference (default on); "
                             + "applies when a head-tracked "
@@ -156,3 +173,4 @@ struct MacSoundPanelView662: View {
         .accessibilityIdentifier("sound-panel-662")
     }
 }
+
