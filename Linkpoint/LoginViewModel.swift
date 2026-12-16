@@ -238,6 +238,15 @@ final class LoginViewModel {
     }
 
     private let service: CoreLoginService
+
+    /// The live session owner for the current login, if
+    /// one was attached (mirror cycle 650): the seam
+    /// LinkpointApp reads to hand the owner's
+    /// ViewerSession to the friends/recovery feeds.
+    /// The service itself stays private.
+    var liveSessionOwner: MacViewerSession? {
+        service.liveSession
+    }
     private let savedAccountsKey = "app.linkpoint.mac.savedAccounts"
     /// The codec store (mirror cycle 341, D-C341-1): the trunk's
     /// pipe-delimited wire string. The JSON key above is the legacy

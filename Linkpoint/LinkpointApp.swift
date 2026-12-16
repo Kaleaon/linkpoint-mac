@@ -677,19 +677,21 @@ struct LinkpointApp: App {
     // one adapter for the app; the Friends window reads it,
     // Conversations > Friends (Cmd-Shift-F) opens it.
     @State private var friends647 = MacFriends647Adapter()
-    // Base friends feed (mirror cycle 648, G-647M-1): the
-    // session cycle attaches this to the live
-    // ViewerSession.friends flow into friends647; until a
-    // session exists it holds nothing and the window keeps
-    // its honest no-session state, nothing faked.
+    // Base friends feed (mirror cycle 648, G-647M-1):
+    // attached to the login's live ViewerSession.friends
+    // flow into friends647 by the account-change handler
+    // (mirror cycle 650); detached on logout/switch, it
+    // holds nothing and the window keeps its honest
+    // no-session state, nothing faked.
     @State private var friendsFeed648 =
         MacFriends648SessionAdapter()
     // Base recoveryState link (mirror cycle 649,
-    // G-646M-1): the session cycle attaches this to the
-    // live ViewerSession.recoveryState flow into
-    // sessionRecovery646 and wires retryRecovery(); until
-    // a session exists it holds nothing, the banner stays
-    // hidden and Retry Reconnect stays disabled.
+    // G-646M-1): attached to the login's live
+    // ViewerSession.recoveryState flow into
+    // sessionRecovery646 (wiring retryRecovery()) by the
+    // account-change handler (mirror cycle 650);
+    // detached on logout/switch, it holds nothing, the
+    // banner stays hidden and Retry Reconnect disabled.
     @State private var recoveryFeed649 =
         MacSessionRecovery649SessionAdapter()
     @Environment(\.scenePhase) private var scenePhase646
@@ -891,6 +893,36 @@ struct LinkpointApp: App {
                 languagePreferenceStore.setAccount(newValue)
                 worldTools611.setAccount(newValue)
                 sessionRecovery646.setAccount(newValue)
+                // Session attach (mirror cycle 650): hand
+                // the login's live ViewerSession owner to
+                // the c648 friends feed and c649
+                // recoveryState feed. Detach/reset above
+                // already ran, and setAccount just cleared
+                // the retry handler, so attach last -
+                // c649 re-wires retryRecovery() for this
+                // account. No owner / torn-down owner /
+                // logout: policy says detach only and the
+                // feeds keep their honest no-session
+                // state. The session is DISCONNECTED
+                // until connect(result:) lands; attaching
+                // fabricates nothing.
+                let attachOwner650 =
+                    loginViewModel.liveSessionOwner
+                if MacSessionAttach650.decide(
+                    accountName: newValue,
+                    hasLiveOwner: attachOwner650 != nil,
+                    ownerTornDown:
+                        attachOwner650?.isTornDown ?? true
+                ) == .attach, let attachOwner650 {
+                    friendsFeed648.attach(
+                        session: attachOwner650.session,
+                        selfName: MacSessionAttach650
+                            .selfName(newValue),
+                        into: friends647)
+                    recoveryFeed649.attach(
+                        session: attachOwner650.session,
+                        into: sessionRecovery646)
+                }
                 omnifilterStore.setAccount(newValue)
                 cmdLineStore.setAccount(newValue)
                 aoStore.setAccount(newValue)
