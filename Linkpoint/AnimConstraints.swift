@@ -199,10 +199,113 @@ enum MacAnimConstraints {
     private static let minAccelerationSquared: Float = 0.0005 * 0.0005
     private static let unreachableSlop: Float = 0.95
 
-    /// One live constraint with the animation-sample time it applies at.
+    /// One live constraint with its animation-sample time, owning
+    /// animation priority, sequence ID, and track ease weight
+    /// (mirror cycle 672, Android PR #1105 `5172327e`).
     struct ConstraintApplication {
         var constraint: MacAnimConstraint
         var sampleTimeSec: Float
+        var priority: Int = 0
+        var sequenceId: Int = 0
+        var trackWeight: Float = 1
+    }
+
+    /// Highest contributing `.anim` joint priority and its total
+    /// claimed weight for one joint — the trunk `BlendedPose`
+    /// `jointPriorities`/`jointWeights` pair (cycle 672). The future
+    /// macOS player records these while blending; the solver
+    /// arbitrates constraints against them.
+    struct JointOwnership: Equatable {
+        var priority: Int
+        var weight: Float
+    }
+
+    /// Record keyframe ownership of a joint, trunk
+    /// `recordOwnership` semantics: a strictly higher priority
+    /// replaces, an equal priority keeps the larger weight, a lower
+    /// priority is ignored, and weights at or below `1e-4` (after
+    /// clamping to `0...1`) record nothing.
+    static func recordOwnership(
+        _ ownership: inout [String: JointOwnership],
+        joint: String,
+        priority: Int,
+        weight: Float
+    ) {
+        let clamped = min(max(weight, 0), 1)
+        if clamped <= 1e-4 { return }
+        if let current = ownership[joint], current.weight > 0 {
+            if priority > current.priority {
+                ownership[joint] = JointOwnership(priority: priority, weight: clamped)
+            } else if priority == current.priority && clamped > current.weight {
+                ownership[joint] = JointOwnership(priority: priority, weight: clamped)
+            }
+        } else {
+            ownership[joint] = JointOwnership(priority: priority, weight: clamped)
+        }
+    }
+
+    /// Leftover blend weight in `0...1` available on a joint for a
+    /// constraint at `(priority, sequenceId)`, after subtracting
+    /// claims from strictly higher-priority keyframes or strictly
+    /// higher `(priority, sequenceId)` constraints already applied
+    /// this frame (trunk `availableJointWeight`). When both claims
+    /// sit at the same priority they describe the same ownership, so
+    /// the larger counts once instead of summing.
+    static func availableJointWeight(
+        priority: Int,
+        sequenceId: Int,
+        keyframeClaim: JointOwnership?,
+        constraintClaim: (priority: Int, sequenceId: Int, weight: Float)?
+    ) -> Float {
+        var keyframeClaimed: Float = 0
+        var keyframePriority = Int.min
+        if let claim = keyframeClaim, claim.weight > 0, claim.priority > priority {
+            keyframeClaimed = claim.weight
+            keyframePriority = claim.priority
+        }
+        var constraintClaimed: Float = 0
+        var constraintPriority = Int.min
+        if let claim = constraintClaim, claim.weight > 0,
+            claim.priority > priority || (claim.priority == priority && claim.sequenceId > sequenceId) {
+            constraintClaimed = claim.weight
+            constraintPriority = claim.priority
+        }
+        let claimed: Float
+        if keyframeClaimed > 0 && constraintClaimed > 0 && keyframePriority == constraintPriority {
+            claimed = max(keyframeClaimed, constraintClaimed)
+        } else {
+            claimed = min(max(keyframeClaimed + constraintClaimed, 0), 1)
+        }
+        return min(max(1 - claimed, 0), 1)
+    }
+
+    /// Record that a constraint at `(priority, sequenceId)` applied
+    /// with `weight` on a joint (trunk `recordConstraintClaim`): a
+    /// strictly higher priority replaces the claim, the same
+    /// `(priority, sequenceId)` keeps the larger weight, anything
+    /// else accumulates clamped to `0...1`.
+    static func recordConstraintClaim(
+        _ claims: inout [Int: (priority: Int, sequenceId: Int, weight: Float)],
+        jointIdx: Int,
+        priority: Int,
+        sequenceId: Int,
+        weight: Float
+    ) {
+        let clamped = min(max(weight, 0), 1)
+        if clamped <= 0 { return }
+        guard let current = claims[jointIdx], current.weight > 0 else {
+            claims[jointIdx] = (priority, sequenceId, clamped)
+            return
+        }
+        if priority > current.priority {
+            claims[jointIdx] = (priority, sequenceId, clamped)
+        } else if priority == current.priority && sequenceId == current.sequenceId {
+            if clamped > current.weight {
+                claims[jointIdx] = (priority, sequenceId, clamped)
+            }
+        } else {
+            claims[jointIdx] = (current.priority, current.sequenceId, min(max(current.weight + clamped, 0), 1))
+        }
     }
 
     /// Adjusted local rotations (full map: every input entry, chain
@@ -316,9 +419,23 @@ enum MacAnimConstraints {
     /// rotations; it is called after each joint fixup so the next
     /// fixup sees live values, exactly as the viewer's live joints do.
     ///
-    /// Constraints are applied in list order; unknown volumes, unknown
-    /// types, GROUND targets, out-of-range chain lengths, and
-    /// zero-weight constraints are skipped without touching the pose.
+    /// Constraints are sorted stably in descending
+    /// `(priority, sequenceId)` order before solving and arbitrated
+    /// against [jointOwnership] and previously applied
+    /// higher-priority constraints (cycle 672): a constraint's
+    /// effective weight is its ease weight times its clamped track
+    /// weight, capped by the leftover weight on every joint it
+    /// touches. Unknown volumes, unknown types, GROUND targets,
+    /// out-of-range chain lengths, and zero-weight or fully
+    /// suppressed constraints are skipped without touching the pose.
+    ///
+    /// macOS parameters: arbitration state is local to one solve —
+    /// each window's avatar rig arbitrates independently, so a
+    /// second resizable window never inherits another window's
+    /// claims. Low Power Mode does not change arbitration (it is a
+    /// correctness rule, not a quality knob); frame-rate reduction
+    /// stays the renderer's decision. No menu-bar, keyboard, or
+    /// mouse surface is involved.
     static func apply(
         joints: [MacRigJoint],
         localOffsets: [MacVec3],
@@ -326,6 +443,7 @@ enum MacAnimConstraints {
         worldPositions: [MacVec3],
         worldRotations: [MacQuat],
         applications: [ConstraintApplication],
+        jointOwnership: [String: JointOwnership] = [:],
         forwardKinematics: ([String: MacQuat], [String: MacVec3]) -> ([MacVec3], [MacQuat])
     ) -> SolvedConstraints {
         var jointIndex: [String: Int] = [:]
@@ -335,9 +453,26 @@ enum MacAnimConstraints {
         var worldPos = worldPositions
         var worldRot = worldRotations
 
-        for app in applications {
+        var keyframeClaims: [Int: JointOwnership] = [:]
+        for (name, claim) in jointOwnership {
+            guard let idx = jointIndex[name] else { continue }
+            let weight = claim.weight.isFinite ? min(max(claim.weight, 0), 1) : 0
+            keyframeClaims[idx] = JointOwnership(priority: claim.priority, weight: weight)
+        }
+        var constraintClaims: [Int: (priority: Int, sequenceId: Int, weight: Float)] = [:]
+
+        let orderedApps = applications.count <= 1
+            ? applications
+            : applications.sorted {
+                $0.priority != $1.priority
+                    ? $0.priority > $1.priority
+                    : $0.sequenceId > $1.sequenceId
+            }
+
+        for app in orderedApps {
             let c = app.constraint
-            let easeWeight = constraintWeight(c, app.sampleTimeSec)
+            let trackWeight = app.trackWeight.isFinite ? min(max(app.trackWeight, 0), 1) : 0
+            let easeWeight = constraintWeight(c, app.sampleTimeSec) * trackWeight
             if easeWeight <= 1e-4 { continue }
             if c.constraintType != constraintTypePoint && c.constraintType != constraintTypePlane { continue }
             if c.targetVolume == groundTargetVolume { continue } // No ground in avatar-root space.
@@ -360,14 +495,24 @@ enum MacAnimConstraints {
             let sourceToTarget = targetPos - keyframeSourcePos
 
             if chainLength == 0 {
+                let availableWeight = availableJointWeight(
+                    priority: app.priority,
+                    sequenceId: app.sequenceId,
+                    keyframeClaim: keyframeClaims[srcIdx],
+                    constraintClaim: constraintClaims[srcIdx])
+                let weight = min(easeWeight, availableWeight)
+                if weight <= 1e-4 { continue }
                 // Simple positional constraint: move the source joint's
                 // local position offset by source_to_target * weight,
                 // expressed in the source joint's parent space.
                 let parentIdx = joints[srcIdx].parent.flatMap { jointIndex[$0] }
                 let parentRot = parentIdx.map { worldRot[$0] } ?? .identity
-                let delta = quatRotate(quatInverse(parentRot), sourceToTarget * easeWeight)
+                let delta = quatRotate(quatInverse(parentRot), sourceToTarget * weight)
                 let name = joints[srcIdx].name
                 extraPositions[name] = (extraPositions[name] ?? .zero) + delta
+                recordConstraintClaim(
+                    &constraintClaims, jointIdx: srcIdx,
+                    priority: app.priority, sequenceId: app.sequenceId, weight: weight)
                 let (np, nr) = forwardKinematics(rotations, extraPositions)
                 worldPos = np
                 worldRot = nr
