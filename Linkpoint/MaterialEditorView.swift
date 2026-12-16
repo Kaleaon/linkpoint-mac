@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Live material editor floater (design §6, Phase 4 shell;
@@ -44,27 +45,28 @@ import SwiftUI
 /// to it once a session exists. Until then the window opens
 /// in its honest no-face state: no live session, no face, no
 /// commits. The model owns no settings and no file.
-final class MaterialEditorViewModel: ObservableObject {
+@Observable
+final class MaterialEditorViewModel {
     /// The editor state for the face under edit, or nil until
     /// the session cycle resolves a face. The window shows the
     /// no-face state while this is nil — no face is ever
     /// guessed.
-    @Published private(set) var state: MacMaterialEditorState?
+    private(set) var state: MacMaterialEditorState?
 
     /// The commit target, typed by the user (no selection
     /// model exists yet): the object id, as a UUID string.
-    @Published var objectIdText: String = ""
+    var objectIdText: String = ""
 
     /// The commit target face index, as typed.
-    @Published var sideText: String = "0"
+    var sideText: String = "0"
 
     /// The last commit's outcome, as the window shows it
     /// ("—" until the first commit is attempted).
-    @Published private(set) var lastCommit: String?
+    private(set) var lastCommit: String?
 
     /// True while a commit Task is in flight. The window
     /// shows it; the guard itself lives in the adapter.
-    @Published private(set) var isCommitting = false
+    private(set) var isCommitting = false
 
     private var adapter: MacMaterialEditorSessionAdapter?
 
@@ -88,7 +90,7 @@ final class MaterialEditorViewModel: ObservableObject {
     /// session cycle once a `ViewerSession` exists).
     func attach(adapter: MacMaterialEditorSessionAdapter) {
         self.adapter = adapter
-        lastCommit = nil
+        if lastCommit != nil { lastCommit = nil }
     }
 
     /// Drop the adapter on disconnect. The editor state is
@@ -98,8 +100,8 @@ final class MaterialEditorViewModel: ObservableObject {
     func detach() {
         adapter?.reset()
         adapter = nil
-        state = nil
-        lastCommit = nil
+        if state != nil { state = nil }
+        if lastCommit != nil { lastCommit = nil }
     }
 
     /// Resolve the editor for a face (called by the session
@@ -117,7 +119,8 @@ final class MaterialEditorViewModel: ObservableObject {
         materialId: UUID?
     ) -> Bool {
         if let adapter, !adapter.selectionUpdateAllowed() { return false }
-        state = macResolveEditorState(base: base, override: override, materialId: materialId)
+        let resolved = macResolveEditorState(base: base, override: override, materialId: materialId)
+        if resolved != state { state = resolved }
         return true
     }
 
@@ -296,7 +299,7 @@ private struct MaterialEditorTextureRow: View {
 /// editable, and never commits without a session and a valid
 /// object id + side.
 struct MaterialEditorView: View {
-    @ObservedObject var model: MaterialEditorViewModel
+    @Bindable var model: MaterialEditorViewModel
     @Environment(\.dismiss) private var dismiss
 
     private var state: MacMaterialEditorState? { model.state }

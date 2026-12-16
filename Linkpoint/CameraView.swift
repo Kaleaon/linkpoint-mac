@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Camera window (U-61, design §14) — macOS shell side
@@ -43,7 +44,8 @@ import SwiftUI
 /// the live adapter once a session exists (U-61). Until then the
 /// window opens in its honest not-connected state.
 @MainActor
-final class CameraViewModel: ObservableObject {
+@Observable
+final class CameraViewModel {
     /// The per-account preset store (the file is the source of
     /// truth; the core's text is pushed into the session on
     /// attach and after every change while attached).
@@ -52,16 +54,16 @@ final class CameraViewModel: ObservableObject {
     /// The live camera state of record, read from the core after
     /// every verb and on appear. Nil until a session is attached
     /// — the window shows the preview resolve instead.
-    @Published private(set) var currentState: MacCameraState?
+    private(set) var currentState: MacCameraState?
 
     /// The LEAP `getCamera` reply for the current state, read
     /// from the core. Nil until a session is attached.
-    @Published private(set) var leapReply: MacLeapCameraReply?
+    private(set) var leapReply: MacLeapCameraReply?
 
     /// The last verb's outcome, as the window shows it ("Applied
     /// Rear View", "No camera preset named …", …). Cleared on
     /// attach / disconnect.
-    @Published private(set) var statusMessage: String?
+    private(set) var statusMessage: String?
 
     private var adapter: LinkpointBaseCameraAdapter?
 
@@ -98,9 +100,9 @@ final class CameraViewModel: ObservableObject {
     /// live state and the LEAP reply go away with the session.
     func resetOnDisconnected() {
         adapter = nil
-        currentState = nil
-        leapReply = nil
-        statusMessage = nil
+        if currentState != nil { currentState = nil }
+        if leapReply != nil { leapReply = nil }
+        if statusMessage != nil { statusMessage = nil }
     }
 
     /// Read the core's state of record (settings + camera state
@@ -108,8 +110,10 @@ final class CameraViewModel: ObservableObject {
     /// appear, and after every verb.
     func refreshFromSession() {
         guard let adapter else { return }
-        currentState = adapter.currentState()
-        leapReply = adapter.leapCameraReply()
+        let state = adapter.currentState()
+        if state != currentState { currentState = state }
+        let reply = adapter.leapCameraReply()
+        if reply != leapReply { leapReply = reply }
     }
 
     /// Apply the preset named [name] against the live session
@@ -215,7 +219,7 @@ final class CameraViewModel: ObservableObject {
 // MARK: - The window
 
 struct CameraView: View {
-    @ObservedObject var model: CameraViewModel
+    var model: CameraViewModel
     var account: String?
 
     /// The custom-preset editor's draft (cycle 11 floater): the

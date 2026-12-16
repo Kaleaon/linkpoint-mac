@@ -1,4 +1,5 @@
 import LinkpointBase
+import Observation
 import SwiftUI
 
 // MARK: - Text mode window (U-60, design §14) — the verb UI
@@ -33,14 +34,15 @@ import SwiftUI
 /// cycle can attach the live ViewerSession's adapter to it once a
 /// session exists (U-60). Until then the window opens in its
 /// honest not-connected state.
-final class TextModeViewModel: ObservableObject {
-    @Published private(set) var account: String?
-    @Published private(set) var isAttached = false
-    @Published private(set) var nearby: [MacNearbyObject] = []
-    @Published private(set) var landmarks: [MacLandmark] = []
-    @Published private(set) var noAssetFetch = false
-    @Published private(set) var grabbedLocalId: Int64?
-    @Published private(set) var lastMessage = ""
+@Observable
+final class TextModeViewModel {
+    private(set) var account: String?
+    private(set) var isAttached = false
+    private(set) var nearby: [MacNearbyObject] = []
+    private(set) var landmarks: [MacLandmark] = []
+    private(set) var noAssetFetch = false
+    private(set) var grabbedLocalId: Int64?
+    private(set) var lastMessage = ""
 
     private var adapter: LinkpointBaseTextModeAdapter?
 
@@ -103,10 +105,17 @@ final class TextModeViewModel: ObservableObject {
     /// window must not show a stale world.
     func refresh() {
         guard let adapter else { return }
-        noAssetFetch = adapter.currentSettings().noAssetFetch
-        nearby = adapter.nearbyObjects()
-        landmarks = adapter.landmarks()
-        grabbedLocalId = adapter.grabbedLocalId
+        let settings = adapter.currentSettings()
+        if settings.noAssetFetch != noAssetFetch {
+            noAssetFetch = settings.noAssetFetch
+        }
+        let currentNearby = adapter.nearbyObjects()
+        if currentNearby != nearby { nearby = currentNearby }
+        let currentLandmarks = adapter.landmarks()
+        if currentLandmarks != landmarks { landmarks = currentLandmarks }
+        if adapter.grabbedLocalId != grabbedLocalId {
+            grabbedLocalId = adapter.grabbedLocalId
+        }
     }
 
     // MARK: Verbs — each returns false (plus a message) when the
@@ -202,7 +211,7 @@ final class TextModeViewModel: ObservableObject {
 // MARK: - The window
 
 struct TextModeView: View {
-    @ObservedObject var model: TextModeViewModel
+    var model: TextModeViewModel
     /// The signed-in account's full name, or nil when signed out —
     /// passed in from the app so the model can be (re)pointed at
     /// the right account when the window opens.

@@ -21,9 +21,9 @@ struct SessionView: View {
     // shown inside that group.
     @Environment(MacAppearanceStore.self) private var appearance
     var voiceAdapter: VoiceSessionAdapter
-    @ObservedObject var textModeModel: TextModeViewModel
+    var textModeModel: TextModeViewModel
     var textureCache: GpuTextureCache
-    @ObservedObject var cameraModel: CameraViewModel
+    var cameraModel: CameraViewModel
     var lodAdapter: MacMeshLodAdapter
     var streamingAdapter: MacAssetStreamingAdapter
     var teleportAdapter: MacTeleportSessionAdapter

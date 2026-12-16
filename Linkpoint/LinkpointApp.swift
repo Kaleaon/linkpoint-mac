@@ -39,7 +39,7 @@ struct LinkpointApp: App {
     // cycle can attach the live ViewerSession's adapter to it once
     // a session exists (U-59). Until then the console opens in its
     // honest not-connected state.
-    @StateObject private var macroConsoleModel = MacroConsoleViewModel()
+    @State private var macroConsoleModel = MacroConsoleViewModel()
     // The voice gate's state lives at the app level so every
     // session window and the menu bar's Voice menu read the same
     // object (mirror cycle 6). It starts Unknown and stays there
@@ -51,7 +51,7 @@ struct LinkpointApp: App {
     // cycle can attach the live ViewerSession's adapter to it once
     // a session exists (U-60). Until then the window opens in its
     // honest not-connected state.
-    @StateObject private var textModeModel = TextModeViewModel()
+    @State private var textModeModel = TextModeViewModel()
     // The text-mode settings store lives at the app level so the
     // Settings window's pane reads the same object the session
     // cycle applies on connect. Its account follows the login
@@ -109,7 +109,7 @@ struct LinkpointApp: App {
     // adapter to it once a session exists (U-61). Until then the
     // window opens in its honest not-connected state. The model
     // owns its per-account preset store (see CameraViewModel).
-    @StateObject private var cameraModel = CameraViewModel()
+    @State private var cameraModel = CameraViewModel()
     // The Director window's model lives at the app level so the
     // window and the session screen share it — and so the session
     // cycle can attach the live ViewerSession's adapter to it once
@@ -124,7 +124,7 @@ struct LinkpointApp: App {
     // shell; mirror cycle 60). Until then the window opens in
     // its honest no-face state: no live session, no face, no
     // commits. The model owns no settings and no file.
-    @StateObject private var materialEditorModel = MaterialEditorViewModel()
+    @State private var materialEditorModel = MaterialEditorViewModel()
     // The mesh LOD adapter lives at the app level so the session
     // window and the menu bar's GPU menu read the same object —
     // and so the session cycle can attach the world view's

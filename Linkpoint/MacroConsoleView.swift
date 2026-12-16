@@ -1,4 +1,5 @@
 import LinkpointBase
+import Observation
 import SwiftUI
 
 // MARK: - Macro console (U-59, design §14) — the `/lua` console UI
@@ -49,18 +50,19 @@ struct MacroConsoleLine: Identifiable, Equatable {
 }
 
 @MainActor
-final class MacroConsoleViewModel: ObservableObject {
-    @Published private(set) var log: [MacroConsoleLine] = []
-    @Published var commandLine = ""
-    @Published var scriptText = ""
-    @Published private(set) var account: String?
-    @Published private(set) var scriptFileName = "automation.macro"
-    @Published private(set) var callbacks: [MacMacroCallback] = []
-    @Published private(set) var isRunning = false
-    @Published private(set) var isAttached = false
+@Observable
+final class MacroConsoleViewModel {
+    private(set) var log: [MacroConsoleLine] = []
+    var commandLine = ""
+    var scriptText = ""
+    private(set) var account: String?
+    private(set) var scriptFileName = "automation.macro"
+    private(set) var callbacks: [MacMacroCallback] = []
+    private(set) var isRunning = false
+    private(set) var isAttached = false
 
     private var adapter: LinkpointBaseMacroAdapter?
-    private var store: MacroSettingsStore?
+    @ObservationIgnored private var store: MacroSettingsStore?
 
     /// True only when a live session is attached and no run is in
     /// flight. Run stays disabled — with the reason on screen —
@@ -184,7 +186,8 @@ final class MacroConsoleViewModel: ObservableObject {
     /// after every run and on attach: it is the only honest answer
     /// to "what is listening right now".
     func refreshCallbacks() {
-        callbacks = adapter?.registeredCallbacks() ?? []
+        let current = adapter?.registeredCallbacks() ?? []
+        if current != callbacks { callbacks = current }
     }
 
     private func append(_ text: String, isError: Bool) {
@@ -215,7 +218,7 @@ final class MacroConsoleViewModel: ObservableObject {
 }
 
 struct MacroConsoleView: View {
-    @ObservedObject var model: MacroConsoleViewModel
+    @Bindable var model: MacroConsoleViewModel
     var account: String?
     @Environment(\.dismiss) private var dismiss
 
