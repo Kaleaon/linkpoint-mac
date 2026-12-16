@@ -35,7 +35,21 @@ final class MacSessionRecovery646Core {
     private(set) var episode = 0
     private var dismissedEpisode = -1
     private var retriedEpisode = -1
-    private(set) var pendingRetry = false
+    /// Cycle 655: the deferred/sent retry is a token
+    /// latch bound to its episode
+    /// (MacReconnectRetry655), not a bare bool — a
+    /// deferred request can no longer survive into
+    /// (and auto-fire on) a later FAILED episode.
+    private(set) var retryLatch =
+        MacReconnectRetry655.Latch()
+    private var sentRetryToken = 0
+    var pendingRetry: Bool { retryLatch.pending }
+    var pendingRetryToken: Int {
+        retryLatch.pendingToken
+    }
+    var alreadyRetriedCurrentEpisode: Bool {
+        retriedEpisode == episode
+    }
     private(set) var recoveredAt: Date?
     static let recoveredTransientSeconds: TimeInterval = 6
 
@@ -57,14 +71,20 @@ final class MacSessionRecovery646Core {
                 episode += 1
                 if next.phase == .recovered { recoveredAt = now }
             case .detecting, .reconnecting:
-                // A fresh attempt supersedes any deferred
-                // manual retry — it is already happening.
-                pendingRetry = false
+                break
             case .idle:
-                pendingRetry = false
                 recoveredAt = nil
             }
         }
+        // Cycle 655 (M655-3): state-driven resolution
+        // on every ingest — leaving FAILED, a
+        // canRetry withdrawal, or an episode-identity
+        // change clears the pending token; an
+        // unchanged FAILED episode (offline/online
+        // toggles included) keeps it.
+        retryLatch = MacReconnectRetry655.observe(
+            retryLatch, currentEpisode: episode,
+            snapshot: snapshot)
         return true
     }
 
@@ -90,43 +110,84 @@ final class MacSessionRecovery646Core {
         case sent
         case deferredBackground
         case deferredOffline
+        case duplicatePending
         case denied
     }
 
-    /// Manual retry, exactly once per FAILED episode. While
-    /// the app is inactive (background/minimized/other Space)
-    /// or the snapshot is offline, the request defers without
-    /// burning the episode's one retry.
+    /// Manual retry, exactly once per FAILED episode
+    /// (cycle 655 token latch). While the app is
+    /// inactive (background/minimized/other Space)
+    /// or the snapshot is offline, the issued token
+    /// defers without burning the episode's one
+    /// retry; a second request while one is pending
+    /// is duplicatePending and mints nothing. The
+    /// latch stays pending after `sent` until
+    /// observe() sees recovery leave FAILED (or a
+    /// consumer refusal releases the token), so the
+    /// menu/banner stay disabled meanwhile.
     func requestRetry(appActive: Bool) -> RetryOutcome {
         guard presentation.retryMenuEnabled,
               retriedEpisode != episode else { return .denied }
-        if !snapshot.isOnline {
-            pendingRetry = true
-            return .deferredOffline
+        let result = MacReconnectRetry655.issue(
+            retryLatch, presentedEpisode: episode,
+            currentEpisode: episode, snapshot: snapshot)
+        guard result.verdict == .issued else {
+            return result.verdict == .duplicatePending
+                ? .duplicatePending : .denied
         }
-        if !appActive {
-            pendingRetry = true
-            return .deferredBackground
-        }
-        pendingRetry = false
+        retryLatch = result.latch
+        if !snapshot.isOnline { return .deferredOffline }
+        if !appActive { return .deferredBackground }
         retriedEpisode = episode
+        sentRetryToken = result.token
         return .sent
     }
 
-    /// Flush a deferred retry when conditions clear; returns
-    /// true exactly once, when the caller must invoke the
-    /// base retryRecovery().
+    /// Flush a deferred retry when conditions clear;
+    /// returns true exactly once, when the caller
+    /// must invoke the base retryRecovery(). Only
+    /// the token minted for the CURRENT episode can
+    /// flush — observe() has already cleared any
+    /// token whose episode ended.
     func flushDeferredRetry(appActive: Bool) -> Bool {
-        guard pendingRetry else { return false }
-        return requestRetry(appActive: appActive) == .sent
+        guard pendingRetry,
+              retriedEpisode != episode,
+              presentation.retryMenuEnabled,
+              snapshot.isOnline, appActive else {
+            return false
+        }
+        retriedEpisode = episode
+        sentRetryToken = retryLatch.pendingToken
+        return true
+    }
+
+    /// Consumer refusal (cycle 655 M655-3): releases
+    /// only the exact pending token; releasing the
+    /// sent token re-arms this episode's one retry.
+    /// A stale token is ignored.
+    @discardableResult
+    func releaseRetry(token: Int) -> Bool {
+        let (next, released) =
+            MacReconnectRetry655.release(retryLatch,
+                                         token: token)
+        guard released else { return false }
+        retryLatch = next
+        if token == sentRetryToken {
+            sentRetryToken = 0
+            retriedEpisode = -1
+        }
+        return true
     }
 
     func reset() {
         snapshot = Snapshot()
-        episode = 0
+        // Cycle 655: episode and token sequence stay
+        // monotonic across logout/login — identities
+        // are never reused for a later account.
         dismissedEpisode = -1
         retriedEpisode = -1
-        pendingRetry = false
+        retryLatch = MacReconnectRetry655.cancel(retryLatch)
+        sentRetryToken = 0
         recoveredAt = nil
     }
 }
@@ -146,10 +207,30 @@ final class MacSessionRecovery646Adapter {
         core.presentation
     }
     var bannerVisible: Bool { core.bannerVisible() }
-    /// Menu/banner retry is enabled exactly when base says
-    /// canRetry AND a live handler is attached (G-646M-1).
+    /// Menu/banner retry is enabled exactly when a
+    /// fresh token would mint (FAILED+canRetry, no
+    /// request pending, episode not yet retried —
+    /// cycle 655 M655-4) AND a live handler is
+    /// attached (G-646M-1).
     var retryEnabled: Bool {
-        presentation.retryMenuEnabled && retryHandler != nil
+        MacReconnectRetry655.actionEnabled(
+            core.retryLatch,
+            currentEpisode: core.episode,
+            snapshot: core.snapshot,
+            handlerAttached: retryHandler != nil,
+            alreadyRetried:
+                core.alreadyRetriedCurrentEpisode)
+    }
+    /// The outstanding retry token (0 = none), for
+    /// consumer-refusal correlation (cycle 655).
+    var pendingRetryToken: Int { core.pendingRetryToken }
+
+    /// Consumer refusal of the pending token; a
+    /// stale token is ignored (cycle 655 M655-3).
+    func releaseRetry(token: Int) {
+        if core.releaseRetry(token: token) {
+            revision += 1
+        }
     }
 
     /// Attach the live base seam (ViewerSession.retryRecovery)
@@ -169,8 +250,10 @@ final class MacSessionRecovery646Adapter {
 
     func requestRetry() {
         guard retryHandler != nil else { return }
-        if core.requestRetry(appActive: appActive) == .sent {
-            retryHandler?()
+        let outcome = core.requestRetry(appActive: appActive)
+        if outcome == .sent { retryHandler?() }
+        if outcome != .denied
+            && outcome != .duplicatePending {
             revision += 1
         }
     }
