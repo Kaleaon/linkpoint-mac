@@ -250,6 +250,10 @@ struct LinkpointApp: App {
     // is no setAccount — the session cycle owns attach, and Log
     // Out owns detach (see `MacInventorySessionAdapter.attach`).
     @State private var inventoryAdapter = MacInventorySessionAdapter()
+    // Event teleport reminders (mirror cycle 678): app-level
+    // store so the auxiliary window and Teleport menu share
+    // one persisted list.
+    @State private var eventReminderStore = MacEventReminderStore678()
     // The asset-upload adapter lives at the app level so the
     // Upload Asset window reads the same object the session
     // cycle attaches the live ViewerSession's upload verbs to
@@ -1445,6 +1449,20 @@ struct LinkpointApp: App {
             MacPlaces673View(adapter: inventoryAdapter)
         }
         .defaultSize(width: 720, height: 560)
+        // Event Reminders window (mirror cycle 678, Android
+        // PR #1098): scheduled event teleport reminders as
+        // their own resizable desktop window; Teleport goes
+        // through the existing SLURL confirm prompt.
+        WindowGroup(id: "event-reminders") {
+            MacEventReminders678View(
+                store: eventReminderStore
+            ) { slurl in
+                slurlDeepLink.handleExternalSlurl(
+                    slurl,
+                    isConnected: loginViewModel.session != nil)
+            }
+        }
+        .defaultSize(width: 640, height: 440)
         WindowGroup(id: "inventory") {
             MacInventoryView(adapter: inventoryAdapter, slurlDeepLink: slurlDeepLink)
         }
@@ -2419,6 +2437,11 @@ struct LinkpointApp: App {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .disabled(loginViewModel.session == nil)
                 .help("Open Places — favorite and saved landmarks, teleport, rename, move to Trash.")
+                Button("Event Reminders") {
+                    openWindow(id: "event-reminders")
+                }
+                .keyboardShortcut("e", modifiers: [.command, .option])
+                .help("Open Event Reminders — scheduled event teleport reminders, teleport, snooze, delete.")
             }
             CommandMenu("Moderation") {
                 Text(moderationAdapter.statusLine)
