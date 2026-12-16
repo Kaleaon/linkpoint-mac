@@ -595,6 +595,7 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000439 /* MacFriendsHeader638TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000439 /* MacFriendsHeader638TestVectors.swift */; };
 		A1B2C3D40001000100000440 /* MacObservable639.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000440 /* MacObservable639.swift */; };
 		A1B2C3D40001000100000441 /* MacObservable639TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000441 /* MacObservable639TestVectors.swift */; };
+		A1B2C3D40001000100000442 /* MacRenderAttempt640TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000442 /* MacRenderAttempt640TestVectors.swift */; };
 		A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */; };
 		A1B2C3D400010001000002B6 /* MacHudMeasuredSlotPolicy528.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */; };
 		A1B2C3D400010001000002B8 /* MacAssetBlacklistPolicy529.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B8 /* MacAssetBlacklistPolicy529.swift */; };
@@ -1256,6 +1257,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000439 /* MacFriendsHeader638TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFriendsHeader638TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000440 /* MacObservable639.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObservable639.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000441 /* MacObservable639TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacObservable639TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000442 /* MacRenderAttempt640TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRenderAttempt640TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDailyDriverLocalization608TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHudMeasuredSlotPolicy528.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B8 /* MacAssetBlacklistPolicy529.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAssetBlacklistPolicy529.swift; sourceTree = "<group>"; };
@@ -1916,6 +1918,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000439 /* MacFriendsHeader638TestVectors.swift */,
 				A1B2C3D40003000300000440 /* MacObservable639.swift */,
 				A1B2C3D40003000300000441 /* MacObservable639TestVectors.swift */,
+				A1B2C3D40003000300000442 /* MacRenderAttempt640TestVectors.swift */,
 				A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */,
 				A1B2C3D400030003000002BD /* MacShapeBomPolicy531TestVectors.swift */,
 				A1B2C3D40003000300000101 /* MacEnvironmentMapBind.swift */,
@@ -2621,6 +2624,7 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000439 /* MacFriendsHeader638TestVectors.swift in Sources */,
 				A1B2C3D40001000100000440 /* MacObservable639.swift in Sources */,
 				A1B2C3D40001000100000441 /* MacObservable639TestVectors.swift in Sources */,
+				A1B2C3D40001000100000442 /* MacRenderAttempt640TestVectors.swift in Sources */,
 				A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */,
 				A1B2C3D400010001000002BD /* MacShapeBomPolicy531TestVectors.swift in Sources */,
 				A1B2C3D40001000100000101 /* MacEnvironmentMapBind.swift in Sources */,

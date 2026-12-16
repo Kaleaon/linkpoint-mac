@@ -261,6 +261,68 @@ enum MacRenderBackendProbe {
             noticeDismissed: false)
     }
 
+    /// Encode a crash-recovery marker for an in-flight
+    /// Filament attempt (cycle 640, Android #856
+    /// `encodeRenderAttemptMarker`): `"<backend>:<api>"`,
+    /// here always `"metal:metal"` — one backend, one API.
+    static func encodeRenderAttemptMarker(
+        backend: MacRenderEngineBackend = .metal
+    ) -> String {
+        "\(backend.key):metal"
+    }
+
+    /// Decide whether a leftover render-attempt `marker`
+    /// from a previous process means that attempt died
+    /// before an engine was ready (native crash / process
+    /// death) — cycle 640, Android #856
+    /// `interruptedRenderAttemptDetail`. Android auto-
+    /// reverts the persisted backend to Lumiya GLES; macOS
+    /// has no second backend (D177-1), so the recovery is
+    /// the degraded profile (D177-2) with the banner up,
+    /// and a manual re-select / re-probe is the retry.
+    /// Returns a short detail for the fallback notice, or
+    /// nil when no recovery is needed (no marker, malformed
+    /// marker). Unlike the trunk, an unknown backend token
+    /// does NOT fail open into recovery: `byKey`'s fail-
+    /// open default would turn any `"x:y"` leftover into a
+    /// spurious degraded launch, so both tokens must match
+    /// exactly.
+    static func interruptedRenderAttemptDetail(
+        marker: String?,
+        persistedBackend: MacRenderEngineBackend
+    ) -> String? {
+        guard let marker else { return nil }
+        let parts = marker.trimmingCharacters(
+            in: .whitespacesAndNewlines)
+            .split(separator: ":", omittingEmptySubsequences: false)
+            .map(String.init)
+        guard parts.count == 2,
+              parts[0] == persistedBackend.key,
+              persistedBackend == .metal,
+              parts[1] == "metal"
+        else { return nil }
+        return "previous Filament (Metal) start did not finish"
+    }
+
+    /// Build the degraded status for an interrupted
+    /// previous attempt (cycle 640): same shape as
+    /// `buildInitFailureFallback`, with the retry named —
+    /// re-selecting Metal in Settings or re-probing
+    /// re-evaluates the pre-flight at full profile.
+    static func buildInterruptedAttemptFallback(
+        requested: MacRenderEngineBackend,
+        capability: MacMetalCapability,
+        detail: String
+    ) -> MacRenderBackendStatus {
+        MacRenderBackendStatus(
+            requestedBackend: requested,
+            activeBackend: .metal,
+            detectedMetalLabel: capability.label,
+            fallbackOccurred: true,
+            fallbackReason: "\(detail), so Linkpoint runs the 3D view in degraded mode instead of retrying the same start on every launch. Re-select Metal in Settings > Graphics to retry the full profile.",
+            noticeDismissed: false)
+    }
+
     /// The graceful-degradation quality profile (D177-3):
     /// the snapshot the renderer applies while degraded —
     /// shadows off, glow off, dynamic sky IBL off, dynamic
@@ -330,6 +392,12 @@ protocol MacWorldRenderEngine: AnyObject {
 @Observable
 final class MacRenderBackendStore { // c628 batch 11
     static let defaultsKey = "render_engine_backend"
+    /// Crash-recovery marker key (cycle 640) — the
+    /// trunk's `render_attempt_in_progress` string
+    /// (`Prefs.kt` #856), written before native engine
+    /// creation and cleared once an engine is ready.
+    static let renderAttemptMarkerKey =
+        "render_attempt_in_progress"
 
     private(set) var backend: MacRenderEngineBackend
     private(set) var status: MacRenderBackendStatus
@@ -347,13 +415,67 @@ final class MacRenderBackendStore { // c628 batch 11
 
     @ObservationIgnored private let defaults: UserDefaults
 
+    /// Non-nil when the previous process died mid-Filament-
+    /// attempt (leftover marker, cycle 640): this launch
+    /// runs degraded instead of crash-looping the same
+    /// start. Cleared by a manual re-select / re-probe,
+    /// which is the retry.
+    private(set) var interruptedAttemptDetail: String?
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = MacRenderEngineBackend.byKey(defaults.string(forKey: Self.defaultsKey))
         let probed = MacRenderBackendProbe.detectMetalCapability()
+        // Interrupted-attempt recovery (#856): consume the
+        // marker exactly once, whatever it held, so a
+        // malformed leftover cannot re-trigger.
+        let detail = MacRenderBackendProbe
+            .interruptedRenderAttemptDetail(
+                marker: defaults.string(
+                    forKey: Self.renderAttemptMarkerKey),
+                persistedBackend: stored)
+        if defaults.object(
+            forKey: Self.renderAttemptMarkerKey) != nil {
+            defaults.removeObject(
+                forKey: Self.renderAttemptMarkerKey)
+            defaults.synchronize()
+        }
+        self.interruptedAttemptDetail = detail
         self.backend = stored
         self.capability = probed
-        self.status = MacRenderBackendProbe.evaluatePreFlight(requested: stored, capability: probed)
+        self.status = detail.map {
+            MacRenderBackendProbe
+                .buildInterruptedAttemptFallback(
+                    requested: stored, capability: probed,
+                    detail: $0)
+        } ?? MacRenderBackendProbe.evaluatePreFlight(
+            requested: stored, capability: probed)
+    }
+
+    /// Record that a Filament engine attempt is starting,
+    /// flushed synchronously, so a native crash during
+    /// engine creation is detected at next launch (cycle
+    /// 640, `ViewerHost.beginRenderAttempt`). The renderer
+    /// cycle calls this immediately before engine creation;
+    /// there is no engine creation site in this shell yet,
+    /// so nothing calls it today — pinned, not faked.
+    func beginRenderAttempt() {
+        defaults.set(
+            MacRenderBackendProbe.encodeRenderAttemptMarker(
+                backend: backend),
+            forKey: Self.renderAttemptMarkerKey)
+        defaults.synchronize()
+    }
+
+    /// Clear the render-attempt marker once any engine is
+    /// ready, success or fallback (`completeRenderAttempt`).
+    func completeRenderAttempt() {
+        if defaults.object(
+            forKey: Self.renderAttemptMarkerKey) != nil {
+            defaults.removeObject(
+                forKey: Self.renderAttemptMarkerKey)
+            defaults.synchronize()
+        }
     }
 
     /// Select a backend: persist, publish, re-evaluate the
@@ -363,6 +485,13 @@ final class MacRenderBackendStore { // c628 batch 11
     /// cannot change yet; the function exists so the pane
     /// and the future second backend share one path.
     func setBackend(_ newBackend: MacRenderEngineBackend) {
+        // Manual re-select is the interrupted-attempt retry
+        // (c640): clear any marker/detail, then the
+        // pre-flight below re-evaluates at full profile.
+        completeRenderAttempt()
+        if interruptedAttemptDetail != nil {
+            interruptedAttemptDetail = nil
+        }
         // Copy-compare (c628): mutating the tracked struct
         // in place notifies even when reset changed nothing.
         var staged = stagedOptionalMaterials
@@ -381,6 +510,11 @@ final class MacRenderBackendStore { // c628 batch 11
     /// after launch — an eGPU plugged in, a driver update —
     /// clears a stale degraded status without relaunching.
     func refreshProbe() {
+        // Explicit re-probe is also an interrupted-attempt
+        // retry (c640).
+        if interruptedAttemptDetail != nil {
+            interruptedAttemptDetail = nil
+        }
         let probed = MacRenderBackendProbe.detectMetalCapability()
         if capability != probed { capability = probed }
         let next = MacRenderBackendProbe.evaluatePreFlight(requested: backend, capability: probed)

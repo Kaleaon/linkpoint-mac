@@ -360,3 +360,103 @@ public struct MacStagedCompileBudget471: Equatable {
                 .prefix(limit))
     }
 }
+
+// MARK: - Cycle 640: staged optional failure is non-fatal
+// (Android #856, StagedMaterialPreloader
+// .initializeAndStageOptional + RenderAttemptRecoveryTest
+// .optionalMaterialFailureDoesNotAbortStaging)
+//
+// Android's staged init publishes the engine first, then
+// prepares/attaches each optional material; a prepare
+// failure is logged and staging continues with the rest —
+// an optional material must never take the viewport down.
+// The c471 policy above had the partition, registry and
+// budget but no runner, so a throwing prepare had nowhere
+// non-fatal to land. This is that runner, synchronous and
+// generic over the engine type (no live Filament/Metal
+// engine exists in this shell yet — the renderer cycle
+// supplies prepare/attach; core-preload and engine-
+// creation failures still throw to the caller's fallback,
+// exactly as Android's WorldScreen catch does).
+
+/// Outcome of one staged-optional pass: names attached, in
+/// order, and names whose prepare failed, in order. An
+/// attach returning false is neither (Android ignores the
+/// attach result for failure accounting).
+public struct MacOptionalStageOutcome640: Equatable {
+    public var attached: [String] = []
+    public var failures: [String] = []
+    public init() {}
+}
+
+public enum MacStagedOptionalRunner640 {
+    /// Stage each optional material onto an already-ready
+    /// engine. A throwing `prepare` skips that material,
+    /// reports via `onFailure`, and staging continues.
+    public static func stageOptional<E>(
+        engine: E,
+        optionalNames: [String] =
+            MacStagedMaterialPreload471.optionalMaterialNames,
+        shouldStageOptional: (E) -> Bool,
+        prepareOptional: (String) throws
+            -> MacPreparedMaterialPayload471,
+        attachOptional: (E, String,
+                         MacPreparedMaterialPayload471) -> Bool,
+        warmOptionalVariant: (E, String) -> Void = { _, _ in },
+        onOptionalFailure: (String, Error) -> Void = { _, _ in }
+    ) -> MacOptionalStageOutcome640 {
+        var outcome = MacOptionalStageOutcome640()
+        guard shouldStageOptional(engine) else { return outcome }
+        for name in optionalNames {
+            do {
+                let payload = try prepareOptional(name)
+                if attachOptional(engine, name, payload) {
+                    outcome.attached.append(name)
+                    warmOptionalVariant(engine, name)
+                }
+            } catch {
+                outcome.failures.append(name)
+                onOptionalFailure(name, error)
+            }
+        }
+        return outcome
+    }
+
+    /// Full staged init (Android order): preload core
+    /// payloads when needed, create the engine, publish it
+    /// via `onEngineReady` BEFORE any optional staging
+    /// (so the viewport renders even if every optional
+    /// fails), then stage optionals non-fatally. Core and
+    /// engine-creation failures throw to the caller.
+    public static func initializeAndStageOptional<E>(
+        needsCorePreload: Bool,
+        optionalNames: [String] =
+            MacStagedMaterialPreload471.optionalMaterialNames,
+        preloadCore: () throws
+            -> [String: MacPreparedMaterialPayload471],
+        createEngine: ([String: MacPreparedMaterialPayload471]?)
+            -> E,
+        onEngineReady: (E) -> Void,
+        shouldStageOptional: (E) -> Bool,
+        prepareOptional: (String) throws
+            -> MacPreparedMaterialPayload471,
+        attachOptional: (E, String,
+                         MacPreparedMaterialPayload471) -> Bool,
+        warmOptionalVariant: (E, String) -> Void = { _, _ in },
+        onOptionalFailure: (String, Error) -> Void = { _, _ in }
+    ) rethrows -> (engine: E, outcome: MacOptionalStageOutcome640) {
+        let corePayloads = needsCorePreload
+            ? try preloadCore() : nil
+        let engine = createEngine(corePayloads)
+        onEngineReady(engine)
+        let outcome = stageOptional(
+            engine: engine,
+            optionalNames: optionalNames,
+            shouldStageOptional: shouldStageOptional,
+            prepareOptional: prepareOptional,
+            attachOptional: attachOptional,
+            warmOptionalVariant: warmOptionalVariant,
+            onOptionalFailure: onOptionalFailure)
+        return (engine, outcome)
+    }
+}
