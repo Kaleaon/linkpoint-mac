@@ -123,6 +123,10 @@ struct MacSoundPanelView662: View {
     private var masterMuted = false
     @AppStorage(MacUiCueCallSites669.uiSoundsVolumeKey)
     private var uiSoundsVolume = 0.7
+    // c671: slider value at drag start, so the
+    // commit cue compares before/after exactly
+    // once (drag ticks never cue).
+    @State private var volumeDragStart: Double?
 
     private var cueSettings:
         MacUiCuePolicy667.Settings {
@@ -216,6 +220,43 @@ struct MacSoundPanelView662: View {
                         "Silences world audio; the "
                             + "mute cue itself stays "
                             + "audible.")
+                // c671 volume slider row: user drag
+                // or keyboard step cues once on
+                // commit at the new level; writing
+                // the preference elsewhere
+                // (restore/reset) bypasses this and
+                // stays silent.
+                HStack {
+                    Text("UI cue volume")
+                    Slider(
+                        value: $uiSoundsVolume,
+                        in: 0...1,
+                        onEditingChanged: { editing in
+                            if editing {
+                                volumeDragStart =
+                                    uiSoundsVolume
+                            } else if let start =
+                                volumeDragStart {
+                                volumeDragStart = nil
+                                MacUiCueCallSitePlayer671
+                                    .shared
+                                    .volumeCommitted(
+                                        from: start,
+                                        to: uiSoundsVolume,
+                                        settings:
+                                            cueSettings)
+                            }
+                        })
+                        .disabled(
+                            !cueSettings
+                                .effectiveInteractionOn)
+                        .accessibilityLabel(
+                            "UI cue volume")
+                }
+                .help(
+                    "Level for interface cues; "
+                        + "one preview tick sounds "
+                        + "when you let go.")
                 ForEach(rows, id: \.id) { row in
                     VStack(
                         alignment: .leading, spacing: 2

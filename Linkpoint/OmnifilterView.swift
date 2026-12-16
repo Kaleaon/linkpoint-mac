@@ -551,11 +551,23 @@ struct OmnifilterEditorView: View {
         Binding(
             get: { store.settings.selectedRuleSet },
             set: { newValue in
+                // c671 filter cue site: this setter
+                // is driven only by the rule-set
+                // picker (user origin); add/delete/
+                // import fallbacks write the store
+                // directly and stay silent. A
+                // refused change (rule errors)
+                // returns before any cue.
                 guard !hasRuleErrors else { return }
+                let previous =
+                    store.settings.selectedRuleSet
                 var next = store.settings
                 next.selectedRuleSet = newValue
                 store.update(next)
                 selectedRuleOrder = next.selectedRules().first?.order
+                MacUiCueCallSitePlayer671.shared
+                    .filterChanged(
+                        from: previous, to: newValue)
             }
         )
     }
