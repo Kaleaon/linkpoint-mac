@@ -504,8 +504,10 @@ final class LoginViewModel {
         // Adopt the session scope (mirror cycle 42): build the
         // session owner — one fresh `linkpointMainScope()` scope,
         // one `ViewerSession` on it — from the login's `Http`.
-        // `connect(result:)` is the session cycle's work; until
-        // then the owner holds a DISCONNECTED session, honestly.
+        // Since mirror cycle 652 attachSession() also drives
+        // `connect(result:)` once from the retained LoginResult;
+        // until base reports CONNECTED (or records a connect
+        // failure) the session state is whatever base says.
         _ = service.attachSession()
         if rememberAccount {
             saveCurrentAccount()

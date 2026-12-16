@@ -86,13 +86,14 @@ import Foundation
 //       logged-out session is never reused. The scope is
 //       PER-SESSION-WINDOW, not app-wide (macOS is multi-window;
 //       a shared scope would let one window's logout cancel the
-//       other's jobs). `connect(result:)` wiring is still the
-//       session cycle's work; since mirror cycle 651 the shell
-//       retains the base `LoginResult` beside the login `Http`
-//       (one-shot, account-keyed hand-off in
-//       LinkpointBaseLoginService), so only the connect call
-//       itself remains — see docs/LINKPOINT-MAIN-SCOPE-MACOS.md
-//       (open item O-MSC-2).
+//       other's jobs). Since mirror cycle 652 the shell drives
+//       `connect(result:)` at `attachSession()` from the base
+//       `LoginResult` retained beside the login `Http` in cycle
+//       651 (one-shot, account-keyed, exactly-once latch in
+//       MacViewerSession; failure recorded, never replayed) —
+//       see docs/LINKPOINT-MAIN-SCOPE-MACOS.md (O-MSC-2). The
+//       UDP circuit itself stays UNVERIFIED-ON-APPLE until an
+//       Xcode run against a grid.
 //       The export spellings the construction uses are pinned in
 //       MacViewerSession.swift's FIRST XCODE BUILD banner.
 //

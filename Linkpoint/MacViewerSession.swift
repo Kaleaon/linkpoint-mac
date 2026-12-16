@@ -103,13 +103,28 @@ import LinkpointBase
 /// else launches in it.
 final class MacViewerSession {
 
-    /// The live base session. `connect(result:)` is the session
-    /// cycle's work — since mirror cycle 651 the shell retains
-    /// the base `LoginResult` for it (one-shot hand-off in
-    /// LinkpointBaseLoginService; see docs/LINKPOINT-MAIN-SCOPE-
-    /// MACOS.md, open item O-MSC-2). Until connect is called
-    /// this session sits in `DISCONNECTED`, its honest state.
+    /// The live base session. Since mirror cycle 652 the shell
+    /// drives `connect(result:)` on it from
+    /// `LinkpointBaseLoginService.attachSession()` with the
+    /// LoginResult retained in cycle 651 (one-shot hand-off;
+    /// see docs/LINKPOINT-MAIN-SCOPE-MACOS.md, O-MSC-2).
+    /// Before that call — and after a recorded connect
+    /// failure — this session sits in `DISCONNECTED`, its
+    /// honest state; nothing here fabricates CONNECTED.
     let session: LinkpointBase.ViewerSession
+
+    /// True once `startConnect(result:)` has latched the one
+    /// connect attempt this owner will ever make (cycle 652).
+    /// Base `connect` throws on a non-DISCONNECTED session, so
+    /// a second start must never reach it.
+    private(set) var connectStarted = false
+
+    /// Why the one connect attempt failed, when it did and
+    /// the owner was still live (cycle 652). Nil before the
+    /// attempt and after a successful connect. The result
+    /// was consumed one-shot and base tore the session down,
+    /// so recovery is a fresh login — never a replay.
+    private(set) var connectFailure: String?
 
     /// The water-prim render-plan cache for this session (cycle
     /// 85): plans are computed per marked prim and dropped on
@@ -147,6 +162,33 @@ final class MacViewerSession {
             handshakeTimeoutMs: 30_000,
             silenceTimeoutMs: 60_000,
             watchdogIntervalMs: 5_000)
+    }
+
+    /// Drive the base session's `connect(result:)` exactly
+    /// once (mirror cycle 652, MacConnectCall652). The latch
+    /// is set before the call so a re-entrant attach during
+    /// CONNECTING holds. Returns false — calling nothing —
+    /// when torn down or already started. Base `connect`
+    /// returns Unit, so its exported completion handler
+    /// carries only the error (the iOS shell's proven
+    /// spelling for the same base export); the login window
+    /// never blocks on the UDP handshake, and a failure is
+    /// recorded on `connectFailure` unless logout/disconnect
+    /// tore the owner down first (teardown noise). Success
+    /// needs no shell-side flag: base state CONNECTED is the
+    /// truth the feeds already read.
+    @discardableResult
+    func startConnect(result: LinkpointBase.LoginResult) -> Bool {
+        guard !isTornDown, !connectStarted else { return false }
+        connectStarted = true
+        session.connect(result: result) { [weak self] error in
+            guard let self, let error else { return }
+            if MacConnectCall652.failureDisposition(
+                ownerTornDown: isTornDown) == .recordFailure {
+                connectFailure = error.localizedDescription
+            }
+        }
+        return true
     }
 
     /// Log out grid-side, then cancel the scope. `logout()` sends

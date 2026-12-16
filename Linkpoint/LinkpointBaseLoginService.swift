@@ -203,11 +203,39 @@ final class LinkpointBaseLoginService: CoreLoginService {
     /// `loginSucceeded`, so that means a bug, and the nil is the
     /// honest answer rather than a session on a borrowed transport.
     func attachSession() -> MacViewerSession? {
-        if let owner = sessionOwner { return owner }
+        if let owner = sessionOwner {
+            startConnectIfRetained(owner)
+            return owner
+        }
         guard let http = loginHttp else { return nil }
         let owner = MacViewerSession(http: http)
         sessionOwner = owner
+        startConnectIfRetained(owner)
         return owner
+    }
+
+    /// Drive `ViewerSession.connect(result:)` once, from the
+    /// LoginResult retained at login (mirror cycle 652,
+    /// MacConnectCall652). The account key is the retention's
+    /// own — the account that actually logged in through this
+    /// service instance (per-window on macOS) — never a
+    /// caller-supplied name that could mismatch. Every hold
+    /// (nothing retained, torn-down owner, connect already
+    /// started) leaves the session honestly DISCONNECTED and
+    /// retention untouched for `disconnect()` to clear; a
+    /// start consumes the retention one-shot (c651) before
+    /// the call, so no path can connect twice off one login.
+    private func startConnectIfRetained(_ owner: MacViewerSession) {
+        guard MacConnectCall652.decide(
+            hasRetainedResult: connectRetention.hasRetainedResult,
+            ownerTornDown: owner.isTornDown,
+            connectAlreadyStarted: owner.connectStarted
+        ) == .startConnect,
+            let account = connectRetention.retainedAccount,
+            let result = takeRetainedLoginResultForConnect(
+                account: account, ownerTornDown: owner.isTornDown)
+        else { return }
+        owner.startConnect(result: result)
     }
 
     /// Tear the session down. When a session owner was attached,
@@ -237,16 +265,14 @@ final class LinkpointBaseLoginService: CoreLoginService {
     }
 
     /// One-shot hand-off of the retained `LoginResult` for
-    /// `ViewerSession.connect(result:)` (mirror cycle 651).
-    /// The session cycle calls this once, after `attachSession()`,
-    /// with the account that logged in and the owner's torn-down
-    /// state; a non-nil answer consumes the retention so connect
+    /// `ViewerSession.connect(result:)` (mirror cycle 651;
+    /// consumed by `startConnectIfRetained` since cycle 652).
+    /// A non-nil answer consumes the retention so connect
     /// can never be driven twice off one login, and every refusal
     /// (no retention, other account, torn-down owner) returns nil
     /// and leaves retention untouched. Not on the
     /// `CoreLoginService` protocol: base types never cross into
-    /// the views. This cycle retains and hands off only - it does
-    /// not call connect, so no live session is claimed.
+    /// the views.
     func takeRetainedLoginResultForConnect(
         account: String, ownerTornDown: Bool
     ) -> LinkpointBase.LoginResult? {
