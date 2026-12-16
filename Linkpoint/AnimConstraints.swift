@@ -389,6 +389,20 @@ enum MacAnimConstraints {
                 cur = parent
             }
             if !chainOk { continue }
+
+            // Minimum available leftover weight across the chain: the
+            // most-claimed joint caps the whole constraint.
+            var minAvailableWeight: Float = 1
+            for idx in chain {
+                let available = availableJointWeight(
+                    priority: app.priority,
+                    sequenceId: app.sequenceId,
+                    keyframeClaim: keyframeClaims[idx],
+                    constraintClaim: constraintClaims[idx])
+                if available < minAvailableWeight { minAvailableWeight = available }
+            }
+            if minAvailableWeight <= 1e-4 { continue }
+
             let rootIdx = chain[chainLength]
             let rootPos = worldPos[rootIdx]
 
@@ -414,7 +428,8 @@ enum MacAnimConstraints {
             let toTarget = rootPos - targetPos
             let toTargetSq = dot(toTarget, toTarget)
             let reachable = toTargetSq * unreachableSlop <= totalLength * totalLength
-            let weight = reachable ? easeWeight : 0
+            let baseWeight: Float = reachable ? easeWeight : 0
+            let weight = min(baseWeight, minAvailableWeight)
             if weight <= 1e-4 { continue }
 
             // Shear the chain toward the goal, then relax segment lengths.
@@ -482,6 +497,11 @@ enum MacAnimConstraints {
                 rotations[joints[endIdx].name] = MacSlerpQuat.nlerp(curLocal, normalizeQuat(endLocal), weight)
             } else {
                 rotations[joints[endIdx].name] = normalizeQuat(endLocal)
+            }
+            for idx in chain {
+                recordConstraintClaim(
+                    &constraintClaims, jointIdx: idx,
+                    priority: app.priority, sequenceId: app.sequenceId, weight: weight)
             }
             let (np, nr) = forwardKinematics(rotations, extraPositions)
             worldPos = np
