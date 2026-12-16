@@ -152,8 +152,29 @@ final class MacSessionRecovery649SessionAdapter {
         isSessionAttached = true
         // Live retry seam: Session menu / banner button
         // reach base retryRecovery() exactly once per
-        // FAILED episode (c646 core enforces it).
-        recovery.attach { session.retryRecovery() }
+        // FAILED episode (c646 core enforces it). The
+        // base answer resolves the exact token (cycle
+        // 659, G-646M-1): count > 0 accepted, 0/error
+        // refusedRetryable so a no-work call re-arms
+        // the episode instead of burning it. The
+        // completion may land off the main actor and
+        // after logout/account switch — the hop plus
+        // c656 stale-token refusal keep that inert.
+        // Suspend spelling per the connect(result:)
+        // precedent; FIRST XCODE BUILD confirms it.
+        recovery.attach { [weak recovery] token in
+            session.retryRecovery { count, error in
+                let outcome = MacRetryFlush659.classify(
+                    retriedCount: count.map {
+                        Int(truncating: $0)
+                    },
+                    hasError: error != nil)
+                Task { @MainActor in
+                    recovery?.resolveRetry(
+                        token: token, outcome: outcome)
+                }
+            }
+        }
         startPolling()
         refreshFromCore()
     }

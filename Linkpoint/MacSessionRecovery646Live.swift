@@ -236,7 +236,10 @@ final class MacSessionRecovery646Core {
 @MainActor
 final class MacSessionRecovery646Adapter {
     private let core = MacSessionRecovery646Core()
-    private var retryHandler: (() -> Void)?
+    /// Cycle 659: the seam carries the exact
+    /// minted token so the consumer can answer
+    /// it via resolveRetry(token:outcome:).
+    private var retryHandler: ((Int) -> Void)?
     private(set) var appActive = true
     /// Bumped on every visible change so SwiftUI re-reads the
     /// core (the core itself is not observable).
@@ -293,8 +296,10 @@ final class MacSessionRecovery646Adapter {
     }
 
     /// Attach the live base seam (ViewerSession.retryRecovery)
-    /// when the framework link exposes it.
-    func attach(retryHandler: @escaping () -> Void) {
+    /// when the framework link exposes it. The handler
+    /// receives the minted token and must answer it
+    /// exactly once via resolveRetry (cycle 659).
+    func attach(retryHandler: @escaping (Int) -> Void) {
         self.retryHandler = retryHandler
         revision += 1
         flushDeferred()
@@ -310,7 +315,9 @@ final class MacSessionRecovery646Adapter {
     func requestRetry() {
         guard retryHandler != nil else { return }
         let outcome = core.requestRetry(appActive: appActive)
-        if outcome == .sent { retryHandler?() }
+        if outcome == .sent {
+            retryHandler?(core.pendingRetryToken)
+        }
         if outcome != .denied
             && outcome != .duplicatePending {
             revision += 1
@@ -346,7 +353,7 @@ final class MacSessionRecovery646Adapter {
     private func flushDeferred() {
         guard retryHandler != nil else { return }
         if core.flushDeferredRetry(appActive: appActive) {
-            retryHandler?()
+            retryHandler?(core.pendingRetryToken)
             revision += 1
         }
     }
