@@ -231,6 +231,10 @@ public final class MacEventReminderStore678 {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         reload(nowMs: Self.nowMs())
+        // Cycle 679 (G-678-mac-1): keep Notification
+        // Center triggers in sync with the store.
+        MacEventReminderNotificationScheduler679.shared
+            .sync(reminders: reminders)
     }
 
     public static func nowMs() -> Int64 {
@@ -294,6 +298,8 @@ public final class MacEventReminderStore678 {
         if let data = try? JSONEncoder().encode(reminders) {
             defaults.set(data, forKey: key)
         }
+        MacEventReminderNotificationScheduler679.shared
+            .sync(reminders: reminders)
     }
 }
 
