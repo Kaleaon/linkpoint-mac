@@ -2207,6 +2207,22 @@ struct LinkpointApp: App {
             // menu shows the honest "Log in to open panels" line
             // instead of entries — the docked store has no
             // session to raise panels in until then.
+            // c661: Window-menu mirror of the reopen
+            // chip — same label/enabled state (c660
+            // M660-3); hidden carries no stale pane
+            // name, just the disabled generic item.
+            CommandGroup(after: .windowList) {
+                Button(dockedLayoutStore
+                    .reopenPresentation660.visible
+                    ? dockedLayoutStore
+                        .reopenPresentation660.label
+                    : "Reopen Pane") {
+                    dockedLayoutStore.activateReopen660()
+                }
+                .disabled(!dockedLayoutStore
+                    .reopenPresentation660.menuItemEnabled)
+                .help("Reopen the collapsed docked pane.")
+            }
             CommandMenu("Panels") {
                 if loginViewModel.session == nil {
                     Text("Log in to open panels")

@@ -419,6 +419,18 @@ public final class MacDockedSessionStore { // c628 batch 11
     /// `docked-floating` WindowGroup scene.
     public private(set) var floatingIds: Set<String> = []
     public private(set) var chatMode: MacDockedChatMode = .local
+    /// c661 host wiring: retained collapsed-pane
+    /// state (c660 policy). The header chip and the
+    /// Window-menu item present it; activation
+    /// raises the exact panel exactly once.
+    public private(set) var reopenState660 =
+        MacDockedPaneReopen660.State660()
+    public private(set) var reopenFocusRequest661 =
+        MacDockedPaneReopenHost661.FocusRequest661()
+    public var reopenPresentation660:
+        MacDockedPaneReopen660.Presentation660 {
+        MacDockedPaneReopen660.present(reopenState660.facts)
+    }
     /// The strip tab the TabView shows (the `legacyStripTabIndex`
     /// call site, folded into the store — D125-O2-15).
     public var selectedLegacyPanelId: String?
@@ -626,6 +638,12 @@ public final class MacDockedSessionStore { // c628 batch 11
         if next == state { return }
         noteFloatRectChange(from: state, to: next)
         state = next
+        reopenState660.setZen(next.zen)
+        if MacDockedPaneReopenHost661.retentionIsStale(
+            reopenState660,
+            panelOpen: { next.panels[$0]?.open == true }) {
+            reopenState660.facts.collapsedPane = nil
+        }
         syncFloatingWindows()
         saveLayoutState()
     }
@@ -674,11 +692,49 @@ public final class MacDockedSessionStore { // c628 batch 11
     /// keep the handle for reopening); a docked panel closes in
     /// the model.
     public func closePanel(_ id: String) {
+        // c661: an open docked panel closing is a
+        // collapsed pane — retain it for the reopen
+        // chip before the model moves it to HIDDEN.
+        if let panel = state.panels[id],
+           let pane = MacDockedPaneReopenHost661
+               .retainedPane(panelId: id,
+                             open: panel.open,
+                             slot: panel.slot) {
+            reopenState660.collapse(pane)
+        }
         if knownFloatingIds.contains(id) {
             closeFloating(id)
         } else {
             transition(MacLayoutModel.closePanel(state, id: id))
         }
+    }
+
+    /// c661: the docked root reports its presence;
+    /// docked + handler facts follow the live host,
+    /// the retained pane survives host loss (c660).
+    public func noteReopenHost661(
+        docked: Bool, handler: Bool
+    ) {
+        reopenState660.setDocked(docked)
+        reopenState660.setHandler(handler)
+        reopenState660.setZen(state.zen)
+    }
+
+    /// c661: chip / Window-menu activation. Hidden
+    /// verdicts consume nothing; a Shown activation
+    /// raises the exact panel once and requests
+    /// keyboard focus into it.
+    @discardableResult
+    public func activateReopen660() -> Bool {
+        guard let pane = reopenState660.activate(),
+              let id = MacDockedPaneReopenHost661
+                  .panelId(for: pane)
+        else { return false }
+        raisePanel(id)
+        reopenFocusRequest661 =
+            MacDockedPaneReopenHost661.nextFocusRequest(
+                after: reopenFocusRequest661, panelId: id)
+        return true
     }
 
     /// Float a panel at a rect (clamped to the viewport — O1 V-O1-13).
@@ -1215,6 +1271,7 @@ public struct MacDockedSessionRootView: View {
     /// button hidden (the root standalone, no session to report).
     var diagnosticsLines: (() -> [String])? = nil
     @State private var showDiagnosticsSheet = false
+    @FocusState private var focusedPanelId661: String?
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
@@ -1248,6 +1305,18 @@ public struct MacDockedSessionRootView: View {
             .onAppear {
                 store.panelContent = panelContent
                 store.updateViewport(geo.size)
+                store.noteReopenHost661(
+                    docked: true, handler: true)
+            }
+            .onDisappear {
+                store.noteReopenHost661(
+                    docked: false, handler: false)
+            }
+            .onChange(of: store.reopenFocusRequest661) {
+                _, request in
+                if !request.panelId.isEmpty {
+                    focusedPanelId661 = request.panelId
+                }
             }
             .onChange(of: geo.size) { _, newSize in
                 store.updateViewport(newSize)
@@ -1316,6 +1385,9 @@ public struct MacDockedSessionRootView: View {
                 VStack(spacing: 0) {
                     ForEach(panels, id: \.id) { def in
                         panelView(def.id)
+                            .focusable()
+                            .focused($focusedPanelId661,
+                                     equals: def.id)
                             .frame(
                                 width: CGFloat(width),
                                 height: CGFloat(MacLayoutModel.panelRect(state, def)?.heightDp ?? 0))
@@ -1353,6 +1425,9 @@ public struct MacDockedSessionRootView: View {
                 VStack(spacing: 0) {
                     ForEach(panels, id: \.id) { def in
                         panelView(def.id)
+                            .focusable()
+                            .focused($focusedPanelId661,
+                                     equals: def.id)
                             .frame(
                                 width: CGFloat(width),
                                 height: CGFloat(Double(MacLayoutModel.panelRect(state, def)?.heightDp ?? 0) * scale))
@@ -1402,6 +1477,9 @@ public struct MacDockedSessionRootView: View {
             if let def = MacLayoutModel.def("chat"),
                let rect = MacLayoutModel.panelRect(store.state, def) {
                 MacDockedChatPanelView(store: store, panelContent: panelContent)
+                    .focusable()
+                    .focused($focusedPanelId661,
+                             equals: def.id)
                     .frame(width: CGFloat(rect.widthDp), height: CGFloat(rect.heightDp))
                     .position(
                         x: CGFloat(rect.xDp) + CGFloat(rect.widthDp) / 2,
@@ -1458,6 +1536,26 @@ public struct MacDockedSessionRootView: View {
             // none either). Stays enabled in Zen (D-O5-9's
             // reason, verbatim): it is a way back to a panel,
             // like the pack switcher is a way back out of Zen.
+            // c661 reopen chip: shown only on the c660
+            // Shown verdict, pane's own label, mirrored
+            // by the Window-menu item in LinkpointApp.
+            if store.reopenPresentation660.visible {
+                Button(store.reopenPresentation660.label) {
+                    store.activateReopen660()
+                }
+                .frame(
+                    minWidth: CGFloat(
+                        store.reopenPresentation660.minWidthPt),
+                    minHeight: CGFloat(
+                        store.reopenPresentation660.minHeightPt))
+                .accessibilityIdentifier(
+                    store.reopenPresentation660.identifier)
+                .accessibilityLabel(
+                    store.reopenPresentation660
+                        .accessibilityLabel)
+                .help(store.reopenPresentation660
+                    .accessibilityLabel)
+            }
             Menu("Panels") {
                 ForEach(store.panelLauncherEntries(), id: \.self) { id in
                     Button(store.launcherTitle(for: id)) {
