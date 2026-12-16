@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Observation
 
 // MARK: - Director — keyframed machinima camera (U-66, design §14) — macOS shell side
 //
@@ -1640,7 +1641,12 @@ enum MacDirectorPersistence {
 // text-mode stores use, so an account maps to the same directory
 /// name in all of them.
 @MainActor
-final class MacDirectorStore: ObservableObject {
+@Observable
+final class MacDirectorStore {
+    // Mirror cycle 644 (@Observable batch 24, final):
+    // `account` is tracked (the Director window reads it);
+    // `directory` is @ObservationIgnored — no view reads it,
+    // it is derived from the account on setAccount.
     /// The account these tracks belong to (full name, e.g.
     /// "Linkpoint Tester") — the directory name, so two accounts
     /// on one Mac keep separate Director tracks.
@@ -1649,7 +1655,7 @@ final class MacDirectorStore: ObservableObject {
     /// The account's Director directory. Set alongside the account
     /// (init / setAccount) — stored, not computed, so init can read
     /// it before the other properties are assigned.
-    private var directory: URL?
+    @ObservationIgnored private var directory: URL?
 
     init(account: String? = nil) {
         self.account = account
@@ -1861,7 +1867,7 @@ enum MacDirectorFormatBars {
 /// owns now: the fps, the armed state, and the frame index the
 /// encoder stamps — the core's real-time frame clock, a late frame
 /// repeated, never skipped. Recording is local capture only.
-struct MacDirectorRecorderSeam {
+struct MacDirectorRecorderSeam: Equatable {
     /// Frames per second the film is stamped at (24 / 25 / 30 / 60).
     var fps: Int = 30
     /// True once the user arms recording (capture starts with

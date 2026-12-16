@@ -227,7 +227,7 @@ struct MacLoginFormContainer<Content: View>: View {
 }
 
 struct LoginView: View {
-    @ObservedObject var viewModel: LoginViewModel
+    @Bindable var viewModel: LoginViewModel
     @Environment(\.openWindow) private var openWindow
     // The appearance store (mirror cycle 35): the login window
     // reads the resolved theme for its background and its accent

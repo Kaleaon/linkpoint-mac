@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 // MARK: - Director window (U-66, design §14) — macOS shell side
@@ -41,7 +42,14 @@ import SwiftUI
 /// session exists (U-66). Until then the window opens in its
 /// honest not-connected state.
 @MainActor
-final class DirectorViewModel: ObservableObject {
+@Observable
+final class DirectorViewModel {
+    // Mirror cycle 644 (@Observable batch 24, final): every
+    // formerly published property is tracked; `adapter` and
+    // `undoStack` are tracked too (the window reads them via
+    // isConnected / canUndo / canRedo, so ignoring them would
+    // stale those gates). `store` is a let holding its own
+    // @Observable MacDirectorStore.
     /// The per-account track store (the file is the source of
     /// truth; the core's track is pushed into the session on
     /// attach and after every change while attached).
@@ -49,39 +57,39 @@ final class DirectorViewModel: ObservableObject {
 
     /// The current track (the document). Nil until a track is
     /// created or opened.
-    @Published private(set) var track: MacDirectorTrack?
+    private(set) var track: MacDirectorTrack?
 
     /// The playback state, read from the core after every verb and
     /// on appear. Idle until a session is attached.
-    @Published private(set) var playbackState: MacDirectorPlaybackState = .idle
+    private(set) var playbackState: MacDirectorPlaybackState = .idle
 
     /// The playhead in track seconds (the scrub strip's position).
-    @Published private(set) var playheadSeconds: Double = 0
+    private(set) var playheadSeconds: Double = 0
 
     /// The frame the scrub strip last sampled (offline sampler when
     /// unconnected, the session's camera after a scrub when
     /// connected). Nil when there is no track.
-    @Published private(set) var scrubbedFrame: MacDirectorFrame?
+    private(set) var scrubbedFrame: MacDirectorFrame?
 
     /// The live camera state of record, read from the core after
     /// every verb. Nil until a session is attached — the window
     /// shows the preview resolve instead.
-    @Published private(set) var liveCameraState: MacCameraState?
+    private(set) var liveCameraState: MacCameraState?
 
     /// The last verb's outcome, as the window shows it ("Saved
     /// Test.", "No Director track", …). Cleared on attach /
     /// disconnect.
-    @Published private(set) var statusMessage: String?
+    private(set) var statusMessage: String?
 
     /// Loop playback (the machine restarts with the delay on each
     /// loop).
-    @Published var isLoop: Bool = false
+    var isLoop: Bool = false
 
     /// The recorder seam (fps + armed state).
-    @Published var recorder = MacDirectorRecorderSeam()
+    var recorder = MacDirectorRecorderSeam()
 
     /// The selected keyframe's id (the timeline list's selection).
-    @Published var selectedKeyframeId: String?
+    var selectedKeyframeId: String?
 
     private var adapter: LinkpointBaseDirectorAdapter?
     private var undoStack = MacDirectorUndoStack()
@@ -132,11 +140,11 @@ final class DirectorViewModel: ObservableObject {
     /// they are per-account, not per-login — but the live state and
     /// the playback state go away with the session.
     func resetOnDisconnected() {
-        adapter = nil
-        playbackState = .idle
-        liveCameraState = nil
-        scrubbedFrame = nil
-        statusMessage = nil
+        if adapter != nil { adapter = nil }
+        if playbackState != .idle { playbackState = .idle }
+        if liveCameraState != nil { liveCameraState = nil }
+        if scrubbedFrame != nil { scrubbedFrame = nil }
+        if statusMessage != nil { statusMessage = nil }
     }
 
     /// Read the core's state of record (track + playback state +
@@ -144,12 +152,18 @@ final class DirectorViewModel: ObservableObject {
     /// appear, and after every verb.
     func refreshFromSession() {
         guard let adapter else { return }
-        if let coreTrack = adapter.currentTrack() {
+        // Equal-value suppression (cycle 644): refresh runs on
+        // appear and after every verb; assigning an equal
+        // tracked value would still invalidate the window.
+        if let coreTrack = adapter.currentTrack(), coreTrack != track {
             track = coreTrack
         }
-        playbackState = adapter.currentState()
-        liveCameraState = adapter.currentCameraState()
-        scrubbedFrame = track.flatMap { MacDirectorSampler.sampleAt($0, playheadSeconds) }
+        let state = adapter.currentState()
+        if state != playbackState { playbackState = state }
+        let camera = adapter.currentCameraState()
+        if camera != liveCameraState { liveCameraState = camera }
+        let frame = track.flatMap { MacDirectorSampler.sampleAt($0, playheadSeconds) }
+        if frame != scrubbedFrame { scrubbedFrame = frame }
     }
 
     // MARK: Tracks
@@ -357,13 +371,14 @@ final class DirectorViewModel: ObservableObject {
     /// goes through the session and publishes the sampled view;
     /// offline it samples the track in pure Swift (preview).
     func scrubTo(_ timeSeconds: Double) {
-        playheadSeconds = timeSeconds
+        if timeSeconds != playheadSeconds { playheadSeconds = timeSeconds }
         if let adapter {
             if adapter.scrubTo(timeSeconds) {
                 refreshFromSession()
             }
         } else {
-            scrubbedFrame = track.flatMap { MacDirectorSampler.sampleAt($0, timeSeconds) }
+            let frame = track.flatMap { MacDirectorSampler.sampleAt($0, timeSeconds) }
+            if frame != scrubbedFrame { scrubbedFrame = frame }
         }
     }
 
@@ -424,7 +439,7 @@ private func formatVec(_ v: MacVec3) -> String {
 /// Return applies a typed edit, Escape cancels an edit (or stops
 /// playback when nothing is being edited).
 struct DirectorView: View {
-    @ObservedObject var model: DirectorViewModel
+    @Bindable var model: DirectorViewModel
     var account: String?
 
     @State private var newTrackName: String = ""

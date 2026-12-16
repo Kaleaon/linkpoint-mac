@@ -30,7 +30,7 @@ import AppKit
 
 @main
 struct LinkpointApp: App {
-    @StateObject private var loginViewModel = LoginViewModel(service: LinkpointBaseLoginService())
+    @State private var loginViewModel = LoginViewModel(service: LinkpointBaseLoginService())
     // Mirror cycle 490 (Android PR #177(a)): menu Log Out
     // confirms on the main window before disconnecting.
     @State private var confirmLogOut490 = false
@@ -116,7 +116,7 @@ struct LinkpointApp: App {
     // a session exists (U-66, mirror cycle 33). Until then the
     // window opens in its honest not-connected state. The model
     // owns its per-account track store (see DirectorViewModel).
-    @StateObject private var directorModel = DirectorViewModel()
+    @State private var directorModel = DirectorViewModel()
     // The live material editor's model lives at the app level
     // so the window and the session screen share it — and so
     // the session cycle can attach the live ViewerSession's

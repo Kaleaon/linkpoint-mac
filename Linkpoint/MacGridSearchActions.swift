@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // Mirror cycle 464 (macOS): Android PR #118 feature
@@ -375,8 +376,12 @@ public enum MacGridSearchPolicy464 {
 /// Android's runCatching launch (the session surfaces its
 /// own notices); a zero handle is a no-op.
 @MainActor
-public final class MacGridSearchTeleportHost464: ObservableObject {
-    private var tasks: [Task<Void, Never>] = []
+@Observable
+public final class MacGridSearchTeleportHost464 {
+    // Mirror cycle 644 (@Observable batch 24, final): no
+    // view reads this host (code search: definition only);
+    // the retained task table is @ObservationIgnored.
+    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
     public init() {}
 

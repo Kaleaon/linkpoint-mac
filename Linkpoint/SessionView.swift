@@ -12,7 +12,7 @@ import SwiftUI
 // LinkpointBaseLoginService.disconnect).
 
 struct SessionView: View {
-    @ObservedObject var viewModel: LoginViewModel
+    var viewModel: LoginViewModel
     // The appearance store (mirror cycle 90, PR #12): the
     // session window is inside the main window group, which
     // injects it as an environment object (the LoginView

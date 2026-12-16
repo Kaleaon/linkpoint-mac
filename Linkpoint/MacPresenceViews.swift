@@ -230,7 +230,7 @@ public struct MacPresenceSettingsView: View {
 /// words ("Remember me" is the login's control).
 public struct MacAltAccountSwitcherView: View {
     var adapter: MacPresenceSessionAdapter
-    @ObservedObject var loginViewModel: LoginViewModel
+    var loginViewModel: LoginViewModel
 
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss

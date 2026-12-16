@@ -185,7 +185,7 @@ struct MacJoinWebView: NSViewRepresentable {
 /// prefill lands in the login form and the window closes; the
 /// user then logs in normally.
 struct MacJoinView: View {
-    @ObservedObject var loginViewModel: LoginViewModel
+    var loginViewModel: LoginViewModel
     @Environment(\.dismiss) private var dismiss
 
     @State private var state: MacJoinWindowState = .loading

@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -46,27 +47,35 @@ import UniformTypeIdentifiers
 /// The studio's view model: file + kind + pipeline
 /// stage + inspection + inventory details + receipts.
 @MainActor
-public final class MacAssetUploadViewModel: ObservableObject {
-    @Published public var kind: MacUploadAssetKind = .mesh
-    @Published public var fileName: String?
-    @Published public var rawBytes: Data?
-    @Published public var stage: MacMeshConversionStage = .noFile
-    @Published public var inspection: MacAssetInspection?
-    @Published public var parseError: String?
-    @Published public var assetName: String = ""
-    @Published public var assetDescription: String = "Uploaded from Linkpoint"
-    @Published public var allowModify: Bool = true
-    @Published public var allowCopy: Bool = true
-    @Published public var allowTransfer: Bool = true
-    @Published public var useCurrentFolder: Bool = true
-    @Published public var convertToYUp: Bool = true
-    @Published public var applyUnitScale: Bool = true
-    @Published public var showGltfJson: Bool = false
-    @Published public var imagePreview: NSImage?
-    @Published public var receipts: [MacUploadedAssetReceipt] = []
-    @Published public var uploading: Bool = false
-    @Published public var statusMessage: String?
-    @Published public var errorMessage: String?
+@Observable
+public final class MacAssetUploadViewModel {
+    // Mirror cycle 644 (@Observable batch 24, final): every
+    // formerly published property is tracked, and
+    // `initialFolderId` too (the metadata pane reads it —
+    // as a plain var on the old conformance it never
+    // invalidated that pane). The studio view owns the model
+    // with @State and binds via explicit Binding(get:set:),
+    // the shape its Copy/Transfer interlock already used.
+    public var kind: MacUploadAssetKind = .mesh
+    public var fileName: String?
+    public var rawBytes: Data?
+    public var stage: MacMeshConversionStage = .noFile
+    public var inspection: MacAssetInspection?
+    public var parseError: String?
+    public var assetName: String = ""
+    public var assetDescription: String = "Uploaded from Linkpoint"
+    public var allowModify: Bool = true
+    public var allowCopy: Bool = true
+    public var allowTransfer: Bool = true
+    public var useCurrentFolder: Bool = true
+    public var convertToYUp: Bool = true
+    public var applyUnitScale: Bool = true
+    public var showGltfJson: Bool = false
+    public var imagePreview: NSImage?
+    public var receipts: [MacUploadedAssetReceipt] = []
+    public var uploading: Bool = false
+    public var statusMessage: String?
+    public var errorMessage: String?
 
     /// The folder the studio opened with (the trunk's
     /// `initialFolderId` — nil when opened from the menu).
@@ -138,14 +147,16 @@ public final class MacAssetUploadViewModel: ObservableObject {
     }
 
     public func resetFile() {
-        fileName = nil
-        rawBytes = nil
-        stage = .noFile
-        inspection = nil
-        parseError = nil
-        imagePreview = nil
-        statusMessage = nil
-        errorMessage = nil
+        // Equal-value suppression (cycle 644): resetting an
+        // already-reset studio invalidates nothing.
+        if fileName != nil { fileName = nil }
+        if rawBytes != nil { rawBytes = nil }
+        if stage != .noFile { stage = .noFile }
+        if inspection != nil { inspection = nil }
+        if parseError != nil { parseError = nil }
+        if imagePreview != nil { imagePreview = nil }
+        if statusMessage != nil { statusMessage = nil }
+        if errorMessage != nil { errorMessage = nil }
     }
 
     /// Load a picked file: auto-detect the kind, derive
@@ -319,11 +330,11 @@ public final class MacAssetUploadViewModel: ObservableObject {
 /// The Local Asset Upload Studio window (trunk
 /// `MeshUploadDialog`, translated to macOS parameters).
 public struct MacAssetUploadView: View {
-    @StateObject private var model: MacAssetUploadViewModel
+    @State private var model: MacAssetUploadViewModel
     private var adapter: MacAssetUploadSessionAdapter
 
     public init(model: MacAssetUploadViewModel, adapter: MacAssetUploadSessionAdapter) {
-        _model = StateObject(wrappedValue: model)
+        _model = State(initialValue: model)
         self.adapter = adapter
     }
 
@@ -456,9 +467,13 @@ public struct MacAssetUploadView: View {
                     .font(.headline)
                 stepPills
                 HStack(spacing: 8) {
-                    Toggle("Convert to Y-Up", isOn: $model.convertToYUp)
+                    Toggle("Convert to Y-Up", isOn: Binding(
+                        get: { model.convertToYUp },
+                        set: { model.convertToYUp = $0 }))
                         .accessibilityIdentifier("collada_convert_yup_switch")
-                    Toggle("Apply unit scale", isOn: $model.applyUnitScale)
+                    Toggle("Apply unit scale", isOn: Binding(
+                        get: { model.applyUnitScale },
+                        set: { model.applyUnitScale = $0 }))
                         .accessibilityIdentifier("collada_unit_scale_switch")
                 }
                 HStack(spacing: 8) {
@@ -623,13 +638,19 @@ public struct MacAssetUploadView: View {
                         .accessibilityIdentifier("upload_folder_default")
                 }
             }
-            TextField("Inventory Item Name", text: $model.assetName)
+            TextField("Inventory Item Name", text: Binding(
+                get: { model.assetName },
+                set: { model.assetName = $0 }))
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("upload_name_input")
-            TextField("Description", text: $model.assetDescription)
+            TextField("Description", text: Binding(
+                get: { model.assetDescription },
+                set: { model.assetDescription = $0 }))
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("upload_desc_input")
-            Toggle("Modify", isOn: $model.allowModify)
+            Toggle("Modify", isOn: Binding(
+                get: { model.allowModify },
+                set: { model.allowModify = $0 }))
                 .accessibilityIdentifier("upload_perm_modify")
             Toggle("Copy", isOn: Binding(
                 get: { model.allowCopy },

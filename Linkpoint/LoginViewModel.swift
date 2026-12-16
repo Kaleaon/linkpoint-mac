@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 
 // MARK: - Login state machine (design B.3, macOS form)
@@ -135,17 +136,25 @@ extension SavedAccount {
 }
 
 @MainActor
-final class LoginViewModel: ObservableObject {
+@Observable
+final class LoginViewModel {
+    // Mirror cycle 644 (@Observable batch 24, final): the
+    // dedicated form-binding batch. Every formerly published
+    // form/progress property is tracked; LoginView binds via
+    // @Bindable, SessionView / JoinView / MacPresenceViews
+    // read plainly, LinkpointApp owns with @State. The MFA
+    // hash + last-submitted token are @ObservationIgnored —
+    // no view reads them (secrets-adjacent internals).
     // Form state — tab order follows the visual order (B.3):
     // grid → first name → last name → password → Log In.
-    @Published var grid: LinkpointGrid = .agni
-    @Published var customGrids: [LinkpointGrid] = []
-    @Published var firstName = ""
-    @Published var lastName = ""
-    @Published var password = ""
-    @Published var showPassword = false
-    @Published var rememberAccount = false
-    @Published var startLocation = "last"
+    var grid: LinkpointGrid = .agni
+    var customGrids: [LinkpointGrid] = []
+    var firstName = ""
+    var lastName = ""
+    var password = ""
+    var showPassword = false
+    var rememberAccount = false
+    var startLocation = "last"
 
     // Custom start location (mirror cycle 74 — SLurl): the
     // trunk's `LoginScreen` custom-start mode, translated. When
@@ -158,18 +167,18 @@ final class LoginViewModel: ObservableObject {
     // trunk's "Enter a valid region name, Region/x/y/z, or
     // SLurl" copy). An invalid input leaves `startLocation`
     // untouched — the trunk's behaviour, not a new gate.
-    @Published var customStartMode = false
-    @Published var customStartInput = ""
-    @Published var selectedDestination: MacSlurlDestination?
+    var customStartMode = false
+    var customStartInput = ""
+    var selectedDestination: MacSlurlDestination?
 
     // Saved accounts (sidebar source list, B.3).
-    @Published var savedAccounts: [SavedAccount] = []
-    @Published var selectedSavedAccount: SavedAccount?
+    var savedAccounts: [SavedAccount] = []
+    var selectedSavedAccount: SavedAccount?
 
     // Login progress / outcome.
-    @Published var isLoggingIn = false
-    @Published var error: LoginError?
-    @Published var session: SessionInfo?
+    var isLoggingIn = false
+    var error: LoginError?
+    var session: SessionInfo?
 
     // Terms of Service acceptance (mirror cycle 110, TPV): whether
     // the user has explicitly accepted THIS grid's ToS in-app.
@@ -178,7 +187,7 @@ final class LoginViewModel: ObservableObject {
     // writes it through `setTosAccepted`, which persists it at
     // once. Accepting on one grid never accepts another — the
     // store is keyed per grid (`MacTosAcceptanceStore`).
-    @Published var tosAccepted = false
+    var tosAccepted = false
     private let tosAcceptance = MacTosAcceptanceStore()
 
     // MFA (mirror cycle 418, Android PR64 `e46dd861`): an inline
@@ -188,17 +197,17 @@ final class LoginViewModel: ObservableObject {
     // front, or input already typed), replacing the B.3 sheet.
     // `mfaHash` lets a later login skip the challenge;
     // remember = false clears it (contract point 4).
-    @Published var mfaToken = ""
+    var mfaToken = ""
     /// NeedsMfa: the grid challenged (or rejected a code) and the
     /// next submit must carry a code. Drives the field, the
     /// submit gate, and the "Verify & Log in" label.
-    @Published var mfaChallengePending = false
+    var mfaChallengePending = false
     /// Contract point 3, latched at the failure that set it.
-    @Published var mfaCodeRejected = false
-    private var mfaHash = ""
+    var mfaCodeRejected = false
+    @ObservationIgnored private var mfaHash = ""
     /// The sanitized token the last attempt actually submitted —
     /// the token arm of the `rejectedCode` rule.
-    private var lastSubmittedMfaToken = ""
+    @ObservationIgnored private var lastSubmittedMfaToken = ""
 
     /// Contract point 5a, against the live form state.
     var showsMfaField: Bool {
@@ -220,9 +229,11 @@ final class LoginViewModel: ObservableObject {
     /// and the challenge prompt — a code typed for one account
     /// never rides another account's login.
     func clearMfaForAccountChange() {
-        mfaToken = ""
-        mfaChallengePending = false
-        mfaCodeRejected = false
+        // Equal-value suppression (cycle 644): account change
+        // with no MFA state in flight invalidates nothing.
+        if !mfaToken.isEmpty { mfaToken = "" }
+        if mfaChallengePending { mfaChallengePending = false }
+        if mfaCodeRejected { mfaCodeRejected = false }
         lastSubmittedMfaToken = ""
     }
 
@@ -255,7 +266,8 @@ final class LoginViewModel: ObservableObject {
     /// always shows THIS grid's state (Android `LaunchedEffect
     /// (gridKey)` parity, `LoginScreen.kt:157`).
     func refreshTosAcceptance() {
-        tosAccepted = tosAcceptance.accepted(gridKey: MacTosAcceptanceStore.storageKey(for: grid))
+        let accepted = tosAcceptance.accepted(gridKey: MacTosAcceptanceStore.storageKey(for: grid))
+        if accepted != tosAccepted { tosAccepted = accepted }
     }
 
     /// The login screen's checkbox writes through here: persist at
@@ -264,7 +276,7 @@ final class LoginViewModel: ObservableObject {
     /// re-blocks login (spec vector V7).
     func setTosAccepted(_ accepted: Bool) {
         tosAcceptance.setAccepted(accepted, gridKey: MacTosAcceptanceStore.storageKey(for: grid))
-        tosAccepted = accepted
+        if accepted != tosAccepted { tosAccepted = accepted }
     }
 
     // MARK: - Login
@@ -422,11 +434,12 @@ final class LoginViewModel: ObservableObject {
     /// untouched (the trunk's behaviour).
     func applyCustomStartInput(_ raw: String) {
         guard let parsed = MacSlurlParser.parse(raw) else {
-            selectedDestination = nil
+            if selectedDestination != nil { selectedDestination = nil }
             return
         }
-        selectedDestination = parsed
-        startLocation = parsed.toStartLocationUri()
+        if parsed != selectedDestination { selectedDestination = parsed }
+        let uri = parsed.toStartLocationUri()
+        if uri != startLocation { startLocation = uri }
         if let key = MacSlurlParser.matchKnownGridKey(parsed.gridHost),
            let matched = grid(forKey: key) {
             grid = matched
