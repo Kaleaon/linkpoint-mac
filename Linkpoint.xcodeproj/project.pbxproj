@@ -639,6 +639,8 @@ A1B2C3D40001000100000246 /* MacInventoryParentBatchPolicy483.swift in Sources */
 		A1B2C3D40001000100000484 /* MacSoundOutput664TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000484 /* MacSoundOutput664TestVectors.swift */; };
 		A1B2C3D40001000100000485 /* MacFlexiblePrimPolicy665.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000485 /* MacFlexiblePrimPolicy665.swift */; };
 		A1B2C3D40001000100000486 /* MacFlexiblePrimPolicy665TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000486 /* MacFlexiblePrimPolicy665TestVectors.swift */; };
+		A1B2C3D40001000100000487 /* MacFlexiFrameConsumer666.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000487 /* MacFlexiFrameConsumer666.swift */; };
+		A1B2C3D40001000100000488 /* MacFlexiFrameConsumer666TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000488 /* MacFlexiFrameConsumer666TestVectors.swift */; };
 		A1B2C3D40001000100000450 /* MacFriends647LiveTestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */; };
 		A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */; };
 		A1B2C3D400010001000002B6 /* MacHudMeasuredSlotPolicy528.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */; };
@@ -1345,6 +1347,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 		A1B2C3D40003000300000484 /* MacSoundOutput664TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSoundOutput664TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000485 /* MacFlexiblePrimPolicy665.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFlexiblePrimPolicy665.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000486 /* MacFlexiblePrimPolicy665TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFlexiblePrimPolicy665TestVectors.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000487 /* MacFlexiFrameConsumer666.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFlexiFrameConsumer666.swift; sourceTree = "<group>"; };
+		A1B2C3D40003000300000488 /* MacFlexiFrameConsumer666TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFlexiFrameConsumer666TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFriends647LiveTestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacDailyDriverLocalization608TestVectors.swift; sourceTree = "<group>"; };
 		A1B2C3D400030003000002B6 /* MacHudMeasuredSlotPolicy528.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHudMeasuredSlotPolicy528.swift; sourceTree = "<group>"; };
@@ -2050,6 +2054,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40003000300000484 /* MacSoundOutput664TestVectors.swift */,
 				A1B2C3D40003000300000485 /* MacFlexiblePrimPolicy665.swift */,
 				A1B2C3D40003000300000486 /* MacFlexiblePrimPolicy665TestVectors.swift */,
+				A1B2C3D40003000300000487 /* MacFlexiFrameConsumer666.swift */,
+				A1B2C3D40003000300000488 /* MacFlexiFrameConsumer666TestVectors.swift */,
 				A1B2C3D40003000300000450 /* MacFriends647LiveTestVectors.swift */,
 				A1B2C3D40003000300000383 /* MacDailyDriverLocalization608TestVectors.swift */,
 				A1B2C3D400030003000002BD /* MacShapeBomPolicy531TestVectors.swift */,
@@ -2800,6 +2806,8 @@ A1B2C3D40003000300000246 /* MacInventoryParentBatchPolicy483.swift */ = {isa = P
 				A1B2C3D40001000100000484 /* MacSoundOutput664TestVectors.swift in Sources */,
 				A1B2C3D40001000100000485 /* MacFlexiblePrimPolicy665.swift in Sources */,
 				A1B2C3D40001000100000486 /* MacFlexiblePrimPolicy665TestVectors.swift in Sources */,
+				A1B2C3D40001000100000487 /* MacFlexiFrameConsumer666.swift in Sources */,
+				A1B2C3D40001000100000488 /* MacFlexiFrameConsumer666TestVectors.swift in Sources */,
 				A1B2C3D40001000100000450 /* MacFriends647LiveTestVectors.swift in Sources */,
 				A1B2C3D40001000100000383 /* MacDailyDriverLocalization608TestVectors.swift in Sources */,
 				A1B2C3D400010001000002BD /* MacShapeBomPolicy531TestVectors.swift in Sources */,
