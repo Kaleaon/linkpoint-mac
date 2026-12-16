@@ -220,6 +220,40 @@ struct MacPaymentModalView: View {
                     .foregroundStyle(.red)
             }
 
+            // Spend guardrails (mirror cycle 681, Android
+            // PR #1245): warning banner in the CONFIRM
+            // step. Soft warnings need the tabbable
+            // acknowledgement toggle before Return can
+            // send; hard blocks disable Confirm outright.
+            if let guardrails = adapter.spendGuardrailEvaluation,
+               guardrails.hasAnyAlert {
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(guardrails.isHardBlocked
+                            ? "Blocked by your spend guardrails"
+                            : "Spend warning")
+                            .font(.headline)
+                            .foregroundStyle(.red)
+                        ForEach(guardrails.alertLines, id: \.self) { line in
+                            Text(line)
+                                .font(.callout)
+                        }
+                        if guardrails.isHardBlocked {
+                            Text("Raise or relax the limit in your guardrail settings, or go Back and lower the amount.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Toggle(
+                                "I understand — send anyway",
+                                isOn: Binding(
+                                    get: { adapter.guardrailAcknowledged },
+                                    set: { adapter.setGuardrailAcknowledged($0) }))
+                                .help("Acknowledge this spend warning for exactly this payment.")
+                        }
+                    }
+                }
+            }
+
             HStack {
                 Spacer()
                 Button("Back") { adapter.backToEntry() }

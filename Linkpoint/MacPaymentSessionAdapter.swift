@@ -117,6 +117,26 @@ final class MacPaymentSessionAdapter {
     /// wiring — see docs/LINDEN-PAYMENT-MACOS.md, F77.5).
     private(set) var notices: [MacPaymentNotice] = []
 
+    /// Per-account L$ spend guardrails (mirror cycle 681,
+    /// Android PR #1245): loaded from UserDefaults when
+    /// the account is set, enforced in the CONFIRM step.
+    /// Defaults keep duplicate detection on (60 s, soft
+    /// warning) with no caps until the user sets them.
+    private(set) var spendGuardrails =
+        MacLindenSpendGuardrailConfig681()
+
+    /// Account scope the guardrail config belongs to, or
+    /// nil before `setAccount`. Never shown; one
+    /// account's caps are never applied to another.
+    @ObservationIgnored private var guardrailAccountScope: String?
+
+    /// Signature of the guardrail alert the user has
+    /// explicitly acknowledged, or nil. Keyed to amount,
+    /// target, and which checks fired, so editing the
+    /// draft re-arms the warning instead of reusing a
+    /// stale acknowledgement.
+    private var acknowledgedGuardrailSignature: String?
+
     /// The active payment-modal target, or nil when the modal is
     /// closed. The main window presents the modal as a sheet
     /// bound to this value.
@@ -235,7 +255,10 @@ final class MacPaymentSessionAdapter {
     /// the draft, the notices, and the cached balance — one
     /// account's payment history is never shown to the next.
     func setAccount(_ account: String?) {
-        _ = account
+        guardrailAccountScope = account
+        spendGuardrails = MacLindenSpendGuardrailStore681.load(
+            accountScope: account ?? "")
+        acknowledgedGuardrailSignature = nil
         groupOwnedObjectIds = []
         groupNamesById = [:]
         membershipGroupNames = [:]
@@ -386,10 +409,91 @@ final class MacPaymentSessionAdapter {
     }
 
     /// True when the CONFIRM step may transmit
-    /// MoneyTransferRequest.
+    /// MoneyTransferRequest. Spend guardrails (cycle
+    /// 681) gate this too: a hard block never transmits,
+    /// and a soft warning transmits only after the
+    /// user acknowledges that exact alert.
     var canTransmitMoneyTransfer: Bool {
         guard let evaluation = draftEvaluation else { return false }
-        return MacPaymentDefaults.canTransmitMoneyTransfer(step: step, validation: evaluation.validation)
+        guard MacPaymentDefaults.canTransmitMoneyTransfer(step: step, validation: evaluation.validation) else {
+            return false
+        }
+        guard let guardrails = spendGuardrailEvaluation else {
+            return true
+        }
+        if guardrails.isHardBlocked { return false }
+        if guardrails.requiresExplicitConfirmation {
+            return acknowledgedGuardrailSignature
+                == guardrailSignature(for: guardrails)
+        }
+        return true
+    }
+
+    /// Guardrail evaluation for the current draft, or
+    /// nil when there is no target or no valid amount
+    /// yet (nothing to guard). Evaluated over this
+    /// session's notices; the persisted ledger half of
+    /// PR #1245 is G-681-mac-1.
+    var spendGuardrailEvaluation: MacSpendGuardrailEvaluation681? {
+        guard let target = paymentTarget,
+              let amount = effectiveAmount else {
+            return nil
+        }
+        return MacLindenSpendGuardrailEvaluator681.evaluate(
+            amount: amount,
+            targetId: target.targetId,
+            targetName: recipientName(for: target),
+            ledger: notices,
+            config: spendGuardrails,
+            nowMs: Int64(Date().timeIntervalSince1970 * 1000))
+    }
+
+    /// True when the current soft-warning alert has
+    /// been acknowledged (the CONFIRM toggle's state).
+    var guardrailAcknowledged: Bool {
+        guard let guardrails = spendGuardrailEvaluation,
+              guardrails.requiresExplicitConfirmation else {
+            return false
+        }
+        return acknowledgedGuardrailSignature
+            == guardrailSignature(for: guardrails)
+    }
+
+    func setGuardrailAcknowledged(_ acknowledged: Bool) {
+        if acknowledged, let guardrails = spendGuardrailEvaluation {
+            acknowledgedGuardrailSignature =
+                guardrailSignature(for: guardrails)
+        } else {
+            acknowledgedGuardrailSignature = nil
+        }
+    }
+
+    /// Replace + persist this account's guardrail
+    /// config (clamped). The Settings pane that edits
+    /// it is G-681-mac-1; enforcement reads it now.
+    func updateSpendGuardrails(
+        _ config: MacLindenSpendGuardrailConfig681
+    ) {
+        spendGuardrails = config.clamped()
+        MacLindenSpendGuardrailStore681.save(
+            spendGuardrails,
+            accountScope: guardrailAccountScope ?? "")
+        acknowledgedGuardrailSignature = nil
+    }
+
+    private func guardrailSignature(
+        for evaluation: MacSpendGuardrailEvaluation681
+    ) -> String {
+        [
+            String(effectiveAmount ?? 0),
+            paymentTarget?.targetId.uuidString ?? "",
+            evaluation.exceedsDailyCap ? "daily" : "",
+            evaluation.exceedsSinglePaymentThreshold
+                ? "single" : "",
+            evaluation.recentDuplicate.map {
+                "dup\($0.id)"
+            } ?? "",
+        ].joined(separator: "|")
     }
 
     /// The Review button's label ("Review L$ X" once the draft
@@ -555,6 +659,18 @@ final class MacPaymentSessionAdapter {
               case .valid(let amount) = evaluation.validation else {
             submitError = MacPaymentDefaults.validationMessage(evaluation.validation)
                 ?? "Payment rejected locally."
+            return
+        }
+        // Spend-guardrail belt (cycle 681): the Confirm
+        // button is already disabled in these states;
+        // refuse here too so no path sends around it.
+        if let guardrails = spendGuardrailEvaluation,
+           guardrails.isHardBlocked
+            || (guardrails.requiresExplicitConfirmation
+                && !guardrailAcknowledged) {
+            submitError = guardrails.isHardBlocked
+                ? "Blocked by your spend guardrails. Payment was not sent."
+                : "Acknowledge the spend warning first. Payment was not sent."
             return
         }
         let transactionType = target.isResident
