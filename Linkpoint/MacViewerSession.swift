@@ -126,6 +126,13 @@ final class MacViewerSession {
     /// so recovery is a fresh login — never a replay.
     private(set) var connectFailure: String?
 
+    /// Fired exactly once when `connectFailure` is recorded
+    /// (mirror cycle 653): the surfacing seam the service
+    /// forwards, account-keyed, to this window's
+    /// LoginViewModel banner/sheet/menu. Cleared with the
+    /// failure on logout/disconnect.
+    var onConnectFailure: ((String) -> Void)?
+
     /// The water-prim render-plan cache for this session (cycle
     /// 85): plans are computed per marked prim and dropped on
     /// logout/disconnect — `logout()` and `disconnect()` both
@@ -184,8 +191,10 @@ final class MacViewerSession {
         session.connect(result: result) { [weak self] error in
             guard let self, let error else { return }
             if MacConnectCall652.failureDisposition(
-                ownerTornDown: isTornDown) == .recordFailure {
+                ownerTornDown: isTornDown) == .recordFailure,
+               connectFailure == nil {
                 connectFailure = error.localizedDescription
+                onConnectFailure?(error.localizedDescription)
             }
         }
         return true
@@ -201,6 +210,8 @@ final class MacViewerSession {
     func logout() async {
         guard !isTornDown else { return }
         isTornDown = true
+        connectFailure = nil
+        onConnectFailure = nil
         await session.logout()
         scope.cancel()
         waterPrimAdapter.clear()
@@ -216,6 +227,8 @@ final class MacViewerSession {
     func disconnect() {
         guard !isTornDown else { return }
         isTornDown = true
+        connectFailure = nil
+        onConnectFailure = nil
         scope.cancel()
         waterPrimAdapter.clear()
     }

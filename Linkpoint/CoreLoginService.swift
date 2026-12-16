@@ -320,6 +320,13 @@ protocol CoreLoginService: AnyObject {
     /// when none is attached it is local-only and claims no
     /// grid-side logout.
     func disconnect()
+
+    /// Connect-failure surfacing seam (mirror cycle 653):
+    /// fired at most once per login with the account that
+    /// logged in through this service and the failure
+    /// text. Per-window on macOS - each window's service
+    /// carries only its own session's failure.
+    var onConnectFailure: ((String, String) -> Void)? { get set }
 }
 
 // MARK: - macOS platform values

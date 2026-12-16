@@ -231,6 +231,72 @@ struct SessionView: View {
                 dockedLayoutAtBuild = appearance.settings.dockedLayoutEnabled
             }
         }
+        // Connect-failure banner (mirror cycle 653): per
+        // window, above both the docked and scaffold
+        // session windows. Details opens the sheet
+        // (Cmd-Shift-E, same as the Session menu item);
+        // Log Out is the honest recovery - the retained
+        // result was consumed one-shot, so no retry.
+        .safeAreaInset(edge: .top) {
+            if let notice = viewModel.connectFailureNotice {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(MacConnectFailure653.bannerTitle)
+                            .font(.headline)
+                        Text(notice.message)
+                            .font(.callout)
+                        Text(MacConnectFailure653.recoveryHint)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Details…") {
+                        viewModel.showConnectFailureSheet = true
+                    }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                    Button("Log Out…") { performLogOut() }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.bar)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(
+                    "Connection failed. \(notice.message) "
+                        + MacConnectFailure653.recoveryHint)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { viewModel.showConnectFailureSheet },
+            set: { viewModel.showConnectFailureSheet = $0 })) {
+            if let notice = viewModel.connectFailureNotice {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(MacConnectFailure653.bannerTitle)
+                        .font(.title2)
+                    Text("Account: \(notice.account)")
+                        .font(.callout)
+                    Text(notice.message)
+                        .textSelection(.enabled)
+                    Text(MacConnectFailure653.recoveryHint)
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        Spacer()
+                        Button("Close") {
+                            viewModel.showConnectFailureSheet = false
+                        }
+                        .keyboardShortcut(.cancelAction)
+                        Button("Log Out…") {
+                            viewModel.showConnectFailureSheet = false
+                            performLogOut()
+                        }
+                        .keyboardShortcut(.defaultAction)
+                    }
+                }
+                .padding(20)
+                .frame(minWidth: 420)
+            }
+        }
     }
 
     /// The flag-off session window (the diagnostics scaffold) —

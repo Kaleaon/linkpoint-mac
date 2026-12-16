@@ -2148,6 +2148,18 @@ struct LinkpointApp: App {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!sessionRecovery646.retryEnabled)
                 .help("Retry reconnecting the session after recovery was exhausted.")
+                // Connect-failure details (mirror cycle
+                // 653): enabled exactly while this window
+                // carries a connect-failure notice; opens
+                // its sheet. No retry item - recovery is
+                // log out + fresh login (one-shot result).
+                Button(MacConnectFailure653.menuTitle) {
+                    loginViewModel.showConnectFailureSheet = true
+                }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!MacConnectFailure653.menuEnabled(
+                    notice: loginViewModel.connectFailureNotice))
+                .help("Show why this window's session connection failed.")
             }
             // The Conversations menu (mirror cycle 139, pc
             // be19cf5b slice 2): the torn-off IM windows. Each

@@ -180,6 +180,23 @@ final class LoginViewModel {
     var error: LoginError?
     var session: SessionInfo?
 
+    // Connect-failure surfacing (mirror cycle 653,
+    // MacConnectFailure653): the one recorded
+    // connect(result:) failure for THIS window's session
+    // account, shown as a session-window banner + details
+    // sheet + Session-menu item. Exactly-once and
+    // account-keyed by policy; cleared on logout,
+    // account switch, and a fresh login attempt. The
+    // session is honestly not connected while this is
+    // present - no CONNECTED claim rides alongside it.
+    var connectFailureNotice: MacConnectFailure653.Notice?
+    var showConnectFailureSheet = false
+
+    func clearConnectFailure() {
+        if connectFailureNotice != nil { connectFailureNotice = nil }
+        if showConnectFailureSheet { showConnectFailureSheet = false }
+    }
+
     // Terms of Service acceptance (mirror cycle 110, TPV): whether
     // the user has explicitly accepted THIS grid's ToS in-app.
     // Seeded from the per-grid store on init and on every grid
@@ -386,6 +403,7 @@ final class LoginViewModel {
 
     func logIn() {
         error = nil
+        clearConnectFailure()
         guard canLogIn else { return }
         isLoggingIn = true
         // Contract point 4: remember = false clears the stored
@@ -501,6 +519,27 @@ final class LoginViewModel {
         // carrying one — see docs/MIRROR-CYCLE-418.md.)
         mfaHash = MacMfaHardening.storedMfaHash(remember: rememberAccount, current: mfaHash) ?? ""
         session = info
+        clearConnectFailure()
+        // Cycle 653: register before attachSession drives
+        // connect, so the one failure cannot land before
+        // the surface exists. Re-registered per login
+        // because disconnect() clears the service seam.
+        service.onConnectFailure = { [weak self] account, message in
+            // The base completion may land off the main
+            // actor; the notice is main-actor state.
+            Task { @MainActor [weak self] in
+            guard let self else { return }
+            let decision = MacConnectFailure653.decide(
+                existing: connectFailureNotice,
+                account: account,
+                sessionAccount: session?.fullName,
+                ownerTornDown: liveSessionOwner?.isTornDown ?? true)
+            if decision == .present {
+                connectFailureNotice = MacConnectFailure653.notice(
+                    account: account, rawMessage: message)
+            }
+            }
+        }
         // Adopt the session scope (mirror cycle 42): build the
         // session owner — one fresh `linkpointMainScope()` scope,
         // one `ViewerSession` on it — from the login's `Http`.
@@ -533,6 +572,7 @@ final class LoginViewModel {
     }
 
     func logOut() {
+        clearConnectFailure()
         service.disconnect()
         session = nil
         // The password field is cleared on logout; the saved hash in
@@ -547,6 +587,7 @@ final class LoginViewModel {
     func selectSavedAccount(_ account: SavedAccount) {
         // Contract point 6: account change clears MFA + prompt.
         clearMfaForAccountChange()
+        clearConnectFailure()
         selectedSavedAccount = account
         firstName = account.firstName
         lastName = account.lastName

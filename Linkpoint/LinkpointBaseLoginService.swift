@@ -101,6 +101,12 @@ final class LinkpointBaseLoginService: CoreLoginService {
     /// Nil until `attachSession()`, nil again after `disconnect()`.
     var liveSession: MacViewerSession? { sessionOwner }
 
+    /// Cycle 653 surfacing seam (see CoreLoginService):
+    /// set by this window's LoginViewModel, fired from
+    /// the owner's one recorded connect failure with the
+    /// retention's account key. Cleared on disconnect.
+    var onConnectFailure: ((String, String) -> Void)?
+
     func hashPassword(_ password: String, for grid: LinkpointGrid) -> String {
         // FIRST XCODE BUILD: confirm the export spelling
         // `LoginClient.shared.hashPassword(password:truncate:)`.
@@ -235,6 +241,9 @@ final class LinkpointBaseLoginService: CoreLoginService {
             let result = takeRetainedLoginResultForConnect(
                 account: account, ownerTornDown: owner.isTornDown)
         else { return }
+        owner.onConnectFailure = { [weak self] message in
+            self?.onConnectFailure?(account, message)
+        }
         owner.startConnect(result: result)
     }
 
@@ -251,7 +260,9 @@ final class LinkpointBaseLoginService: CoreLoginService {
     /// there is nothing grid-side to tear down, and the shell
     /// never claims a logout it did not perform.
     func disconnect() {
+        onConnectFailure = nil
         if let owner = sessionOwner {
+            owner.onConnectFailure = nil
             sessionOwner = nil
             loginHttp = nil
             retainedLoginResult = nil
