@@ -81,9 +81,9 @@ enum MacSoundPanel662 {
             Row(
                 id: "engine",
                 title: "Sound engine",
-                detail: "Renderer/engine wiring pending "
-                    + "(G-553-mac-1); preferences above "
-                    + "are stored now.",
+                detail: "Engine lifecycle core landed "
+                    + "(c663); output attach pending "
+                    + "(G-553-mac-1).",
                 state: .pending),
         ]
     }
