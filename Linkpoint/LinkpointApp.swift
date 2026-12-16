@@ -667,9 +667,10 @@ struct LinkpointApp: App {
     // Session-recovery live wiring (mirror cycle 646,
     // G-645M-1): one adapter for the app; each main window
     // shows its non-modal banner, the Session menu carries
-    // Retry Reconnect (Cmd-Shift-R). No base snapshot/handler
-    // until the framework link exposes recoveryState /
-    // retryRecovery (G-646M-1) — banner hidden, menu disabled.
+    // Retry Reconnect (Cmd-Shift-R). Base snapshot/handler
+    // arrive via recoveryFeed649 (c649, G-646M-1) once the
+    // session cycle attaches a live ViewerSession — until
+    // then banner hidden, menu disabled, nothing faked.
     @State private var sessionRecovery646 =
         MacSessionRecovery646Adapter()
     // Friends live wiring (mirror cycle 647, G-638M-1):
@@ -683,6 +684,14 @@ struct LinkpointApp: App {
     // its honest no-session state, nothing faked.
     @State private var friendsFeed648 =
         MacFriends648SessionAdapter()
+    // Base recoveryState link (mirror cycle 649,
+    // G-646M-1): the session cycle attaches this to the
+    // live ViewerSession.recoveryState flow into
+    // sessionRecovery646 and wires retryRecovery(); until
+    // a session exists it holds nothing, the banner stays
+    // hidden and Retry Reconnect stays disabled.
+    @State private var recoveryFeed649 =
+        MacSessionRecovery649SessionAdapter()
     @Environment(\.scenePhase) private var scenePhase646
     @Environment(\.openWindow) private var openWindow
 
@@ -852,6 +861,11 @@ struct LinkpointApp: App {
                 // poll cannot re-ingest the old account.
                 friendsFeed648.detach()
                 friends647.reset()
+                // Recovery feed detach on account switch
+                // (c649): stop its poll and clear any
+                // base-raised banner before setAccount
+                // below clears the retry handler.
+                recoveryFeed649.detach()
                 // The bug reporter's session context follows
                 // the login (mirror cycle 84, PR #20).
                 refreshBugReporterContext()
