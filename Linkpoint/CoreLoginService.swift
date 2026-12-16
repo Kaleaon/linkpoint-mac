@@ -87,9 +87,12 @@ import Foundation
 //       PER-SESSION-WINDOW, not app-wide (macOS is multi-window;
 //       a shared scope would let one window's logout cancel the
 //       other's jobs). `connect(result:)` wiring is still the
-//       session cycle's work: it needs the base `LoginResult`,
-//       which the shell does not retain yet — see
-//       docs/LINKPOINT-MAIN-SCOPE-MACOS.md (open item O-MSC-2).
+//       session cycle's work; since mirror cycle 651 the shell
+//       retains the base `LoginResult` beside the login `Http`
+//       (one-shot, account-keyed hand-off in
+//       LinkpointBaseLoginService), so only the connect call
+//       itself remains — see docs/LINKPOINT-MAIN-SCOPE-MACOS.md
+//       (open item O-MSC-2).
 //       The export spellings the construction uses are pinned in
 //       MacViewerSession.swift's FIRST XCODE BUILD banner.
 //
@@ -381,3 +384,4 @@ enum MacLoginParameters {
         return fresh
     }
 }
+

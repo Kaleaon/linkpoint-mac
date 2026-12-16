@@ -104,10 +104,11 @@ import LinkpointBase
 final class MacViewerSession {
 
     /// The live base session. `connect(result:)` is the session
-    /// cycle's work — it needs the base `LoginResult`, which the
-    /// shell does not retain yet (see docs/LINKPOINT-MAIN-SCOPE-
-    /// MACOS.md, open item O-MSC-2). Until then this session sits
-    /// in `DISCONNECTED`, which is its honest state.
+    /// cycle's work — since mirror cycle 651 the shell retains
+    /// the base `LoginResult` for it (one-shot hand-off in
+    /// LinkpointBaseLoginService; see docs/LINKPOINT-MAIN-SCOPE-
+    /// MACOS.md, open item O-MSC-2). Until connect is called
+    /// this session sits in `DISCONNECTED`, its honest state.
     let session: LinkpointBase.ViewerSession
 
     /// The water-prim render-plan cache for this session (cycle
@@ -1751,3 +1752,4 @@ public enum MacNetHandover431TestVectors {
         return failures
     }
 }
+
