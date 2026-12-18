@@ -113,7 +113,7 @@ struct DiagnosticsSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 TextField("Endpoint override", text: endpointBinding)
-                    .help("Leave blank for the default ingest URL (https://linkpoint-reports.vercel.app/report). A bare URL only — no secrets ever go here.")
+                    .help("Leave blank for the default collector (https://bug-report-endpoint.kalaeon.workers.dev/report). A bare URL only — no secrets ever go here.")
                 Text("Endpoint in use: \(store.effectiveEndpoint)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -146,7 +146,7 @@ struct DiagnosticsSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("The ingest endpoint is not deployed yet (Vercel team-scope 403, awaiting Joe's reconnect decision) — until it deploys, a manual send queues the report on-device like everything else and the next flush retries it. Nothing here fakes a delivery.")
+                Text("Reports post to the collector with the build-configured key; a build without a key queues reports on-device and the next flush retries. Nothing here fakes a delivery.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -186,7 +186,7 @@ struct DiagnosticsSettingsView: View {
                     manualStatus = "Report sent to Tinker."
                     manualNote = ""
                 } else {
-                    manualStatus = "Report queued on-device — the collector could not be reached (endpoint not deployed yet, or no network). It will go out on the next flush."
+                    manualStatus = "Report queued on-device — the collector could not be reached (no network, or no collector key in this build). It will go out on the next flush."
                 }
             }
         }

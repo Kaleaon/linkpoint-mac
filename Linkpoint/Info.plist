@@ -30,6 +30,11 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<!-- Microphone TCC prompt text (mirror cycle 482). Required
 	     with the audio-input entitlement or capture is denied. -->
+	<!-- Collector app key, injected at build time via the
+	     BUG_REPORT_KEY build setting (Android BuildConfig pattern).
+	     Never commit a key value here; empty = reports queue. -->
+	<key>BUG_REPORT_KEY</key>
+	<string>$(BUG_REPORT_KEY)</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Linkpoint uses your microphone for voice chat with other residents. You can mute or join listen-only at any time.</string>
 	<key>CFBundleURLTypes</key>

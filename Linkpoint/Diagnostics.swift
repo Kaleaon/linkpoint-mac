@@ -29,14 +29,15 @@ import SwiftUI
 //     at base `f251ca87` (cycle 34 quoted `1acf07fd` / `9ab9dd4`
 //     for the same content — re-anchored cycle 64).
 //
-// Transport honesty (spec §Transport, corrected Dec 1): the
-// default endpoint is the PUBLIC Vercel ingest URL — a bare URL,
-// no secrets ship in the app. The Vercel function is NOT deployed
-// yet (team-scope 403, awaiting Joe's reconnect decision), so NO
-// live leg can complete this cycle: reports queue on-device in
-// `bug-reports/` and flush retries at launch/login. Capture and
-// queue work from day one; delivery starts the day the endpoint
-// deploys. Nothing here fakes a delivery.
+// Transport (updated Dec 18, 2026): the default endpoint is the
+// live collector Worker Android ships against
+// (bug-report-endpoint.kalaeon.workers.dev/report); the old Vercel
+// ingest URL is dead. The collector requires a Bearer app key,
+// injected at build time via the BUG_REPORT_KEY build setting ->
+// Info.plist (never hardcoded/committed); it is sent only to the
+// default endpoint, never to a user-overridden one. A build with
+// no key injected queues reports on-device (collector 401s) and
+// flush retries at launch/login. Nothing here fakes a delivery.
 
 // MARK: - Diagnostics summary (G-D1, mirror cycle 137)
 //
@@ -333,16 +334,20 @@ enum MacReportRedactor {
 // drives the same POST shape against a loopback stub.
 
 protocol MacReportTransport {
-    /// POST `body` to `url` as `application/json`; returns the
-    /// HTTP status code. Throws on a transport failure.
-    func post(url: URL, body: Data) async throws -> Int
+    /// POST `body` to `url` as `application/json`, with a Bearer
+    /// `authKey` header when non-empty; returns the HTTP status
+    /// code. Throws on a transport failure.
+    func post(url: URL, body: Data, authKey: String) async throws -> Int
 }
 
 struct MacURLSessionTransport: MacReportTransport {
-    func post(url: URL, body: Data) async throws -> Int {
+    func post(url: URL, body: Data, authKey: String) async throws -> Int {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if !authKey.isEmpty {
+            request.setValue("Bearer \(authKey)", forHTTPHeaderField: "Authorization")
+        }
         request.httpBody = body
         request.timeoutInterval = TimeInterval(MacDiagnosticsReporter.flushTimeoutMs) / 1000.0
         // Cycle 455: bounded read (1 MiB cap, error bodies
@@ -370,17 +375,30 @@ struct MacURLSessionTransport: MacReportTransport {
 // `restorePending(_:)` (the core's serialise-back pattern).
 
 final class MacDiagnosticsReporter {
-    /// The public ingest endpoint: a Vercel function that
-    /// validates the report and forwards it to Tinker over
-    /// Telegram (the bot token lives only in the function's
-    /// server-side env — never in this open-source app).
-    /// — core `DiagnosticsReporter.kt:136`.
-    static let defaultEndpoint = "https://linkpoint-reports.vercel.app/report"
+    /// The live collector Worker (same one Android ships
+    /// against). Requires the Bearer app key below; secrets live
+    /// server-side / in build config, never in this tree.
+    static let defaultEndpoint = "https://bug-report-endpoint.kalaeon.workers.dev/report"
+
+    /// Collector app key from Info.plist (`BUG_REPORT_KEY` build
+    /// setting, injected at build time like Android's
+    /// BuildConfig key). Empty/unexpanded when not configured.
+    static var buildConfiguredAuthKey: String {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "BUG_REPORT_KEY") as? String else {
+            return ""
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || (trimmed.hasPrefix("$(") && trimmed.hasSuffix(")")) {
+            return ""
+        }
+        return trimmed
+    }
     static let titleMax = 300
     static let detailMax = 24_000
     static let flushTimeoutMs = 10_000
 
     let endpoint: String
+    private let appKey: String
     private let platform: String
     private let appVersion: String
     private let logBuffer: MacLogBuffer
@@ -393,12 +411,14 @@ final class MacDiagnosticsReporter {
 
     init(
         endpoint: String = MacDiagnosticsReporter.defaultEndpoint,
+        appKey: String = MacDiagnosticsReporter.buildConfiguredAuthKey,
         platform: String = "macos",
         appVersion: String,
         logBuffer: MacLogBuffer = MacLog.buffer,
         transport: MacReportTransport = MacURLSessionTransport()
     ) {
         self.endpoint = endpoint
+        self.appKey = appKey
         self.platform = platform
         self.appVersion = appVersion
         self.logBuffer = logBuffer
@@ -534,7 +554,10 @@ final class MacDiagnosticsReporter {
             guard let url = URL(string: endpoint) else { break }
             let ok: Bool
             do {
-                let status = try await transport.post(url: url, body: Data(next.utf8))
+                // Key only ever goes to the default collector,
+                // never to a user-overridden endpoint.
+                let key = endpoint == Self.defaultEndpoint ? appKey : ""
+                let status = try await transport.post(url: url, body: Data(next.utf8), authKey: key)
                 ok = (200..<300).contains(status)
             } catch {
                 ok = false
@@ -753,7 +776,7 @@ final class MacDiagnosticsCenter {
     @ObservationIgnored let settings: DiagnosticsSettingsStore
 
     private(set) var pendingCount: Int = 0
-    private(set) var lastFlushStatus: String = "Not flushed yet — reports queue on-device until the endpoint deploys."
+    private(set) var lastFlushStatus: String = "Not flushed yet — reports queue on-device until the next flush."
 
     init(
         reporter: MacDiagnosticsReporter? = nil,
@@ -895,7 +918,7 @@ final class MacDiagnosticsCenter {
         if sent > 0 {
             setStatus("Sent \(sent) report(s) to Tinker.")
         } else if reporter.pendingCount > 0 {
-            setStatus("Could not reach the collector — \(reporter.pendingCount) report(s) stay queued (endpoint not deployed yet, or no network).")
+            setStatus("Could not reach the collector — \(reporter.pendingCount) report(s) stay queued (no network, or no collector key in this build).")
         } else {
             setStatus("Nothing queued — no reports to send.")
         }
